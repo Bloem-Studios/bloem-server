@@ -870,6 +870,7 @@
    "func (h *SectionHandler) UpdateAdminSection(ctx context.Context, id string, req": "b503156f53f51e1d"
   },
   "internal/api/handlers/admin_users_service.go": {
+   "func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,": "2d4dff7a099e1ae5",
    "func (h *AdminHandler) validateAdminGroup(ctx context.Context, tx pgx.Tx, id *in": "297ad7c99b2416f1"
   },
   "internal/api/handlers/auth.go": {

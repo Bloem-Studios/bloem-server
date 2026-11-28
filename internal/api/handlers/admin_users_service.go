@@ -311,7 +311,7 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 	if err != nil {
 		return err
 	}
-	h.deleteBloemHouseholdLoginsFirst(ctx, actor, id, revision, groupRevision) // Bloem: a main account's logins go first
+	var household bloemHouseholdDelete // Bloem: a main account's logins go with it (bloem_household_logins.go)
 	var collections []string
 	_, err = repo.MutateAdminAccount(ctx, id, revision, nil, func(current *models.User, tx pgx.Tx) (bool, error) {
 		if revision != -1 {
@@ -322,6 +322,9 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 			if actual != groupRevision {
 				return false, auth.ErrAdminUserRevision
 			}
+		}
+		if err := h.bloemDeleteHouseholdLoginsInTransaction(ctx, tx, actor, current.ID, &household); err != nil { // Bloem
+			return false, err
 		}
 		if err := auth.CheckOwnerDelete(actor, current); err != nil {
 			return false, ownerError(err)
@@ -340,6 +343,7 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 		h.OnUserSessionsRevoked(ctx, id)
 	}
 	removeDeletedCollectionArtwork(ctx, h.ArtworkStore, userCollectionImagePrefix, collections...)
+	h.bloemAfterHouseholdLoginsDeleted(ctx, &household) // Bloem
 	h.sweepWatchlistTitles(ctx, id)
 	h.invalidateStats(ctx, cache.ChannelAdmin, cache.EventAdminStatsInvalidated, strconv.Itoa(id))
 	return nil

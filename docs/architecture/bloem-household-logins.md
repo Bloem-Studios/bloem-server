@@ -60,15 +60,20 @@ logins.
   account by writing `users.access_group_id` directly, so the trigger
   `users_household_logins_follow_group` carries every such move to the logins
   and to their profiles that sat on the old group.
-- **A login is deleted with its main account.** The account service
-  (`DeleteAdminAccount`) deletes a main account's logins first, each through
-  the same path so each gets a deleted account's cleanup, then the main
-  account. The foreign key is `ON DELETE RESTRICT`, so a plain `DELETE` of a
-  main account that still has logins is refused rather than leaving logins
-  behind, except while Silo switching is on: then stock Silo's one-statement
-  delete takes the logins with it (`users_household_delete_with_main`). A
-  conditional delete checks the main account's revision before any login is
-  deleted.
+- **A login is deleted with its main account, in the same transaction.** The
+  account service (`DeleteAdminAccount`) deletes the logins inside Silo's
+  delete transaction for the main account, after the revision checks and
+  before Silo's own refusals for the main account
+  (`auth.DeleteHouseholdLoginsInTransaction`, called from
+  `bloemDeleteHouseholdLoginsInTransaction`). Each login takes the steps Silo
+  takes to delete one account: its locks, Silo's refusals for that account,
+  sign-in revocation, the delete and its audit record, then after the commit
+  the session, artwork and statistics cleanup. A refused or failed delete
+  keeps the main account and every login. The foreign key is
+  `ON DELETE RESTRICT`, so a plain `DELETE` of a main account that still has
+  logins is refused rather than leaving logins behind, except while Silo
+  switching is on: then stock Silo's one-statement delete takes the logins
+  with it (`users_household_delete_with_main`).
 
 ## API
 

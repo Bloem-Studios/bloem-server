@@ -290,6 +290,28 @@ func TestDeleteMainWithStaleGroupRevisionKeepsItsLogins(t *testing.T) {
 	}
 }
 
+// The logins go inside the main account's delete transaction, so a delete
+// that fails after them, here on a foreign key no check foresees, keeps them.
+func TestDeleteMainThatFailsKeepsItsLogins(t *testing.T) {
+	f := newHouseholdLoginsFixture(t)
+	main := f.main("main")
+	login := f.create(main, "sam", `"max_streams":1,"max_profiles":1`)
+	var code int64
+	if err := f.pool.QueryRow(t.Context(), `INSERT INTO invite_codes (code, max_uses, created_by) VALUES ($1, 1, $2) RETURNING id`, "household-"+f.suffix, main).Scan(&code); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM invite_codes WHERE id = $1`, code)
+	})
+	if err := f.h.DeleteAdminAccount(t.Context(), main, -1, 0); err == nil {
+		t.Fatal("delete of a main account an invite code names succeeded")
+	}
+	var left int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE id = ANY($1)`, []int{main, login.ID}).Scan(&left); err != nil || left != 2 {
+		t.Fatalf("accounts left after a failed delete: %d (%v), want both", left, err)
+	}
+}
+
 // A login Silo would refuse to delete refuses the whole delete before any
 // login is gone.
 func TestDeleteMainWithAProtectedLoginKeepsEveryLogin(t *testing.T) {

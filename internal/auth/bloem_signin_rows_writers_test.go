@@ -10,6 +10,7 @@ package auth
 var bloemSignInRowWriters = map[string]string{
 	"internal/auth/bloem_session.go:revokeAllByUserWithQuerier":                            identitiesFirst,
 	"internal/auth/bloem_repository.go:DeleteInTransaction":                                identitiesFirst,
+	"internal/auth/bloem_household.go:DeleteHouseholdLoginsInTransaction":                  identitiesFirst,
 	"internal/adminpeople/bloem_support_sessions.go:RevokeSessions":                        identitiesFirst,
 	"internal/adminpeople/bloem_support_sessions.go:SignOutDevice":                         identitiesFirst,
 	"internal/preview/settings.go:putInTransaction":                                        identitiesFirst,

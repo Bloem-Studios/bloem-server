@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Silo-Server/silo-server/internal/auditmutation"
 	"github.com/Silo-Server/silo-server/internal/models"
 )
 
@@ -49,4 +50,48 @@ func householdBeforeUpdate(ctx context.Context, db userCreateQuerier, id int, in
 		return ErrHouseholdMainDisabled
 	}
 	return nil
+}
+
+// DeleteHouseholdLoginsInTransaction deletes mainID's household logins inside
+// the main account's own delete transaction (MutateAdminAccount), so the logins
+// and the main account go together or not at all. Each login takes the steps
+// MutateAdminAccount takes to delete one account, in its order: the row is
+// locked (main, then its logins, as householdBeforeUpdate locks them), then
+// its identities, check runs (the caller's refusals and in-transaction reads
+// for that account), its sign-ins are revoked, the row is deleted and the
+// delete is recorded for audit. Keep these steps in line with
+// MutateAdminAccount's delete path. Pass each returned entry to
+// auditmutation.CommitMutation once the transaction commits.
+func DeleteHouseholdLoginsInTransaction(ctx context.Context, tx pgx.Tx, mainID int, check func(*models.User) error) ([]*auditmutation.Entry, error) {
+	rows, err := tx.Query(ctx, `SELECT `+allColumns+` FROM users WHERE household_main_user_id = $1 ORDER BY id FOR UPDATE`, mainID)
+	if err != nil {
+		return nil, fmt.Errorf("locking household logins: %w", err)
+	}
+	logins, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*models.User, error) { return scanUser(row) })
+	if err != nil {
+		return nil, fmt.Errorf("reading household logins: %w", err)
+	}
+	audits := make([]*auditmutation.Entry, 0, len(logins))
+	for _, login := range logins {
+		if err := lockIdentitiesBeforeSessions(ctx, tx, login.ID, true); err != nil {
+			return nil, err
+		}
+		if check != nil {
+			if err := check(login); err != nil {
+				return nil, err
+			}
+		}
+		if err := RevokeSignInsInTransaction(ctx, tx, login.ID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id=$1`, login.ID); err != nil {
+			return nil, fmt.Errorf("deleting household login %d: %w", login.ID, err)
+		}
+		audit, err := auditmutation.RecordUserMutation(ctx, tx, login, nil, false)
+		if err != nil {
+			return nil, err
+		}
+		audits = append(audits, audit)
+	}
+	return audits, nil
 }

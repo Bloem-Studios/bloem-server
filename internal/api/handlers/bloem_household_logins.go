@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -254,114 +253,59 @@ func bloemHouseholdMainID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return id, true
 }
 
-// deleteBloemHouseholdLoginsFirst deletes a main account's logins before
-// Silo deletes the account, only after every Silo delete guard (account
-// revision, group revision, owner/self protection and break-glass protection)
-// passes on the main account. It never stops Silo's delete: any refusal leaves
-// every login intact and lets Silo's MutateAdminAccount return the canonical
-// error; any later failure leaves logins whose foreign key refuses it.
-func (h *AdminHandler) deleteBloemHouseholdLoginsFirst(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) {
-	err := h.deleteBloemHouseholdLogins(ctx, actor, mainID, revision, groupRevision)
-	if err != nil && !isExpectedBloemDeleteRefusal(err) {
-		slog.WarnContext(ctx, "delete household logins before their main account failed", "component", "api", "user_id", mainID, "error", err)
-	}
+// bloemHouseholdDelete carries what deleting a main account's logins inside
+// its transaction leaves for after the commit.
+type bloemHouseholdDelete struct {
+	logins      []int
+	collections []string
+	audits      []*auditmutation.Entry
 }
 
-func isExpectedBloemDeleteRefusal(err error) bool {
-	return errors.Is(err, auth.ErrAdminUserRevision) ||
-		errors.Is(err, auth.ErrNotFound) ||
-		errors.Is(err, auth.ErrOwnerProtected) ||
-		errors.Is(err, auth.ErrOwnerStanding) ||
-		errors.Is(err, auth.ErrAdminProtected) ||
-		errors.Is(err, auth.ErrSelfStanding) ||
-		errors.Is(err, auth.ErrBreakGlassRequired)
-}
-
-func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) error {
-	if h.pool == nil {
+// bloemDeleteHouseholdLoginsInTransaction deletes a main account's household
+// logins inside Silo's delete transaction for the main account, before Silo's
+// own refusals for the main account run, so a refused delete keeps every
+// login and a finished one removes them with it. Each login is refused as
+// Silo refuses an account delete (owner and administrator protection, the
+// last break-glass administrator), and its personal collections are listed
+// for the artwork cleanup after the commit.
+func (h *AdminHandler) bloemDeleteHouseholdLoginsInTransaction(ctx context.Context, tx pgx.Tx, actor auth.OwnerActor, mainID int, done *bloemHouseholdDelete) error {
+	if tx == nil {
 		return nil
 	}
-	rows, err := h.pool.Query(ctx, `SELECT id FROM users WHERE household_main_user_id = $1 ORDER BY id`, mainID)
-	if err != nil {
-		return err
-	}
-	logins, err := pgx.CollectRows(rows, pgx.RowTo[int])
-	if err != nil || len(logins) == 0 {
-		return err
-	}
-	if err := h.preflightBloemMainAccountDelete(ctx, actor, mainID, revision, groupRevision, logins); err != nil {
-		return err
-	}
-	for _, login := range logins {
-		if err := h.DeleteAdminAccount(ctx, login, -1, 0); err != nil && !errors.Is(err, auth.ErrNotFound) {
-			return err
-		}
-	}
-	return nil
-}
-
-// preflightBloemMainAccountDelete verifies Silo's DeleteAdminAccount guards
-// against the main account and each of its logins before any login is
-// removed, so a refused delete (owner protection, self-delete, last
-// break-glass admin, stale account or group revision) never destroys household
-// logins. The deletes that follow are Silo's own, one transaction per account:
-// only a concurrent change or a database failure between them can leave some
-// logins deleted and the main account in place, and repeating the delete
-// finishes the job.
-func (h *AdminHandler) preflightBloemMainAccountDelete(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64, logins []int) error {
-	tx, err := h.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-
-	var (
-		current       *models.User
-		currentRev    int64
-		accessGroupID *int64
-	)
-	current, err = auth.UserInTransaction(ctx, tx, mainID)
-	if err != nil {
-		return err
-	}
-	if err := tx.QueryRow(ctx, `SELECT admin_revision, access_group_id FROM users WHERE id = $1`, mainID).Scan(&currentRev, &accessGroupID); err != nil {
-		return err
-	}
-	current.AccessGroupID = accessGroupID
-	if revision != -1 {
-		if currentRev != revision {
-			return auth.ErrAdminUserRevision
-		}
-		_, actual, err := adminAccountTransactionGroup(ctx, tx, current)
-		if err != nil {
-			return err
-		}
-		if actual != groupRevision {
-			return auth.ErrAdminUserRevision
-		}
-	}
-	if err := auth.CheckOwnerDelete(actor, current); err != nil {
-		return err
-	}
-	if err := auth.EnsureBreakGlassAfterAdminChange(ctx, tx, current, nil); err != nil {
-		return err
-	}
-	for _, loginID := range logins {
-		login, err := auth.UserInTransaction(ctx, tx, loginID)
-		if errors.Is(err, auth.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
+	audits, err := auth.DeleteHouseholdLoginsInTransaction(ctx, tx, mainID, func(login *models.User) error {
 		if err := auth.CheckOwnerDelete(actor, login); err != nil {
-			return err
+			return ownerError(err)
 		}
 		if err := auth.EnsureBreakGlassAfterAdminChange(ctx, tx, login, nil); err != nil {
+			return breakGlassError(err)
+		}
+		ids, err := h.deletedAccountCollections(ctx, tx, login.ID)
+		if err != nil {
 			return err
 		}
+		done.logins = append(done.logins, login.ID)
+		done.collections = append(done.collections, ids...)
+		return nil
+	})
+	done.audits = audits
+	return err
+}
+
+// bloemAfterHouseholdLoginsDeleted runs, for each login the main account's
+// delete removed, the after-commit steps Silo's DeleteAdminAccount runs for
+// an account. Silo's server-wide watchlist sweep for the main account follows
+// and covers the logins' entries too.
+func (h *AdminHandler) bloemAfterHouseholdLoginsDeleted(ctx context.Context, done *bloemHouseholdDelete) {
+	for _, audit := range done.audits {
+		auditmutation.CommitMutation(ctx, audit)
 	}
-	return nil
+	for _, id := range done.logins {
+		if h.OnUserSessionsRevoked != nil {
+			h.OnUserSessionsRevoked(ctx, id)
+		}
+		h.invalidateStats(ctx, cache.ChannelAdmin, cache.EventAdminStatsInvalidated, strconv.Itoa(id))
+	}
+	removeDeletedCollectionArtwork(ctx, h.ArtworkStore, userCollectionImagePrefix, done.collections...)
 }
 
 // endBloemHouseholdLoginSessions ends the live connections of the logins an
