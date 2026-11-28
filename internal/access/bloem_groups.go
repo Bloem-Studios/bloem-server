@@ -85,6 +85,12 @@ func policyProfile(ctx context.Context) string {
 // bloemTenantPolicyForUser answers EffectivePolicyForUser for a tenant-scoped
 // provider, whose groups come from the account's organization membership.
 // Any other provider is Silo's, and Silo's code in groups.go answers it.
+//
+// Admin accounts are never capped by an access group (unless a caller
+// explicitly demands validated tenancy via RequireTenantPolicy). Non-admin
+// accounts always fail closed when ctx lacks a validated tenant for the
+// account, so an unadapted Silo caller cannot silently widen a restricted
+// member to NoGroupPolicy().
 func bloemTenantPolicyForUser(ctx context.Context, user *models.User, provider GroupPolicyProvider) (EffectiveUserPolicy, bool, error) {
 	if user == nil {
 		return EffectiveUserPolicy{}, false, nil
@@ -92,12 +98,12 @@ func bloemTenantPolicyForUser(ctx context.Context, user *models.User, provider G
 	if _, scoped := provider.(SubjectPolicyProvider); !scoped {
 		return EffectiveUserPolicy{}, false, nil
 	}
+	if user.Role == models.RoleAdmin && !tenantPolicyRequired(ctx) {
+		return ApplyGroupPolicy(user, nil), true, nil
+	}
 	subject, err := GroupSubjectFromContext(ctx, user.ID, policyProfile(ctx))
 	if err != nil {
-		if tenantPolicyRequired(ctx) {
-			return EffectiveUserPolicy{}, true, err
-		}
-		return ApplyGroupPolicy(user, nil), true, nil // no validated tenant: the compatibility fallback
+		return EffectiveUserPolicy{}, true, err
 	}
 	policy, err := EffectivePolicyForSubject(ctx, user, subject, provider)
 	return policy, true, err

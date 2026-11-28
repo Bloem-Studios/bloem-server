@@ -4,6 +4,7 @@ import { v2 } from "@/api/v2/request";
 import { platformAdminScope } from "@/bloem/adminScope";
 import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { useBuildInfo as useSiloBuildInfo } from "@/hooks/queries/admin/system";
+export { useHWAccelDetection, useSystemResources } from "@/hooks/queries/admin/system";
 
 // Silo keeps its build info type to itself; take it from the hook it returns.
 type BuildInfo = NonNullable<ReturnType<typeof useSiloBuildInfo>["data"]>;

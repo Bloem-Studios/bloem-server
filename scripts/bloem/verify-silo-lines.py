@@ -141,15 +141,94 @@ def parse_hooks(diff_text):
     return hooks
 
 
+DECL_START = re.compile(
+    r"^(?:func |function |async function |export (?:default )?(?:async )?function |export (?:const|let|class) |class )"
+)
+
+
+def _strip_line_noise(line, in_raw_string):
+    """Return characters of line outside comments and string literals, plus
+    updated raw-backtick-string state (Go/JS template literals)."""
+    out = []
+    i = 0
+    n = len(line)
+    in_quote = None
+    while i < n:
+        ch = line[i]
+        if in_raw_string:
+            if ch == "`":
+                in_raw_string = False
+            i += 1
+            continue
+        if in_quote:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and line[i + 1] == "/":
+            break
+        if ch == "`":
+            in_raw_string = True
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            in_quote = ch
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out), in_raw_string
+
+
+def _enclosing_declaration(lines, idx):
+    """If lines[idx] is not itself a top-level declaration (e.g. a SQL line
+    inside a Go raw string picked by git's hunk header), walk upward to the
+    enclosing top-level declaration."""
+    if DECL_START.match(lines[idx]):
+        return idx
+    for j in range(idx - 1, -1, -1):
+        if DECL_START.match(lines[j]):
+            return j
+    return idx
+
+
 def silo_function(lines, header):
-    """The text of the Silo declaration a hunk header names: from its line to
-    the next line that closes a top-level block. None when it is not found."""
-    for i, line in enumerate(lines):
-        if line.startswith(header):
-            end = i + 1
-            while end < len(lines) and not lines[end].startswith(("}", ")")):
-                end += 1
-            return "\n".join(lines[i : end + 1])
+    """The text of the Silo declaration a hunk header names: from its opening
+    declaration line through its matching closing brace. Tracks parenthesis and
+    brace depth so multi-line signatures and inline interface{} parameters do
+    not truncate the body. None when it is not found."""
+    for idx, line in enumerate(lines):
+        if not line.startswith(header):
+            continue
+        start = _enclosing_declaration(lines, idx)
+        paren_depth = 0
+        brace_depth = 0
+        body_started = False
+        in_raw = False
+        for end in range(start, len(lines)):
+            cleaned, in_raw = _strip_line_noise(lines[end], in_raw)
+            for ch in cleaned:
+                if ch == "(":
+                    paren_depth += 1
+                elif ch == ")":
+                    if paren_depth > 0:
+                        paren_depth -= 1
+                elif ch == "{":
+                    if paren_depth == 0:
+                        body_started = True
+                    if body_started:
+                        brace_depth += 1
+                elif ch == "}":
+                    if body_started and brace_depth > 0:
+                        brace_depth -= 1
+                        if brace_depth == 0:
+                            return "\n".join(lines[start : end + 1])
+            if not body_started and end > start and lines[end].startswith("}"):
+                return "\n".join(lines[start : end + 1])
+        return "\n".join(lines[start:])
     return None
 
 

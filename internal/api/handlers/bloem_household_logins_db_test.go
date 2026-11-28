@@ -270,6 +270,26 @@ func TestDeleteMainWithStaleRevisionKeepsItsLogins(t *testing.T) {
 	}
 }
 
+// Silo refuses a delete whose group revision is stale inside its own
+// transaction, after the logins would already be gone; the preflight must
+// refuse first.
+func TestDeleteMainWithStaleGroupRevisionKeepsItsLogins(t *testing.T) {
+	f := newHouseholdLoginsFixture(t)
+	main := f.main("main")
+	login := f.create(main, "sam", `"max_streams":1,"max_profiles":1`)
+	view, err := f.h.GetAdminAccount(t.Context(), main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.DeleteAdminAccount(t.Context(), main, view.Revision, view.GroupRevision+1); !errors.Is(err, auth.ErrAdminUserRevision) {
+		t.Fatalf("delete with a stale group revision: %v, want ErrAdminUserRevision", err)
+	}
+	var left int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE id = ANY($1)`, []int{main, login.ID}).Scan(&left); err != nil || left != 2 {
+		t.Fatalf("accounts left after a refused delete: %d (%v), want both", left, err)
+	}
+}
+
 func TestDisablingMainEndsItsLoginsLiveSessions(t *testing.T) {
 	f := newHouseholdLoginsFixture(t)
 	main := f.main("main")

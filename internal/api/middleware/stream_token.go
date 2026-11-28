@@ -115,9 +115,12 @@ func transcodeDeliverySession(urlPath string) (string, bool) {
 	if idx < 0 {
 		return "", false
 	}
+	if before := urlPath[:idx]; before != "" && !strings.HasSuffix(before, apiVersionPrefix) {
+		return "", false
+	}
 	rest := urlPath[idx+len(transcodeDeliveryPrefix):]
 	sessionID, tail, found := strings.Cut(rest, "/")
-	if !found || sessionID == "" {
+	if !found || sessionID == "" || sessionID == "." || sessionID == ".." {
 		return "", false
 	}
 	switch {
@@ -125,7 +128,8 @@ func transcodeDeliverySession(urlPath string) (string, bool) {
 		return sessionID, true
 	case strings.HasPrefix(tail, "segment/") && len(tail) > len("segment/"):
 		// A segment name may not climb out of the segment namespace.
-		if strings.Contains(strings.TrimPrefix(tail, "segment/"), "/") {
+		seg := strings.TrimPrefix(tail, "segment/")
+		if seg == "." || seg == ".." || strings.Contains(seg, "/") {
 			return "", false
 		}
 		return sessionID, true
@@ -197,6 +201,10 @@ func (am *AuthMiddleware) StreamTokenAuth(secret string) func(http.Handler) http
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				next.ServeHTTP(w, r)
+				return
+			}
 			token := r.URL.Query().Get(streamtoken.QueryParam)
 			if token == "" {
 				next.ServeHTTP(w, r)

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/adminpeople"
 	"github.com/Silo-Server/silo-server/internal/ambience"
 	"github.com/Silo-Server/silo-server/internal/api"
@@ -36,6 +37,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/nativestorage"
 	"github.com/Silo-Server/silo-server/internal/nodeidentity"
 	"github.com/Silo-Server/silo-server/internal/nodemetrics"
+	"github.com/Silo-Server/silo-server/internal/pluginhost"
 	"github.com/Silo-Server/silo-server/internal/policy"
 	"github.com/Silo-Server/silo-server/internal/promotions"
 	"github.com/Silo-Server/silo-server/internal/proxy"
@@ -572,4 +574,71 @@ func bloemStartSearchMirrorMetrics(ctx context.Context, pool *pgxpool.Pool, cfg 
 	if err := catalog.StartSearchMirrorMetrics(ctx, pool, cfg); err != nil {
 		slog.WarnContext(ctx, "search mirror metrics not started", "component", "catalog", "error", err)
 	}
+}
+
+// bloemPluginLibrarySource bounds plugin RuntimeHost.ListLibraries(ctx, userID)
+// to the account's active organization and its entitled libraries while keeping
+// Silo's cmd/silo/plugin_libraries.go untouched.
+type bloemPluginLibrarySource struct {
+	inner     pluginhost.LibraryDataSource
+	tenants   func(ctx context.Context, accountID int) (tenancy.Context, error)
+	resources func(ctx context.Context, tenant tenancy.Context) ([]int, error)
+}
+
+func wrapBloemPluginLibrarySource(inner pluginhost.LibraryDataSource, pool *pgxpool.Pool) pluginhost.LibraryDataSource {
+	if inner == nil || pool == nil {
+		return inner
+	}
+	tenantStore := tenancy.NewStore(pool)
+	subjectResolver := tenancy.NewSubjectResolver(tenancy.NewResolver(tenantStore), tenantStore)
+	resourceStore := resourcetenancy.NewStore(pool)
+	return bloemPluginLibrarySource{
+		inner: inner,
+		tenants: func(ctx context.Context, accountID int) (tenancy.Context, error) {
+			return subjectResolver.ResolveSubjectTenant(ctx, accountID, "")
+		},
+		resources: func(ctx context.Context, tenant tenancy.Context) ([]int, error) {
+			return resourceStore.AvailableMediaFolderIDs(ctx, tenant)
+		},
+	}
+}
+
+func (s bloemPluginLibrarySource) List(ctx context.Context, userID string) ([]pluginhost.LibraryRecord, error) {
+	if userID == "" {
+		return s.inner.List(ctx, "")
+	}
+	id, err := strconv.Atoi(userID)
+	if err != nil || id <= 0 {
+		return s.inner.List(ctx, userID)
+	}
+	tenant, err := s.tenants(ctx, id)
+	if err != nil {
+		if errors.Is(err, tenancy.ErrTenantNotFoundOrHidden) || errors.Is(err, tenancy.ErrTenantSuspended) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("resolve user tenant for library listing: %w", err)
+	}
+	allowedIDs, err := s.resources(ctx, tenant)
+	if err != nil {
+		return nil, fmt.Errorf("resolve tenant libraries for user %d: %w", id, err)
+	}
+	allowed := make(map[string]struct{}, len(allowedIDs))
+	for _, folderID := range allowedIDs {
+		allowed[strconv.Itoa(folderID)] = struct{}{}
+	}
+	scopedCtx := access.RequireTenantPolicy(tenancy.WithContext(ctx, tenant))
+	records, err := s.inner.List(scopedCtx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(records) == 0 {
+		return records, nil
+	}
+	filtered := make([]pluginhost.LibraryRecord, 0, len(records))
+	for _, rec := range records {
+		if _, ok := allowed[rec.ID]; ok {
+			filtered = append(filtered, rec)
+		}
+	}
+	return filtered, nil
 }

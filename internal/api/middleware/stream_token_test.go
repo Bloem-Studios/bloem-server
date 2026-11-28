@@ -168,6 +168,12 @@ func TestStreamTokenDeliverySessionParsing(t *testing.T) {
 		"/api/v2/stream/abc/subtitles/2": "",
 		// Unanchored matching would let any route containing "/stream/" through.
 		"/api/v2/playback/transcode/abc/stream/evil": "",
+		// Anchoring and segment hygiene apply to transcode delivery too.
+		"/internal/playback/transcode/abc/master.m3u8": "",
+		"/api/v1/playback/transcode/abc/master.m3u8":   "", // v1-guard: allow
+		"/api/v2/playback/transcode/../master.m3u8":    "",
+		"/api/v2/playback/transcode/abc/segment/..":    "",
+		"/api/v2/playback/transcode/abc/segment/.":     "",
 		// Live TV HLS delivery. The app embeds its own access token here and hands
 		// the URL to a native player that cannot refresh it, so a rotating bearer
 		// 401'd the player forever once the token went stale.
@@ -370,6 +376,23 @@ func TestStreamTokenAuthOnlyAppliesToLiveHLSDelivery(t *testing.T) {
 	} {
 		if serveWithStreamTokenAuth(t, testStreamSecret, target) {
 			t.Errorf("%s was authorized by a stream token; only delivery paths may be", target)
+		}
+	}
+}
+
+func TestStreamTokenAuthRejectsNonReadMethods(t *testing.T) {
+	const session = "session-1"
+	target := "/api/v2/playback/transcode/" + session + "/master.m3u8?st=" + signStreamToken(t, session, time.Hour)
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
+		var authorized bool
+		handler := (&AuthMiddleware{}).StreamTokenAuth(testStreamSecret)(http.HandlerFunc(
+			func(_ http.ResponseWriter, r *http.Request) {
+				authorized = IsStreamTokenAuthorized(r.Context())
+			},
+		))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, target, nil))
+		if authorized {
+			t.Errorf("%s %s was authorized by a stream token; only GET/HEAD may be", method, target)
 		}
 	}
 }

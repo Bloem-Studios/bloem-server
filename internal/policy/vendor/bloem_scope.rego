@@ -31,3 +31,13 @@ bloem_tenant_library_ids(i) := unique_sorted(ids) if {
 	ids := object.get(i, "tenant_library_ids", [])
 	is_array(ids)
 } else := []
+
+# bloem_merged_allowed preserves Silo's fail-closed default when an override
+# explicitly restricts libraries ({"unrestricted": false} without
+# allowed_library_ids -> []), while letting a non-library override (such as
+# {"max_playback_quality": "720p"}) keep a tenant-restricted base list.
+bloem_merged_allowed(base, override, disabled) := subtract(intersect(base.allowed_library_ids, override.allowed_library_ids), disabled) if {
+	"allowed_library_ids" in object.keys(override)
+} else := [] if {
+	"unrestricted" in object.keys(override)
+} else := subtract(base.allowed_library_ids, disabled)

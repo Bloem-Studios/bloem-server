@@ -2129,6 +2129,7 @@ func main() {
 			libSource.users = auth.NewUserRepository(deps.DB)
 		}
 		var libDataSource pluginhost.LibraryDataSource = libSource
+		libDataSource = wrapBloemPluginLibrarySource(libDataSource, deps.DB)
 		presenceItemRepo := catalog.NewItemRepository(deps.DB)
 		catalogPresence := pluginhost.NewCatalogPresence(
 			func(ctx context.Context, mediaType string, tmdbIDs []string) ([]pluginhost.LibraryPresenceRecord, error) {

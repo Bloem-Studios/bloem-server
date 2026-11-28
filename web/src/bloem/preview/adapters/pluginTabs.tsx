@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { Tabs as SiloTabs } from "@/components/ui/tabs";
 
-export { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+export { TabsContent, TabsList, TabsTrigger, tabsListVariants } from "@/components/ui/tabs";
 
 /**
  * The plugins page's tabs with Bloem's storage tab. Inside an administrative

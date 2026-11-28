@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bloemPreview } from "./bloem-preview-plugin";
@@ -176,5 +177,61 @@ describe("bloemPreview notification settings", () => {
     await expect(
       resolveFrom("pages/admin-settings/AdminSettings.test.tsx", "./NotificationsAdminSettings"),
     ).resolves.toBeNull();
+  });
+});
+
+function parseRuntimeExports(source: string): { names: Set<string>; hasStarReexport: boolean } {
+  const names = new Set<string>();
+  const hasStarReexport = /^export\s+\*\s+from\s+/m.test(source);
+  for (const match of source.matchAll(
+    /^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/gm,
+  )) {
+    if (match[1]) names.add(match[1]);
+  }
+  if (/^export\s+default\b/m.test(source)) {
+    names.add("default");
+  }
+  for (const match of source.matchAll(/^export\s+\{([^}]+)\}/gm)) {
+    for (const raw of (match[1] ?? "").split(",")) {
+      const part = raw.trim();
+      if (!part || part.startsWith("type ")) continue;
+      const alias = part.split(/\s+as\s+/);
+      const exported = (alias[alias.length - 1] ?? "").trim();
+      if (exported) names.add(exported);
+    }
+  }
+  return { names, hasStarReexport };
+}
+
+describe("bloemPreview adapter export parity", () => {
+  it("re-exports every runtime export of every replaced Silo module", () => {
+    const pluginSource = readFileSync(path.join(WEB_ROOT, "bloem-preview-plugin.ts"), "utf8");
+    const pairs: Array<[string, string]> = [];
+    for (const match of pluginSource.matchAll(/"([^"]+)":\s*"([^"]+)"/g)) {
+      const target = match[1]!;
+      const adapter = match[2]!;
+      if (!target.startsWith("npm:") && /\.(ts|tsx)$/.test(adapter)) {
+        pairs.push([target, adapter]);
+      }
+    }
+    expect(pairs.length).toBeGreaterThan(0);
+
+    const missing: string[] = [];
+    for (const [target, adapter] of pairs) {
+      const origSource = readFileSync(path.join(SRC, target), "utf8");
+      const adapterSource = readFileSync(path.join(SRC, "bloem/preview", adapter), "utf8");
+      const origExports = parseRuntimeExports(origSource);
+      const adapterExports = parseRuntimeExports(adapterSource);
+      for (const name of origExports.names) {
+        if (name === "default") {
+          if (!adapterExports.names.has("default")) {
+            missing.push(`${target} -> ${adapter} missing default export`);
+          }
+        } else if (!adapterExports.hasStarReexport && !adapterExports.names.has(name)) {
+          missing.push(`${target} -> ${adapter} missing export ${name}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

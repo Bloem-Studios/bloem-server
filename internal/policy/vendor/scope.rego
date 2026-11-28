@@ -235,7 +235,7 @@ merged_allowed(base, override, unrestricted, disabled) := [] if {
 	not unrestricted
 	not base.unrestricted
 	not object.get(override, "unrestricted", base.unrestricted)
-	allowed := subtract(intersect(base.allowed_library_ids, object.get(override, "allowed_library_ids", base.allowed_library_ids)), disabled)
+	allowed := bloem_merged_allowed(base, override, disabled)
 }
 
 # merged_hidden keeps the profile's hidden libraries that the override would

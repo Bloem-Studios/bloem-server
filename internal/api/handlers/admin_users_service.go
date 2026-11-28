@@ -307,11 +307,11 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 	if !ok {
 		return apiError(501, "capability_unsupported", "Guarded account management is unavailable")
 	}
-	h.deleteBloemHouseholdLoginsFirst(ctx, id, revision) // Bloem: a main account's logins go first
 	actor, err := requestOwnerActor(ctx, h.userRepo)
 	if err != nil {
 		return err
 	}
+	h.deleteBloemHouseholdLoginsFirst(ctx, actor, id, revision, groupRevision) // Bloem: a main account's logins go first
 	var collections []string
 	_, err = repo.MutateAdminAccount(ctx, id, revision, nil, func(current *models.User, tx pgx.Tx) (bool, error) {
 		if revision != -1 {

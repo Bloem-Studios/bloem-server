@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useBloemT } from "@/bloem/i18n";
 import AdminRequests from "@/pages/AdminRequests";
+export { REQUEST_SETTINGS_HREF } from "@/pages/AdminRequests";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { captureAdminRequestContext } from "@/api/adminV2Client";
 import { captureSessionIdentity } from "@/api/client";

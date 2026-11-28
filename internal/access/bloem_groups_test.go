@@ -4,6 +4,7 @@ package access
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/Silo-Server/silo-server/internal/models"
@@ -133,4 +134,29 @@ func groupedTenancyContext(accountID int) context.Context {
 		AccountID:      accountID,
 		Legacy:         true,
 	})
+}
+
+func TestEffectivePolicyForUserFailsClosedWithoutTenantOnSubjectProvider(t *testing.T) {
+	provider := &recordingGroupPolicyProvider{policy: &GroupPolicy{
+		LibraryIDs:      []int{1},
+		PlaybackAllowed: false,
+	}}
+	user := &models.User{ID: 7, Role: models.RoleUser}
+
+	if _, err := EffectivePolicyForUser(context.Background(), user, provider); !errors.Is(err, ErrGroupNotFound) {
+		t.Fatalf("EffectivePolicyForUser(non-admin without tenant) error = %v, want ErrGroupNotFound", err)
+	}
+	if provider.subject != (GroupSubject{}) {
+		t.Fatalf("ResolvePolicy called without tenant: %#v", provider.subject)
+	}
+
+	// An admin without explicit RequireTenantPolicy still resolves admin policy.
+	admin := &models.User{ID: 8, Role: models.RoleAdmin}
+	got, err := EffectivePolicyForUser(context.Background(), admin, provider)
+	if err != nil {
+		t.Fatalf("EffectivePolicyForUser(admin without tenant) error = %v", err)
+	}
+	if !got.PlaybackAllowed {
+		t.Fatal("admin PlaybackAllowed = false, want true")
+	}
 }

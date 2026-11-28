@@ -114,6 +114,43 @@ class HookTest(unittest.TestCase):
         self.assertEqual(text, "func (s *Service) Setup(ctx context.Context) error {\n\treturn nil\n}")
         self.assertIsNone(guard.silo_function(SILO_FILE, "func Gone() {"))
 
+    def test_fingerprints_multiline_signatures_and_inline_interfaces(self):
+        multiline = [
+            "package a",
+            "func (s *Service) Start(",
+            "\tctx context.Context,",
+            "\tdb interface {",
+            "\t\tQueryRow(context.Context, string, ...any) Row",
+            "\t},",
+            ") (*Session, error) {",
+            "\tif ok {",
+            "\t\treturn nil, nil",
+            "\t}",
+            "\treturn &Session{}, nil",
+            "}",
+            "func Next() {}",
+        ]
+        got = guard.silo_function(multiline, "func (s *Service) Start(")
+        self.assertIn("\treturn &Session{}, nil", got)
+        self.assertTrue(got.endswith("\n}"))
+        self.assertNotIn("func Next()", got)
+
+    def test_resolves_raw_string_hunk_header_to_enclosing_function(self):
+        raw_sql = [
+            "package a",
+            "func runMigrations(db *DB) error {",
+            "\t_, err := db.Exec(`",
+            "SELECT 1",
+            "WHERE key = 'ui.card_presentation'",
+            "`)",
+            "\treturn err",
+            "}",
+        ]
+        got = guard.silo_function(raw_sql, "WHERE key = 'ui.card_presentation'")
+        self.assertTrue(got.startswith("func runMigrations(db *DB) error {"))
+        self.assertIn("\treturn err", got)
+        self.assertTrue(got.endswith("\n}"))
+
     def test_silo_changing_a_hooked_function_fails(self):
         problems = guard.compare_hooks({"a.go": {"func F() {": "aaa"}}, {"a.go": {"func F() {": "bbb"}})
         self.assertIn("Silo changed", problems[0][1])

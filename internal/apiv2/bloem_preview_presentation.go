@@ -108,9 +108,12 @@ func registerBloemPreviewProjection[I, O any](reg *Registry, op Operation, handl
 	}
 
 	if op.OperationID == "getCurrentUser" {
+		if _, alreadyWrapped := any(handler).(func(context.Context, *struct{}) (*BloemAccountOutput, error)); alreadyWrapped {
+			return false
+		}
 		original, ok := any(handler).(func(context.Context, *struct{}) (*AccountOutput, error))
 		if !ok {
-			return false
+			panic("apiv2: getCurrentUser signature changed; update registerBloemPreviewProjection")
 		}
 		Register(reg, op, func(ctx context.Context, in *struct{}) (*BloemAccountOutput, error) {
 			out, err := original(ctx, in)
@@ -126,9 +129,12 @@ func registerBloemPreviewProjection[I, O any](reg *Registry, op Operation, handl
 		return true
 	}
 	if op.OperationID == opGetPlaybackCapabilities {
+		if _, alreadyWrapped := any(handler).(func(context.Context, *CapabilityInput) (*BloemPlaybackCapabilitiesOutput, error)); alreadyWrapped {
+			return false
+		}
 		original, ok := any(handler).(func(context.Context, *CapabilityInput) (*PlaybackCapabilitiesOutput, error))
 		if !ok {
-			return false
+			panic("apiv2: getPlaybackCapabilities signature changed; update registerBloemPreviewProjection")
 		}
 		Register(reg, op, func(ctx context.Context, in *CapabilityInput) (*BloemPlaybackCapabilitiesOutput, error) {
 			out, err := original(ctx, in)

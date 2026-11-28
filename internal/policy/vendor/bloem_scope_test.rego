@@ -96,3 +96,15 @@ test_bloem_override_without_library_list_keeps_tenant_libraries if {
 	not got.unrestricted
 	got.allowed_library_ids == [1, 2, 3, 4, 5, 7]
 }
+
+bloem_explicit_restrict_without_list(_, _) := {"unrestricted": false}
+
+# An override that explicitly sets unrestricted=false without allowed_library_ids
+# still fails closed to [] as Silo does.
+test_bloem_explicit_unrestricted_false_without_library_list_fails_closed if {
+	got := decision
+		with input as bloem_tenant_input
+		with data.silo_custom.scope.override as bloem_explicit_restrict_without_list
+	not got.unrestricted
+	got.allowed_library_ids == []
+}

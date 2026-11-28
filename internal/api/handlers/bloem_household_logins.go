@@ -254,21 +254,30 @@ func bloemHouseholdMainID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return id, true
 }
 
-// deleteBloemHouseholdLogins deletes a main account's logins through the
-// account service before the main account itself is deleted, so each gets the
-// cleanup a deleted account gets. A conditional delete checks the main
-// account's revision first, so a stale request deletes nothing.
 // deleteBloemHouseholdLoginsFirst deletes a main account's logins before
-// Silo deletes the account. It never stops Silo's delete: a stale revision
-// leaves the logins, and Silo's own revision check then refuses the delete;
-// any other failure leaves logins whose foreign key refuses it.
-func (h *AdminHandler) deleteBloemHouseholdLoginsFirst(ctx context.Context, mainID int, revision int64) {
-	if err := h.deleteBloemHouseholdLogins(ctx, mainID, revision); err != nil && !errors.Is(err, auth.ErrAdminUserRevision) {
+// Silo deletes the account, only after every Silo delete guard (account
+// revision, group revision, owner/self protection and break-glass protection)
+// passes on the main account. It never stops Silo's delete: any refusal leaves
+// every login intact and lets Silo's MutateAdminAccount return the canonical
+// error; any later failure leaves logins whose foreign key refuses it.
+func (h *AdminHandler) deleteBloemHouseholdLoginsFirst(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) {
+	err := h.deleteBloemHouseholdLogins(ctx, actor, mainID, revision, groupRevision)
+	if err != nil && !isExpectedBloemDeleteRefusal(err) {
 		slog.WarnContext(ctx, "delete household logins before their main account failed", "component", "api", "user_id", mainID, "error", err)
 	}
 }
 
-func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, mainID int, revision int64) error {
+func isExpectedBloemDeleteRefusal(err error) bool {
+	return errors.Is(err, auth.ErrAdminUserRevision) ||
+		errors.Is(err, auth.ErrNotFound) ||
+		errors.Is(err, auth.ErrOwnerProtected) ||
+		errors.Is(err, auth.ErrOwnerStanding) ||
+		errors.Is(err, auth.ErrAdminProtected) ||
+		errors.Is(err, auth.ErrSelfStanding) ||
+		errors.Is(err, auth.ErrBreakGlassRequired)
+}
+
+func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) error {
 	if h.pool == nil {
 		return nil
 	}
@@ -280,19 +289,58 @@ func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, mainID in
 	if err != nil || len(logins) == 0 {
 		return err
 	}
-	if revision != -1 {
-		view, err := h.GetAdminAccount(ctx, mainID)
-		if err != nil {
-			return err
-		}
-		if view.Revision != revision {
-			return auth.ErrAdminUserRevision
-		}
+	if err := h.preflightBloemMainAccountDelete(ctx, actor, mainID, revision, groupRevision); err != nil {
+		return err
 	}
 	for _, login := range logins {
 		if err := h.DeleteAdminAccount(ctx, login, -1, 0); err != nil && !errors.Is(err, auth.ErrNotFound) {
 			return err
 		}
+	}
+	return nil
+}
+
+// preflightBloemMainAccountDelete verifies Silo's DeleteAdminAccount guards
+// against the main account before any household login is removed, so a refused
+// delete (owner protection, self-delete, last break-glass admin, stale account
+// or group revision) never destroys household logins.
+func (h *AdminHandler) preflightBloemMainAccountDelete(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) error {
+	tx, err := h.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	var (
+		current       *models.User
+		currentRev    int64
+		accessGroupID *int64
+	)
+	current, err = auth.UserInTransaction(ctx, tx, mainID)
+	if err != nil {
+		return err
+	}
+	if err := tx.QueryRow(ctx, `SELECT admin_revision, access_group_id FROM users WHERE id = $1`, mainID).Scan(&currentRev, &accessGroupID); err != nil {
+		return err
+	}
+	current.AccessGroupID = accessGroupID
+	if revision != -1 {
+		if currentRev != revision {
+			return auth.ErrAdminUserRevision
+		}
+		_, actual, err := adminAccountTransactionGroup(ctx, tx, current)
+		if err != nil {
+			return err
+		}
+		if actual != groupRevision {
+			return auth.ErrAdminUserRevision
+		}
+	}
+	if err := auth.CheckOwnerDelete(actor, current); err != nil {
+		return err
+	}
+	if err := auth.EnsureBreakGlassAfterAdminChange(ctx, tx, current, nil); err != nil {
+		return err
 	}
 	return nil
 }

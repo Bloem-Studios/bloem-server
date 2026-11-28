@@ -976,9 +976,9 @@
    "func main() {": "68297676900593b2"
   },
   "internal/access/group_store.go": {
-   "func GroupPolicyByName(ctx context.Context, db interface {": "05552fd6b2860d92",
+   "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
    "func QueueGroupPolicy(batch *pgx.Batch, userID int) func(pgx.BatchResults) (*Gro": "763d6d459cd131db",
-   "func groupPolicyForUser(ctx context.Context, db interface {": "25da83ece28238f9"
+   "func groupPolicyForUser(ctx context.Context, db interface {": "88d58546458880a2"
   },
   "internal/access/groups.go": {
    "func ApplyGroupPolicy(user *models.User, group *GroupPolicy) EffectiveUserPolicy": "9a11761fcfe6abe7",
@@ -1028,10 +1028,10 @@
    "func (h *PlaybackHandler) HandleGetTranscodeSegment(w http.ResponseWriter, r *ht": "a3fed03f53b301db",
    "func (h *PlaybackHandler) ensurePlaybackProbe(ctx context.Context, file *models.": "6461a8cf19cddbcc",
    "func (h *PlaybackHandler) loadAuthorizedFile(r *http.Request, fileID int) (*mode": "674f14d1aae430cd",
-   "func (h *PlaybackHandler) loadFileByPreferredID(": "babf5d6eda5255e8"
+   "func (h *PlaybackHandler) loadFileByPreferredID(": "7164adb9cb57ec2c"
   },
   "internal/api/handlers/playback_missing.go": {
-   "func preflightPlaybackFile(": "ca723ad4fe69ec87"
+   "func preflightPlaybackFile(": "d2548cd38d501975"
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
@@ -1040,7 +1040,7 @@
    "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e0014916c1705061",
    "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "4dfd8098e11bc6c4",
    "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "49565b52cf010a8a",
-   "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "9863774da1c21028",
+   "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "4891f6f95f91d5ca",
    "func (h *PlaybackHandler) raceCopySafetyV3(fileID int, plan *playback.PlanV3) {": "e66f2ec5673ea8fd",
    "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "5dc1eaff47e14bcc",
    "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "b7eaa4de4ddded5a",
@@ -1048,7 +1048,7 @@
    "func sessionStartErrorV3(err error) *transportErrorV3 {": "09e93366eea0bec9"
   },
   "internal/api/handlers/plugins.go": {
-   "func NewPluginHandler(": "3d12ee0bf0adef61"
+   "func NewPluginHandler(": "abaa3cbddf9a8431"
   },
   "internal/api/handlers/profiles.go": {
    "func (h *ProfileHandler) CreateProfile(ctx context.Context, cmd ProfileCreateCom": "a444ccc7f9906095",
@@ -1062,7 +1062,7 @@
    "func (h *StreamHandler) loadSidecarSession(ctx context.Context, reference, sessi": "744142c40e8530a5"
   },
   "internal/api/handlers/watch_together.go": {
-   "func (h *WatchTogetherHandler) handleRoomClientMessage(": "c86ac819a7cb3620"
+   "func (h *WatchTogetherHandler) handleRoomClientMessage(": "f55f1b7e08640ee6"
   },
   "internal/api/middleware/auth.go": {
    "func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {": "23e7ff8bd2c6fa1b"
@@ -1099,15 +1099,15 @@
   "internal/auth/repository.go": {
    "func (r *UserRepository) Create(ctx context.Context, input models.CreateUserInpu": "c1f6c882ba429626",
    "func CreateRestoredAccountInTx(ctx context.Context, tx pgx.Tx, in RestoredAccoun": "ac22300246eed256",
-   "func createUser(ctx context.Context, db interface {": "44e59784ecaee743",
-   "func updateUser(ctx context.Context, db interface {": "a79b2bf472c9e10e"
+   "func createUser(ctx context.Context, db interface {": "b1ee07a82c976d92",
+   "func updateUser(ctx context.Context, db interface {": "a6931a41c70876cf"
   },
   "internal/auth/service.go": {
    "func (s *Service) Refresh(ctx context.Context, refreshToken string) (*TokenPair,": "d8ba03c6308017f6",
-   "func (s *Service) SetupInitialUser(": "b78286d2b022d01c"
+   "func (s *Service) SetupInitialUser(": "6b796ee4d0541388"
   },
   "internal/auth/session.go": {
-   "func (r *SessionRepository) createWithQuerier(": "17b35c77e465d5b8"
+   "func (r *SessionRepository) createWithQuerier(": "f117b6e863393537"
   },
   "internal/backup/backuptest/backuptest.go": {
    "func createTemplate(dsn string) (name string, err error) {": "173d84f8dc8e6bfb"
@@ -1145,7 +1145,7 @@
   },
   "internal/catalog/folder_repo.go": {
    "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
-   "func (r *FolderRepository) DeleteWithStats(": "d13c4a6a7a8e7411",
+   "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
    "func (r *FolderRepository) loadPaths(ctx context.Context, folders []*models.Medi": "04f0dbb4239fc23d",
    "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "c78c510b88b16304"
   },
@@ -1171,7 +1171,7 @@
    "func (s *Service) ServeSubtitle(ctx context.Context, w http.ResponseWriter, r *h": "a45a63b129b4bc81"
   },
   "internal/downloads/policy.go": {
-   "func (r DownloadQualityResolver) ensureServedQualityAllowed(": "911d329b06fab6ce"
+   "func (r DownloadQualityResolver) ensureServedQualityAllowed(": "2d459be23799036c"
   },
   "internal/downloads/service.go": {
    "func (s *Service) ServeDirect(ctx context.Context, w http.ResponseWriter, r *htt": "1ef810207d284a66",
@@ -1188,7 +1188,7 @@
    "func (s *Service) Accept(ctx context.Context, token, email, password, deviceName": "7434008ba63cff99"
   },
   "internal/jellycompat/handlers_playback.go": {
-   "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "0ba7a4689333d163"
+   "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "476cfc763030ebb8"
   },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
@@ -1217,7 +1217,7 @@
    "func CleanupOnce(ctx context.Context, pool *pgxpool.Pool, store SettingsStore, p": "6a145f9ca577ac32"
   },
   "internal/playback/copy_seek_anchor.go": {
-   "func ResolveCopySeekAnchor(": "51c722a062cf2049"
+   "func ResolveCopySeekAnchor(": "9733a38832d6a8fa"
   },
   "internal/playback/directplay.go": {
    "func ServeDirectPlay(w http.ResponseWriter, r *http.Request, filePath string) er": "ad2f249ecb891fc8"
@@ -1236,7 +1236,7 @@
    "func (m *SessionManager) LimitsForUser(ctx context.Context, userID int) (Session": "2ed634a8ef16aa7a",
    "func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s": "40a15330c35aacb5",
    "func (m *SessionManager) SetLimitProvider(provider SessionLimitProvider) {": "41f7201e6e2eee26",
-   "func (m *SessionManager) StartSessionWithFilesContext(": "5a46372f73076a4b",
+   "func (m *SessionManager) StartSessionWithFilesContext(": "99098d5fa9f899b9",
    "func (m *SessionManager) inlineAdmissionErrorLocked(userID int, method PlayMetho": "4269e30551d15518",
    "func admissionDenyError(reasonCode string) error {": "7880776939b3d83b"
   },
@@ -1254,7 +1254,7 @@
    "func (s *TranscodeSession) buildPlaybackManifest(segPrefix, rawQuery string) ([]": "3d0de7ffd5fa107e",
    "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "931023eb9858923c",
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
-   "func (s *TranscodeSession) restart(": "9c94790da9451a55",
+   "func (s *TranscodeSession) restart(": "61959af39cf6f9ab",
    "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "797fa9b8628368b8",
    "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "32ed6faf1b230146",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "104f1c742baf9718",
@@ -1332,17 +1332,17 @@
    "func wrapCueText(text string, maxLen, maxLines int) []string {": "7f65bde4c86ac21e"
   },
   "internal/userdb/migrate.go": {
-   "WHERE key = 'ui.card_presentation'": "f7a1b5323f801f52"
+   "WHERE key = 'ui.card_presentation'": "a23d0c4161035f9a"
   },
   "internal/userstore/pgstore/profiles.go": {
    "func (s *PostgresUserStore) ListProfiles(ctx context.Context) ([]userstore.Profi": "49f6362e73f22662",
    "func CreateRestoredProfileInTx(ctx context.Context, tx pgx.Tx, userID int, p Res": "f3eb359103b1bdc3",
    "func QueueProfile(batch *pgx.Batch, userID int, id string) func(pgx.BatchResults": "129c9d9be41cd542",
-   "func createProfile(": "e292433772154f0b",
+   "func createProfile(": "59edabec6d756a83",
    "func getProfile(ctx context.Context, db preferenceSettingsExecutor, userID int,": "9e9c4a3fc304717f"
   },
   "internal/watchsync/service.go": {
-   "func (s *Service) ImportWatched(": "4591ee4fdf007eb9"
+   "func (s *Service) ImportWatched(": "b1315141668f74d2"
   },
   "internal/worker/cleanup.go": {
    "func (c *SessionCleaner) CleanStale(ctx context.Context) (int, error) {": "a491cb726907bc2c"
@@ -1361,7 +1361,7 @@
   },
   "web/src/api/client.ts": {
    "async function unauthorizedProblemId(res: Response): Promise<string | null> {": "bc4129b444c6e1de",
-   "export async function fetchWithSession(": "95f6ad8d10dcf4a1",
+   "export async function fetchWithSession(": "e64f388f3adabdc3",
    "export function getProfileToken(): string | null {": "05dae702bf96d1b8",
    "export function setProfileId(id: string | null) {": "3c4ce24157171c9b",
    "export function setProfileToken(token: string | null) {": "e1500f2ccff44bdc",
@@ -1371,7 +1371,7 @@
    "export function FolderFields({ form }: { form: LibraryFormController }) {": "e9f5b4a5d16711a4"
   },
   "web/src/components/admin/libraries/useLibraryForm.ts": {
-   "export function useLibraryForm({": "f348c3580ae20fb8"
+   "export function useLibraryForm({": "9c1f3c29bfea3dee"
   },
   "web/src/components/notifications/NotificationInbox.tsx": {
    "function EntryPoster({": "30ce1037dac462bf",
@@ -1395,7 +1395,7 @@
    "function PlaybackUnavailableScreen({ error, onBack }: { error: Error; onBack: ()": "4daca31a92f69423"
   },
   "web/src/player/hooks/usePlaybackRealtime.ts": {
-   "export function usePlaybackRealtime({": "a0af0f190ac407d1"
+   "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
  "silo": "0a631fb9cba82de78c6461a6edcc9a2291957354"

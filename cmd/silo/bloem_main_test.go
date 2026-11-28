@@ -13,6 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/Silo-Server/silo-server/internal/pluginhost"
+	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/Silo-Server/silo-server/internal/worker"
 )
 
@@ -188,9 +192,73 @@ func TestMainKeepsBloemOwnLines(t *testing.T) {
 		"rootHandler = orgdomains.WrapListener(rootHandler, ipResolver, orgDirectory)",
 		"compatDeps.FileResolver = bloemGuardNativeStorageFiles(deps.FileRepo)",
 		"compatDeps.ArtworkHandler = apiv2.NewBloemArtworkHandler(deps.Blobs.Assets, deps.ArtworkSigner, deps.ArtworkRepair, storageCovers(deps))",
+		"libDataSource = wrapBloemPluginLibrarySource(libDataSource, deps.DB)",
 	} {
 		if !strings.Contains(string(src), line) {
 			t.Errorf("main.go lost Bloem's line %q", line)
 		}
+	}
+}
+
+type stubPluginLibrarySource struct {
+	records   []pluginhost.LibraryRecord
+	gotUserID string
+	gotTenant tenancy.Context
+	hasTenant bool
+}
+
+func (s *stubPluginLibrarySource) List(ctx context.Context, userID string) ([]pluginhost.LibraryRecord, error) {
+	s.gotUserID = userID
+	s.gotTenant, s.hasTenant = tenancy.FromContext(ctx)
+	return s.records, nil
+}
+
+func TestBloemPluginLibrarySourceBoundsUserLibrariesToOrganization(t *testing.T) {
+	orgID := uuid.New()
+	inner := &stubPluginLibrarySource{
+		records: []pluginhost.LibraryRecord{
+			{ID: "1", Name: "Org Movies"},
+			{ID: "2", Name: "Other Org Movies"},
+			{ID: "3", Name: "Org Series"},
+		},
+	}
+	src := bloemPluginLibrarySource{
+		inner: inner,
+		tenants: func(_ context.Context, accountID int) (tenancy.Context, error) {
+			if accountID != 42 {
+				return tenancy.Context{}, tenancy.ErrTenantNotFoundOrHidden
+			}
+			return tenancy.Context{OrganizationID: orgID, AccountID: accountID}, nil
+		},
+		resources: func(_ context.Context, tenant tenancy.Context) ([]int, error) {
+			if tenant.OrganizationID != orgID {
+				t.Fatalf("unexpected organization %s", tenant.OrganizationID)
+			}
+			return []int{1, 3}, nil
+		},
+	}
+
+	// Server-wide listing passes straight through.
+	all, err := src.List(t.Context(), "")
+	if err != nil || len(all) != 3 {
+		t.Fatalf("List(empty) = (%v, %v), want 3 records", all, err)
+	}
+
+	// User-scoped listing supplies validated tenancy to inner and intersects with org libraries.
+	scoped, err := src.List(t.Context(), "42")
+	if err != nil {
+		t.Fatalf("List(42) error = %v", err)
+	}
+	if !inner.hasTenant || inner.gotTenant.OrganizationID != orgID || inner.gotTenant.AccountID != 42 {
+		t.Fatalf("inner did not receive validated tenant: has=%t tenant=%+v", inner.hasTenant, inner.gotTenant)
+	}
+	if len(scoped) != 2 || scoped[0].ID != "1" || scoped[1].ID != "3" {
+		t.Fatalf("List(42) = %+v, want only org libraries [1, 3]", scoped)
+	}
+
+	// Unknown/suspended tenant fails closed to empty list without calling inner.
+	hidden, err := src.List(t.Context(), "99")
+	if err != nil || len(hidden) != 0 {
+		t.Fatalf("List(99) = (%v, %v), want empty without error", hidden, err)
 	}
 }
