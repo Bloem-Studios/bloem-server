@@ -33,6 +33,13 @@ func newBloemRecon() bloemRecon {
 	}
 }
 
+func (r *Reconciler) bloemLifecycleContext() context.Context {
+	if r.lifecycleCtx != nil {
+		return r.lifecycleCtx
+	}
+	return context.Background()
+}
+
 // bloemStart begins the background reconciliation loop exactly once. It
 // reports false only for a reconciler built without the Bloem lifecycle, in
 // which case Start falls back to the upstream loop.

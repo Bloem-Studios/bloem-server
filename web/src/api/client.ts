@@ -1,4 +1,4 @@
-import { guestHost, setGuestRefreshToken } from "@/bloem/preview/session";
+import { guestHost } from "@/bloem/preview/session";
 import { t } from "@/i18n";
 import type { ApiError } from "./types";
 import type { components } from "./v2/schema";
@@ -129,10 +129,6 @@ function getRefreshToken(): string | null {
 }
 
 export function setRefreshToken(token: string | null) {
-  if (guestHost()) {
-    setGuestRefreshToken(token);
-    return;
-  }
   if (token) {
     storage.set(storage.KEYS.REFRESH_TOKEN, token);
   } else {
@@ -145,7 +141,6 @@ function getProfileId(): string | null {
 }
 
 export function setProfileId(id: string | null) {
-  if (guestHost()) return;
   if (id) {
     storage.set(storage.KEYS.PROFILE_ID, id);
   } else {

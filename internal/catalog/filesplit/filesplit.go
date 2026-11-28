@@ -124,6 +124,23 @@ func Move(ctx context.Context, tx pgx.Tx, opts Options) (*Result, error) {
 			return nil, fmt.Errorf("filesplit: adding target library membership: %w", err)
 		}
 	}
+	// A folder whose files all moved no longer holds the source. Remove that
+	// membership here: a later subtree scan only reconciles content its files
+	// link to, and none of them link to the source any more.
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM media_item_libraries membership
+		WHERE membership.content_id = $1
+		  AND membership.media_folder_id = ANY($2::int[])
+		  AND NOT EXISTS (
+			SELECT 1
+			FROM media_files remaining
+			WHERE remaining.content_id = membership.content_id
+			  AND remaining.media_folder_id = membership.media_folder_id
+			  AND remaining.missing_since IS NULL
+		  )
+	`, opts.FromContentID, distinctFolderIDs(opts.Files)); err != nil {
+		return nil, fmt.Errorf("filesplit: removing stale source library membership: %w", err)
+	}
 	// Root claims keep their first owner, so a root the split emptied would
 	// still resolve new files there to the source. Hand those claims over.
 	if _, err := tx.Exec(ctx, `
@@ -222,24 +239,6 @@ func Move(ctx context.Context, tx pgx.Tx, opts Options) (*Result, error) {
 		); err != nil {
 			return nil, fmt.Errorf("filesplit: %w", err)
 		}
-	}
-
-	// A folder whose files all moved no longer holds the source. Remove that
-	// membership here: a later subtree scan only reconciles content its files
-	// link to, and none of them link to the source any more.
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM media_item_libraries membership
-		WHERE membership.content_id = $1
-		  AND membership.media_folder_id = ANY($2::int[])
-		  AND NOT EXISTS (
-			SELECT 1
-			FROM media_files remaining
-			WHERE remaining.content_id = membership.content_id
-			  AND remaining.media_folder_id = membership.media_folder_id
-			  AND remaining.missing_since IS NULL
-		  )
-	`, opts.FromContentID, distinctFolderIDs(opts.Files)); err != nil {
-		return nil, fmt.Errorf("filesplit: removing stale source library membership: %w", err)
 	}
 
 	return &Result{

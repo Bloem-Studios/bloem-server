@@ -36,7 +36,7 @@ func (r *Repository) ResendForOrganization(ctx context.Context, organizationID u
 			return nil, fmt.Errorf("revoking replaced organization link invitation: %w", err)
 		}
 	}
-	item, err := createInvitation(ctx, tx, organizationID, models.CreateInvitationInput{
+	item, err := createInvitation(withInvitationOrganization(ctx, organizationID), tx, models.CreateInvitationInput{
 		Email: prior.Email, Delivery: models.InvitationDeliveryLink, Role: prior.Role, AccessGroupID: prior.AccessGroupID, LibraryIDs: prior.LibraryIDs,
 		CreateProfile: prior.CreateProfile, ShowTour: prior.ShowTour, Note: prior.Note,
 		InvitedBy: actorID, ExpiresAt: expires,

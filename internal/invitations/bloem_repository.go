@@ -8,12 +8,29 @@ import (
 	"github.com/google/uuid"
 )
 
+type invitationOrgKey struct{}
+
+func withInvitationOrganization(ctx context.Context, organizationID uuid.UUID) context.Context {
+	if organizationID == uuid.Nil {
+		return ctx
+	}
+	return context.WithValue(ctx, invitationOrgKey{}, organizationID)
+}
+
+func invitationOrganizationFromContext(ctx context.Context) uuid.UUID {
+	if ctx == nil {
+		return uuid.Nil
+	}
+	id, _ := ctx.Value(invitationOrgKey{}).(uuid.UUID)
+	return id
+}
+
 // CreateForOrganization inserts an invitation bound to one organization.
 func (r *Repository) CreateForOrganization(ctx context.Context, organizationID uuid.UUID, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {
 	if organizationID == uuid.Nil {
 		return nil, ErrNotFound
 	}
-	return r.create(ctx, organizationID, input, tokenHash)
+	return r.Create(withInvitationOrganization(ctx, organizationID), input, tokenHash)
 }
 
 func nullableOrganizationID(id uuid.UUID) any {

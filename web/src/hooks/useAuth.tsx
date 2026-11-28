@@ -327,6 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const providerQuery = useQuery({ ...authProviderQueryOptions(), enabled: false }, queryClient);
   const providers = providerQuery.data?.items ?? [];
   const refreshSignInProviders = useCallback(async () => {
+    if (guestHost()) return;
     try {
       await queryClient.fetchQuery(authProviderQueryOptions());
     } catch {
@@ -570,7 +571,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void endSessionWithProvider(accessToken, undefined, { withProvider });
       }
       clearAuthState();
-      if (!guestHost()) void refreshSignInProviders();
+      void refreshSignInProviders();
     },
     [clearAuthState, refreshSignInProviders],
   );
@@ -582,7 +583,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearLoginSession = useCallback(() => {
     markSessionEnded("signed-out");
     clearAuthState();
-    if (!guestHost()) void refreshSignInProviders();
+    void refreshSignInProviders();
   }, [clearAuthState, refreshSignInProviders]);
 
   const verifyProfilePin = useCallback(

@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -87,17 +86,13 @@ func scanInvitation(row pgx.Row) (*models.Invitation, error) {
 // invitations_one_pending_idx partial unique index). Returns the stored row;
 // the raw token is the caller's to deliver and is not retrievable later.
 func (r *Repository) Create(ctx context.Context, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {
-	return r.create(ctx, uuid.Nil, input, tokenHash)
-}
-
-func (r *Repository) create(ctx context.Context, organizationID uuid.UUID, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin create invitation: %w", err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx)) //nolint:errcheck // rollback after commit is a no-op
 
-	inv, err := createInvitation(ctx, tx, organizationID, input, tokenHash)
+	inv, err := createInvitation(ctx, tx, input, tokenHash)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +128,8 @@ func (r *Repository) Resend(ctx context.Context, id int64, input models.CreateIn
 	}
 	input.Email, input.Role, input.AccessGroupID = prior.Email, prior.Role, prior.AccessGroupID
 	input.LibraryIDs, input.CreateProfile, input.ShowTour, input.Note = prior.LibraryIDs, prior.CreateProfile, prior.ShowTour, prior.Note
-	inv, err := createInvitation(ctx, tx, prior.OrganizationID, input, tokenHash)
+	ctx = withInvitationOrganization(ctx, prior.OrganizationID)
+	inv, err := createInvitation(ctx, tx, input, tokenHash)
 	if err != nil {
 		return nil, err
 	}
@@ -143,10 +139,10 @@ func (r *Repository) Resend(ctx context.Context, id int64, input models.CreateIn
 	return inv, nil
 }
 
-func createInvitation(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {
+func createInvitation(ctx context.Context, tx pgx.Tx, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {
 	// A link invitation has no address yet: nothing to supersede or check.
 	if input.Email != "" {
-		if err := supersedeForAddress(ctx, tx, organizationID, input.Email); err != nil {
+		if err := supersedeForAddress(ctx, tx, input.Email); err != nil {
 			return nil, err
 		}
 	}
@@ -159,7 +155,7 @@ func createInvitation(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, 
 			RETURNING *
 		)
 		SELECT `+invitationColumns+` FROM inserted i LEFT JOIN users u ON u.id = i.invited_by`,
-		nullableOrganizationID(organizationID), input.Email, tokenHash, input.Role, input.AccessGroupID, input.LibraryIDs,
+		nullableOrganizationID(invitationOrganizationFromContext(ctx)), input.Email, tokenHash, input.Role, input.AccessGroupID, input.LibraryIDs,
 		input.CreateProfile, input.ShowTour, input.Note, input.InvitedBy, input.ExpiresAt, input.Delivery,
 	)
 	inv, err := scanInvitation(row)
@@ -173,9 +169,9 @@ func createInvitation(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, 
 // address that already has an account. Lock/supersede first, so an acceptance
 // winning this row lock is visible to the following account check. A failure
 // rolls the supersession back.
-func supersedeForAddress(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, email string) error {
+func supersedeForAddress(ctx context.Context, tx pgx.Tx, email string) error {
 	_, err := tx.Exec(ctx, `UPDATE invitations SET revoked_at=clock_timestamp(), updated_at=clock_timestamp()
- WHERE email=$1 AND organization_id=COALESCE($2,public.bloem_default_organization_id()) AND accepted_at IS NULL AND revoked_at IS NULL`, email, nullableOrganizationID(organizationID))
+ WHERE email=$1 AND organization_id=COALESCE($2,public.bloem_default_organization_id()) AND accepted_at IS NULL AND revoked_at IS NULL`, email, nullableOrganizationID(invitationOrganizationFromContext(ctx)))
 	if err != nil {
 		return fmt.Errorf("superseding prior invitation: %w", err)
 	}

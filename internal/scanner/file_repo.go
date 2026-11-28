@@ -44,7 +44,8 @@ type MaintenanceFileScope interface{ Predicate(alias string) string }
 
 // FileRepository provides CRUD operations for the media_files table.
 type FileRepository struct {
-	pool             *pgxpool.Pool
+	pool *pgxpool.Pool
+
 	maintenanceScope MaintenanceFileScope
 }
 

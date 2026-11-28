@@ -107,7 +107,6 @@ internal/blobgc/connection_db_test.go  # collectFirst helper and two calls: the 
 internal/branding/branding.go
 internal/catalog/access_filter.go
 internal/catalog/collection_sync_scheduler.go
-internal/catalog/filesplit/filesplit.go  # native selected-target authorization boundary
 internal/catalog/folder_repo.go
 internal/catalog/library_repo.go
 internal/catalog/query_cursor.go  # one hook line: episode lists sorted by air date page through episode_catalog_entries (bloem_episode_cursor_page.go); temporary, "Explore all" on a home row of 815k English TV episodes took 9-10 s a page and often timed out, now milliseconds, 2026-11-11, drop when Silo's cursor page has the projection path
@@ -220,7 +219,7 @@ web/public/silo-wordmark-sidebar.png  # deleted
 web/public/web-app-icon-192.png
 web/public/web-app-icon-512.png
 web/src/App.tsx
-web/src/api/client.ts  # preview guests: Bloem lines route a guest's token and profile writes to its guest session and read a guest's problem code, and fetchWithSession takes Bloem's retry policy; its refresh-token and profile reads go through adapters/clientStorage.ts (bloem-preview-plugin.ts)
+web/src/api/client.ts  # preview guests: Bloem lines read a guest's problem code and fetchWithSession takes Bloem's retry policy; its refresh-token and profile reads/writes go through adapters/clientStorage.ts (bloem-preview-plugin.ts)
 web/src/api/v2/schema.ts
 web/src/components/AdminSectionCommandDialog.tsx  # upstreamable: avoid deferred selection overwriting the first search character
 web/src/components/AdminSidebar.tsx
@@ -233,7 +232,7 @@ web/src/components/admin/libraries/useLibraryForm.ts  # Bloem's library location
 web/src/components/admin/users/CreateUserForm.tsx  # Bloem's Watch Live TV switch in the create-account dialog
 web/src/components/notifications/NotificationInbox.tsx  # shows Bloem's announcements (title, message, severity) in the inbox rows; moved here from web/src/pages/Notifications.tsx when Silo split the inbox out (#4383)
 web/src/hooks/queries/admin/system.ts
-web/src/hooks/useAuth.tsx  # preview guests: Bloem lines discover the preview host and end a guest session, two guards skip Silo's sign-in provider refresh, and a guest counts as signed out of the account; its storage and impersonation reads go through adapters (bloem-preview-plugin.ts, adapters/authStorage.ts, adapters/authImpersonation.ts)
+web/src/hooks/useAuth.tsx  # preview guests: Bloem lines discover the preview host, end a guest session, skip Silo's sign-in provider refresh in refreshSignInProviders, and count a guest as signed out of the account; its storage and impersonation reads go through adapters (bloem-preview-plugin.ts, adapters/authStorage.ts, adapters/authImpersonation.ts)
 web/src/lib/adminNavigation.ts
 web/src/lib/adminSettingsSearch.ts
 web/src/lib/documentTitle.ts

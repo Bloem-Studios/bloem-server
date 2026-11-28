@@ -21,11 +21,12 @@ import (
 )
 
 type atomicInvitationFixture struct {
-	schema          string
-	repo            *Repository
-	pool            *pgxpool.Pool
+	repo   *Repository
+	pool   *pgxpool.Pool
+	schema string
+	ctx    context.Context
+
 	applicationName string
-	ctx             context.Context
 }
 
 func atomicInvitationDB(t *testing.T) atomicInvitationFixture {

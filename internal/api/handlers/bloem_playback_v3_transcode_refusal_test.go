@@ -13,7 +13,7 @@ type transcodeRefusingSessions struct {
 	err error
 }
 
-func (s transcodeRefusingSessions) CheckTranscodingAllowed(context.Context, int, string, bool) error {
+func (s transcodeRefusingSessions) CheckTranscodingAllowed(context.Context, int, bool) error {
 	return s.err
 }
 

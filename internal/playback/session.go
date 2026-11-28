@@ -385,7 +385,7 @@ type SessionManager struct {
 	mu                   sync.RWMutex
 	maxStreams           int
 	maxTranscodes        int
-	limitProvider        ProfileSessionLimitProvider
+	limitProvider        SessionLimitProvider
 	admissionDecider     AdmissionDecider
 	activeGrace          time.Duration
 	pausedGrace          time.Duration
@@ -522,11 +522,7 @@ func NewSessionManager(maxStreams, maxTranscodes int) *SessionManager {
 func (m *SessionManager) SetLimitProvider(provider SessionLimitProvider) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if provider == nil {
-		m.limitProvider = nil
-	} else {
-		m.limitProvider = func(ctx context.Context, userID int, _ string) (SessionLimits, error) { return provider(ctx, userID) }
-	}
+	m.limitProvider = provider
 }
 
 // SetAdmissionDecider installs an optional policy admission hook. A nil decider
@@ -821,7 +817,8 @@ func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	limits, err := m.limitsForUser(ctx, s.UserID, s.ProfileID)
+	ctx = WithLimitProfile(ctx, s.ProfileID) // Bloem: bloem_profile_limits.go
+	limits, err := m.limitsForUser(ctx, s.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -917,7 +914,7 @@ func (m *SessionManager) ConfirmReconstructedExecution(expected *Session, revisi
 	return current
 }
 
-func (m *SessionManager) limitsForUser(ctx context.Context, userID int, profileID string) (SessionLimits, error) {
+func (m *SessionManager) limitsForUser(ctx context.Context, userID int) (SessionLimits, error) {
 	m.mu.RLock()
 	provider := m.limitProvider
 	limits := SessionLimits{
@@ -929,7 +926,7 @@ func (m *SessionManager) limitsForUser(ctx context.Context, userID int, profileI
 	if provider == nil {
 		return limits, nil
 	}
-	limits, err := provider(ctx, userID, profileID)
+	limits, err := provider(ctx, userID)
 	if err != nil {
 		// Tag provider failures with ErrLimitProviderUnavailable so the
 		// reconstruct admission path can distinguish a transient limit-lookup
@@ -943,13 +940,13 @@ func (m *SessionManager) limitsForUser(ctx context.Context, userID int, profileI
 // LimitsForUser returns the account-level playback limits admission enforces
 // for userID, so planning can avoid offering routes admission would refuse.
 func (m *SessionManager) LimitsForUser(ctx context.Context, userID int) (SessionLimits, error) {
-	return m.limitsForUser(ctx, userID, "")
+	return m.limitsForUser(ctx, userID)
 }
 
-// CheckTranscodingAllowed verifies account and active-profile restrictions
-// before an existing session switches to video or audio transcoding.
-func (m *SessionManager) CheckTranscodingAllowed(ctx context.Context, userID int, profileID string, requiresVideoTranscode bool) error {
-	limits, err := m.limitsForUser(ctx, userID, profileID)
+// CheckTranscodingAllowed verifies account-level restrictions before an
+// existing session switches to video or audio transcoding.
+func (m *SessionManager) CheckTranscodingAllowed(ctx context.Context, userID int, requiresVideoTranscode bool) error {
+	limits, err := m.limitsForUser(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -989,7 +986,8 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 		decider := m.admissionDecider
 		m.mu.Unlock()
 
-		limits, err := m.limitsForUser(ctx, userID, profileID)
+		ctx := WithLimitProfile(ctx, profileID) // Bloem: bloem_profile_limits.go; per attempt, so retries do not nest
+		limits, err := m.limitsForUser(ctx, userID)
 		if err != nil {
 			return err
 		}

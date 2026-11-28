@@ -736,7 +736,7 @@ func (r *Reconciler) tick() {
 	if r.PreSync != nil {
 		r.PreSync()
 	}
-	ctx, cancel := context.WithTimeout(r.lifecycleCtx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(r.bloemLifecycleContext(), 15*time.Second)
 	defer cancel()
 	if err := r.SyncNow(ctx); err != nil {
 		log.Printf("reconciler: session sync error: %v", err)

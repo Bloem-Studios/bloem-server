@@ -170,11 +170,10 @@ func (h *CatalogSeedHandler) PublishCatalogExportJob(ctx context.Context, id str
 		return nil, err
 	}
 	published := time.Now().UTC()
+	published = published.Truncate(time.Microsecond) // Bloem: match PostgreSQL's microsecond precision without re-reading
 	if err := h.jobRepo.MarkPublic(ctx, id, url, published); err != nil {
 		return nil, err
 	}
-	// Return the persisted representation, including PostgreSQL's microsecond
-	// timestamp precision. A nanosecond local clock must not make an unchanged
-	// second read look like a renewed publication.
-	return h.jobRepo.GetByID(ctx, id)
+	job.PublicURL, job.PublishedAt = url, &published
+	return job, nil
 }

@@ -265,7 +265,8 @@ func TestMergeEbookAuthorCreditsPreservesOtherPeopleKinds(t *testing.T) {
 
 func TestPreserveDurableEbookLocalMetadataAcrossRefreshes(t *testing.T) {
 	item := enrichmentItemRow{
-		Status:     "matched",
+		Status: "matched",
+		// Bloem: local ebook artwork is protected by path ownership rather than protected_fields.
 		PosterPath: "local/ebooks/book/poster/original.webp",
 		ProtectedFields: []string{
 			"year", "overview", "release_date", "genres", "studios", "poster_path", "authors",

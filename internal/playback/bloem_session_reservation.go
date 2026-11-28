@@ -364,7 +364,7 @@ func (m *SessionManager) reserveOwedSession(snapshot *Session) error {
 	defer unlock()
 	ctx, cancel := reservationStoreContext(context.Background())
 	defer cancel()
-	limits, err := m.limitsForUser(ctx, snapshot.UserID, snapshot.ProfileID)
+	limits, err := m.limitsForProfile(ctx, snapshot.UserID, snapshot.ProfileID)
 	if err != nil {
 		return nil
 	}
@@ -805,7 +805,7 @@ func (m *SessionManager) startPreflight(
 			return ctx, SessionLimits{}, nil, errors.New("playback context provider returned nil context")
 		}
 	}
-	limits, err := m.limitsForUser(ctx, userID, profileID)
+	limits, err := m.limitsForProfile(ctx, userID, profileID)
 	if err != nil {
 		return ctx, SessionLimits{}, nil, err
 	}

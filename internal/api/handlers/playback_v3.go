@@ -2994,7 +2994,8 @@ func (h *PlaybackHandler) checkReplacementAdmissionV3(
 	// whether this profile may transcode at all.
 	if checker, ok := h.sessionMgr.(transcodePermissionChecker); ok &&
 		(result.PlayMethod == playback.PlayTranscode || result.TranscodeAudio) {
-		if err := checker.CheckTranscodingAllowed(ctx, session.UserID, session.ProfileID, result.PlayMethod == playback.PlayTranscode); err != nil {
+		ctx = playback.WithLimitProfile(ctx, session.ProfileID) // Bloem: bloem_profile_limits.go
+		if err := checker.CheckTranscodingAllowed(ctx, session.UserID, result.PlayMethod == playback.PlayTranscode); err != nil {
 			return sessionStartErrorV3(err)
 		}
 	}

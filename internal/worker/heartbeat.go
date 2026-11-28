@@ -13,7 +13,7 @@ import (
 // this node is alive. All node types (integrated, api, proxy, transcode)
 // should run a HeartbeatWriter.
 type HeartbeatWriter struct {
-	pool     heartbeatStore
+	pool     *pgxpool.Pool
 	nodeID   string
 	nodeType string
 	nodeURL  string
@@ -37,7 +37,17 @@ func NewHeartbeatWriter(pool *pgxpool.Pool, nodeID, nodeType, nodeURL string) *H
 
 // Beat performs a single heartbeat upsert.
 func (hw *HeartbeatWriter) Beat(ctx context.Context) error {
-	_, err := hw.pool.Exec(ctx, bloemHeartbeatUpsertSQL, hw.nodeID, hw.nodeType, hw.nodeURL, hw.instanceID)
+	if handled, err := hw.bloemBeat(ctx); handled {
+		return err
+	}
+	_, err := hw.pool.Exec(ctx, `
+		INSERT INTO node_heartbeats (node_id, node_type, node_url, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (node_id) DO UPDATE SET
+			node_type  = EXCLUDED.node_type,
+			node_url   = EXCLUDED.node_url,
+			updated_at = NOW()
+	`, hw.nodeID, hw.nodeType, hw.nodeURL)
 	if err != nil {
 		return fmt.Errorf("heartbeat upsert: %w", err)
 	}
@@ -86,6 +96,9 @@ func (hw *HeartbeatWriter) Stop() {
 // CleanupSelf removes this node's heartbeat row and all its sessions from
 // playback_sessions_sync. Call during graceful shutdown.
 func (hw *HeartbeatWriter) CleanupSelf(ctx context.Context) error {
+	if handled, err := hw.bloemCleanupSelf(ctx); handled {
+		return err
+	}
 	_, err := hw.pool.Exec(ctx, `
 		DELETE FROM playback_sessions_sync WHERE reporting_node = $1
 	`, hw.nodeID)

@@ -311,16 +311,16 @@ type EffectivePolicyView struct {
 	MaxPlaybackQuality         string   `json:"max_playback_quality"`
 	PlaybackAllowed            bool     `json:"playback_allowed"`
 	MaxStreams                 int      `json:"max_streams"`
-	MaxProfiles                int      `json:"max_profiles"`
 	MaxTranscodes              int      `json:"max_transcodes"`
+	MaxRemoteStreamBitrateKbps int      `json:"-"`
+	MaxLocalStreamBitrateKbps  int      `json:"-"`
+	MaxProfiles                int      `json:"max_profiles"`
 	TranscodeAllowed           bool     `json:"transcode_allowed"`
 	AudioTranscodeAllowed      bool     `json:"audio_transcode_allowed"`
 	DownloadAllowed            bool     `json:"download_allowed"`
 	DownloadTranscodeAllowed   bool     `json:"download_transcode_allowed"`
 	RequestsAllowed            bool     `json:"requests_allowed"`
 	Permissions                []string `json:"permissions"`
-	MaxRemoteStreamBitrateKbps int      `json:"-"`
-	MaxLocalStreamBitrateKbps  int      `json:"-"`
 }
 
 // unmatchedFileRow represents a media file with no content_id.
@@ -368,16 +368,16 @@ func toAdminUserResponse(u *models.User, group *access.GroupPolicy) AdminUserVie
 			MaxPlaybackQuality:         effective.MaxPlaybackQuality,
 			PlaybackAllowed:            effective.PlaybackAllowed,
 			MaxStreams:                 effective.MaxStreams,
-			MaxProfiles:                effective.MaxProfiles,
 			MaxTranscodes:              effective.MaxTranscodes,
+			MaxRemoteStreamBitrateKbps: effective.MaxRemoteStreamBitrateKbps,
+			MaxLocalStreamBitrateKbps:  effective.MaxLocalStreamBitrateKbps,
+			MaxProfiles:                effective.MaxProfiles,
 			TranscodeAllowed:           effective.TranscodeAllowed,
 			AudioTranscodeAllowed:      effective.AudioTranscodeAllowed,
 			DownloadAllowed:            effective.DownloadAllowed,
 			DownloadTranscodeAllowed:   effective.DownloadTranscodeAllowed,
 			RequestsAllowed:            effective.RequestsAllowed,
 			Permissions:                auth.PolicyPermissions(effective),
-			MaxRemoteStreamBitrateKbps: effective.MaxRemoteStreamBitrateKbps,
-			MaxLocalStreamBitrateKbps:  effective.MaxLocalStreamBitrateKbps,
 		},
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,

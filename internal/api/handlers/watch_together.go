@@ -41,8 +41,9 @@ type watchTogetherRoomResponse struct {
 }
 
 type watchTogetherClientMessage struct {
-	Type            string `json:"type"`
-	OwnerGeneration int64  `json:"owner_generation,omitempty"`
+	Type string `json:"type"`
+
+	OwnerGeneration int64 `json:"owner_generation,omitempty"`
 }
 
 type watchTogetherAttachMessage struct {
@@ -235,10 +236,10 @@ func (c *watchTogetherRoomConn) TakePingSentAt() time.Time {
 }
 
 func (c *watchTogetherRoomConn) WriteError(code, message string) {
-	_ = c.WriteJSON(watchTogetherErrorFrame{
-		Type:    "error",
-		Code:    code,
-		Message: message,
+	_ = c.WriteJSON(map[string]string{
+		"type":    "error",
+		"code":    code,
+		"message": message,
 	})
 }
 

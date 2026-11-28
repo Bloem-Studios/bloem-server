@@ -85,7 +85,7 @@ type SessionManagerInterface interface {
 }
 
 type transcodePermissionChecker interface {
-	CheckTranscodingAllowed(ctx context.Context, userID int, profileID string, requiresVideoTranscode bool) error
+	CheckTranscodingAllowed(ctx context.Context, userID int, requiresVideoTranscode bool) error
 }
 
 type PlaybackItemAccessChecker interface {

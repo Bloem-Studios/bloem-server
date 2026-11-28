@@ -87,15 +87,10 @@
   "internal/api/handlers/admin.go": {
    "kind": "lines",
    "lines": [
-    "\t\t\tMaxLocalStreamBitrateKbps:  effective.MaxLocalStreamBitrateKbps,",
-    "\t\t\tMaxRemoteStreamBitrateKbps: effective.MaxRemoteStreamBitrateKbps,",
-    "\t\t\tMaxTranscodes:              effective.MaxTranscodes,",
     "\tGet(ctx context.Context, id int64) (*access.Group, error)",
     "\tGetPolicyForUser(ctx context.Context, userID int) (*access.GroupPolicy, error)",
     "\tList(ctx context.Context) ([]access.Group, error)",
-    "\tMaxLocalStreamBitrateKbps  int      `json:\"-\"`",
     "\tMaxProfiles                int      `json:\"-\"`",
-    "\tMaxRemoteStreamBitrateKbps int      `json:\"-\"`",
     "\tgroups, err := h.AccessGroups.List(ctx)"
    ]
   },
@@ -105,13 +100,6 @@
     "\t_, err := access.ReadGroupInTransaction(ctx, tx, *id)",
     "\tgroup, err := access.ReadGroupInTransaction(ctx, tx, *user.AccessGroupID)",
     "\tgroup, err := h.AccessGroups.Get(ctx, *user.AccessGroupID)"
-   ]
-  },
-  "internal/api/handlers/catalog_transfer_service.go": {
-   "kind": "lines",
-   "lines": [
-    "\tjob.PublicURL, job.PublishedAt = url, &published",
-    "\treturn job, nil"
    ]
   },
   "internal/api/handlers/notifications.go": {
@@ -127,7 +115,6 @@
     "\t\tfiles, err = h.FileVersionFetcher.GetByContentID(ctx, source.ContentID)",
     "\t\tfiles, err = h.FileVersionFetcher.GetByEpisodeID(ctx, source.EpisodeID)",
     "\t\treturn h.fileResolver.GetByID(ctx, fallbackID)",
-    "\tCheckTranscodingAllowed(ctx context.Context, userID int, requiresVideoTranscode bool) error",
     "\tfile, err := h.fileResolver.GetByID(r.Context(), fileID)",
     "\tif h.fileResolver == nil || h.ItemAccess == nil {"
    ]
@@ -136,7 +123,6 @@
    "kind": "lines",
    "lines": [
     "\t\t\treturn playback.NewTerminalResponseV3(terminalSessionExpiredV3, \"The playback session for this attempt has ended.\", true), nil",
-    "\t\tif err := checker.CheckTranscodingAllowed(ctx, session.UserID, result.PlayMethod == playback.PlayTranscode); err != nil {",
     "\t\tresponse := playback.NewTerminalResponseV3(replanErr.reason, replanErr.message, replanErr.retryable)",
     "\t\treturn nil",
     "\t\treturn normalizeDecisionResponseV3(record.StartResponse)",
@@ -173,12 +159,7 @@
     "\t\t\t\"server_received_at\": now.Format(time.RFC3339Nano),",
     "\t\t\t\"server_sent_at\":     time.Now().UTC().Format(time.RFC3339Nano),",
     "\t\t\t\"type\":               \"pong\",",
-    "\t\t\"code\":    code,",
-    "\t\t\"message\": message,",
-    "\t\t\"type\":    \"error\",",
-    "\t\treturn rc.WriteJSON(map[string]string{",
-    "\tType string `json:\"type\"`",
-    "\t_ = c.WriteJSON(map[string]string{"
+    "\t\treturn rc.WriteJSON(map[string]string{"
    ]
   },
   "internal/api/middleware/auth.go": {
@@ -375,28 +356,6 @@
     "\tDefaultServerName    = \"Silo\""
    ]
   },
-  "internal/catalog/filesplit/filesplit.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\t\t  AND remaining.media_folder_id = membership.media_folder_id",
-    "\t\t\t  AND remaining.missing_since IS NULL",
-    "\t\t\tFROM media_files remaining",
-    "\t\t\tSELECT 1",
-    "\t\t\tWHERE remaining.content_id = membership.content_id",
-    "\t\t  )",
-    "\t\t  AND NOT EXISTS (",
-    "\t\t  AND membership.media_folder_id = ANY($2::int[])",
-    "\t\tDELETE FROM media_item_libraries membership",
-    "\t\tWHERE membership.content_id = $1",
-    "\t\treturn nil, fmt.Errorf(\"filesplit: removing stale source library membership: %w\", err)",
-    "\t// A folder whose files all moved no longer holds the source. Remove that",
-    "\t// link to, and none of them link to the source any more.",
-    "\t// membership here: a later subtree scan only reconciles content its files",
-    "\t`, opts.FromContentID, distinctFolderIDs(opts.Files)); err != nil {",
-    "\tif _, err := tx.Exec(ctx, `",
-    "\t}"
-   ]
-  },
   "internal/catalog/folder_repo.go": {
    "kind": "lines",
    "lines": [
@@ -465,12 +424,6 @@
     "\t\t\tebook_enrichment_state.protected_fields ||"
    ]
   },
-  "internal/ebooks/enrichment_test.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\tStatus: \"matched\","
-   ]
-  },
   "internal/historyimport/service.go": {
    "kind": "lines",
    "lines": [
@@ -485,21 +438,16 @@
     "\t\t\t) VALUES (NULLIF($1, ''), $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''))",
     "\t\t&inv.ID, &inv.Email, &inv.Delivery, &inv.TokenHash, &inv.Role, &inv.AccessGroupID,",
     "\t\tWHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL`, id)",
-    "\t\tif err := supersedeForAddress(ctx, tx, input.Email); err != nil {",
     "\t\tinput.Email, tokenHash, input.Role, input.AccessGroupID, input.LibraryIDs,",
     "\t\tquery += `WHERE (i.created_at,i.id) < ($2,$3) `",
     "\ti.id, COALESCE(i.email, ''), COALESCE(i.delivery, ''), i.token_hash, i.role, i.access_group_id, i.library_ids,",
-    "\tinv, err := createInvitation(ctx, tx, input, tokenHash)",
-    "\tinv, err := createInvitation(ctx, tx, input, tokenHash)",
     "\tprior, err := scanInvitation(tx.QueryRow(ctx, `SELECT `+invitationColumns+invitationFrom+`WHERE i.id=$1 FOR UPDATE OF i`, id))",
     "\tquery := `SELECT ` + invitationColumns + invitationFrom",
     "\trow := r.pool.QueryRow(ctx, `SELECT `+invitationColumns+invitationFrom+`WHERE i.id = $1`, id)",
     "\trows, err := r.pool.Query(ctx, `SELECT `+invitationColumns+invitationFrom+`ORDER BY i.created_at DESC`)",
     "\ttag, err := r.pool.Exec(ctx, `DELETE FROM invitations WHERE id = $1`, id)",
     " WHERE email=$1 AND accepted_at IS NULL AND revoked_at IS NULL`, email)",
-    " WHERE email=$1 AND id<>$2 AND accepted_at IS NULL AND revoked_at IS NULL`, address, inv.ID); err != nil {",
-    "func createInvitation(ctx context.Context, tx pgx.Tx, input models.CreateInvitationInput, tokenHash string) (*models.Invitation, error) {",
-    "func supersedeForAddress(ctx context.Context, tx pgx.Tx, email string) error {"
+    " WHERE email=$1 AND id<>$2 AND accepted_at IS NULL AND revoked_at IS NULL`, address, inv.ID); err != nil {"
    ]
   },
   "internal/invitations/repository_atomic_test.go": {
@@ -523,7 +471,6 @@
     "\tcfg.ConnConfig.RuntimeParams[\"application_name\"] = schema",
     "\tcfg.ConnConfig.RuntimeParams[\"statement_timeout\"] = \"5000\"",
     "\tcfg.MaxConns = 12",
-    "\tctx    context.Context",
     "\tdsn := os.Getenv(\"SILO_TEST_DATABASE_URL\")",
     "\tfor _, table := range []string{\"users\", \"user_profiles\", \"user_profile_allowed_libraries\", \"invitations\"} {",
     "\tif _, err = admin.Exec(ctx, \"ALTER TABLE \"+q+\".users ALTER COLUMN id DROP IDENTITY IF EXISTS; CREATE SEQUENCE \"+q+\".user_fixture_seq; ALTER TABLE \"+q+\".users ALTER COLUMN id SET DEFAULT nextval('\"+q+\".user_fixture_seq'); ALTER TABLE \"+q+\".user_profiles ADD FOREIGN KEY(user_id) REFERENCES \"+q+\".users(id); ALTER TABLE \"+q+\".invitations ADD FOREIGN KEY(invited_by) REFERENCES \"+q+\".users(id), ADD FOREIGN KEY(accepted_user_id) REFERENCES \"+q+\".users(id)\"); err != nil {",
@@ -534,13 +481,10 @@
     "\tif err != nil {",
     "\tif err := f.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM users WHERE username=$1),(SELECT count(*) FROM user_profiles p JOIN users u ON u.id=p.user_id WHERE u.username=$1),(SELECT count(*) FROM invitations WHERE id=$2 AND accepted_at IS NOT NULL)`, inv.Email, inv.ID).Scan(&users, &profiles, &claims); err != nil {",
     "\tif users != wantUsers || profiles != wantProfiles || claims != wantClaims {",
-    "\tpool   *pgxpool.Pool",
     "\tpool, err := pgxpool.NewWithConfig(ctx, cfg)",
     "\tq := pgx.Identifier{schema}.Sanitize()",
-    "\trepo   *Repository",
     "\treturn atomicInvitationFixture{NewRepository(pool), pool, schema, ctx}",
     "\tschema := fmt.Sprintf(\"invitation_atomic_%d\", time.Now().UnixNano())",
-    "\tschema string",
     "\tt.Cleanup(func() { _, _ = admin.Exec(context.WithoutCancel(ctx), \"DROP SCHEMA \"+q+\" CASCADE\"); admin.Close() })",
     "\tt.Cleanup(pool.Close)",
     "\tvar users, profiles, claims int",
@@ -654,29 +598,18 @@
     "\t\t\ts := newSession(ctx, userID, profileID, effectiveFileID, requestedFileID, method, transcodeAudio)",
     "\t\t\tstillCurrent.replacementPlayMethod = method",
     "\t\t\tstillCurrent.replacementPlayMethod = method",
-    "\t\tlimits, err := m.limitsForUser(ctx, userID)",
     "\t\tm.mu.Unlock()",
     "\t\tm.sessions[s.ID] = s",
     "\t\treturn ErrPlaybackNotAllowed",
     "\t\treturn s, nil",
     "\t\ts := newSession(ctx, userID, profileID, effectiveFileID, requestedFileID, method, transcodeAudio)",
-    "\tlimitProvider        SessionLimitProvider",
-    "\tlimits, err := m.limitsForUser(ctx, s.UserID)",
     "\tlimits, err := m.limitsForUser(ctx, userID)",
-    "\tlimits, err := m.limitsForUser(ctx, userID)",
-    "\tlimits, err := provider(ctx, userID)",
-    "\tm.limitProvider = provider",
-    "\treturn m.limitsForUser(ctx, userID)",
     "\treturn nil",
     ") (*Session, error) {",
-    "// CheckTranscodingAllowed verifies account-level restrictions before an",
-    "// existing session switches to video or audio transcoding.",
     "func (m *SessionManager) BeginTransport(sessionID string) error {",
-    "func (m *SessionManager) CheckTranscodingAllowed(ctx context.Context, userID int, requiresVideoTranscode bool) error {",
     "func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s *Session) (*Session, error) {",
     "func (m *SessionManager) RollbackReplacement(sessionID string, rollback SessionReplacementRollback) error {",
     "func (m *SessionManager) TouchActivity(sessionID string) error {",
-    "func (m *SessionManager) limitsForUser(ctx context.Context, userID int) (SessionLimits, error) {",
     "func (m *SessionManager) updateProgress(sessionID string, position float64, isPaused bool, sequence int64) error {"
    ]
   },
@@ -788,7 +721,6 @@
     "\t\t\"UPDATE media_files SET missing_since = $1, updated_at = NOW() WHERE id = $2 AND file_path = $3\",",
     "\t\tDELETE FROM media_files WHERE id = ANY($1) RETURNING id, extra_id",
     "\t\trows, err := r.pool.Query(ctx, `SELECT id FROM media_files WHERE media_folder_id = $1`, folderID)",
-    "\tpool *pgxpool.Pool",
     "\tquery := `SELECT id FROM media_files WHERE media_folder_id = $1 AND NOT (` + strings.Join(coveredClauses, \" OR \") + `)`"
    ]
   },
@@ -799,20 +731,6 @@
     "\texistingFiles, err := s.fileRepo.GetScanStateByFolderAndPathPrefix(ctx, folder.ID, reconcileRoots[0])",
     "\tif _, err := s.fileRepo.Pool().Exec(ctx, `",
     "\ttx, err := s.fileRepo.Pool().Begin(ctx)"
-   ]
-  },
-  "internal/worker/heartbeat.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\t\tnode_type  = EXCLUDED.node_type,",
-    "\t\t\tnode_url   = EXCLUDED.node_url,",
-    "\t\t\tupdated_at = NOW()",
-    "\t\tINSERT INTO node_heartbeats (node_id, node_type, node_url, updated_at)",
-    "\t\tON CONFLICT (node_id) DO UPDATE SET",
-    "\t\tVALUES ($1, $2, $3, NOW())",
-    "\t_, err := hw.pool.Exec(ctx, `",
-    "\t`, hw.nodeID, hw.nodeType, hw.nodeURL)",
-    "\tpool     *pgxpool.Pool"
    ]
   },
   "internal/worker/reconciler.go": {
@@ -931,9 +849,7 @@
   "web/src/hooks/useAuth.tsx": {
    "kind": "lines",
    "lines": [
-    "      void refreshSignInProviders();",
-    "    if (!user) {",
-    "    void refreshSignInProviders();"
+    "    if (!user) {"
    ]
   },
   "web/src/pages/Home.tsx": {
@@ -1012,8 +928,7 @@
    "func (h *AuthHandler) Logout(ctx context.Context, claims *auth.Claims) error {": "3098ee3d04f5afba"
   },
   "internal/api/handlers/catalog_transfer_service.go": {
-   "func (h *CatalogSeedHandler) CreateCatalogImportJob(ctx context.Context, userID": "2b349dbe9f4647c1",
-   "func (h *CatalogSeedHandler) PublishCatalogExportJob(ctx context.Context, id str": "5fec4088112ad00c"
+   "func (h *CatalogSeedHandler) CreateCatalogImportJob(ctx context.Context, userID": "2b349dbe9f4647c1"
   },
   "internal/api/handlers/libraries_service.go": {
    "func (h *LibraryHandler) CreateLibrary(ctx context.Context, req LibraryCreateReq": "07a6e8fcc49cd4de",
@@ -1140,9 +1055,6 @@
   "internal/catalog/collection_sync_scheduler.go": {
    "func (s *CollectionSyncScheduler) RunOnce(ctx context.Context) (json.RawMessage,": "135bf688d76b4d3f"
   },
-  "internal/catalog/filesplit/filesplit.go": {
-   "func Move(ctx context.Context, tx pgx.Tx, opts Options) (*Result, error) {": "2332fa2d9ca85600"
-  },
   "internal/catalog/folder_repo.go": {
    "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
    "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
@@ -1177,9 +1089,6 @@
    "func (s *Service) ServeDirect(ctx context.Context, w http.ResponseWriter, r *htt": "1ef810207d284a66",
    "func (s *Service) effectiveDownloadUser(ctx context.Context, user *models.User)": "e84dd40aebfd0ae8",
    "func (s *Service) serveFileTarget(ctx context.Context, w http.ResponseWriter, r": "f94d1c183b48ce7a"
-  },
-  "internal/invitations/repository.go": {
-   "func (r *Repository) Create(ctx context.Context, input models.CreateInvitationIn": "25882fe76d11ab6b"
   },
   "internal/invitations/repository_atomic_test.go": {
    "func atomicInvitationDB(t *testing.T) atomicInvitationFixture {": "0ee4234450ed5ab9"
@@ -1233,9 +1142,7 @@
   },
   "internal/playback/session.go": {
    "func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID": "9ccd0018438ba088",
-   "func (m *SessionManager) LimitsForUser(ctx context.Context, userID int) (Session": "2ed634a8ef16aa7a",
    "func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s": "40a15330c35aacb5",
-   "func (m *SessionManager) SetLimitProvider(provider SessionLimitProvider) {": "41f7201e6e2eee26",
    "func (m *SessionManager) StartSessionWithFilesContext(": "99098d5fa9f899b9",
    "func (m *SessionManager) inlineAdmissionErrorLocked(userID int, method PlayMetho": "4269e30551d15518",
    "func admissionDenyError(reasonCode string) error {": "7880776939b3d83b"
@@ -1279,9 +1186,6 @@
    "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "3b93f4bb70e2d11f",
    "func (s *Server) serveDirectPlayClaims(w http.ResponseWriter, r *http.Request, c": "df6e236539add45c",
    "func (s *Server) serveRemuxClaims(w http.ResponseWriter, r *http.Request, claims": "8780451c688d92da"
-  },
-  "internal/recommendations/embeddings/client.go": {
-   "func (c *Client) Embed(ctx context.Context, texts []string) ([][]float32, error)": "4f0a34f880036739"
   },
   "internal/requests/editor_concurrency.go": {
    "func (s *Service) DeleteIntegrationConditional(ctx context.Context, v Viewer, id": "45e00c240b3a66e4",
@@ -1348,6 +1252,8 @@
    "func (c *SessionCleaner) CleanStale(ctx context.Context) (int, error) {": "a491cb726907bc2c"
   },
   "internal/worker/heartbeat.go": {
+   "func (hw *HeartbeatWriter) Beat(ctx context.Context) error {": "154a5c302cdcc75f",
+   "func (hw *HeartbeatWriter) CleanupSelf(ctx context.Context) error {": "0b10a1e8ff252855",
    "func (hw *HeartbeatWriter) Start() {": "7e83fbef36bea9c4",
    "func (hw *HeartbeatWriter) Stop() {": "4e724e9258f9eff5"
   },
@@ -1363,9 +1269,7 @@
    "async function unauthorizedProblemId(res: Response): Promise<string | null> {": "bc4129b444c6e1de",
    "export async function fetchWithSession(": "e64f388f3adabdc3",
    "export function getProfileToken(): string | null {": "05dae702bf96d1b8",
-   "export function setProfileId(id: string | null) {": "3c4ce24157171c9b",
-   "export function setProfileToken(token: string | null) {": "e1500f2ccff44bdc",
-   "export function setRefreshToken(token: string | null) {": "aed0dc6399293aec"
+   "export function setProfileToken(token: string | null) {": "e1500f2ccff44bdc"
   },
   "web/src/components/admin/libraries/LibraryFormSections.tsx": {
    "export function FolderFields({ form }: { form: LibraryFormController }) {": "e9f5b4a5d16711a4"

@@ -39,7 +39,7 @@ func (h *PlaybackHandler) bloemCheckStartTranscodingAllowedV3(ctx context.Contex
 	if !ok || (method != playback.PlayTranscode && !transcodeAudio) {
 		return nil
 	}
-	if err := checker.CheckTranscodingAllowed(ctx, userID, profileID, method == playback.PlayTranscode); err != nil {
+	if err := checker.CheckTranscodingAllowed(playback.WithLimitProfile(ctx, profileID), userID, method == playback.PlayTranscode); err != nil {
 		return sessionStartErrorV3(err)
 	}
 	return nil
