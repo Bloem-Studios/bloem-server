@@ -727,19 +727,12 @@ func (r *FolderRepository) DeleteWithStats(
 ) (*DeleteFolderStats, error) {
 	stats := &DeleteFolderStats{}
 
-	guard, err := r.beginFolderDeletion(ctx, id)
-	if err != nil {
+	if err := r.bloemMarkFolderDeletion(ctx, id); err != nil { // Bloem: fence new starting-set references (bloem_folder_repo.go)
 		return nil, err
 	}
-	defer func() { _ = guard.Rollback(ctx) }()
-	worker, err := r.folderDeletionWorker(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer worker.pool.Close()
-	r = worker
+	defer r.bloemUnmarkFolderDeletion(ctx, id)
 
-	// Phase 0: preflight reads. Only the root lock spans the catalog batches.
+	// Phase 0: preflight reads (no long-lived transaction).
 	if err := r.pool.QueryRow(ctx, `SELECT name FROM media_folders WHERE id = $1`, id).Scan(&stats.LibraryName); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrFolderNotFound
@@ -880,9 +873,44 @@ func (r *FolderRepository) DeleteWithStats(
 		stats.OrphanedImageDirs = filtered
 	}
 
-	// Phase 4: release grants and delete the root under its retained lock.
-	if err := finishFolderDeletion(ctx, guard, id); err != nil {
-		return nil, err
+	// Phase 4: delete the now-lightweight folder row. Tolerate 0 rows so a
+	// resumed run that already removed it still succeeds.
+	deleteFolder := func() error {
+		tx, e := r.pool.Begin(ctx)
+		if e != nil {
+			return e
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if e := moveCollectionsOffFolder(ctx, tx, id); e != nil {
+			return e
+		}
+		// The folder's episode memberships cascade with it; series that
+		// survive in other libraries recompute the denorms read from them.
+		var seriesIDs []string
+		if e := tx.QueryRow(ctx, `
+			SELECT COALESCE(array_agg(DISTINCT e.series_id), ARRAY[]::text[])
+			FROM episode_libraries el
+			JOIN episodes e ON e.content_id = el.episode_id
+			WHERE el.media_folder_id = $1`, id).Scan(&seriesIDs); e != nil {
+			return e
+		}
+		if e := bloemReleaseFolderGrants(ctx, tx, id); e != nil { // Bloem: organizations' grants go with the root
+			return e
+		}
+		if _, e := tx.Exec(ctx, `DELETE FROM media_folders WHERE id = $1`, id); e != nil {
+			return e
+		}
+		if e := RecomputeSeriesEpisodeMembershipDenorms(ctx, tx, seriesIDs); e != nil {
+			return e
+		}
+		return tx.Commit(ctx)
+	}
+	err = retryOnDeadlock(ctx, deleteFolder)
+	for attempt := 1; errors.Is(err, errFolderCollectionsChanged) && attempt < 5; attempt++ {
+		err = retryOnDeadlock(ctx, deleteFolder)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("deleting folder: %w", err)
 	}
 
 	if progress != nil {

@@ -69,21 +69,6 @@
     "\t}"
    ]
   },
-  "internal/adminjob/runner.go": {
-   "kind": "lines",
-   "lines": [
-    "",
-    "\t\t\treturn",
-    "\t\t\tslog.Warn(\"admin jobs: failed to update delete progress\", \"job_id\", job.ID, \"error\", err)",
-    "\t\tif err := r.repo.UpdateProgress(ctx, job.ID, current, total, message); err != nil {",
-    "\t\tr.publishJobByID(ctx, notifications.TypeJobProgress, job.ID)",
-    "\t\t}",
-    "\tdefer close(heartbeatStop)",
-    "\tgo r.heartbeatLoop(ctx, job.ID, heartbeatStop)",
-    "\theartbeatStop := make(chan struct{})",
-    "\tprogress := func(current, total int, message string) {"
-   ]
-  },
   "internal/api/handlers/admin.go": {
    "kind": "lines",
    "lines": [
@@ -359,43 +344,7 @@
   "internal/catalog/folder_repo.go": {
    "kind": "lines",
    "lines": [
-    "\t\t\tFROM episode_libraries el",
-    "\t\t\tJOIN episodes e ON e.content_id = el.episode_id",
-    "\t\t\tSELECT COALESCE(array_agg(DISTINCT e.series_id), ARRAY[]::text[])",
-    "\t\t\tWHERE el.media_folder_id = $1`, id).Scan(&seriesIDs); e != nil {",
-    "\t\t\treturn e",
-    "\t\t\treturn e",
-    "\t\t\treturn e",
-    "\t\t\treturn e",
-    "\t\t\treturn e",
-    "\t\t// The folder's episode memberships cascade with it; series that",
-    "\t\t// survive in other libraries recompute the denorms read from them.",
-    "\t\tdefer func() { _ = tx.Rollback(ctx) }()",
-    "\t\terr = retryOnDeadlock(ctx, deleteFolder)",
-    "\t\tif _, e := tx.Exec(ctx, `DELETE FROM media_folders WHERE id = $1`, id); e != nil {",
-    "\t\tif e != nil {",
-    "\t\tif e := RecomputeSeriesEpisodeMembershipDenorms(ctx, tx, seriesIDs); e != nil {",
-    "\t\tif e := moveCollectionsOffFolder(ctx, tx, id); e != nil {",
-    "\t\tif e := tx.QueryRow(ctx, `",
-    "\t\treturn nil, fmt.Errorf(\"deleting folder: %w\", err)",
-    "\t\treturn tx.Commit(ctx)",
-    "\t\ttx, e := r.pool.Begin(ctx)",
-    "\t\tvar seriesIDs []string",
-    "\t\t}",
-    "\t\t}",
-    "\t\t}",
-    "\t\t}",
-    "\t\t}",
-    "\t// Phase 0: preflight reads (no long-lived transaction).",
-    "\t// Phase 4: delete the now-lightweight folder row. Tolerate 0 rows so a",
-    "\t// resumed run that already removed it still succeeds.",
-    "\tdeleteFolder := func() error {",
-    "\terr = retryOnDeadlock(ctx, deleteFolder)",
-    "\tfor attempt := 1; errors.Is(err, errFolderCollectionsChanged) && attempt < 5; attempt++ {",
-    "\tif err != nil {",
-    "\treturn rows.Err()",
-    "\t}",
-    "\t}"
+    "\treturn rows.Err()"
    ]
   },
   "internal/downloads/artifacts.go": {
@@ -908,8 +857,7 @@
    "func CleanupOnce(ctx context.Context, pool *pgxpool.Pool, store SettingsStore, p": "3ffe388fe5d67ad2"
   },
   "internal/adminjob/runner.go": {
-   "func (r *Runner) executeCatalogImport(job *models.AdminJob) {": "d0577a209cf07304",
-   "func (r *Runner) executeDeleteLibrary(job *models.AdminJob) {": "8c16269b0b651518"
+   "func (r *Runner) executeCatalogImport(job *models.AdminJob) {": "d0577a209cf07304"
   },
   "internal/ai/llm/transcribe.go": {
    "func (c *Client) Transcribe(ctx context.Context, req TranscribeRequest) (*Transc": "9d6234d318281ec8"

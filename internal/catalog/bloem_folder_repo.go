@@ -4,152 +4,68 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/models"
 )
 
-// beginFolderDeletion fences new bundle references across the resumable catalog
-// batches: a writer adding this library to a bundle waits, then fails on the
-// deleted root. The library's existing bundle memberships, in every revision,
-// cascade with its row. The root lock permits ordinary FK checks so an
-// in-flight scanner holding a catalog row can finish before a separate batch
-// deletes that row.
-func (r *FolderRepository) beginFolderDeletion(ctx context.Context, id int) (pgx.Tx, error) {
-	// The guard owns a dedicated connection; fenced bundle writers can occupy
-	// catalog-pool slots while waiting. Batches also use their own pool below.
-	cfg := r.pool.Config()
-	connCfg := cfg.ConnConfig.Copy()
-	if cfg.BeforeConnect != nil {
-		if err := cfg.BeforeConnect(ctx, connCfg); err != nil {
-			return nil, fmt.Errorf("configure folder deletion connection: %w", err)
-		}
-	}
-	conn, err := pgx.ConnectConfig(ctx, connCfg)
+// bloemMarkFolderDeletion marks the library as being deleted, in one short
+// transaction, before Silo's batches start. The bundle-reference fence
+// (migration 20261128224752) takes the same advisory lock as this transaction,
+// so a writer adding the library to a bundle finishes first; after the commit
+// such a writer is refused at once, as the foreign key refuses a reference to
+// a deleted root. Nothing is held while the batches run, so no transaction
+// stays open for as long as a large library takes to delete. The mark is
+// removed with the library's row.
+func (r *FolderRepository) bloemMarkFolderDeletion(ctx context.Context, id int) error {
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("connect folder deletion guard: %w", err)
+		return fmt.Errorf("begin library deletion mark: %w", err)
 	}
-	guard := &folderDeletionGuard{conn: conn}
-	if cfg.AfterConnect != nil {
-		if err := cfg.AfterConnect(ctx, conn); err != nil {
-			guard.close(ctx)
-			return nil, fmt.Errorf("configure folder deletion guard: %w", err)
-		}
-	}
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		guard.close(ctx)
-		return nil, fmt.Errorf("begin folder deletion guard: %w", err)
-	}
-	guard.Tx = tx
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	if _, err := tx.Exec(ctx, `SELECT public.bloem_lock_media_folder_bundle_reference($1)`, int64(id)); err != nil {
-		_ = guard.Rollback(ctx)
-		return nil, fmt.Errorf("fence folder bundle references: %w", err)
+		return fmt.Errorf("fence folder bundle references: %w", err)
 	}
-	var existingID int
-	err = tx.QueryRow(ctx, `SELECT id FROM media_folders WHERE id=$1 FOR NO KEY UPDATE`, id).Scan(&existingID)
-	if err != nil {
-		_ = guard.Rollback(ctx)
+	var existing int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM media_folders WHERE id=$1 FOR NO KEY UPDATE`, id).Scan(&existing); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrFolderNotFound
+			return ErrFolderNotFound
 		}
-		return nil, fmt.Errorf("lock folder before delete: %w", err)
+		return fmt.Errorf("lock folder before delete: %w", err)
 	}
-	return guard, nil
-}
-
-// folderDeletionWorker reserves one batch connection independently of the
-// caller's pool. A writer waiting on the guard must not consume the last slot
-// required to finish the deletion that will release it. Connect before any
-// destructive phase, and retain the original connection and pool hooks.
-func (r *FolderRepository) folderDeletionWorker(ctx context.Context) (*FolderRepository, error) {
-	cfg := r.pool.Config()
-	cfg.MaxConns = 1
-	cfg.MinConns = 0
-	cfg.MinIdleConns = 0
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("create folder deletion worker: %w", err)
-	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("connect folder deletion worker: %w", err)
-	}
-	return NewFolderRepository(pool), nil
-}
-
-type folderDeletionGuard struct {
-	pgx.Tx
-	conn *pgx.Conn
-}
-
-func (g *folderDeletionGuard) close(ctx context.Context) {
-	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	_ = g.conn.Close(closeCtx)
-}
-
-func (g *folderDeletionGuard) Commit(ctx context.Context) error {
-	err := g.Tx.Commit(ctx)
-	g.close(ctx)
-	return err
-}
-
-func (g *folderDeletionGuard) Rollback(ctx context.Context) error {
-	err := g.Tx.Rollback(ctx)
-	g.close(ctx)
-	return err
-}
-
-// finishFolderDeletion moves shared collections off the folder, releases live
-// grants, removes the root and recomputes surviving series atomically under
-// the retained guard transaction. Running the full Phase 4 inside a savepoint
-// preserves Silo's deadlock and concurrent-collection retry loop without
-// dropping the guard's folder lock.
-func finishFolderDeletion(ctx context.Context, tx pgx.Tx, id int) error {
-	attemptDelete := func() error {
-		savepoint, err := tx.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = savepoint.Rollback(ctx) }()
-		if err := moveCollectionsOffFolder(ctx, savepoint, id); err != nil {
-			return err
-		}
-		// The folder's episode memberships cascade with it; series that survive in
-		// other libraries recompute the denorms read from them, as Silo does.
-		var seriesIDs []string
-		if err := savepoint.QueryRow(ctx, `
-			SELECT COALESCE(array_agg(DISTINCT e.series_id), ARRAY[]::text[])
-			FROM episode_libraries el
-			JOIN episodes e ON e.content_id = el.episode_id
-			WHERE el.media_folder_id = $1`, id).Scan(&seriesIDs); err != nil {
-			return fmt.Errorf("listing folder series: %w", err)
-		}
-		if _, err := savepoint.Exec(ctx, `DELETE FROM organization_entitlements WHERE media_folder_id=$1`, id); err != nil {
-			return fmt.Errorf("releasing folder entitlements: %w", err)
-		}
-		if _, err := savepoint.Exec(ctx, `DELETE FROM media_folders WHERE id=$1`, id); err != nil {
-			return fmt.Errorf("deleting folder: %w", err)
-		}
-		if err := RecomputeSeriesEpisodeMembershipDenorms(ctx, savepoint, seriesIDs); err != nil {
-			return fmt.Errorf("recomputing series membership: %w", err)
-		}
-		return savepoint.Commit(ctx)
-	}
-	err := retryOnDeadlock(ctx, attemptDelete)
-	for attempt := 1; errors.Is(err, errFolderCollectionsChanged) && attempt < 5; attempt++ {
-		err = retryOnDeadlock(ctx, attemptDelete)
-	}
-	if err != nil {
-		return fmt.Errorf("deleting folder: %w", err)
+	if _, err := tx.Exec(ctx, `INSERT INTO bloem_library_deletion_marks (media_folder_id) VALUES ($1) ON CONFLICT DO NOTHING`, id); err != nil {
+		return fmt.Errorf("mark library deletion: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit folder deletion: %w", err)
+		return fmt.Errorf("commit library deletion mark: %w", err)
+	}
+	return nil
+}
+
+// bloemUnmarkFolderDeletion lifts the mark when a deletion stops before
+// removing the library, as rolling back the old held fence did, so the
+// library can be added to bundles again. After a finished deletion the mark is
+// already gone with the row. A process that dies mid-deletion leaves the mark;
+// the next deletion attempt carries on under it.
+func (r *FolderRepository) bloemUnmarkFolderDeletion(ctx context.Context, id int) {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if _, err := r.pool.Exec(cleanupCtx, `DELETE FROM bloem_library_deletion_marks WHERE media_folder_id=$1`, id); err != nil {
+		slog.WarnContext(cleanupCtx, "lifting library deletion mark failed", "component", "catalog", "folder_id", id, "error", err)
+	}
+}
+
+// bloemReleaseFolderGrants removes the organizations' grants to the library
+// inside Silo's final delete transaction, so they go with the library's row.
+// Their foreign key refuses a library delete that leaves them; records of past
+// grant changes (entitlement_audit_events) are kept.
+func bloemReleaseFolderGrants(ctx context.Context, tx pgx.Tx, id int) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM organization_entitlements WHERE media_folder_id=$1`, id); err != nil {
+		return fmt.Errorf("releasing folder entitlements: %w", err)
 	}
 	return nil
 }

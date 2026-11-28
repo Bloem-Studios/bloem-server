@@ -1,7 +1,7 @@
 # How retiring an organization and deleting a library stay safe
 
 Organizations, their retirement and the starting set are Bloem additions; library deletion and its job runner are
-Silo's, and Bloem's guard wraps them. This page explains both in plain language; the technical rules are in the
+Silo's, and Bloem adds a mark and a grant release to them. This page explains both in plain language; the technical rules are in the
 [For developers](#for-developers) section.
 
 Two things in Bloem remove a lot at once: retiring an organization and deleting a
@@ -31,7 +31,7 @@ When the storefront ends a reseller organization, Bloem **retires** it:
 
 ## Deleting a library
 
-![Five steps to delete a library: ask, switch off and queue, lock, delete the catalog in batches, then in one final step move collections, remove the grants, take the library out of every version of the starting set and remove it](images/lifecycle-safety/library-deletion.svg)
+![Five steps to delete a library: ask, switch off and queue, mark, delete the catalog in batches, then in one final step move collections, remove the grants, take the library out of every version of the starting set and remove it](images/lifecycle-safety/library-deletion.svg)
 
 The [starting set](resource-tenancy-foundation.md#the-starting-set) lists the
 libraries every new organization receives, and it has versions. Deleting a library
@@ -39,7 +39,7 @@ takes it out of all of them:
 
 1. An administrator asks to delete a library.
 2. The library is switched off and a deletion job is queued.
-3. The worker takes a lock that stops anyone adding the library to the starting set
+3. The worker marks the library, which stops anyone adding it to the starting set
    while it works.
 4. It deletes the catalog in small batches.
 5. In a final step it moves shared collections to the other libraries they cover,
@@ -72,8 +72,8 @@ What it does not do:
 | Retired | `organizations.status = 'suspended'`, `external_service_id` cleared |
 | Starting set, its versions | the creation-default entitlement bundle and its revisions (`entitlement_bundle_members`) |
 | Library | a `media_folders` row (a root) |
-| The lock | the advisory fence `bloem_lock_media_folder_bundle_reference(bigint)` |
-| The guard | `internal/catalog/bloem_folder_repo.go`; the job runner wrapper in `internal/adminjob/bloem_runner.go` |
+| The mark | a `bloem_library_deletion_marks` row, checked under the advisory fence `bloem_lock_media_folder_bundle_reference(bigint)` |
+| Making and lifting the mark | `bloemMarkFolderDeletion` and `bloemUnmarkFolderDeletion` in `internal/catalog/bloem_folder_repo.go` |
 | Taking it out of the starting set | the foreign key `entitlement_bundle_members_media_folder_fkey`, `ON DELETE CASCADE` since `20261110123408_bloem_library_starting_set.sql` |
 
 ## For developers
@@ -81,7 +81,7 @@ What it does not do:
 - **API:** retiring is `DELETE /api/bloem/v2/admin/platform/tenants/{id}` on the
   [organizations and administration](../bloem/api/organizations.md#delete-apibloemv2adminplatformtenantsid)
   page. Library
-  deletion is Silo's `DELETE /api/v2/libraries/{id}`, with Bloem's guard described
+  deletion is Silo's `DELETE /api/v2/libraries/{id}`, with Bloem's mark described
   in the [libraries API overlay](../bloem/overlays/libraries-api.md).
 
 ### Tenant retirement
@@ -134,62 +134,43 @@ revision, so a revision does not keep every library it once named; the organizat
 grant history is in
 `organization_entitlements` and the entitlement audit events.
 
-The worker acquires the canonical `bloem_lock_media_folder_bundle_reference(bigint)`
-advisory fence, then locks the library row with `FOR NO KEY UPDATE` until the root is
-deleted. A database trigger takes the same fence before inserting or updating a bundle
-member's library reference, so a writer adding the library to a bundle during the
-deletion waits, then fails on the deleted root, instead of succeeding and being
-cascaded away unseen. Removing a member needs no fence. The helper hashes a
-namespaced bigint ID; it never narrows folder IDs to 32 bits.
+Before Silo's first batch, the worker marks the library in one short transaction
+(`bloemMarkFolderDeletion`, `internal/catalog/bloem_folder_repo.go`): it takes the
+`bloem_lock_media_folder_bundle_reference(bigint)` advisory fence, locks the library
+row with `FOR NO KEY UPDATE`, inserts a `bloem_library_deletion_marks` row and
+commits. A database trigger takes the same fence before inserting a bundle member or
+changing a member's library, then refuses a marked library with a foreign-key
+violation (`23503`), the error a deleted library gives. A writer that got the fence
+first finishes before the mark is made; one that comes after is refused at once,
+instead of succeeding and being cascaded away unseen. Removing a member needs no
+fence. The helper hashes a namespaced bigint ID; it never narrows folder IDs to 32
+bits.
 
-Ordinary scanner FK checks remain compatible with the root lock. Blocking those
-checks while a scanner holds an item can create a wait cycle: deletion's separate
-batch connection needs that item, while the scanner needs the root that the deletion
-guard holds. The guard uses one dedicated connection, and all catalog batches use a
-private one-connection pool. A fenced bundle writer occupying the last connection in
-the caller's pool therefore cannot prevent deletion from completing and releasing the
-fence. Both connections inherit the caller's connection configuration and
-`BeforeConnect`/`AfterConnect` hooks; the batch pool also inherits its pool hooks. The
-batch connection is opened before any destructive work; initialization failure,
-cancellation and normal completion close the owned resources.
+Nothing is held while the batches run, so no transaction stays open for as long as a
+large library takes to delete, and the deletion, its heartbeat and its progress use
+the caller's pool exactly as in Silo. Ordinary scanner FK checks are unaffected. The
+mark goes with the library row (`ON DELETE CASCADE`). A deletion that stops before
+removing the library lifts the mark, so the library can be added to bundles again; a
+process that dies mid-deletion leaves it, and the next attempt carries on under it.
+Backups leave the marks out as server state.
 
-Before invoking the deletion executor, its admin-job runner prepares a private
-one-connection metadata pool with the original pool configuration and hooks
-(`internal/adminjob/bloem_runner.go`). The repository retains the execution's claim
-generation. Heartbeats, progress, cleanup-job admission and final job writes use this
-pool, so a fenced writer cannot delay heartbeats long enough for another runner to
-recover a live claim. Finalization precedes heartbeat cancellation and join, then the
-metadata pool closes. Metadata initialization failure does not start catalog
-deletion.
-
-The admin-job progress callback remains synchronous. Its progress write and realtime
-publication share a one-second deadline. A timed-out callback waits at least thirty
-seconds and for available metadata-pool capacity before another attempt, so a
-saturated pool does not add a wait to every catalog batch. Intermediate progress is
-best-effort during metadata contention; the claim-fenced final job result is recorded
-after the deletion guard releases the bundle writer. No background progress callback
-can write after execution returns.
-
-A running admin-job deletion owns at most three database connections in addition to
-the existing pools. The current admin-job
-runner executes one catalog job at a time per runner; replicas may run separate
-deletion jobs, so connection budgeting includes three connections per active deletion
-worker. After the catalog batches finish, one guarded transaction moves admin
-collections that cover other libraries off the root, removes live organization grants
-and the root, and recomputes the episode membership denorms of series that survive in
-other libraries. Silo retries the collection move in a fresh transaction when
-collections change or a deadlock aborts it; under the guard each attempt runs in a
-savepoint instead, so a retry never releases the root lock. Entitlement audit events
+The final step is Silo's: one transaction moves admin collections that cover other
+libraries off the root, removes the root and recomputes the episode membership
+denorms of series that survive in other libraries, retrying in a fresh transaction
+when collections change or a deadlock aborts it. One Bloem line in that transaction
+removes the live organization grants first (`bloemReleaseFolderGrants`), since their
+foreign key refuses a library delete that leaves them. Entitlement audit events
 survive.
 
-Catalog batches retain upstream's resumable, short-transaction behavior. The guard
+Catalog batches retain upstream's resumable, short-transaction behavior. The mark
 does not make an entire large-library deletion atomic or restore data from an earlier
 failed deletion.
 
 Tests are in `internal/catalog/bloem_folder_deletion_test.go` (for example
 `TestBloemFolderDeletionFencesConcurrentBundleReferences`,
 `TestBloemFolderDeletionDoesNotBlockScannerForeignKeys`,
-`TestBloemFolderDeletionProgressesWithFencedWriterInSingleConnectionPool` and
+`TestBloemFolderDeletionHoldsNothingBetweenBatches`,
+`TestBloemFolderDeletionCancellationLiftsTheMark` and
 `TestBloemFolderDeletionFenceSupportsBigintRoots`),
 `internal/catalog/bloem_starting_set_test.go`
 (`TestDeletingALibraryRemovesItFromEveryStartingSetRevision`,

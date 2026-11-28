@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -95,6 +94,21 @@ func TestBloemFolderDeletionDoesNotConsumeCatalogPool(t *testing.T) {
 	}
 }
 
+// bloemBundleInsert adds a library to the starting set again.
+const bloemBundleInsert = `INSERT INTO entitlement_bundle_members(bundle_id,bundle_revision,entitlement_kind,root_kind,root_owner_id,media_folder_id)
+	 SELECT b.id,b.active_revision,'library_access','media_folder',f.owner_id,f.id
+	 FROM entitlement_bundles b CROSS JOIN media_folders f WHERE b.is_organization_creation_default AND f.id=$1`
+
+// bloemRefusedAtOnce reports whether a starting-set write was refused with a
+// foreign-key violation rather than left waiting.
+func bloemRefusedAtOnce(t *testing.T, err error, what string) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		t.Fatalf("%s during deletion = %v, want an immediate foreign-key refusal", what, err)
+	}
+}
+
 func TestBloemFolderDeletionFencesConcurrentBundleReferences(t *testing.T) {
 	pool := bloemFolderDeletionPool(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -103,58 +117,21 @@ func TestBloemFolderDeletionFencesConcurrentBundleReferences(t *testing.T) {
 	if err := pool.QueryRow(ctx, `INSERT INTO media_folders(type,name) VALUES('movies','Deletion race') RETURNING id`).Scan(&folder); err != nil {
 		t.Fatal(err)
 	}
-	contender, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = contender.Close(context.Background()) }()
-	pid := contender.PgConn().PID()
-	result := make(chan error, 1)
+	var contenderErr error
 	started := false
-	_, err = catalog.NewFolderRepository(pool).DeleteWithStats(ctx, folder, func(int, int, string) {
+	_, err := catalog.NewFolderRepository(pool).DeleteWithStats(ctx, folder, func(int, int, string) {
 		if started {
 			return
 		}
 		started = true
-		go func() {
-			_, err := contender.Exec(ctx, `INSERT INTO entitlement_bundle_members(bundle_id,bundle_revision,entitlement_kind,root_kind,root_owner_id,media_folder_id)
-			 SELECT b.id,b.active_revision,'library_access','media_folder',f.owner_id,f.id
-			 FROM entitlement_bundles b CROSS JOIN media_folders f WHERE b.is_organization_creation_default AND f.id=$1`, folder)
-			result <- err
-		}()
-		// Continue deletion only once the foreign-key insert is observably
-		// waiting for the retained root lock, rather than using a fixed sleep.
-		ticker := time.NewTicker(5 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			var blocked bool
-			if err := pool.QueryRow(ctx, `SELECT cardinality(pg_blocking_pids($1))>0`, pid).Scan(&blocked); err != nil {
-				t.Fatal(err)
-			}
-			if blocked {
-				return
-			}
-			select {
-			case err := <-result:
-				t.Fatalf("bundle insertion was not fenced during deletion: %v", err)
-			case <-ctx.Done():
-				t.Fatal("bundle insertion never reached the root lock")
-			case <-ticker.C:
-			}
-		}
+		writeCtx, cancelWrite := context.WithTimeout(ctx, time.Second)
+		defer cancelWrite()
+		_, contenderErr = pool.Exec(writeCtx, bloemBundleInsert, folder)
 	})
 	if err != nil {
 		t.Fatalf("deletion with competing reference: %v", err)
 	}
-	select {
-	case err := <-result:
-		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
-			t.Fatalf("reference to deleted library error = %v, want foreign-key rejection", err)
-		}
-	case <-ctx.Done():
-		t.Fatal("competing bundle insert remained blocked after deletion")
-	}
+	bloemRefusedAtOnce(t, contenderErr, "bundle insertion")
 }
 
 func TestBloemFolderDeletionDoesNotBlockScannerForeignKeys(t *testing.T) {
@@ -228,54 +205,21 @@ func TestBloemFolderDeletionFencesBundleMoves(t *testing.T) {
 	// Both libraries joined the starting set when they were created. The
 	// contender moves the source's membership onto the library being deleted,
 	// whose own membership cascades with it.
-	contender, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = contender.Close(context.Background()) }()
-	pid := contender.PgConn().PID()
-	result := make(chan error, 1)
+	var contenderErr error
 	started := false
-	_, err = catalog.NewFolderRepository(pool).DeleteWithStats(ctx, target, func(int, int, string) {
+	_, err := catalog.NewFolderRepository(pool).DeleteWithStats(ctx, target, func(int, int, string) {
 		if started {
 			return
 		}
 		started = true
-		go func() {
-			_, err := contender.Exec(ctx, `UPDATE entitlement_bundle_members SET media_folder_id=$2 WHERE media_folder_id=$1`, source, target)
-			result <- err
-		}()
-		ticker := time.NewTicker(5 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			var blocked bool
-			if err := pool.QueryRow(ctx, `SELECT cardinality(pg_blocking_pids($1))>0`, pid).Scan(&blocked); err != nil {
-				t.Fatal(err)
-			}
-			if blocked {
-				return
-			}
-			select {
-			case err := <-result:
-				t.Fatalf("bundle move was not fenced: %v", err)
-			case <-ctx.Done():
-				t.Fatal("bundle move never reached the deletion fence")
-			case <-ticker.C:
-			}
-		}
+		writeCtx, cancelWrite := context.WithTimeout(ctx, time.Second)
+		defer cancelWrite()
+		_, contenderErr = pool.Exec(writeCtx, `UPDATE entitlement_bundle_members SET media_folder_id=$2 WHERE media_folder_id=$1`, source, target)
 	})
 	if err != nil {
 		t.Fatalf("deletion with competing bundle move: %v", err)
 	}
-	select {
-	case err := <-result:
-		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
-			t.Fatalf("move to deleted library error = %v, want foreign-key rejection", err)
-		}
-	case <-ctx.Done():
-		t.Fatal("bundle move remained fenced after deletion")
-	}
+	bloemRefusedAtOnce(t, contenderErr, "bundle move")
 	var preserved int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM entitlement_bundle_members WHERE media_folder_id=$1`, source).Scan(&preserved); err != nil {
 		t.Fatal(err)
@@ -285,80 +229,42 @@ func TestBloemFolderDeletionFencesBundleMoves(t *testing.T) {
 	}
 }
 
-func TestBloemFolderDeletionProgressesWithFencedWriterInSingleConnectionPool(t *testing.T) {
-	control := bloemFolderDeletionPool(t)
-	cfg := control.Config()
-	cfg.MaxConns = 1
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+// Between batches the deletion holds neither the bundle-reference lock nor
+// the library's row: nothing stays open for as long as the deletion takes.
+func TestBloemFolderDeletionHoldsNothingBetweenBatches(t *testing.T) {
+	pool := bloemFolderDeletionPool(t)
+	folder, _ := bloemDeletionCatalogFixture(t, pool)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	var folder int
-	if err := pool.QueryRow(ctx, `INSERT INTO media_folders(type,name) VALUES('movies','Occupied catalog pool') RETURNING id`).Scan(&folder); err != nil {
-		t.Fatal(err)
-	}
-	contenderDone := make(chan error, 1)
-	contenderPID := make(chan uint32, 1)
-	started := false
-	deleteCtx, cancelDelete := context.WithTimeout(ctx, 2*time.Second)
-	defer cancelDelete()
-	_, deleteErr := catalog.NewFolderRepository(pool).DeleteWithStats(deleteCtx, folder, func(int, int, string) {
-		if started {
+	var probeErr error
+	probed := false
+	_, err := catalog.NewFolderRepository(pool).DeleteWithStats(ctx, folder, func(int, int, string) {
+		if probed {
 			return
 		}
-		started = true
-		go func() {
-			conn, err := pool.Acquire(ctx)
+		probed = true
+		probeErr = func() error {
+			tx, err := pool.Begin(ctx)
 			if err != nil {
-				contenderDone <- err
-				return
+				return err
 			}
-			defer conn.Release()
-			contenderPID <- conn.Conn().PgConn().PID()
-			_, err = conn.Exec(ctx, `INSERT INTO entitlement_bundle_members(bundle_id,bundle_revision,entitlement_kind,root_kind,root_owner_id,media_folder_id)
-			 SELECT b.id,b.active_revision,'library_access','media_folder',f.owner_id,f.id
-			 FROM entitlement_bundles b CROSS JOIN media_folders f WHERE b.is_organization_creation_default AND f.id=$1`, folder)
-			contenderDone <- err
+			defer func() { _ = tx.Rollback(context.Background()) }()
+			var locked bool
+			if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended('bloem:media-folder-bundle-reference:' || $1::bigint::text, 0))`, folder).Scan(&locked); err != nil {
+				return err
+			}
+			if !locked {
+				return errors.New("bundle-reference lock held between batches")
+			}
+			_, err = tx.Exec(ctx, `SELECT id FROM media_folders WHERE id=$1 FOR UPDATE NOWAIT`, folder)
+			return err
 		}()
-		var pid uint32
-		select {
-		case pid = <-contenderPID:
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		}
-		ticker := time.NewTicker(5 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			var blocked bool
-			if err := control.QueryRow(ctx, `SELECT cardinality(pg_blocking_pids($1))>0`, pid).Scan(&blocked); err != nil {
-				t.Fatal(err)
-			}
-			if blocked {
-				return
-			}
-			select {
-			case err := <-contenderDone:
-				t.Fatalf("bundle insertion was not fenced: %v", err)
-			case <-ctx.Done():
-				t.Fatal(ctx.Err())
-			case <-ticker.C:
-			}
-		}
 	})
-	if deleteErr != nil {
-		t.Fatalf("deletion stalled behind its fence in the occupied catalog pool: %v", deleteErr)
+	if err != nil {
+		t.Fatalf("deletion: %v", err)
 	}
-	select {
-	case err := <-contenderDone:
-		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
-			t.Fatalf("reference to deleted library error = %v, want foreign-key rejection", err)
-		}
-	case <-ctx.Done():
-		t.Fatal("fenced bundle insertion did not finish")
+	if !probed || probeErr != nil {
+		t.Fatalf("probe between batches ran=%v error=%v", probed, probeErr)
 	}
 }
 
@@ -375,156 +281,43 @@ func TestBloemFolderDeletionFenceSupportsBigintRoots(t *testing.T) {
 			if _, err := pool.Exec(ctx, `INSERT INTO media_folders(id,type,name) VALUES($1,'movies','Bigint source'),($2,'movies','Bigint target')`, source, target); err != nil {
 				t.Fatal(err)
 			}
-			// Both roots joined the starting set when they were created. The
-			// contender adds the target again, or moves the source's reference
-			// to it, while the target's own membership cascades with it.
-			insert := `INSERT INTO entitlement_bundle_members(bundle_id,bundle_revision,entitlement_kind,root_kind,root_owner_id,media_folder_id)
-			 SELECT b.id,b.active_revision,'library_access','media_folder',f.owner_id,f.id
-			 FROM entitlement_bundles b CROSS JOIN media_folders f WHERE b.is_organization_creation_default AND f.id=$1`
-			guard, err := pool.Begin(ctx)
-			if err != nil {
+			// Both roots joined the starting set when they were created. Mark
+			// the target as a deletion does; the contender adds it again, or
+			// moves the source's reference to it.
+			if _, err := pool.Exec(ctx, `INSERT INTO bloem_library_deletion_marks(media_folder_id) VALUES($1)`, target); err != nil {
 				t.Fatal(err)
 			}
-			defer func() { _ = guard.Rollback(context.Background()) }()
-			if _, err := guard.Exec(ctx, `SELECT public.bloem_lock_media_folder_bundle_reference($1)`, target); err != nil {
-				t.Fatal(err)
+			query, args := bloemBundleInsert, []any{target}
+			if operation == "move" {
+				query, args = `UPDATE entitlement_bundle_members SET media_folder_id=$2 WHERE media_folder_id=$1`, []any{source, target}
 			}
-			if _, err := guard.Exec(ctx, `SELECT id FROM media_folders WHERE id=$1 FOR NO KEY UPDATE`, target); err != nil {
-				t.Fatal(err)
-			}
-			contender, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = contender.Close(context.Background()) }()
-			result := make(chan error, 1)
-			go func() {
-				query, args := insert, []any{target}
-				if operation == "move" {
-					query, args = `UPDATE entitlement_bundle_members SET media_folder_id=$2 WHERE media_folder_id=$1`, []any{source, target}
-				}
-				_, err := contender.Exec(ctx, query, args...)
-				result <- err
-			}()
-			ticker := time.NewTicker(5 * time.Millisecond)
-			defer ticker.Stop()
-			for {
-				var blocked bool
-				if err := pool.QueryRow(ctx, `SELECT cardinality(pg_blocking_pids($1))>0`, contender.PgConn().PID()).Scan(&blocked); err != nil {
-					t.Fatal(err)
-				}
-				if blocked {
-					break
-				}
-				select {
-				case err := <-result:
-					t.Fatalf("bigint bundle reference was not fenced: %v", err)
-				case <-ctx.Done():
-					t.Fatal("bigint bundle reference never reached fence")
-				case <-ticker.C:
-				}
-			}
-			for _, query := range []string{`DELETE FROM organization_entitlements WHERE media_folder_id=$1`, `DELETE FROM media_folders WHERE id=$1`} {
-				if _, err := guard.Exec(ctx, query, target); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := guard.Commit(ctx); err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case err := <-result:
-				var pgErr *pgconn.PgError
-				if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
-					t.Fatalf("bigint bundle reference outcome = %v, want FK rejection", err)
-				}
-			case <-ctx.Done():
-				t.Fatal("bigint bundle reference remained fenced")
-			}
+			_, err := pool.Exec(ctx, query, args...)
+			bloemRefusedAtOnce(t, err, "bigint bundle "+operation)
 		})
 	}
 }
 
-func TestBloemFolderDeletionInitializationFailurePreservesCatalog(t *testing.T) {
-	for _, stage := range []string{"guard-before-connect", "guard-after-connect", "worker-before-connect", "worker-after-connect"} {
-		t.Run(stage, func(t *testing.T) {
-			control := bloemFolderDeletionPool(t)
-			folder, contentID := bloemDeletionCatalogFixture(t, control)
-			cfg := control.Config()
-			cfg.MaxConns = 1
-			cfg.MinConns = 0
-			cfg.MinIdleConns = 0
-			application := "bloem-delete-hooks-" + uuid.NewString()
-			cfg.ConnConfig.RuntimeParams["application_name"] = application
-			forced := errors.New("forced deletion connection configuration failure")
-			var before, after atomic.Int32
-			cfg.BeforeConnect = func(_ context.Context, _ *pgx.ConnConfig) error {
-				n := before.Add(1)
-				if (n == 2 && stage == "guard-before-connect") || (n == 3 && stage == "worker-before-connect") {
-					return forced
-				}
-				return nil
-			}
-			cfg.AfterConnect = func(_ context.Context, _ *pgx.Conn) error {
-				n := after.Add(1)
-				if (n == 2 && stage == "guard-after-connect") || (n == 3 && stage == "worker-after-connect") {
-					return forced
-				}
-				return nil
-			}
-			pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer pool.Close()
-			if err := pool.Ping(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := catalog.NewFolderRepository(pool).DeleteWithStats(t.Context(), folder, nil); !errors.Is(err, forced) {
-				t.Fatalf("initialization failure = %v, want configured hook error", err)
-			}
-			bloemAssertDeletionCatalogPresent(t, control, folder, contentID)
-			bloemWaitForDeletionConnections(t, control, application, 1)
-			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-			defer cancel()
-			if _, err := catalog.NewFolderRepository(control).DeleteWithStats(ctx, folder, nil); err != nil {
-				t.Fatalf("failed initialization retained its guard: %v", err)
-			}
-		})
-	}
-}
-
-func TestBloemFolderDeletionCancellationClosesOwnedConnections(t *testing.T) {
-	control := bloemFolderDeletionPool(t)
-	folder, contentID := bloemDeletionCatalogFixture(t, control)
-	cfg := control.Config()
-	cfg.MaxConns = 1
-	cfg.MinConns = 0
-	cfg.MinIdleConns = 0
-	application := "bloem-delete-cancel-" + uuid.NewString()
-	cfg.ConnConfig.RuntimeParams["application_name"] = application
-	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	if err := pool.Ping(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+// A deletion that stops before removing the library lifts its mark, so the
+// library can be added to bundles again, and a later attempt deletes it.
+func TestBloemFolderDeletionCancellationLiftsTheMark(t *testing.T) {
+	pool := bloemFolderDeletionPool(t)
+	folder, contentID := bloemDeletionCatalogFixture(t, pool)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	_, err = catalog.NewFolderRepository(pool).DeleteWithStats(ctx, folder, func(int, int, string) { cancel() })
+	_, err := catalog.NewFolderRepository(pool).DeleteWithStats(ctx, folder, func(int, int, string) { cancel() })
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled deletion = %v, want context cancellation", err)
 	}
-	bloemAssertDeletionCatalogPresent(t, control, folder, contentID)
-	bloemWaitForDeletionConnections(t, control, application, 1)
-	retryCtx, cancelRetry := context.WithTimeout(t.Context(), 2*time.Second)
+	bloemAssertDeletionCatalogPresent(t, pool, folder, contentID)
+	var marks int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM bloem_library_deletion_marks WHERE media_folder_id=$1`, folder).Scan(&marks); err != nil || marks != 0 {
+		t.Fatalf("marks after a cancelled deletion: %d (%v), want 0", marks, err)
+	}
+	retryCtx, cancelRetry := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelRetry()
 	if _, err := catalog.NewFolderRepository(pool).DeleteWithStats(retryCtx, folder, nil); err != nil {
-		t.Fatalf("cancelled deletion retained its guard: %v", err)
+		t.Fatalf("retry after a cancelled deletion: %v", err)
 	}
-	bloemWaitForDeletionConnections(t, control, application, 1)
 }
 
 func bloemDeletionCatalogFixture(t *testing.T, pool *pgxpool.Pool) (int, string) {
@@ -563,27 +356,5 @@ func bloemAssertDeletionCatalogPresent(t *testing.T, pool *pgxpool.Pool, folder 
 	}
 	if roots != 1 || items != 1 || files != 1 || links != 1 || grants != 1 {
 		t.Fatalf("failed deletion damaged catalog: roots=%d items=%d files=%d links=%d grants=%d", roots, items, files, links, grants)
-	}
-}
-
-func bloemWaitForDeletionConnections(t *testing.T, control *pgxpool.Pool, application string, want int) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
-	defer cancel()
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		var active int
-		if err := control.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE application_name=$1 AND datname=current_database()`, application).Scan(&active); err != nil {
-			t.Fatal(err)
-		}
-		if active == want {
-			return
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatalf("deletion left %d connections, want %d", active, want)
-		case <-ticker.C:
-		}
 	}
 }

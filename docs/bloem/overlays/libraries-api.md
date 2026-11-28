@@ -53,13 +53,12 @@ filesystem paths refuses non-empty `paths`. See
 “`DELETE /api/v2/libraries/{id}` and library metadata refresh return `202`…”.
 **Bloem adds:**
 
-Bloem's deletion worker holds a folder lock from before its first batch until the
-library is gone, so nothing can add the library to an entitlement bundle meanwhile.
-The final step otherwise follows Silo: a collection that also covers another library
-moves to it, and series that survive elsewhere recompute their membership, in the
-same guarded transaction that releases the library's organization grants and
-removes it from every bundle revision, so a library that a bundle revision names can
-be deleted. See
+Bloem's deletion worker marks the library before its first batch, so nothing can
+add the library to an entitlement bundle until it is gone. The final step is Silo's:
+a collection that also covers another library moves to it, and series that survive
+elsewhere recompute their membership, in the transaction that also releases the
+library's organization grants and removes it from every bundle revision, so a
+library that a bundle revision names can be deleted. See
 [library deletion](../../architecture/bloem-lifecycle-safety.md#library-deletion).
 
 `createLibrary` adds a platform-owned library to the active revision of the

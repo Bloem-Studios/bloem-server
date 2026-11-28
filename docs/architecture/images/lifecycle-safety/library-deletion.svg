@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="556" viewBox="0 0 1200 556" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
 <title id="t">Deleting a library safely</title>
-<desc id="d">Five steps. An administrator asks to delete a library. The library is switched off and a job starts. The worker takes a lock that stops anyone adding the library to the starting set, deletes the catalog in small batches, and in a final step moves shared collections, removes the grants, takes the library out of every version of the starting set, removes it, and recounts series that live on elsewhere.</desc>
+<desc id="d">Five steps. An administrator asks to delete a library. The library is switched off and a job starts. The worker marks the library, which stops anyone adding it to the starting set, deletes the catalog in small batches, and in a final step moves shared collections, removes the grants, takes the library out of every version of the starting set, removes it, and recounts series that live on elsewhere.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker></defs>
 <rect x="0.5" y="0.5" width="1199" height="555" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
 <text x="40" y="56" font-size="28" font-weight="700" fill="#101827" text-anchor="start">Deleting a library safely</text>
@@ -27,10 +27,10 @@
 <rect x="498" y="124" width="8" height="190" rx="4" fill="#14B8A6" stroke="none" stroke-width="1.5"/>
 <circle cx="532" cy="154" r="13" fill="#14B8A6"/>
 <text x="532" y="159" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
-<text x="522" y="194" font-size="16" font-weight="700" fill="#101827" text-anchor="start">Lock</text>
-<text x="522" y="221" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">The worker holds a lock</text>
-<text x="522" y="240" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">that stops anyone</text>
-<text x="522" y="259" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">adding the library to</text>
+<text x="522" y="194" font-size="16" font-weight="700" fill="#101827" text-anchor="start">Mark</text>
+<text x="522" y="221" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">The worker marks the</text>
+<text x="522" y="240" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">library, which stops</text>
+<text x="522" y="259" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">anyone adding it to</text>
 <text x="522" y="278" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">the starting set.</text>
 <line x1="704" y1="219.0" x2="725" y2="219.0" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="727" y="124" width="204" height="190" rx="12" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
@@ -54,11 +54,11 @@
 <text x="980" y="297" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">and is removed.</text>
 <rect x="40" y="346" width="1120" height="170" rx="14" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
 <rect x="40" y="346" width="8" height="170" rx="4" fill="#FA6400" stroke="none" stroke-width="1.5"/>
-<text x="66" y="378" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Why the lock and the final step</text>
+<text x="66" y="378" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Why the mark and the final step</text>
 <circle cx="72" cy="403" r="3.5" fill="#101827"/>
 <text x="86" y="408" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">The library leaves the starting set in the same step as its grants, so no version is left naming a library that is gone.</text>
 <circle cx="72" cy="431" r="3.5" fill="#101827"/>
-<text x="86" y="436" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">While the job runs, adding the library to the starting set waits for the lock, then fails.</text>
+<text x="86" y="436" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">While the job runs, adding the library to the starting set fails at once.</text>
 <circle cx="72" cy="459" r="3.5" fill="#101827"/>
 <text x="86" y="464" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">Series that also live in another library are recounted, and collections that cover one move to it.</text>
 <circle cx="72" cy="487" r="3.5" fill="#101827"/>
