@@ -108,3 +108,23 @@ test_bloem_explicit_unrestricted_false_without_library_list_fails_closed if {
 	not got.unrestricted
 	got.allowed_library_ids == []
 }
+
+# A custom policy that tightens something else keeps the libraries a profile
+# hid, as it keeps the ones it allows (bloem_hidden_candidates).
+test_bloem_override_without_library_list_keeps_hidden_libraries if {
+	got := decision
+		with input as object.union(bloem_tenant_input, {"disabled_library_ids": [2, 9]})
+		with data.silo_custom.scope.override as bloem_quality_only_override
+	got.allowed_library_ids == [1, 3, 4, 5, 7]
+	got.hidden_library_ids == [2]
+}
+
+# An override that restricts libraries without a list hides nothing, as it
+# allows nothing.
+test_bloem_explicit_unrestricted_false_without_library_list_hides_nothing if {
+	got := decision
+		with input as object.union(bloem_tenant_input, {"disabled_library_ids": [2]})
+		with data.silo_custom.scope.override as bloem_explicit_restrict_without_list
+	got.allowed_library_ids == []
+	got.hidden_library_ids == []
+}

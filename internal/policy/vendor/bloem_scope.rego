@@ -41,3 +41,12 @@ bloem_merged_allowed(base, override, disabled) := subtract(intersect(base.allowe
 } else := [] if {
 	"unrestricted" in object.keys(override)
 } else := subtract(base.allowed_library_ids, disabled)
+
+# bloem_hidden_candidates follows bloem_merged_allowed for a profile's hidden
+# libraries: an override's library list narrows them, an explicit
+# restriction without a list hides nothing, and any other override keeps them.
+bloem_hidden_candidates(base, override) := intersect(own_hidden(base), override.allowed_library_ids) if {
+	"allowed_library_ids" in object.keys(override)
+} else := [] if {
+	"unrestricted" in object.keys(override)
+} else := unique_sorted(own_hidden(base))

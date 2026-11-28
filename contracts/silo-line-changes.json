@@ -673,6 +673,7 @@
    "kind": "lines",
    "lines": [
     "\tallowed := subtract(intersect(base.allowed_library_ids, object.get(override, \"allowed_library_ids\", [])), disabled)",
+    "\tids := intersect(own_hidden(base), object.get(override, \"allowed_library_ids\", []))",
     "library_decision(i) := result if {"
    ]
   },

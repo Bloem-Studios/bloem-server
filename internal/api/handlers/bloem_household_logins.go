@@ -289,7 +289,7 @@ func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, actor aut
 	if err != nil || len(logins) == 0 {
 		return err
 	}
-	if err := h.preflightBloemMainAccountDelete(ctx, actor, mainID, revision, groupRevision); err != nil {
+	if err := h.preflightBloemMainAccountDelete(ctx, actor, mainID, revision, groupRevision, logins); err != nil {
 		return err
 	}
 	for _, login := range logins {
@@ -301,10 +301,14 @@ func (h *AdminHandler) deleteBloemHouseholdLogins(ctx context.Context, actor aut
 }
 
 // preflightBloemMainAccountDelete verifies Silo's DeleteAdminAccount guards
-// against the main account before any household login is removed, so a refused
-// delete (owner protection, self-delete, last break-glass admin, stale account
-// or group revision) never destroys household logins.
-func (h *AdminHandler) preflightBloemMainAccountDelete(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64) error {
+// against the main account and each of its logins before any login is
+// removed, so a refused delete (owner protection, self-delete, last
+// break-glass admin, stale account or group revision) never destroys household
+// logins. The deletes that follow are Silo's own, one transaction per account:
+// only a concurrent change or a database failure between them can leave some
+// logins deleted and the main account in place, and repeating the delete
+// finishes the job.
+func (h *AdminHandler) preflightBloemMainAccountDelete(ctx context.Context, actor auth.OwnerActor, mainID int, revision, groupRevision int64, logins []int) error {
 	tx, err := h.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return err
@@ -341,6 +345,21 @@ func (h *AdminHandler) preflightBloemMainAccountDelete(ctx context.Context, acto
 	}
 	if err := auth.EnsureBreakGlassAfterAdminChange(ctx, tx, current, nil); err != nil {
 		return err
+	}
+	for _, loginID := range logins {
+		login, err := auth.UserInTransaction(ctx, tx, loginID)
+		if errors.Is(err, auth.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := auth.CheckOwnerDelete(actor, login); err != nil {
+			return err
+		}
+		if err := auth.EnsureBreakGlassAfterAdminChange(ctx, tx, login, nil); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -290,6 +290,25 @@ func TestDeleteMainWithStaleGroupRevisionKeepsItsLogins(t *testing.T) {
 	}
 }
 
+// A login Silo would refuse to delete refuses the whole delete before any
+// login is gone.
+func TestDeleteMainWithAProtectedLoginKeepsEveryLogin(t *testing.T) {
+	f := newHouseholdLoginsFixture(t)
+	main := f.main("main")
+	first := f.create(main, "sam", `"max_streams":1,"max_profiles":1`)
+	second := f.create(main, "alex", `"max_streams":1,"max_profiles":1`)
+	if _, err := f.pool.Exec(t.Context(), `UPDATE users SET role = 'admin' WHERE id = $1`, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.DeleteAdminAccount(t.Context(), main, -1, 0); err == nil {
+		t.Fatal("delete with an admin login under a non-owner actor succeeded")
+	}
+	var left int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM users WHERE id = ANY($1)`, []int{main, first.ID, second.ID}).Scan(&left); err != nil || left != 3 {
+		t.Fatalf("accounts left after a refused delete: %d (%v), want all 3", left, err)
+	}
+}
+
 func TestDisablingMainEndsItsLoginsLiveSessions(t *testing.T) {
 	f := newHouseholdLoginsFixture(t)
 	main := f.main("main")

@@ -250,7 +250,7 @@ merged_hidden(base, override, unrestricted) := [] if {
 
 hidden_candidates(base, override) := ids if {
 	not object.get(override, "unrestricted", base.unrestricted)
-	ids := intersect(own_hidden(base), object.get(override, "allowed_library_ids", []))
+	ids := bloem_hidden_candidates(base, override)
 } else := unique_sorted(own_hidden(base))
 
 own_hidden(base) := array.concat(object.get(base, "hidden_library_ids", []), base.disabled_library_ids)

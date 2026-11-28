@@ -1084,6 +1084,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		if accessGroupStore != nil {
 			itemsHandler.AccessGroups = accessGroupStore
 		}
+		itemsHandler.AccessGroups = handlers.BloemProfileScopedGroups(itemsHandler.AccessGroups) // Bloem: file paths follow the viewer's profile group (bloem_file_paths.go)
 		if requester, ok := deps.MetadataService.(handlers.MetadataRefreshRequester); ok {
 			itemsHandler.SetMetadataRefreshRequester(requester)
 		}
