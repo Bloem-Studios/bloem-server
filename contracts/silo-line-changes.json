@@ -882,7 +882,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "6d1cea5dc9df17e3"
+   "func main() {": "b7c52b28a965d6d2"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -925,7 +925,7 @@
   },
   "internal/api/handlers/libraries_service.go": {
    "func (h *LibraryHandler) CreateLibrary(ctx context.Context, req LibraryCreateReq": "07a6e8fcc49cd4de",
-   "func (h *LibraryHandler) UpdateLibrary(ctx context.Context, id, userID int, req": "19f2a5bcf86c3ecd",
+   "func (h *LibraryHandler) UpdateLibrary(ctx context.Context, id, userID int, req": "004eccda3fb3ce2a",
    "func (h *LibraryHandler) normalizeNewLibrary(req *LibraryCreateRequest) error {": "8a68da3298a0940d"
   },
   "internal/api/handlers/notifications.go": {
@@ -1052,7 +1052,7 @@
    "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
    "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
    "func (r *FolderRepository) loadPaths(ctx context.Context, folders []*models.Medi": "04f0dbb4239fc23d",
-   "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "c78c510b88b16304"
+   "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "302b5d6f263bb340"
   },
   "internal/catalog/library_repo.go": {
    "func (r *LibraryItemRepository) reconcileMembershipsOnce(ctx context.Context, fo": "1ca28aaf96304b04"
@@ -1271,7 +1271,7 @@
    "export function FolderFields({ form }: { form: LibraryFormController }) {": "e9f5b4a5d16711a4"
   },
   "web/src/components/admin/libraries/useLibraryForm.ts": {
-   "export function useLibraryForm({": "9c1f3c29bfea3dee"
+   "export function useLibraryForm({": "162c922a3f02aa93"
   },
   "web/src/components/notifications/NotificationInbox.tsx": {
    "function EntryPoster({": "30ce1037dac462bf",
@@ -1298,5 +1298,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "5d0006f6b26a371552f976662b4be64694a66b46"
+ "silo": "1580f1fb804147a73f991c9615cf8cc32a9a8fab"
 }
