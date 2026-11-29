@@ -3560,6 +3560,58 @@
     {
       "type": "internal/apiv2.AdminLocalPasswordOffTotals",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionConfirmation",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionEnrollment",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionEnrollmentRequest",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionHostEntry",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionNetmap",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionPeer",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionPeerCollection",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionRegion",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionRegistration",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionsCapability",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionsHost",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.MDBListAccountList",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
+      "type": "internal/apiv2.MDBListAccountListCollection",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-11-29 sync (Silo #5469 direct connections, #5535 MDBList account lists). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
     }
   ]
 }

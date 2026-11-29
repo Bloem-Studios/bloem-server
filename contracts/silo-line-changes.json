@@ -659,7 +659,7 @@
     "\t\treturn fmt.Errorf(\"enqueue ebook enrichment: %w\", err)",
     "\tif err := applyEbookLocalCover(ctx, s.itemRepo, s.imageCacher, contentID, filePath, &parsed); err != nil {",
     "\tif err := s.enqueueEbookEnrichment(ctx, contentID); err != nil {",
-    "\tif err := s.upsertEbookMediaFile(ctx, folder, contentID, filePath, size, modifiedAt, &parsed, groupKey); err != nil {",
+    "\tif err := s.upsertEbookMediaFile(ctx, folder, contentID, filePath, size, modifiedAt, &parsed, groupKey, files); err != nil {",
     "\tvar isUnchanged bool"
    ]
   },
@@ -839,7 +839,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "68297676900593b2"
+   "func main() {": "6d1cea5dc9df17e3"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -875,7 +875,7 @@
   },
   "internal/api/handlers/auth.go": {
    "func (h *AuthHandler) Login(ctx context.Context, in LoginInput) (TokenPairView,": "132f5b1b75a6923b",
-   "func (h *AuthHandler) Logout(ctx context.Context, claims *auth.Claims) error {": "3098ee3d04f5afba"
+   "func (h *AuthHandler) Logout(ctx context.Context, claims *auth.Claims) error {": "45bb0ede5145c431"
   },
   "internal/api/handlers/catalog_transfer_service.go": {
    "func (h *CatalogSeedHandler) CreateCatalogImportJob(ctx context.Context, userID": "2b349dbe9f4647c1"
@@ -900,15 +900,15 @@
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
-   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "d415630c55bbccc4",
+   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "1a302f8ae3c973a6",
    "func (h *PlaybackHandler) lazyDVRPUStrippableV3(ctx context.Context, file *model": "b086b31ad1c90d94",
-   "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e0014916c1705061",
+   "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e6a33750a9df21b3",
    "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "4dfd8098e11bc6c4",
-   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "49565b52cf010a8a",
-   "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "4891f6f95f91d5ca",
+   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "a02b05629a8ca602",
+   "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "a06e77bd9a794067",
    "func (h *PlaybackHandler) raceCopySafetyV3(fileID int, plan *playback.PlanV3) {": "e66f2ec5673ea8fd",
-   "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "5dc1eaff47e14bcc",
-   "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "b7eaa4de4ddded5a",
+   "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "c515d899cf174e14",
+   "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "f965f8c703710376",
    "func decisionResponseFromAttemptV3(record *playback.AttemptRecordV3) playback.De": "439556aa51960eac",
    "func sessionStartErrorV3(err error) *transportErrorV3 {": "09e93366eea0bec9"
   },
@@ -953,7 +953,7 @@
    "func (fakeResolver) Resolve(_ context.Context, in access.ResolveInput) (access.S": "3ee6ec37bb0cf630"
   },
   "internal/apiv2/registry.go": {
-   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "a1a05fa554c104e4"
+   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "4d1cbe279d049e37"
   },
   "internal/auth/admin_users_test.go": {
    "func adminAccountsDB(t *testing.T) *UserRepository {": "2a5c19ecc33fbedf"
@@ -1054,7 +1054,7 @@
    "func (e *Executor) scan(ctx context.Context, folder *models.MediaFolder, mode sc": "43e0c6c0b55a09cf"
   },
   "internal/mediasample/run.go": {
-   "func (r Runner) Run(ctx context.Context, req Request) (Result, error) {": "1e3d86b348d1d9f7"
+   "func (r Runner) Run(ctx context.Context, req Request) (Result, error) {": "130d07fc84ee332d"
   },
   "internal/metadata/nfo/lookup.go": {
    "func (p *Provider) listDir(dir string) (*dirListing, error) {": "1af7e16b58fc52f6"
@@ -1076,7 +1076,7 @@
    "func CleanupOnce(ctx context.Context, pool *pgxpool.Pool, store SettingsStore, p": "6a145f9ca577ac32"
   },
   "internal/playback/copy_seek_anchor.go": {
-   "func ResolveCopySeekAnchor(": "9733a38832d6a8fa"
+   "func ResolveCopySeekAnchor(": "39333036b2a37d5c"
   },
   "internal/playback/directplay.go": {
    "func ServeDirectPlay(w http.ResponseWriter, r *http.Request, filePath string) er": "ad2f249ecb891fc8"
@@ -1088,7 +1088,7 @@
    "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "a5a3b4d94a652b32"
   },
   "internal/playback/remux.go": {
-   "func ServeRemuxWithOptions(w http.ResponseWriter, r *http.Request, filePath, out": "c7376f08ba8174d0"
+   "func ServeRemuxWithOptions(w http.ResponseWriter, r *http.Request, filePath, out": "7e16dcc09f98f5c9"
   },
   "internal/playback/session.go": {
    "func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID": "9ccd0018438ba088",
@@ -1119,7 +1119,7 @@
   },
   "internal/playback/transcode_manager.go": {
    "func (m *TranscodeManager) doReconstructTranscode(ctx context.Context, sessionID": "5c905df95168077f",
-   "func (m *TranscodeManager) reconstructSession(ctx context.Context, sessionID str": "62047af263c68891",
+   "func (m *TranscodeManager) reconstructSession(ctx context.Context, sessionID str": "e0119b4048423760",
    "func (m *TranscodeManager) registerReconstructedSession(ctx context.Context, s *": "26c74c8af3d31a6e"
   },
   "internal/plugins/content.go": {
@@ -1169,7 +1169,7 @@
    "func (a *Analyzer) leakCheck(node ast.Node, env *walkEnv) error {": "2fa1f40713e1de42"
   },
   "internal/scanner/ebook_scan.go": {
-   "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "b479785df5785f3a"
+   "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "962f506afac7bab8"
   },
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
@@ -1252,5 +1252,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "0a631fb9cba82de78c6461a6edcc9a2291957354"
+ "silo": "5d0006f6b26a371552f976662b4be64694a66b46"
 }
