@@ -71,6 +71,7 @@ func (t *AutoscanEventCleanupTask) Execute(ctx context.Context, progress taskman
 		return err
 	}
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
+	bloemPruneScanRuns(ctx, t.pruner, cutoff) // Bloem: old scan runs go with old autoscan events (bloem_scan_run_cleanup.go)
 	result, err := t.pruner.PruneEvents(ctx, cutoff, autoscanEventCleanupBatchSize, autoscanEventCleanupMaxBatches)
 	data, _ := json.Marshal(result)
 	progress.SetResultData(data)

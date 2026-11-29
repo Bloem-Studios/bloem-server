@@ -1,0 +1,24 @@
+/* Bloem: the sign-in card at phone width. Silo's provider buttons never wrap,
+   so a long provider name ("Sign in with Wave Ninja Portal Login") ran out of
+   the button on both sides, and the card's padding left 168 px for the form
+   at 320 px. Long names now wrap inside the button, and narrow screens get a
+   slimmer card padding. The rules are unlayered, so they win over Silo's
+   Tailwind utilities while Silo's className lines stay as Silo wrote them.
+   Login.tsx imports this file. */
+.bloem-sso {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+  text-align: center;
+  padding-block: 0.5rem;
+}
+
+.bloem-sso img {
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 0.75rem;
+  }
+}

@@ -150,6 +150,7 @@ type CacheMetadataImagesTask struct {
 	runner       MetadataImageCacheRunner
 	ladderState  MetadataImageLadderBackfillState
 	ladderTarget int
+	bloemIdle    bloemLadderIdleGate // Bloem: rest the sweep after a pass with nothing to do (bloem_ladder_idle.go)
 }
 
 // SetLadderBackfill arms the one-shot artwork ladder backfill. Without it the
@@ -259,6 +260,9 @@ func (t *CacheMetadataImagesTask) pendingLadderBackfill(ctx context.Context, pro
 	if !state.LastAttemptAt.IsZero() && time.Since(state.LastAttemptAt) < ladderBackfillScanInterval {
 		return nil
 	}
+	if t.bloemIdle.resting() { // Bloem: see bloem_ladder_idle.go
+		return nil
+	}
 	// Written before the pass, not after, so a crash mid-sweep still paces the
 	// next one instead of letting every restart re-scan immediately.
 	if err := t.ladderState.MarkAttempt(ctx); err != nil {
@@ -326,6 +330,7 @@ func (t *CacheMetadataImagesTask) runLadderBackfill(
 		return
 	}
 	if !complete {
+		t.bloemIdle.observe(stats) // Bloem: see bloem_ladder_idle.go
 		progress.Report(100, fmt.Sprintf("Artwork ladder backfill in progress: %d regenerated so far", stats.Succeeded))
 		return
 	}

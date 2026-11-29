@@ -499,7 +499,7 @@ func (h *RecommendationsHandler) TasteSeedItems(ctx context.Context, userID int,
 	}
 	candidateIDs, err := h.recsRepo.GetTasteSeedCandidates(ctx, filter, limit, offset)
 	if err != nil {
-		slog.ErrorContext(ctx, "TasteSeedItems: candidate query failed", "component", "api", "user_id", userID, "profile_id", profileID, "error", err)
+		slog.Log(ctx, bloemErrorLevel(err), "TasteSeedItems: candidate query failed", "component", "api", "user_id", userID, "profile_id", profileID, "error", err) // Bloem: a client that left is not an error
 		return nil, 0, recommendationsUnavailable("Failed to fetch taste seed candidates")
 	}
 	if len(candidateIDs) == 0 {
@@ -507,7 +507,7 @@ func (h *RecommendationsHandler) TasteSeedItems(ctx context.Context, userID int,
 	}
 	mediaItems, err := h.Fetcher.FetchItemsByContentIDs(ctx, candidateIDs, filter)
 	if err != nil {
-		slog.ErrorContext(ctx, "TasteSeedItems: hydrate failed", "component", "api", "user_id", userID, "profile_id", profileID, "error", err)
+		slog.Log(ctx, bloemErrorLevel(err), "TasteSeedItems: hydrate failed", "component", "api", "user_id", userID, "profile_id", profileID, "error", err) // Bloem: a client that left is not an error
 		return nil, 0, recommendationsUnavailable("Failed to hydrate taste seed items")
 	}
 	itemMap := make(map[string]*models.MediaItem, len(mediaItems))

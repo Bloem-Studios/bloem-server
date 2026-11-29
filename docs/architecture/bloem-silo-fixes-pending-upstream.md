@@ -1,0 +1,78 @@
+# Silo fixes Bloem carries until they go upstream
+
+> **Provenance and status.** Added 2026-11-29 after a read-only audit of the live server found
+> problems in code Bloem shares with Silo. The project owner chose to fix them in Bloem first
+> and send them to Silo later. Each one is a declared seam in `contracts/seams.txt` marked
+> "upstream candidate (2026-11-29 production audit)". Remove a fix here when Silo takes it.
+
+Bloem normally leaves Silo's code alone, so upstream merges stay easy. These fixes are the
+exception: they touch Silo's files because the problem is in Silo's code, and each is small
+enough to offer back to Silo as its own pull request.
+
+## What each fix does
+
+1. **Sign-in tells a new device what it may do.** When someone signs in with a QR code, a
+   single-sign-on button, a network identity, a demo account or a new registration, the server
+   now works out the account's permissions inside the account's own organization, as password
+   sign-in already did. Before, the first answer to such a device listed no permissions and no
+   downloads until the app reloaded the account.
+2. **No other site can frame the web app.** The page's security policy now says
+   `frame-ancestors 'self'`, so another site can't show the app inside a frame and trick
+   someone into clicking it.
+3. **The sign-in page fits a phone.** A long sign-in provider name now wraps inside its button
+   instead of running off both sides, and the card uses less padding on narrow screens.
+4. **A person leaving a page is not an error.** When someone leaves before the taste-picker
+   cards load, the server logs it quietly instead of as an error.
+5. **Old scan history is cleared.** Finished scans older than the autoscan history window
+   (30 days by default) are deleted with the autoscan events. Before, every scan since the
+   server started was kept: about a million rows on production.
+6. **The artwork sweep rests when it has nothing to do.** Silo re-checks all artwork every 15
+   minutes for images that still need a larger size. Some images can never be fetched again,
+   so the check never ends. After a check that finds nothing it can queue, Bloem now waits 6
+   hours before the next one.
+
+## Example
+
+Example Media's household member opens the TV app and signs in by scanning the QR code with
+their phone. The TV's first answer from the server now says downloads are allowed, as their
+access group says, so the download button shows at once instead of after the next app start.
+
+## Who can change what
+
+| Who | What |
+|---|---|
+| A server administrator | The autoscan history window (Admin → Settings, `autoscan.events_retention_days`), which also decides how long scan history is kept. |
+| Nobody, per server | The other fixes. They follow the rules above. |
+
+## Words used in the code
+
+| Word | Meaning |
+|---|---|
+| Seam | A Silo-owned file Bloem may change, listed in `contracts/seams.txt`. |
+| Login policy context | The context a sign-in response resolves the account's policy in: the account's own default-organization tenant (`bloemLoginPolicyContext`). |
+| Ladder sweep | Silo's pass that regenerates cached artwork missing the newest image size (`RunLadderBackfill`). |
+
+## For developers
+
+- **Sign-in policy:** `bloemLoginPolicyContext` (`internal/api/handlers/bloem_login_policy.go`)
+  now also wraps `DemoLogin`, `NetworkSignIn` and `OAuthUserView` (`auth.go`), `tokenPairView`
+  (`auth_registration.go`) and the token branch of `PollDeviceLogin` (`auth_device.go`).
+  Without a viewer tenant the policy still fails closed.
+- **Framing:** `frontendContentSecurityPolicy` in `internal/server/frontend.go` ends with
+  `frame-ancestors 'self'`. The edge leaves frame options to each app on purpose.
+- **Sign-in layout:** `web/src/bloem/auth-card.css`, imported by `web/src/pages/Login.tsx`. The
+  provider `Button` carries the `bloem-sso` class.
+- **Cancelled requests:** `bloemErrorLevel` (`internal/api/handlers/bloem_log_canceled.go`) picks
+  debug for `context.Canceled`; `TasteSeedItems` logs with it.
+- **Scan history:** `autoscan.Repository.BloemPruneScanRuns`
+  (`internal/autoscan/bloem_scan_run_retention.go`) runs from the autoscan event cleanup task
+  with the same cutoff, in batches of 1,000 (at most 200 per run). It keeps a run that is
+  accepted or running, each library's newest run, and any run named by
+  `media_files.first_seen_scan_run_id`, `media_files.held_episode_first_seen_scan_run_id` or
+  `episode_libraries.first_seen_scan_run_id`. Test:
+  `TestBloemPruneScanRunsKeepsNewestReferencedAndActiveDB`.
+- **Ladder sweep:** `bloemLadderIdleGate` (`internal/taskmanager/tasks/bloem_ladder_idle.go`) is
+  per server and in memory. A restart checks again at Silo's pace.
+- **Not changed:** the audit's unused indexes stay. Every one has code paths that can use it
+  (rare filters, the Postgres search fallback, admin lookups), so dropping them would trade disk
+  for slow paths.

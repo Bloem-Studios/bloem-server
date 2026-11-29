@@ -69,7 +69,8 @@ const frontendContentSecurityPolicy = "default-src 'self'; " +
 	"frame-src 'self' blob: https://www.youtube-nocookie.com; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +
-	"form-action 'self'"
+	"form-action 'self'; " +
+	"frame-ancestors 'self'" // Bloem: no other site may frame the app (clickjacking); the app frames itself only
 
 // FrontendHandler returns an http.Handler that serves the embedded SPA.
 // It serves static files from WebDistFS and falls back to index.html for

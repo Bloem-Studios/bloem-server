@@ -48,6 +48,8 @@ internal/api/handlers/admin.go
 internal/api/handlers/admin_sections_service.go
 internal/api/handlers/admin_users_service.go
 internal/api/handlers/auth.go
+internal/api/handlers/auth_device.go  # upstream candidate (2026-11-29 production audit): device sign-in binds the account's own tenant before building its policy (bloemLoginPolicyContext)
+internal/api/handlers/auth_registration.go  # upstream candidate (2026-11-29 production audit): registration sign-in binds the account's own tenant before building its policy (bloemLoginPolicyContext)
 internal/api/handlers/branding.go
 internal/api/handlers/catalog_transfer_service.go
 internal/api/handlers/downloads_test.go
@@ -67,6 +69,7 @@ internal/api/handlers/playback_v3_test.go  # the stream range fixture sets the v
 internal/api/handlers/playback_v3.go  # two hook lines in planPlaybackWithCapabilitiesV3: the planner call goes through playback.PlanPlaybackAirPlayAwareV3 (bloem_airplay_v3.go), so an AirPlay output plans under a bitrate cap; native video lines in prepareRemoteTransportV3 admit a native input only to a core-access node (nativeVideoWorkerAdmissionV3) and name the session its Bloem source grant reads through (nativeNodeGrantRequest, bloem_native_node_source.go, 2026-11-16); three hook lines at the top of sessionStartErrorV3 word a refusal for a household's shared pool as the household's limit (bloem_household_playback_refusal.go, 2026-11-23)
 internal/api/handlers/plugins.go  # installation store becomes an interface so native storage installations can be hidden (bloem_plugins_native_storage.go)
 internal/api/handlers/profiles.go
+internal/api/handlers/recommendations_service.go  # upstream candidate (2026-11-29 production audit): a cancelled request is logged at debug, not error (bloemErrorLevel)
 internal/api/handlers/sections.go
 internal/api/handlers/session_ws.go  # added lines only: Silo's hello validation sees only Silo's command names while the hello keeps Bloem's remote-control commands, and three remote-control observer hooks (bloem_session_ws_ext.go)
 internal/api/handlers/stream.go
@@ -205,7 +208,10 @@ internal/scanner/file_repo.go  # native selected-target authorization boundary
 internal/scanner/scanner.go  # also two Bloem hooks: the video walk takes .strm files (bloemStrmFile) and probeFile hands them to probeBloemStrm
 internal/sections/fetcher.go
 internal/sections/types.go
+internal/server/frontend.go  # upstream candidate (2026-11-29 production audit): CSP frame-ancestors 'self' (clickjacking)
 internal/subtitles/ai/transcriber.go  # Chinese and Japanese cues: words joined without spaces, width counted in columns, 16-character lines, splits at clause marks; cues held 0.6 s after speech (holdCueEnds); candidate for a Silo upstream PR
+internal/taskmanager/tasks/cache_metadata_images.go  # upstream candidate (2026-11-29 production audit): the artwork ladder sweep rests 6 h after a pass with nothing to enqueue (bloem_ladder_idle.go)
+internal/taskmanager/tasks/cleanup_autoscan_events.go  # upstream candidate (2026-11-29 production audit): old finished scan runs are pruned with old autoscan events (bloem_scan_run_cleanup.go)
 internal/userstore/pgstore/profiles.go
 internal/userstore/types.go
 internal/watchsync/plugin_provider_state.go  # decode a watched removal before an ordinary watched state; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
@@ -246,6 +252,7 @@ web/src/pages/AdminLibraries.tsx  # shows a storage library's source instead of 
 web/src/pages/AdminPlugins.tsx  # Storage tab for storage sources inside an administrative context
 web/src/pages/Home.tsx
 web/src/pages/ItemDetail/DetailHero.tsx  # phone detail hero puts the actions in the first screen; temporary, mobile web fixes being proposed to Silo, drop when Silo's version merges
+web/src/pages/Login.tsx  # upstream candidate (2026-11-29 production audit): provider buttons wrap long names and the card slims at phone width (bloem/auth-card.css)
 web/src/pages/admin-settings/AdminSettingsLayout.tsx
 web/src/pages/admin-settings/SearchSettings.tsx  # the search mirror status card (SearchMirrorStatus) below Silo's search settings
 web/src/pages/admin-users/detail/access/LibraryAccessCard.tsx  # relocated permission-list hook after upstream split the user detail page

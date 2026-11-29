@@ -146,6 +146,13 @@
     "\treturn &PluginHandler{"
    ]
   },
+  "internal/api/handlers/recommendations_service.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\tslog.ErrorContext(ctx, \"TasteSeedItems: candidate query failed\", \"component\", \"api\", \"user_id\", userID, \"profile_id\", profileID, \"error\", err)",
+    "\t\tslog.ErrorContext(ctx, \"TasteSeedItems: hydrate failed\", \"component\", \"api\", \"user_id\", userID, \"profile_id\", profileID, \"error\", err)"
+   ]
+  },
   "internal/api/handlers/stream.go": {
    "kind": "lines",
    "lines": [
@@ -707,6 +714,12 @@
     "\ttx, err := s.fileRepo.Pool().Begin(ctx)"
    ]
   },
+  "internal/server/frontend.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\"form-action 'self'\""
+   ]
+  },
   "internal/worker/reconciler.go": {
    "kind": "lines",
    "lines": [
@@ -848,6 +861,12 @@
     "              )}",
     "              {actions && (",
     "  const showPoster = !hidePoster && (!isViewportBounded || wideViewport);"
+   ]
+  },
+  "web/src/pages/Login.tsx": {
+   "kind": "lines",
+   "lines": [
+    "                <Button key={entry.id} asChild variant=\"outline\" className=\"w-full gap-3\">"
    ]
   },
   "web/src/test/signedInBoot.test.tsx": {
@@ -1208,6 +1227,9 @@
   "internal/subtitles/ai/transcriber.go": {
    "func cuesFromWords(words []llm.TranscriptionWord, offsetSeconds float64) []Subti": "3411e19c50f343f8",
    "func wrapCueText(text string, maxLen, maxLines int) []string {": "7f65bde4c86ac21e"
+  },
+  "internal/taskmanager/tasks/cache_metadata_images.go": {
+   "func (t *CacheMetadataImagesTask) pendingLadderBackfill(ctx context.Context, pro": "9b942d2e60ce1773"
   },
   "internal/userdb/migrate.go": {
    "WHERE key = 'ui.card_presentation'": "a23d0c4161035f9a"

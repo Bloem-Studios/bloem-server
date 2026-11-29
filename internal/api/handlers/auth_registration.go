@@ -284,6 +284,8 @@ func (h *AuthHandler) Signup(ctx context.Context, in RegistrationInput) (TokenPa
 }
 
 func (h *AuthHandler) tokenPairView(ctx context.Context, pair *auth.TokenPair, user *models.User) TokenPairView {
+	ctx, bloemLoginPolicyDone := h.bloemLoginPolicyContext(ctx, user) // Bloem: the account's own tenant decides its policy
+	defer bloemLoginPolicyDone()
 	return TokenPairView{
 		AccessToken:  pair.AccessToken,
 		RefreshToken: pair.RefreshToken,

@@ -40,6 +40,7 @@ import {
 import { toast } from "sonner";
 import { useT, type MessageKey } from "@/i18n";
 import { hasArabicScript } from "@/lib/direction";
+import "@/bloem/auth-card.css"; // Bloem: phone-width sign-in card and provider buttons
 
 type DeviceLoginSession = V2Result<"POST /api/v2/auth/device/start">;
 // The phone sign-in status line: a catalog message, or an error's own text.
@@ -602,7 +603,7 @@ export default function Login() {
           {oauthProviders.length > 0 && (
             <div className="space-y-2">
               {oauthProviders.map((entry) => (
-                <Button key={entry.id} asChild variant="outline" className="w-full gap-3">
+                <Button key={entry.id} asChild variant="outline" className="bloem-sso w-full gap-3">
                   <a href={startHref(entry.installation_id ?? "")} onClick={() => clearSignedOut()}>
                     {entry.icon_url && <img src={entry.icon_url} alt="" className="h-5 w-5" />}
                     <span>{t("signIn.withProvider", { provider: entry.display_name })}</span>

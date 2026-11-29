@@ -199,6 +199,8 @@ func (h *AuthHandler) DemoLogin(ctx context.Context, in DemoLoginInput) (TokenPa
 		slog.ErrorContext(ctx, "demo sign-in failed", "component", "auth", "error", err)
 		return TokenPairView{}, apiError(http.StatusInternalServerError, "internal_error", "An unexpected error occurred")
 	}
+	ctx, bloemLoginPolicyDone := h.bloemLoginPolicyContext(ctx, user) // Bloem: the account's own tenant decides its policy
+	defer bloemLoginPolicyDone()
 	return TokenPairView{
 		AccessToken:  pair.AccessToken,
 		RefreshToken: pair.RefreshToken,
@@ -235,6 +237,8 @@ func (h *AuthHandler) NetworkSignIn(ctx context.Context, in NetworkSignInInput) 
 		}
 		return TokenPairView{}, apiError(http.StatusInternalServerError, "internal_error", "An unexpected error occurred")
 	}
+	ctx, bloemLoginPolicyDone := h.bloemLoginPolicyContext(ctx, pair.User) // Bloem: the account's own tenant decides its policy
+	defer bloemLoginPolicyDone()
 	return TokenPairView{
 		AccessToken:  pair.AccessToken,
 		RefreshToken: pair.RefreshToken,
@@ -350,6 +354,8 @@ func (h *AuthHandler) CurrentUser(ctx context.Context, claims *auth.Claims) (Use
 // session. Reading that account again could lose an already-redeemed login
 // during a temporary database failure.
 func (h *AuthHandler) OAuthUserView(ctx context.Context, user *models.User) UserView {
+	ctx, bloemLoginPolicyDone := h.bloemLoginPolicyContext(ctx, user) // Bloem: the account's own tenant decides its policy
+	defer bloemLoginPolicyDone()
 	return buildUserResponse(user, effectiveAccountPolicy(ctx, user, h.accessGroups), nil, nil)
 }
 

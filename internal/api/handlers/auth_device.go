@@ -102,6 +102,8 @@ func (h *AuthHandler) PollDeviceLogin(ctx context.Context, deviceCode, bindingSe
 	}
 	view := &DeviceLoginPollView{Status: result.Status, PollAfter: result.PollAfter, Opened: result.Opened, ExpiresAt: result.ExpiresAt}
 	if result.TokenPair != nil && result.User != nil {
+		ctx, bloemLoginPolicyDone := h.bloemLoginPolicyContext(ctx, result.User) // Bloem: the account's own tenant decides its policy
+		defer bloemLoginPolicyDone()
 		view.Tokens = &TokenPairView{
 			AccessToken:  result.TokenPair.AccessToken,
 			RefreshToken: result.TokenPair.RefreshToken,
