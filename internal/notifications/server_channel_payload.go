@@ -44,6 +44,8 @@ type ContentMeta struct {
 	IMDBID        string
 	TMDBID        string
 	TVDBID        string
+
+	Bloem bloemRichContent // Bloem: richer Discord posts (bloem_discord_rich.go)
 }
 
 func (m ContentMeta) providerIDs() providerIDs {
@@ -219,6 +221,7 @@ func BuildServerChannelDiscordContent(groups []ContentGroup, test bool) ([]byte,
 		if group.Meta.PosterURL != "" {
 			embed.Thumbnail = &discordEmbedMedia{URL: group.Meta.PosterURL}
 		}
+		applyBloemRichEmbed(&embed, group) // Bloem: bloem_discord_rich.go
 		entries = append(entries, newDiscordDigestEntry(embed, group.Meta.Overview, ids))
 	}
 	embeds, dropped := fitDiscordMessage(entries)

@@ -45,6 +45,8 @@ type serverChannelWorker struct {
 	requestChannelsMu        sync.Mutex
 	requestChannels          []ServerChannel
 	requestChannelsFetchedAt time.Time
+
+	bloemArt bloemRichArt // Bloem: richer Discord posts (bloem_discord_rich.go); nil keeps Silo's embed
 }
 
 const requestChannelCacheTTL = 15 * time.Second
@@ -232,6 +234,9 @@ func (w *serverChannelWorker) processChannel(ctx context.Context, channelID stri
 			groups[i].Meta.PosterURL = w.posterURL(ctx,
 				groups[i].Meta.PosterPath, groups[i].Meta.PosterSourcePath)
 		}
+	}
+	if ch.Type == WebhookTypeDiscord {
+		w.bloemEnrichContentGroups(ctx, tx, groups) // Bloem: bloem_discord_rich.go
 	}
 
 	result := w.sender.sendContent(ctx, ch, groups, false)

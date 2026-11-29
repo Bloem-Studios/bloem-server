@@ -60,6 +60,8 @@ type discordEmbed struct {
 	Footer      *discordEmbedFooter `json:"footer,omitempty"`
 	Timestamp   string              `json:"timestamp,omitempty"`
 	Fields      []discordEmbedField `json:"fields,omitempty"`
+
+	Image *discordEmbedMedia `json:"image,omitempty"` // Bloem: large image (bloem_discord_rich.go)
 }
 
 // discordAllowedMentions whitelists exactly what a message's content may

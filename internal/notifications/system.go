@@ -327,6 +327,7 @@ func NewSystem(
 	discordChannelInst.posterURL = system.discordPosterURL
 	if serverChannelSweep != nil {
 		serverChannelSweep.posterURL = system.discordPosterURL
+		serverChannelSweep.bloemArt = system // Bloem: bloem_discord_rich.go
 		serverChannelSweep.requesterDiscordID = system.requesterDiscordID
 	}
 	if webPushSenderInst != nil {

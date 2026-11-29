@@ -153,6 +153,8 @@ internal/notifications/interest_repo.go
 internal/notifications/relay_credentials.go  # one hook line: the relay rotation Idempotency-Key comes from a server secret (bloem_relay_rotation_key.go), so a leaked old capability cannot replay it
 internal/notifications/relay_credentials_test.go  # the rotation test stores the signing secret the key is derived from
 internal/notifications/release_types.go
+internal/notifications/server_channel_payload.go  # two Bloem lines: ContentMeta carries Bloem's rich-post data and the Discord content builder calls applyBloemRichEmbed (bloem_discord_rich.go: logo, large backdrop or episode still, episode, runtime, library, watch link)
+internal/notifications/server_channel_worker.go  # Bloem lines: the worker holds the bloemArt resolver and loads the rich-post data for Discord channels (bloem_discord_rich.go)
 internal/notifications/system.go  # added lines only: the Bloem system fields, organization-scoped interests and the announcement service
 internal/notifications/webhook_payload_discord.go
 internal/notifications/webhook_payload_generic.go
