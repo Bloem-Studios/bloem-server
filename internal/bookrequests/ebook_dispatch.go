@@ -488,7 +488,13 @@ func updateEbookState(ctx context.Context, tx pgx.Tx, r Request, status, fulfilm
 }
 
 func findEbookLibraryMatch(ctx context.Context, tx pgx.Tx, r Request, in EbookIntegration) (string, error) {
+	// The ISBN lookup runs first, on bloem_ebook_isbn_idx, so the join below
+	// starts from the few matching ebooks instead of every ebook.
 	rows, err := tx.Query(ctx, `
+ WITH matched AS MATERIALIZED (
+  SELECT ids.content_id FROM media_item_provider_ids ids
+  WHERE ids.item_type='ebook' AND lower(ids.provider)='isbn' AND upper(regexp_replace(ids.provider_id,'[-[:space:]]','','g'))=ANY($1)
+  FOR SHARE)
  SELECT i.content_id,mf.file_path,l.id,ref.entry_id FROM media_items i
  JOIN media_files mf ON mf.content_id=i.content_id AND mf.media_folder_id=$2 AND mf.missing_since IS NULL AND mf.container IN ('epub','pdf') AND mf.probe_source='storage'
  JOIN bloem_storage_file_refs ref ON ref.media_file_id=mf.id
@@ -496,7 +502,7 @@ func findEbookLibraryMatch(ctx context.Context, tx pgx.Tx, r Request, in EbookIn
  JOIN bloem_storage_sources s ON s.key=l.source_key AND s.enabled AND s.configuration_revision=$4
  JOIN bloem_storage_entries e ON e.source_key=s.key AND e.entry_id=ref.entry_id AND e.kind=1 AND e.absence_confirmed_at IS NULL
   AND e.revision=ref.revision AND e.logical_path=ref.logical_path AND e.configuration_revision=s.configuration_revision AND ref.configuration_revision=s.configuration_revision
- WHERE i.type='ebook' AND EXISTS(SELECT 1 FROM media_item_provider_ids ids WHERE ids.content_id=i.content_id AND ids.item_type='ebook' AND lower(ids.provider)='isbn' AND upper(regexp_replace(ids.provider_id,'[-[:space:]]','','g'))=ANY($1) FOR SHARE)
+ WHERE i.type='ebook' AND i.content_id IN (SELECT content_id FROM matched)
 	ORDER BY i.content_id,mf.id LIMIT 100 FOR SHARE OF i,mf,ref,l,s,e`, isbnVariants(r.ISBN), in.LibraryID, in.StorageSourceKey, in.StorageConfigurationRevision)
 	if err != nil {
 		return "", err
