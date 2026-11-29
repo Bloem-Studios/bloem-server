@@ -40,6 +40,12 @@
   "docs/design/schemas/playback-v3/v3/fixtures/valid/decision_response.json": {
    "kind": "generated"
   },
+  "docs/design/schemas/playback-v3/v3/fixtures/valid/direct-decision_response.json": {
+   "kind": "lines",
+   "lines": [
+    "  }"
+   ]
+  },
   "docs/design/schemas/playback-v3/v3/fixtures/valid/hls-subtitle-rendition-decision_response.json": {
    "kind": "generated"
   },
@@ -564,6 +570,12 @@
   },
   "internal/playback/testdata/protocol_v3/decision_response.json": {
    "kind": "generated"
+  },
+  "internal/playback/testdata/protocol_v3/direct-decision_response.json": {
+   "kind": "lines",
+   "lines": [
+    "  }"
+   ]
   },
   "internal/playback/testdata/protocol_v3/hls-subtitle-rendition-decision_response.json": {
    "kind": "generated"

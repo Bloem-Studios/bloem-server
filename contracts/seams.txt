@@ -29,6 +29,7 @@ docs/design/schemas/playback-v3/v3/fixtures/invalid/native-convert-decision_resp
 docs/design/schemas/playback-v3/v3/fixtures/invalid/native-negative-index-decision_response.json
 docs/design/schemas/playback-v3/v3/fixtures/invalid/native-remux-decision_response.json
 docs/design/schemas/playback-v3/v3/fixtures/valid/decision_response.json
+docs/design/schemas/playback-v3/v3/fixtures/valid/direct-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 docs/design/schemas/playback-v3/v3/fixtures/valid/hls-subtitle-rendition-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 docs/design/schemas/playback-v3/v3/fixtures/valid/hls-subtitle-renditions-all-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 docs/design/schemas/playback-v3/v3/fixtures/valid/learned-limit-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
@@ -167,6 +168,7 @@ internal/playback/subtitle_fonts.go  # six hook lines: attached fonts of a conte
 internal/playback/subtitles.go  # three hook lines (S5): an embedded text subtitle of a context-scoped input is extracted from its host's pinned source (bloem_context_media.go); Jellyfin embedded subtitles of native-storage files, approved 2026-11-12, generic enough to offer Silo with S2-S4
 internal/playback/session_test.go
 internal/playback/testdata/protocol_v3/decision_response.json
+internal/playback/testdata/protocol_v3/direct-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 internal/playback/testdata/protocol_v3/hls-subtitle-rendition-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 internal/playback/testdata/protocol_v3/hls-subtitle-renditions-all-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
 internal/playback/testdata/protocol_v3/learned-limit-decision_response.json  # generated: decision responses carry Bloem's negotiated_client_features
