@@ -57,8 +57,10 @@ internal/api/handlers/libraries_service.go  # native selected-target authorizati
 internal/api/handlers/notifications.go
 internal/api/handlers/playback.go
 internal/api/handlers/playback_connection.go  # added line only: the buffered version switch gives Silo's preflight the playback handler, so it checks a native-storage file through it (bloem_native_video.go)
+internal/api/handlers/playback_direct_review_test.go  # two Silo test lines read the fixture's file map through Bloem's native storage guard (bloemTestPlaybackFiles)
 internal/api/handlers/playback_hung_node_test.go  # the router fixture sets the viewer scope Bloem's per-segment library recheck requires
 internal/api/handlers/playback_missing.go  # a native-storage file is checked through its provider, never stat'ed or marked missing (bloemNativePreflight)
+internal/api/handlers/playback_replan_audio_test.go  # two Silo test lines read the fixture's file map through Bloem's native storage guard (bloemTestPlaybackFiles)
 internal/api/handlers/playback_sessions.go  # one additive, zero-valued filter field (PlaybackSessionsQuery.OrganizationID) so the organization support streams route filters in SQL; Silo reads are unchanged
 internal/api/handlers/playback_test.go
 internal/api/handlers/playback_v3_test.go  # the stream range fixture sets the viewer scope Bloem's stream library recheck requires, as RequireViewerAccess does behind RequireStreamReferenceAuth in production

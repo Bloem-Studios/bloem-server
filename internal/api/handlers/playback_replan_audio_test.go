@@ -35,7 +35,7 @@ func TestReplanToAnotherVersionKeepsTheChosenAudioWhenItsSurroundConversionIsRef
 	f := newDirectStartV3(t, state, 0)
 	f.request.MediaTransport = playback.MediaTransportRegularV3
 	dts := models.AudioTrack{Codec: "dts", Channels: 6, Layout: "5.1(side)", Default: true}
-	files := f.handler.fileResolver.(mapPlaybackFileResolver).files
+	files := bloemTestPlaybackFiles(f.handler.fileResolver).files
 	source, lower := files[f.request.FileID], files[84]
 	source.CodecAudio, source.AudioChannels, source.AudioTracks = "dts", 6, []models.AudioTrack{dts}
 	lower.CodecAudio, lower.AudioChannels = "dts", 6

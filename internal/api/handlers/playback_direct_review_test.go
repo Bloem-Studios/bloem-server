@@ -74,7 +74,7 @@ func TestDirectOnlyDeviceUnderProxyOnlyIsRefusedWhateverTheMediaNeeds(t *testing
 			f.request.MediaTransport = playback.MediaTransportRegularV3
 			proxyOnlyRoutingV3(f.handler)
 			// The client plays AAC only, so this source's audio needs a conversion.
-			file := f.handler.fileResolver.(mapPlaybackFileResolver).files[f.request.FileID]
+			file := bloemTestPlaybackFiles(f.handler.fileResolver).files[f.request.FileID]
 			file.CodecAudio = "ac3"
 			file.AudioTracks = []models.AudioTrack{{Codec: "ac3", Channels: 2, Layout: "stereo", Default: true}}
 

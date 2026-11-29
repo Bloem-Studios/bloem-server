@@ -6134,10 +6134,10 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 		}
 	}()
 	start := record.NormalizedRequest
+	start = h.applyRemotePlanOverridesV3(r.Context(), record.SessionID, start) // Bloem: remote_control.go
 	// The replan names its own transport: an omitted field means regular, not
 	// the transport the attempt started with.
 	start.MediaTransport = req.MediaTransport
-	start = h.applyRemotePlanOverridesV3(r.Context(), record.SessionID, start) // Bloem: remote_control.go
 	operation := req.EffectiveOperation()
 	if onDemandSubtitleSwitchV3(record, req) {
 		// A client that switched among on-demand renditions in its player may

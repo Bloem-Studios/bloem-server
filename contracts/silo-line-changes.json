@@ -110,6 +110,18 @@
     "\tif h.fileResolver == nil || h.ItemAccess == nil {"
    ]
   },
+  "internal/api/handlers/playback_direct_review_test.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\t\tfile := f.handler.fileResolver.(mapPlaybackFileResolver).files[f.request.FileID]"
+   ]
+  },
+  "internal/api/handlers/playback_replan_audio_test.go": {
+   "kind": "lines",
+   "lines": [
+    "\tfiles := f.handler.fileResolver.(mapPlaybackFileResolver).files"
+   ]
+  },
   "internal/api/handlers/playback_v3.go": {
    "kind": "lines",
    "lines": [
