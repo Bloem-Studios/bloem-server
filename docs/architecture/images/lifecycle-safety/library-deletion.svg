@@ -30,8 +30,8 @@
 <text x="522" y="194" font-size="16" font-weight="700" fill="#101827" text-anchor="start">Mark</text>
 <text x="522" y="221" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">The worker marks the</text>
 <text x="522" y="240" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">library, which stops</text>
-<text x="522" y="259" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">anyone adding it to</text>
-<text x="522" y="278" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">the starting set.</text>
+<text x="522" y="259" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">anyone adding it to the</text>
+<text x="522" y="278" font-size="14" font-weight="normal" fill="#4B5563" text-anchor="start">starting set.</text>
 <line x1="704" y1="219.0" x2="725" y2="219.0" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="727" y="124" width="204" height="190" rx="12" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
 <rect x="727" y="124" width="8" height="190" rx="4" fill="#FA6400" stroke="none" stroke-width="1.5"/>

@@ -69,7 +69,7 @@ def step_card(s, x, y, w, h, color, n, title, body):
 def library_deletion():
     s = Svg(1200, 556, "Deleting a library safely",
             "Five steps. An administrator asks to delete a library. The library is switched off and a job starts. "
-            "The worker takes a lock that stops anyone adding the library to the starting set, deletes the catalog "
+            "The worker marks the library, which stops anyone adding it to the starting set, deletes the catalog "
             "in small batches, and in a final step moves shared collections, removes the grants, takes the library "
             "out of every version of the starting set, removes it, and recounts series that live on elsewhere.")
     s.header("Deleting a library safely",
@@ -79,7 +79,7 @@ def library_deletion():
     steps = [
         (g, "Ask to delete", "An administrator deletes the library."),
         (o, "Switch off and queue", "The library is switched off and a deletion job is created."),
-        (pl, "Lock", "The worker holds a lock that stops anyone adding the library to the starting set."),
+        (pl, "Mark", "The worker marks the library, which stops anyone adding it to the starting set."),
         (p, "Delete in batches", "The catalog goes in small batches, never in one huge transaction."),
         (a, "Finish in one step", "Collections move, grants go, the library leaves every starting-set version "
                                   "and is removed."),
@@ -93,10 +93,10 @@ def library_deletion():
 
     s.rect(40, 346, 1120, 170, "#FFFFFF", "#E5E7EB", rx=14)
     s.rect(40, 346, 8, 170, p["stroke"], rx=4)
-    s.text(66, 378, "Why the lock and the final step", size=17, weight="700")
+    s.text(66, 378, "Why the mark and the final step", size=17, weight="700")
     rows = ["The library leaves the starting set in the same step as its grants, so no version is left naming a "
             "library that is gone.",
-            "While the job runs, adding the library to the starting set waits for the lock, then fails.",
+            "While the job runs, adding the library to the starting set fails at once.",
             "Series that also live in another library are recounted, and collections that cover one move to it.",
             "A large library is not deleted in one transaction. A deletion that failed earlier is not undone."]
     yy = 408
