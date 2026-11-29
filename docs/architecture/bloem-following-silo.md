@@ -49,8 +49,8 @@ Silo's `main` when the bot starts work on it.
 The daily GitHub job cannot resolve a conflict or adapt Bloem's code, so it is switched
 off ([Bloem CI](../bloem/ci.md#how-silos-work-comes-in)).
 
-On 29 November 2026 Bloem's `main` had all of Silo's work through `5d0006f6b`, merged in `f0a6c3393`, and production ran `c40572446`: Silo through `0a631fb9c`, deployed on
-28 November 2026.
+On 29 November 2026 Bloem's `main` had all of Silo's work through `1580f1fb8`, merged in `7e35a6172`, and production ran `5d429d780`: Silo through `5d0006f6b`, deployed on
+29 November 2026.
 
 ## Deploying a batch
 
