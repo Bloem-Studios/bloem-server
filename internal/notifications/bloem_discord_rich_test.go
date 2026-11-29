@@ -1,18 +1,25 @@
 package notifications
 
 import (
+	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
 type bloemTestEmbed struct {
-	URL       string `json:"url"`
-	Thumbnail *struct {
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Description string `json:"description"`
+	Thumbnail   *struct {
 		URL string `json:"url"`
 	} `json:"thumbnail"`
 	Image *struct {
 		URL string `json:"url"`
 	} `json:"image"`
+	Footer *struct {
+		Text string `json:"text"`
+	} `json:"footer"`
 	Fields []struct {
 		Name  string `json:"name"`
 		Value string `json:"value"`
@@ -35,17 +42,18 @@ func bloemEpisodeGroup() ContentGroup {
 		Kind: EventKindEpisode, LibraryID: 30, SeriesID: "series-tvdb-262805",
 		Episodes: []ReleaseEvent{{SeriesID: "series-tvdb-262805", EpisodeID: "episode-tvdb-262805-21-19", SeasonNumber: 21, EpisodeNumber: 19}},
 		Meta: ContentMeta{Title: "Dancing With The Stars (NO)", Type: "series", PosterURL: "https://image.tmdb.org/t/p/w500/poster.jpg",
-			Genres: []string{"Reality"}, RatingIMDB: 4.4},
+			Overview: "Celebrities dance.", Genres: []string{"Reality"}, RatingIMDB: 4.4, TVDBID: "262805"},
 	}
 }
 
-// A group with Bloem's extras gets the logo, a large image, the episode and the
-// extra fields; the watch link becomes the title link.
-func TestBloemRichEmbedAddsArtAndDetails(t *testing.T) {
+// A group with Bloem's extras becomes the compact post: logo, large image,
+// the episode's own title and synopsis, one facts line, one links line led by
+// the watch link, the library in the footer, and no fields.
+func TestBloemRichEmbedCompactPost(t *testing.T) {
 	g := bloemEpisodeGroup()
 	g.Meta.Bloem = bloemRichContent{
 		LogoURL: "https://image.tmdb.org/t/p/w500/logo.png", ImageURL: "https://image.tmdb.org/t/p/w500/still.jpg",
-		EpisodeTitle: "Finale", EpisodeAirDate: "28 Nov 2026", EpisodeOverview: "The last dance.",
+		EpisodeTitle: "Finale", EpisodeOverview: "The last dance.",
 		RuntimeMinutes: 95, LibraryName: "TV Shows - International", WatchURL: "https://lib.example/item/series-tvdb-262805",
 	}
 	raw, err := BuildServerChannelDiscordContent([]ContentGroup{g}, false)
@@ -66,23 +74,26 @@ func TestBloemRichEmbedAddsArtAndDetails(t *testing.T) {
 	if e.URL != g.Meta.Bloem.WatchURL {
 		t.Errorf("url = %q, want the watch link", e.URL)
 	}
-	got := map[string]string{}
-	for _, f := range e.Fields {
-		got[f.Name] = f.Value
+	if !strings.HasSuffix(e.Title, " · Finale") {
+		t.Errorf("title = %q, want the episode title after the number", e.Title)
 	}
-	if v := got["Episode"]; v != "**Finale** · aired 28 Nov 2026\nThe last dance." {
-		t.Errorf("Episode field = %q", v)
+	if len(e.Fields) != 0 {
+		t.Errorf("fields = %+v, want none", e.Fields)
 	}
-	if got["Runtime"] != "1 h 35 min" || got["Library"] != "TV Shows - International" || got["Watch"] == "" || got["Rating"] == "" {
-		t.Errorf("fields = %v", got)
+	want := "The last dance.\n\n★ 4.4 IMDb · Reality · 1 h 35 min\n[▶ Open in Silo](https://lib.example/item/series-tvdb-262805) • [TVDB]("
+	if !strings.HasPrefix(e.Description, want) {
+		t.Errorf("description =\n%q\nwant\n%q", e.Description, want)
 	}
-	if e.Fields[0].Name != "Episode" {
-		t.Errorf("first field = %q, want Episode", e.Fields[0].Name)
+	if strings.Contains(e.Description, "Celebrities dance.") {
+		t.Error("description carries the series synopsis as well as the episode's")
+	}
+	if e.Footer == nil || !strings.HasPrefix(e.Footer.Text, "TV Shows - International • ") {
+		t.Errorf("footer = %+v, want the library first", e.Footer)
 	}
 }
 
 // Without Bloem's extras (posters off, no data, generic webhooks) the embed is
-// exactly Silo's: poster thumbnail, no large image, no extra fields.
+// exactly Silo's: poster thumbnail, no large image, Silo's fields.
 func TestBloemRichEmbedLeavesSiloEmbedWithoutExtras(t *testing.T) {
 	g := bloemEpisodeGroup()
 	raw, err := BuildServerChannelDiscordContent([]ContentGroup{g}, false)
@@ -93,12 +104,26 @@ func TestBloemRichEmbedLeavesSiloEmbedWithoutExtras(t *testing.T) {
 	if e.Thumbnail == nil || e.Thumbnail.URL != g.Meta.PosterURL || e.Image != nil {
 		t.Errorf("thumbnail %+v image %+v, want Silo's poster and no image", e.Thumbnail, e.Image)
 	}
-	for _, f := range e.Fields {
-		if f.Name == "Episode" || f.Name == "Runtime" || f.Name == "Library" || f.Name == "Watch" {
-			t.Errorf("unexpected Bloem field %q", f.Name)
+	if len(e.Fields) == 0 || strings.Contains(e.Description, "Open in Silo") {
+		t.Errorf("fields %+v description %q, want Silo's embed", e.Fields, e.Description)
+	}
+}
+
+// A title that only repeats a number is left out; a real one is kept.
+func TestBloemApplyEpisodeSkipsNumberedTitles(t *testing.T) {
+	for title, want := range map[string]string{"Épisode 2347": "", "Episode 12": "", "#5": "", "TBA": "", "Finale": "Finale", "Episode 12: The Return": "Episode 12: The Return"} {
+		var rich bloemRichContent
+		bloemApplyEpisode(t.Context(), bloemNoArt{}, &rich, bloemEpisodeInfo{title: title})
+		if rich.EpisodeTitle != want {
+			t.Errorf("title %q -> %q, want %q", title, rich.EpisodeTitle, want)
 		}
 	}
 }
+
+type bloemNoArt struct{}
+
+func (bloemNoArt) bloemDiscordArtURL(_ context.Context, _, _, _ string) string { return "" }
+func (bloemNoArt) bloemWebBase(context.Context) string                         { return "" }
 
 func TestBloemRealTextDropsPlaceholders(t *testing.T) {
 	for in, want := range map[string]string{"TBA": "", " tbd ": "", "Finale": "Finale"} {

@@ -6,28 +6,30 @@
 
 An administrator can connect a Discord channel to the server through a webhook. The server then
 posts there whenever new movies or episodes become available. Silo's post shows a title, a short
-summary, the rating, the genres and a small poster. Bloem makes the post richer, so it looks like
-a proper announcement in the channel.
+summary, rating and genre fields and a small poster. Bloem turns it into a compact announcement with
+the title's own artwork and no fields.
 
 ## What a post shows
 
 1. **The title's logo** in the top corner, when the title has one. Otherwise Silo's poster stays.
-2. **A large image** across the post: the episode's own still when a single new episode arrived,
+2. **The title**, linked to the title's page in the web app. A single new episode adds its own
+   title after the episode number, unless that title only repeats a number ("Épisode 2347").
+3. **One synopsis**: the episode's own for a single new episode, otherwise the title's.
+4. **One line of facts**: author (books), rating, genres and runtime.
+5. **One line of links**: "▶ Open in Silo" first, then TMDB, IMDb and TVDB.
+6. **A large image** across the post: the episode's still when a single new episode arrived,
    otherwise the title's backdrop.
-3. **The episode itself**, for a single new episode: its title, when it aired and its own
-   synopsis. Placeholder text such as "TBA" is left out.
-4. **Runtime** and **library**, next to Silo's rating and genres.
-5. **A link** that opens the title in the web app, both on the title and as "▶ Open in Silo".
+7. **The library** in the footer, beside Silo's name and the time.
 
-Several new episodes of one series in the same post keep the series' backdrop and leave out the
-episode block. A movie gets its logo, backdrop, runtime, library and link.
+The air date stays out: daily shows often arrive before their broadcast. Several new episodes of
+one series in the same post keep the series' synopsis and backdrop.
 
 ## Example
 
 Example Media's channel `#new-additions` gets a post at 21:00: *Dancing With The Stars (NO) —
-S21 E19*. The post shows the show's logo, the episode's still, "**Finale** · aired 28 Nov 2026"
-with the episode's synopsis, the rating and genres, "Runtime 1 h 35 min", "Library TV Shows -
-International", and "▶ Open in Silo". Members click the link and land on the show's page.
+S21 E19 · Finale*. It shows the show's logo, the finale's own synopsis, "★ 4.4 IMDb · Reality ·
+1 h 35 min", "▶ Open in Silo • TMDB • TVDB", the episode's still, and "TV Shows - International •
+Silo" in the footer. Members click the link and land on the show's page.
 
 ## Where the pictures come from
 
@@ -55,17 +57,17 @@ The link to the web app uses the server's public address, the same one emails us
 | Word | Meaning |
 |---|---|
 | Content group | One post's subject: a movie, or one or more new episodes of a series (`ContentGroup`). |
-| Rich content | Bloem's extra data for a group (`bloemRichContent`): logo, large image, episode details, runtime, library, watch link. |
+| Rich content | Bloem's extra data for a group (`bloemRichContent`): logo, large image, episode title and synopsis, runtime, library, watch link. |
 | Art resolver | What turns stored artwork into a link the post may carry (`bloemDiscordArtURL`, which mirrors Silo's `discordPosterURL`). |
 
 ## For developers
 
 - `bloem_discord_rich.go` holds everything: the loader (`bloemLoadRichContent`, three batch queries
   on `media_items`, `episodes` and `media_folders` in the sweep's transaction), the art resolver on
-  `System`, and `applyBloemRichEmbed`.
+  `System`, and `applyBloemRichEntry`.
 - Hooks in Silo files, each one line and labelled `// Bloem:`, declared in `contracts/seams.txt`:
-  - `server_channel_payload.go`: `ContentMeta.Bloem`, and `applyBloemRichEmbed(&embed, group)`
-    after Silo sets the poster thumbnail.
+  - `server_channel_payload.go`: `ContentMeta.Bloem`, and `applyBloemRichEntry` on each digest
+    entry right after Silo builds it.
   - `server_channel_worker.go`: the worker's `bloemArt` field and the call to
     `bloemEnrichContentGroups` for Discord channels.
   - `webhook_payload_discord.go`: the embed's `Image` field.
@@ -73,6 +75,6 @@ The link to the web app uses the server's public address, the same one emails us
 - A failed query is logged and the plain Silo post goes out. A richer post never blocks the plain
   one, and generic webhooks never get Bloem's data.
 - Silo's message budget (`fitDiscordMessage`, 6,000 characters over at most 10 embeds) still
-  applies after Bloem's fields are added.
-- Tests: `bloem_discord_rich_test.go` (with and without the extra data, placeholder text, runtime
-  labels).
+  applies: it shortens the synopsis first and keeps the facts and links lines.
+- Tests: `bloem_discord_rich_test.go` (with and without the extra data, numbered and placeholder
+  episode titles, runtime labels).

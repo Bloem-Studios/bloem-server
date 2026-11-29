@@ -221,8 +221,8 @@ func BuildServerChannelDiscordContent(groups []ContentGroup, test bool) ([]byte,
 		if group.Meta.PosterURL != "" {
 			embed.Thumbnail = &discordEmbedMedia{URL: group.Meta.PosterURL}
 		}
-		applyBloemRichEmbed(&embed, group) // Bloem: bloem_discord_rich.go
 		entries = append(entries, newDiscordDigestEntry(embed, group.Meta.Overview, ids))
+		applyBloemRichEntry(&entries[len(entries)-1], group) // Bloem: bloem_discord_rich.go
 	}
 	embeds, dropped := fitDiscordMessage(entries)
 	overflow += dropped

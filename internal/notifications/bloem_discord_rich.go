@@ -4,20 +4,23 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
 
 // Bloem's richer Discord posts for server channels. Silo's content embed shows a
-// title, a short overview, rating, genres and a poster thumbnail. Bloem adds, on
-// its own lines:
+// title, a short overview, rating and genre fields and a poster thumbnail. Bloem
+// turns it into a compact post, on its own lines:
 //
 //   - the title's logo as the thumbnail (the poster stays the fallback),
 //   - a large image: the episode's still for a single new episode, otherwise the
 //     title's backdrop,
-//   - for a single episode, its title, air date and own synopsis,
-//   - runtime and library fields, and a link that opens the title in the web app.
+//   - one synopsis: a single episode's own, otherwise the title's,
+//   - a real episode title after the episode number (not "Episode 2347"),
+//   - no fields: one line of facts (author, rating, genres, runtime) and one line
+//     of links led by "Open in Silo", with the library in the footer.
 //
 // Images follow the admin's poster mode exactly as Silo's poster does
 // (System.bloemDiscordArtURL mirrors System.discordPosterURL): public provider
@@ -31,7 +34,6 @@ type bloemRichContent struct {
 	ImageURL        string
 	EpisodeTitle    string
 	EpisodeOverview string
-	EpisodeAirDate  string
 	RuntimeMinutes  int
 	LibraryName     string
 	WatchURL        string
@@ -133,8 +135,8 @@ type bloemTitleArt struct {
 }
 
 type bloemEpisodeInfo struct {
-	title, overview, airDate, still, stillSrc string
-	runtime                                   int
+	title, overview, still, stillSrc string
+	runtime                          int
 }
 
 func bloemLoadTitleArt(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bloemTitleArt, error) {
@@ -168,7 +170,6 @@ func bloemLoadEpisodes(ctx context.Context, tx pgx.Tx, ids []string) (map[string
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT content_id, COALESCE(title, ''), COALESCE(overview, ''),
-		       COALESCE(to_char(air_date, 'FMDD Mon YYYY'), ''),
 		       COALESCE(still_path, ''), COALESCE(still_source_path, ''), COALESCE(runtime, 0)
 		FROM episodes WHERE content_id = ANY($1)`, ids)
 	if err != nil {
@@ -178,7 +179,7 @@ func bloemLoadEpisodes(ctx context.Context, tx pgx.Tx, ids []string) (map[string
 	for rows.Next() {
 		var id string
 		var e bloemEpisodeInfo
-		if err := rows.Scan(&id, &e.title, &e.overview, &e.airDate, &e.still, &e.stillSrc, &e.runtime); err != nil {
+		if err := rows.Scan(&id, &e.title, &e.overview, &e.still, &e.stillSrc, &e.runtime); err != nil {
 			return nil, fmt.Errorf("scan episode details: %w", err)
 		}
 		out[id] = e
@@ -211,9 +212,13 @@ func bloemLoadLibraryNames(ctx context.Context, tx pgx.Tx, ids []int) (map[int]s
 }
 
 // bloemApplyEpisode puts a single new episode's own details on the post: its
-// title, air date and synopsis, its runtime, and its still as the large image.
+// title and synopsis, its runtime, and its still as the large image. The air
+// date stays out: daily shows often arrive before their broadcast.
 func bloemApplyEpisode(ctx context.Context, art bloemRichArt, rich *bloemRichContent, e bloemEpisodeInfo) {
-	rich.EpisodeTitle, rich.EpisodeOverview, rich.EpisodeAirDate = bloemRealText(e.title), bloemRealText(e.overview), e.airDate
+	rich.EpisodeOverview = bloemRealText(e.overview)
+	if !bloemNumberedEpisodeTitle.MatchString(strings.TrimSpace(e.title)) {
+		rich.EpisodeTitle = bloemRealText(e.title)
+	}
 	if e.runtime > 0 {
 		rich.RuntimeMinutes = e.runtime
 	}
@@ -231,9 +236,20 @@ func bloemGroupContentID(g ContentGroup) string {
 	return g.SeriesID
 }
 
-// applyBloemRichEmbed adds Bloem's extra display data to an embed Silo built.
-func applyBloemRichEmbed(embed *discordEmbed, group ContentGroup) {
+// bloemNumberedEpisodeTitle matches titles that only repeat a number, such as
+// "Episode 12" or a daily show's "Épisode 2347"; the post already names the
+// season and episode.
+var bloemNumberedEpisodeTitle = regexp.MustCompile(`(?i)^(episode|épisode|episodio|episódio|folge|odcinek|avsnitt|jakso)?\s*#?\d+$`)
+
+// applyBloemRichEntry turns the digest entry Silo built into Bloem's compact
+// post. Without Bloem's data (posters off, a failed load, generic webhooks
+// never reach here) Silo's entry stays exactly as built.
+func applyBloemRichEntry(entry *discordDigestEntry, group ContentGroup) {
 	rich := group.Meta.Bloem
+	if rich == (bloemRichContent{}) {
+		return
+	}
+	embed := &entry.embed
 	if rich.LogoURL != "" {
 		embed.Thumbnail = &discordEmbedMedia{URL: rich.LogoURL}
 	}
@@ -244,24 +260,39 @@ func applyBloemRichEmbed(embed *discordEmbed, group ContentGroup) {
 		embed.URL = rich.WatchURL
 	}
 	if rich.EpisodeTitle != "" {
-		value := "**" + rich.EpisodeTitle + "**"
-		if rich.EpisodeAirDate != "" {
-			value += " · aired " + rich.EpisodeAirDate
-		}
-		if rich.EpisodeOverview != "" {
-			value += "\n" + shortenTeaser(rich.EpisodeOverview, 300)
-		}
-		embed.Fields = append([]discordEmbedField{{Name: "Episode", Value: truncateWithEllipsis(value, discordFieldValueLimit)}}, embed.Fields...)
+		embed.Title = truncateWithEllipsis(contentGroupTitle(group)+" · "+rich.EpisodeTitle, discordTitleLimit)
 	}
-	if rich.RuntimeMinutes > 0 {
-		embed.Fields = append(embed.Fields, discordEmbedField{Name: "Runtime", Value: bloemRuntimeLabel(rich.RuntimeMinutes), Inline: true})
+	if rich.EpisodeOverview != "" {
+		entry.teaser = overviewSnippet(rich.EpisodeOverview)
 	}
-	if rich.LibraryName != "" {
-		embed.Fields = append(embed.Fields, discordEmbedField{Name: "Library", Value: truncateWithEllipsis(rich.LibraryName, discordFieldValueLimit), Inline: true})
-	}
+	links := entry.links
 	if rich.WatchURL != "" {
-		embed.Fields = append(embed.Fields, discordEmbedField{Name: "Watch", Value: "[▶ Open in Silo](" + rich.WatchURL + ")", Inline: true})
+		links = strings.TrimSuffix("[▶ Open in Silo]("+rich.WatchURL+") • "+links, " • ")
 	}
+	entry.links = strings.TrimSpace(bloemFactsLine(embed.Fields, rich.RuntimeMinutes) + "\n" + links)
+	embed.Fields = nil
+	if rich.LibraryName != "" && embed.Footer != nil {
+		embed.Footer.Text = truncateWithEllipsis(rich.LibraryName, 64) + " • " + embed.Footer.Text
+	}
+	embed.Description = joinDescription(entry.teaser, entry.links)
+	enforceDiscordTotalLimit(embed)
+}
+
+// bloemFactsLine folds Silo's fields (author, rating, genres) and the runtime
+// into one line: "★ 5.1 IMDb · Crime, Drama, Thriller · 28 min".
+func bloemFactsLine(fields []discordEmbedField, runtimeMinutes int) string {
+	parts := make([]string, 0, len(fields)+1)
+	for _, f := range fields {
+		value := f.Value
+		if f.Name == "Author" {
+			value = "by " + value
+		}
+		parts = append(parts, value)
+	}
+	if runtimeMinutes > 0 {
+		parts = append(parts, bloemRuntimeLabel(runtimeMinutes))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // bloemRealText drops metadata placeholders ("TBA", "TBD") that say nothing.
