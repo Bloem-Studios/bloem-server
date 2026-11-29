@@ -216,6 +216,11 @@ in the retained linked library, a `probe_source=storage` EPUB/PDF file
 reference, canonical catalog location and the retained storage-source identity.
 A filesystem replacement, missing file, foreign library, audiobook or title
 match cannot complete the request. Manual ebook fulfillment is unavailable.
+The ISBN is compared without hyphens or spaces, in upper case, through the
+partial expression index `bloem_ebook_isbn_idx` on `media_item_provider_ids`
+(ebook ISBN rows only). `findEbookLibraryMatch` looks the ISBN up first and
+joins only the matching ebooks; without the index each dispatch check read every
+ebook's identifiers (about 8 s per check on production in November 2026).
 Catalog completion does not claim provider liveness or a successful reader open.
 
 Submitted notices go to current organization administrators; approval, decline
