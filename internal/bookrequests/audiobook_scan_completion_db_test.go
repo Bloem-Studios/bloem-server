@@ -120,7 +120,7 @@ func TestAudiobookScannedDownloadCompletionDatabase(t *testing.T) {
 	// A download in another attempt's marker folder is not evidence.
 	scannedAudio(t, ffmpeg, filepath.Join(downloads, "Single File Saga ["+AudiobookMarker(requests[0].ID, 2)+"]", "other.m4b"), 3)
 	sc := scanner.NewScanner(scanner.NewFileRepository(pool), ffprobe, nil, 2, false, 0)
-	if err := sc.ScanAudiobookFolder(t.Context(), &models.MediaFolder{ID: folder, Type: "audiobooks", Name: "Audio Books", Paths: []string{library}, Enabled: true}, true); err != nil {
+	if _, err := sc.ScanAudiobookFolder(t.Context(), &models.MediaFolder{ID: folder, Type: "audiobooks", Name: "Audio Books", Paths: []string{library}, Enabled: true}, true); err != nil {
 		t.Fatal(err)
 	}
 	reconcile()

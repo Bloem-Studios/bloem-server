@@ -14,6 +14,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/api"
 	"github.com/Silo-Server/silo-server/internal/audiobooks/abs"
 	"github.com/Silo-Server/silo-server/internal/catalog"
+	"github.com/Silo-Server/silo-server/internal/directconn"
 	"github.com/Silo-Server/silo-server/internal/downloads"
 	"github.com/Silo-Server/silo-server/internal/jellycompat"
 	"github.com/Silo-Server/silo-server/internal/models"
@@ -136,14 +137,21 @@ func (s bloemCompatDownloadServer) ServeDirect(ctx context.Context, w http.Respo
 // login session, so Bloem's profile-scoped revocation (an organization
 // removing its profiles) does not reach it through the login-session check;
 // the rows are deleted here. announce then has every replica drop its cached
-// copies, as for an account-wide revocation.
-func bloemProfileSessionRevoker(pool *pgxpool.Pool, announce func(context.Context, int) error) func(ctx context.Context, userID int, profileIDs []string) error {
+// copies, as for an account-wide revocation. The profiles' direct-connection
+// entries are withdrawn too (direct is nil when enrollment is unavailable);
+// other profiles' entries stay, as for Silo's profile delete.
+func bloemProfileSessionRevoker(pool *pgxpool.Pool, direct *directconn.Coordination, announce func(context.Context, int) error) func(ctx context.Context, userID int, profileIDs []string) error {
 	return func(ctx context.Context, userID int, profileIDs []string) error {
 		if pool == nil || len(profileIDs) == 0 {
 			return nil
 		}
 		if _, err := pool.Exec(ctx, `DELETE FROM jellycompat_sessions WHERE streamapp_user_id = $1 AND profile_id = ANY($2::text[])`, userID, profileIDs); err != nil {
 			return fmt.Errorf("delete profile compatibility sessions: %w", err)
+		}
+		if direct != nil {
+			for _, profileID := range profileIDs {
+				direct.RevokeProfile(ctx, userID, profileID)
+			}
 		}
 		return announce(ctx, userID)
 	}

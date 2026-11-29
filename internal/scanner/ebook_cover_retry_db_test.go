@@ -67,7 +67,7 @@ func TestEbookCoverRetryKeepsSiblingFormatGrouping(t *testing.T) {
 	scanner.SetImageCacher(cacher)
 	scanner.SetEbookEnrichmentQueue(queue)
 
-	if err := scanner.ScanEbookFolder(ctx, folder); err != nil {
+	if _, err := scanner.ScanEbookFolder(ctx, folder); err != nil {
 		t.Fatalf("scan with failing cover store: %v", err)
 	}
 	if got := ebookCoverRetryCount(t, pool, folderID); got != 1 {
@@ -97,7 +97,7 @@ func TestEbookCoverRetryKeepsSiblingFormatGrouping(t *testing.T) {
 	enqueuedBeforeRetry := queue.enqueued
 	callsBeforeRetry := cacher.calls
 	cacher.err = nil
-	if err := scanner.ScanEbookFolder(ctx, folder); err != nil {
+	if _, err := scanner.ScanEbookFolder(ctx, folder); err != nil {
 		t.Fatalf("scan with recovered cover store: %v", err)
 	}
 	if cacher.calls == callsBeforeRetry {
@@ -115,7 +115,7 @@ func TestEbookCoverRetryKeepsSiblingFormatGrouping(t *testing.T) {
 
 	// Once the cover is stored the retry is finished: nothing is reprocessed.
 	callsAfterRetry := cacher.calls
-	if err := scanner.ScanEbookFolder(ctx, folder); err != nil {
+	if _, err := scanner.ScanEbookFolder(ctx, folder); err != nil {
 		t.Fatalf("scan after cover retry: %v", err)
 	}
 	if cacher.calls != callsAfterRetry || queue.enqueued != enqueuedBeforeRetry {

@@ -47,7 +47,8 @@ func classifyEbookSkip(files []ebookSkipFile, path string, size int64, modifiedA
 // unchanged; a successful cover clears it. Retry state deliberately lives
 // outside media_files.group_key_version: that column is grouping identity, and
 // a file keyed under any other version is invisible to sibling-format lookups.
-func (s *Scanner) upsertEbookMediaFileAfterCoverAttempt(ctx context.Context, folder *models.MediaFolder, contentID string, filePath string, size int64, modifiedAt time.Time, book *parsedEbook, groupKey string, coverErr error) error {
+// The write is counted in files, as Silo's upsertEbookMediaFile counts it.
+func (s *Scanner) upsertEbookMediaFileAfterCoverAttempt(ctx context.Context, folder *models.MediaFolder, contentID string, filePath string, size int64, modifiedAt time.Time, book *parsedEbook, groupKey string, files *bookFileCounts, coverErr error) error {
 	mf := buildEbookMediaFile(folder, contentID, filePath, size, modifiedAt, book, groupKey)
 	tx, err := s.fileRepo.Pool().Begin(ctx)
 	if err != nil {
@@ -72,6 +73,7 @@ func (s *Scanner) upsertEbookMediaFileAfterCoverAttempt(ctx context.Context, fol
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit media file upsert %s: %w", filePath, err)
 	}
+	files.wrote(saved != nil && saved.CreatedAt.Equal(saved.UpdatedAt))
 	return nil
 }
 

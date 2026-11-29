@@ -661,13 +661,13 @@ func TestLocalAudiobookScanPreservesPublishedNativeAudioDB(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `INSERT INTO media_folder_paths(media_folder_id,path) VALUES($1,$2)`, folder.ID, root); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ScanAudiobookFolder(t.Context(), folder, true); err != nil {
+	if _, err := s.ScanAudiobookFolder(t.Context(), folder, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(local); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ScanAudiobookFolder(t.Context(), folder, true); err != nil {
+	if _, err := s.ScanAudiobookFolder(t.Context(), folder, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.fileRepo.DeleteMissingByFolder(t.Context(), folder.ID, 0, nil); err != nil {

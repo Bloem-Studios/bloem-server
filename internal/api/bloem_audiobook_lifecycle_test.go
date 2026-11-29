@@ -855,7 +855,7 @@ func (l *audiobookLifecycle) acquisition(t *testing.T, id string) bookrequests.A
 
 func (l *audiobookLifecycle) scan(t *testing.T) {
 	t.Helper()
-	if err := l.scanner.ScanAudiobookFolder(t.Context(), l.folder, true); err != nil {
+	if _, err := l.scanner.ScanAudiobookFolder(t.Context(), l.folder, true); err != nil {
 		t.Fatalf("scan library: %v", err)
 	}
 }
