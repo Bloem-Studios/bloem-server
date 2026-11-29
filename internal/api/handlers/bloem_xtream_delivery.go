@@ -25,7 +25,6 @@ func (h *LiveTVHandler) serveXtreamSession(w http.ResponseWriter, ctx context.Co
 		return true
 	}
 	defer func() { _ = body.Close() }()
-	w.Header().Set("Transfer-Encoding", "chunked")
 	w.WriteHeader(http.StatusOK)
 	// Network/lease failures end this response, never replay the uncertain
 	// upstream request or disclose a provider URL through an error response.

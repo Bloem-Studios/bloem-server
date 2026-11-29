@@ -527,7 +527,6 @@ func (h *LiveTVHandler) HandleSessionStream(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadGateway, "upstream_error", fmt.Sprintf("upstream status %d", resp.StatusCode))
 		return
 	}
-	w.Header().Set("Transfer-Encoding", "chunked")
 	w.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(w, resp.Body); err != nil && !errors.Is(err, context.Canceled) {
 		slog.WarnContext(r.Context(), "livetv session stream copy ended", "session_id", sessionID, "error", err)
