@@ -882,7 +882,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "b7c52b28a965d6d2"
+   "func main() {": "648dde1907fccdd4"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1112,8 +1112,8 @@
    "func RotateRelayCredential(ctx context.Context, settings *Settings, client Relay": "3cfac36ab6b8a595"
   },
   "internal/notifications/webhook_payload_discord.go": {
-   "func discordEmbedAuthorLine(row DeliveryRow) string {": "a3d6c52a2ff09659",
-   "func discordEmbedTitle(row DeliveryRow) string {": "fb64be5aaa86e745"
+   "func discordEmbedAuthorLine(row DeliveryRow) string {": "b22d44e349f3de41",
+   "func discordEmbedTitle(row DeliveryRow) string {": "cbff17bd420ba68d"
   },
   "internal/opslog/cleanup.go": {
    "func CleanupOnce(ctx context.Context, pool *pgxpool.Pool, store SettingsStore, p": "6a145f9ca577ac32"
@@ -1275,8 +1275,8 @@
   },
   "web/src/components/notifications/NotificationInbox.tsx": {
    "function EntryPoster({": "30ce1037dac462bf",
-   "function notificationDescription(t: Translate, notification: AppNotification): s": "b8361855c47cf4fe",
-   "function notificationTitle(t: Translate, notification: AppNotification): string": "55bd607d746566f9"
+   "function notificationDescription(t: Translate, notification: AppNotification): s": "4156b0cd3070c831",
+   "function notificationTitle(t: Translate, notification: AppNotification): string": "b5ca62e239a15941"
   },
   "web/src/hooks/useAuth.tsx": {
    "export function AuthProvider({ children }: { children: ReactNode }) {": "70a81126fb160ff9"
@@ -1298,5 +1298,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "1580f1fb804147a73f991c9615cf8cc32a9a8fab"
+ "silo": "bc17dc056d587d20a1387c4c00b782c1e77a8e36"
 }
