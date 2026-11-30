@@ -308,5 +308,15 @@
   "bloem.admin.platformOrganizations.plan.title": "Plan",
   "@bloem.admin.platformOrganizations.plan.title": { "description": "Platform organization page, Plan card: card title." },
   "bloem.admin.platformOrganizations.status.organization": "{status, select, active {Active} suspended {Suspended} initializing {Initializing} other {{status}}}",
-  "@bloem.admin.platformOrganizations.status.organization": { "description": "Platform organizations list and organization page: badge with an organization's status. {status} is the status the server reports: active, suspended or initializing (still being created)." }
+  "@bloem.admin.platformOrganizations.status.organization": { "description": "Platform organizations list and organization page: badge with an organization's status. {status} is the status the server reports: active, suspended or initializing (still being created)." },
+  "bloem.admin.platformOrganizations.issueReporting.description": "Reports go to platform staff in Issues. Turning this off hides reporting for this organization only; the Issues settings turn it off for every organization.",
+  "@bloem.admin.platformOrganizations.issueReporting.description": { "description": "Platform organization page, Issue reporting card: explanation under the switch. Issues is the admin page where staff work through reports." },
+  "bloem.admin.platformOrganizations.issueReporting.label": "Viewers can report issues",
+  "@bloem.admin.platformOrganizations.issueReporting.label": { "description": "Platform organization page, Issue reporting card: label of the switch that lets this organization's viewers report problems with movies and shows." },
+  "bloem.admin.platformOrganizations.issueReporting.loadFailed": "Couldn't load the issue reporting setting.",
+  "@bloem.admin.platformOrganizations.issueReporting.loadFailed": { "description": "Platform organization page, Issue reporting card: error shown when the setting can't be read." },
+  "bloem.admin.platformOrganizations.issueReporting.saveFailed": "Couldn't save the issue reporting setting. Try again.",
+  "@bloem.admin.platformOrganizations.issueReporting.saveFailed": { "description": "Platform organization page, Issue reporting card: error shown when turning the switch on or off fails." },
+  "bloem.admin.platformOrganizations.issueReporting.title": "Issue reporting",
+  "@bloem.admin.platformOrganizations.issueReporting.title": { "description": "Platform organization page, Issue reporting card: card title." }
 }

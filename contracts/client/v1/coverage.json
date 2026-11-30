@@ -3756,6 +3756,14 @@
     {
       "type": "internal/notifications.IssueFlags",
       "reason": "Decode type for the reason_flags blob of issue.* deliveries; DeliveryRowPayload exposes it as an opaque JSON value, so no typed client contract exists."
+    },
+    {
+      "type": "internal/api/handlers.BloemOrganizationIssueReporting",
+      "reason": "Body of the platform route that reads and sets an organization's issue reporting switch (/api/bloem/v2/admin/platform/organizations/{id}/issue-reporting), used by the embedded web admin under a platform administrative context; no streaming client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.BloemPlatformIssueReporting",
+      "reason": "OpenAPI-only declaration of the existing platform/session administration chi contract. Native administration-client adoption is separate; these schema mirrors are not client DTO roots."
     }
   ]
 }

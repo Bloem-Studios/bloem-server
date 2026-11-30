@@ -24,6 +24,13 @@ const (
 	bloemEntitlementApplyValidation       = "validation_failed with fields: the template selection, confirmation_token or idempotency_key is missing or invalid, or the confirmation token is expired or bound to another target or actor. template_unavailable without fields: the template revision is disabled or archived."
 )
 
+const bloemIssueReportingDescription = " Silo's Issues settings are the platform switch: an organization's viewers report only while both are on. An organization never set reports."
+
+// BloemPlatformIssueReporting is an organization's issue reporting switch.
+type BloemPlatformIssueReporting struct {
+	Enabled bool `json:"enabled" doc:"Whether the organization's viewers may report issues; reporting also needs Silo's platform switch on."`
+}
+
 // Mirror private entitlement/session wire types, not persistence models.
 
 type BloemAdminSessionRequest struct {
@@ -397,6 +404,24 @@ func registerBloemPlatformAdministrationDocument(reg *Registry) {
 			422: "validation_failed: expected_revision is not positive, neither legacy_role nor status is present, or a value is invalid.",
 		})
 		registerBloemChiDocument[bloemJSONInput[BloemPlatformMembershipUpdate], bloemJSONOutput[BloemPlatformMembershipResponse]](reg, op)
+	}
+
+	{
+		op := bloemAdminDocumentOp(reg, "GET", "/admin/platform/organizations/{id}/issue-reporting", "getBloemPlatformOrganizationIssueReporting", "Read whether an organization's viewers may report issues.", "bloemPlatformContext", 200)
+		op.Description = bloemPlatformAuthorityDescription + bloemIssueReportingDescription
+		bloemDocumentDescribe(&op, map[int]string{404: "not_found: the organization ID is malformed or the organization does not exist."})
+		registerBloemChiDocument[struct{}, bloemJSONOutput[BloemPlatformIssueReporting]](reg, op)
+	}
+
+	{
+		op := bloemAdminDocumentOp(reg, "PUT", "/admin/platform/organizations/{id}/issue-reporting", "setBloemPlatformOrganizationIssueReporting", "Turn an organization's issue reporting on or off.", "bloemPlatformContext", 200)
+		op.Description = bloemPlatformAuthorityDescription + bloemIssueReportingDescription
+		bloemDocumentValidation(reg, &op)
+		bloemDocumentDescribe(&op, map[int]string{
+			404: "not_found: the organization ID is malformed or the organization does not exist.",
+			422: "validation_failed: enabled is missing.",
+		})
+		registerBloemChiDocument[bloemJSONInput[BloemPlatformIssueReporting], bloemJSONOutput[BloemPlatformIssueReporting]](reg, op)
 	}
 
 	{

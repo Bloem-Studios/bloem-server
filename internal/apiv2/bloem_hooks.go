@@ -18,6 +18,9 @@ type bloemDependencies struct {
 	// StorageCovers reads covers storage sources serve on demand; nil when no
 	// storage runtime is configured.
 	StorageCovers StorageCoverService
+	// IssueReporting is each organization's issue reporting switch; nil leaves
+	// Silo's platform switch alone in charge (bloem_issue_reporting_gate.go).
+	IssueReporting BloemIssueReporting
 }
 
 // bloemAuthChain builds the authenticated gate prefix: the optional stream

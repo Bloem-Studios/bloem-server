@@ -15,6 +15,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/entitlements"
 	"github.com/Silo-Server/silo-server/internal/invitations"
+	"github.com/Silo-Server/silo-server/internal/issuereporting"
 	"github.com/Silo-Server/silo-server/internal/policy"
 	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
 	"github.com/Silo-Server/silo-server/internal/supportaccess"
@@ -79,6 +80,7 @@ func mountBloem(r chi.Router, deps Dependencies, authMW *apimw.AuthMiddleware, t
 	if tenants != nil {
 		verifier := auth.NewAccountCredentialVerifier(auth.NewUserRepository(deps.DB))
 		platformHandler = handlers.NewBloemAdminPlatformHandler(tenants, verifier)
+		platformHandler.SetIssueReporting(issuereporting.NewStore(deps.DB))
 		organizationHandler = handlers.NewBloemAdminOrganizationHandler(
 			tenants,
 			access.NewTenantGroupStore(deps.DB),
@@ -312,6 +314,8 @@ func mountBloemRoutes(r chi.Router, system *handlers.BloemSystemHandler, session
 						r.Get("/memberships", platform.HandleListMemberships)
 						r.Post("/memberships", platform.HandleCreateMembership)
 						r.Patch("/memberships/{membership_id}", platform.HandleUpdateMembership)
+						r.Get("/issue-reporting", platform.HandleGetOrganizationIssueReporting)
+						r.Put("/issue-reporting", platform.HandleSetOrganizationIssueReporting)
 					})
 				})
 			}

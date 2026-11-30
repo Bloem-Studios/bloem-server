@@ -24,6 +24,9 @@ type bloemAdminRequestOrganization interface {
 // request poster is served only within the acting organization, like every
 // other admin request read.
 func bloemContentGate(deps Dependencies, ctx huma.Context, next func(huma.Context)) {
+	if bloemIssueReportingGate(deps, ctx) {
+		return
+	}
 	switch ctx.Operation().OperationID {
 	case "getWatchTrickplay", bloemThemePlaybackOperation:
 		scope, ok := access.GetScope(ctx.Context())

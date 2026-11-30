@@ -52,7 +52,7 @@ func init() {
 }
 
 // bloemRestoredDataTables are Bloem's data: organizations and their
-// memberships, entitlements and policy, branding and promotions, book
+// memberships, entitlements and policy, branding, issue reporting and promotions, book
 // requests, storage-backed library configuration, and the Live TV setup.
 // Accounts roll back whole with their organizations. Break-glass support
 // access records (bloem_support_access) go with the audit events that name
@@ -67,7 +67,7 @@ var bloemRestoredDataTables = strings.Fields(`
 	entitlement_bundles entitlement_bundle_versions entitlement_bundle_members
 	entitlement_templates entitlement_template_revisions entitlement_policy_cohorts entitlement_policy_cohort_revisions
 	bloem_support_access admin_audit_events entitlement_audit_events
-	bloem_organization_branding bloem_organization_domains ambience_packs ambience_assets promotions
+	bloem_organization_branding bloem_organization_domains bloem_organization_issue_reporting ambience_packs ambience_assets promotions
 	notification_announcements bloem_upgrade_prompt
 	bloem_book_requests bloem_audiobook_request_integrations bloem_ebook_request_integrations
 	library_storage_locations bloem_storage_sources bloem_storage_installations bloem_storage_installation_archives bloem_storage_selected_roots

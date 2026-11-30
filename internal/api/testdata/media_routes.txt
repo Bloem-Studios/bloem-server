@@ -1358,6 +1358,8 @@ GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement	non-media
 POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply	non-media
 GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit	non-media
 POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/dry-run	non-media
+GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting	non-media
+PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting	non-media
 GET /api/bloem/v2/admin/platform/organizations/{id}/memberships	non-media
 POST /api/bloem/v2/admin/platform/organizations/{id}/memberships	non-media
 PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}	non-media

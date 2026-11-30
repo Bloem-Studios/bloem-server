@@ -12181,6 +12181,36 @@
       "value": "⟦Đöɱåîñš~~~⟧"
     }
   ],
+  "bloem.admin.platformOrganizations.issueReporting.description": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéþöŕţš ĝö ţö þļåţƒöŕɱ šţåƒƒ îñ Îššûéš. Ţûŕñîñĝ ţĥîš öƒƒ ĥîđéš ŕéþöŕţîñĝ ƒöŕ ţĥîš öŕĝåñîžåţîöñ öñļý; ţĥé Îššûéš šéţţîñĝš ţûŕñ îţ öƒƒ ƒöŕ éṽéŕý öŕĝåñîžåţîöñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.label": [
+    {
+      "type": 0,
+      "value": "⟦Ṽîéŵéŕš çåñ ŕéþöŕţ îššûéš~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.loadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđñ'ţ ļöåđ ţĥé îššûé ŕéþöŕţîñĝ šéţţîñĝ.~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.saveFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđñ'ţ šåṽé ţĥé îššûé ŕéþöŕţîñĝ šéţţîñĝ. Ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.title": [
+    {
+      "type": 0,
+      "value": "⟦Îššûé ŕéþöŕţîñĝ~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.platformOrganizations.list.active": [
     {
       "type": 0,

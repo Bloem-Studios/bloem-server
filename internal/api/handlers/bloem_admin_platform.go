@@ -43,6 +43,9 @@ type AdminReauthenticationVerifier interface {
 type BloemAdminPlatformHandler struct {
 	store  BloemAdminPlatformStore
 	reauth AdminReauthenticationVerifier
+	// issueReporting holds each organization's issue reporting switch; nil
+	// leaves its routes unavailable (bloem_admin_platform_issue_reporting.go).
+	issueReporting BloemIssueReportingStore
 }
 
 func NewBloemAdminPlatformHandler(store BloemAdminPlatformStore, reauth AdminReauthenticationVerifier) *BloemAdminPlatformHandler {

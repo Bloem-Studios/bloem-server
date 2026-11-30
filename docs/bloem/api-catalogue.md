@@ -9,7 +9,7 @@ artifacts; it is not a complete router inventory or evidence of live deployment.
 | Surface | Typed operations | Contract and usage |
 | --- | ---: | --- |
 | Silo native `/api/v2` | 1025 | [OpenAPI](../../contracts/api/v2/openapi.json); [interactive viewer](overlays/api-docs.md) |
-| Bloem extensions `/api/bloem/v2` | 323 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
+| Bloem extensions `/api/bloem/v2` | 325 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
 
 OpenAPI documents typed operations, including separately described raw transports.
 The inventory also observes mount adapters and all-method chi handlers. A dispatcher
@@ -200,6 +200,8 @@ security declaration and the wire reference before sending credentials or mutati
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply` | `applyBloemOrganizationEntitlement` | Apply a pinned entitlement template. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit` | `listBloemPlatformOrganizationEntitlementAudit` | Read organization entitlement audit history. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/dry-run` | `previewBloemOrganizationEntitlement` | Preview a pinned entitlement template. |
+| `GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting` | `getBloemPlatformOrganizationIssueReporting` | Read whether an organization's viewers may report issues. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting` | `setBloemPlatformOrganizationIssueReporting` | Turn an organization's issue reporting on or off. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `listBloemPlatformOrganizationMemberships` | Page an organization membership directory. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `createBloemPlatformOrganizationMembership` | Create an organization membership for an existing account. |
 | `PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}` | `updateBloemPlatformOrganizationMembership` | Change a membership role or status. |

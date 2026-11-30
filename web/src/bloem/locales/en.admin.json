@@ -10984,6 +10984,36 @@
       "value": "Domains"
     }
   ],
+  "bloem.admin.platformOrganizations.issueReporting.description": [
+    {
+      "type": 0,
+      "value": "Reports go to platform staff in Issues. Turning this off hides reporting for this organization only; the Issues settings turn it off for every organization."
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.label": [
+    {
+      "type": 0,
+      "value": "Viewers can report issues"
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.loadFailed": [
+    {
+      "type": 0,
+      "value": "Couldn't load the issue reporting setting."
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.saveFailed": [
+    {
+      "type": 0,
+      "value": "Couldn't save the issue reporting setting. Try again."
+    }
+  ],
+  "bloem.admin.platformOrganizations.issueReporting.title": [
+    {
+      "type": 0,
+      "value": "Issue reporting"
+    }
+  ],
   "bloem.admin.platformOrganizations.list.active": [
     {
       "type": 0,

@@ -23,6 +23,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/entitlements"
+	"github.com/Silo-Server/silo-server/internal/issuereporting"
 	"github.com/Silo-Server/silo-server/internal/playback"
 	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/policy"
@@ -327,6 +328,7 @@ func wireBloemV2(v2deps *apiv2.Dependencies, deps Dependencies, tenantMiddleware
 	if deps.DB != nil {
 		wireBloemRequestPolicy(v2deps, authMiddleware != nil)
 		wireBloemAdminRequestUsage(v2deps)
+		v2deps.IssueReporting = issuereporting.NewStore(deps.DB)
 	}
 	if tenantMiddleware != nil {
 		v2deps.TenantIdentity = tenantMiddleware.ResolveNative
