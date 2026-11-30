@@ -3652,6 +3652,110 @@
     {
       "type": "internal/apiv2.EpisodeOrderProvider",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssue",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueActivity",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueCounts",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueDetail",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssuePlayback",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueReplyBody",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueReport",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueSettings",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueSettingsBody",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTracker",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTrackerConnection",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTrackerConnectionCreateBody",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTrackerConnectionWrite",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTrackerKind",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueTrackerTestResult",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminIssueUpdateBody",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.IssueActivityEntry",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueClientObservations",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueCommentBody",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueFeatureStatus",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueReport",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueReportCreateBody",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueTarget",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueTargetRef",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/apiv2.IssueVersion",
+      "reason": "Silo's /api/v2 issue reporting surface (the /issues routes a viewer uses to report a problem with a title and follow their reports). Its consumer is the embedded web app, typed straight from the committed OpenAPI artifact; Bloem's native apps have not adopted issue reporting."
+    },
+    {
+      "type": "internal/notifications.IssueFlags",
+      "reason": "Decode type for the reason_flags blob of issue.* deliveries; DeliveryRowPayload exposes it as an opaque JSON value, so no typed client contract exists."
     }
   ]
 }
