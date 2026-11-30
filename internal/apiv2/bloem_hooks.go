@@ -58,6 +58,21 @@ func bloemStreamReferenceChain(deps Dependencies, chain []func(http.Handler) htt
 	return append(bloemAuthChain(deps, deps.Auth.RequireStreamReferenceAuth), chain[head:]...)
 }
 
+// bloemDirectDownloadChain redoes Silo's directDownloadGateChain on Bloem's
+// auth prefix, as bloemStreamReferenceChain does for stream references.
+// Silo's swap replaced Bloem's stream-token gate, the chain's first gate, with
+// RequireDirectDownloadAuth and left Silo's RequireAuth behind it, so every
+// request carrying only a `dl` link was refused as unauthenticated. This
+// rebuilds the prefix with RequireDirectDownloadAuth in RequireAuth's place
+// and keeps every gate after it.
+func bloemDirectDownloadChain(deps Dependencies, chain []func(http.Handler) http.Handler) []func(http.Handler) http.Handler {
+	head := len(bloemAuthChain(deps, deps.Auth.RequireAuth))
+	if len(chain) < head {
+		return chain
+	}
+	return append(bloemAuthChain(deps, deps.Auth.RequireDirectDownloadAuth), chain[head:]...)
+}
+
 // bloemTenantIdentityGate wraps h with the tenant identity gate when one is wired.
 func bloemTenantIdentityGate(deps Dependencies, h http.Handler) http.Handler {
 	if deps.TenantIdentity != nil {

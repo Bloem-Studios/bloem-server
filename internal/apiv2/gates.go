@@ -55,6 +55,7 @@ func classGate(deps Dependencies) func(huma.Context, func(huma.Context)) {
 		}
 		if link, _ := op.Metadata[metaDirectDownloadLink].(bool); link && missing == "" {
 			chain = directDownloadGateChain(deps, chain)
+			chain = bloemDirectDownloadChain(deps, chain) // Bloem: keep the stream-token gate first (bloem_hooks.go)
 		}
 		if streamReferenceOperations[op.OperationID] && missing == "" {
 			chain = streamReferenceGateChain(deps, chain)
