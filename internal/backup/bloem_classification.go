@@ -175,6 +175,10 @@ func bloemStricterFlags() []stricterFlag {
 		// not fetched.
 		flag("livetv_channels", columnEnabled, false, "Live TV channel"),
 		flag("livetv_guide_sources", columnEnabled, false, "Live TV guide source"),
+		// An organization whose issue reporting was switched off keeps it
+		// off, as issue_settings.enabled does for the server.
+		{table: "bloem_organization_issue_reporting", column: columnEnabled, stricter: false, id: "t.organization_id::text", key: noKey, scope: everyRow,
+			describe: `format('issue reporting of organization %s kept off', t.organization_id)`},
 	}
 	for i := range flags {
 		f := &flags[i]

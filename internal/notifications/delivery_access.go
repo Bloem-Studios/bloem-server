@@ -24,6 +24,13 @@ var accountLevelDeliveryTypes = []string{
 	DeliveryTypePluginDestinationAutoDisabled,
 	DeliveryTypeSystemAlert,
 	DeliveryTypeSystemAnnouncement,
+	// An issue notice about the profile's own report carries the reported
+	// item while the profile can still see it, so rule 3 gates that copy.
+	// Without access it carries no item, title or note, only the report's
+	// status, like a request decision.
+	DeliveryTypeIssueResolved,
+	DeliveryTypeIssueDismissed,
+	DeliveryTypeIssueReply,
 }
 
 // deliveryAccessPredicate returns a self-contained boolean SQL expression

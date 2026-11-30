@@ -55,6 +55,9 @@ vi.mock("@/hooks/queries/admin/policy", () => ({
 vi.mock("@/hooks/queries/admin/requests", () => ({
   useAdminRequestCounts: () => ({ data: { needs_approval: 0 } }),
 }));
+vi.mock("@/hooks/queries/admin/issues", () => ({
+  useAdminIssueCounts: () => ({ data: { open: 0 } }),
+}));
 vi.mock("@/hooks/queries/admin/settings", () => ({
   usePrefetchAdminServerSettings: () => vi.fn(),
 }));

@@ -124,6 +124,8 @@ var bloemProfileMoveTables = map[string]profileMoveRule{
 	"media_requests":                    moveColumns(moveCarry("titles the person requested; they keep following them"), "requested_by_user_id", "requested_by_profile_id"),
 	"media_request_follows":             moveCarry("requests the person follows"),
 	"bloem_book_requests":               moveColumns(moveCarry("books the person requested"), "requested_by_user_id", "requested_by_profile_id"),
+	"media_issue_reports":               moveCarry("problems the person reported; they keep hearing back about them"),
+	"media_issue_activity":              moveColumns(moveCarry("replies the person wrote on their reports"), "author_user_id", "author_profile_id"),
 	"notification_preferences":          moveCarry("the person's notification choices"),
 	"profile_series_notification_mutes": moveCarry("series the person muted"),
 	"notification_email_prefs":          moveCarry("where the person's email notifications go"),
