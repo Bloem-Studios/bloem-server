@@ -17,7 +17,7 @@ Every typed operation under `/api/bloem/v2`, grouped by the topics of Bloem's ex
 | [Messages and promotions](messages.md) | 39 | [bloem-messages-and-promotions.md](../../architecture/bloem-messages-and-promotions.md) |
 | [Apps and clients](apps.md) | 9 | [bloem-apps.md](../../architecture/bloem-apps.md) |
 | [Stream insights](insights.md) | 12 | [bloem-stream-insights.md](../../architecture/bloem-stream-insights.md) |
-| [Organizations and administration](organizations.md) | 124 | [bloem-organizations.md](../../architecture/bloem-organizations.md) |
+| [Organizations and administration](organizations.md) | 126 | [bloem-organizations.md](../../architecture/bloem-organizations.md) |
 
 ## Conventions
 

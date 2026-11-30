@@ -14,7 +14,7 @@ For the plain-language picture, read the [Organizations and administration expla
 - [OPA tenant authorization](../../architecture/opa-tenant-authorization.md)
 - [Lifecycle safety](../../architecture/bloem-lifecycle-safety.md)
 
-## Operations (124)
+## Operations (126)
 
 | Method and path | Summary |
 | --- | --- |
@@ -92,6 +92,8 @@ For the plain-language picture, read the [Organizations and administration expla
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply`](#post-apibloemv2adminplatformorganizationsidentitlementapply) | Apply a pinned entitlement template. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit`](#get-apibloemv2adminplatformorganizationsidentitlementaudit) | Read organization entitlement audit history. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/dry-run`](#post-apibloemv2adminplatformorganizationsidentitlementdry-run) | Preview a pinned entitlement template. |
+| [`GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`](#get-apibloemv2adminplatformorganizationsidissue-reporting) | Read whether an organization's viewers may report issues. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`](#put-apibloemv2adminplatformorganizationsidissue-reporting) | Turn an organization's issue reporting on or off. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#get-apibloemv2adminplatformorganizationsidmemberships) | Page an organization membership directory. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#post-apibloemv2adminplatformorganizationsidmemberships) | Create an organization membership for an existing account. |
 | [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}`](#patch-apibloemv2adminplatformorganizationsidmembershipsmembership_id) | Change a membership role or status. |
@@ -1887,6 +1889,52 @@ Request body (required, `application/json`): [`BloemEntitlementApplyRequest`](#b
 | 409 | [`BloemNativeRevisionConflict`](#bloemnativerevisionconflict) | managed_cohort_immutable: the organization's managed cohort group cannot be changed to this template. |
 | 422 | [`BloemNativeValidationError`](#bloemnativevalidationerror) or [`BloemNativeError`](README.md#bloemnativeerror) | validation_failed with fields: template_key or template_revision is missing. template_unavailable without fields: the template revision is disabled or archived. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization is unavailable; entitlements_unavailable: entitlement administration is unavailable. |
+
+### `GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`
+
+Read whether an organization's viewers may report issues.
+
+Operation ID: `getBloemPlatformOrganizationIssueReporting`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context, except where the security alternatives explicitly admit a scoped API key. Originating login session and live platform authority are revalidated. Silo's Issues settings are the platform switch: an organization's viewers report only while both are on. An organization never set reports.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemPlatformIssueReporting`](#bloemplatformissuereporting) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the organization ID is malformed or the organization does not exist. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`
+
+Turn an organization's issue reporting on or off.
+
+Operation ID: `setBloemPlatformOrganizationIssueReporting`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context, except where the security alternatives explicitly admit a scoped API key. Originating login session and live platform authority are revalidated. Silo's Issues settings are the platform switch: an organization's viewers report only while both are on. An organization never set reports.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+Request body (required, `application/json`): [`BloemPlatformIssueReporting`](#bloemplatformissuereporting).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemPlatformIssueReporting`](#bloemplatformissuereporting) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: invalid JSON, unknown fields, trailing JSON or an administrative body exceeding 32 KiB. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the organization ID is malformed or the organization does not exist. |
+| 422 | [`BloemNativeValidationError`](#bloemnativevalidationerror) | validation_failed: enabled is missing. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
 
 ### `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`
 
@@ -3956,6 +4004,12 @@ Type: object.
 | `role` | string |  | user or admin. |
 | `transcode_allowed` | boolean or null |  |  |
 | `username` | string |  |  |
+
+### BloemPlatformIssueReporting
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean | yes | Whether the organization's viewers may report issues; reporting also needs Silo's platform switch on. |
 
 ### BloemPlatformMembershipCreate
 
