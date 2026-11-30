@@ -11,6 +11,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
+	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
 
@@ -179,5 +180,41 @@ func TestNativeVideoDownloadAuthorityFromAJellyfinSession(t *testing.T) {
 				t.Fatal("compat session not rechecked")
 			}
 		})
+	}
+}
+
+// An ebook download is authorized as an ebook: the ebook authority opens only
+// a native ebook, and the video authority never opens one.
+func TestNativeEbookDownloadAuthorityKeepsToEbooks(t *testing.T) {
+	d := newNativeVideoDelegationFixture(t)
+	f := d.base
+	video := f.file
+	book := &models.MediaFile{ID: 11, MediaFolderID: video.MediaFolderID, ContentID: video.ContentID, FilePath: video.FilePath, BaseType: "ebook", Container: "epub"}
+	f.policy.resolveEbookFile = f.policy.resolveFile
+	ctx := d.downloadContext(f.claims)
+
+	f.file = book
+	authority, err := nativeEbookDownloadAuthority(ctx, 11, f.policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authority.AuthorizeSource(context.Background(), book, f.source); err != nil {
+		t.Fatalf("authorized ebook refused: %v", err)
+	}
+	if videoAuthority, err := nativeVideoDownloadAuthority(ctx, 11, f.policy); err == nil {
+		if err := videoAuthority.AuthorizeSource(context.Background(), book, f.source); err == nil {
+			t.Fatal("the video authority opened an ebook")
+		}
+	}
+
+	f.file = video
+	if err := authority.AuthorizeSource(context.Background(), video, f.source); err == nil {
+		t.Fatal("the ebook authority opened a video")
+	}
+	f.policy.resolveEbookFile = nil
+	if bare, err := nativeEbookDownloadAuthority(ctx, 11, f.policy); err == nil {
+		if err := bare.AuthorizeSource(context.Background(), book, f.source); err == nil {
+			t.Fatal("an ebook opened without an ebook resolver")
+		}
 	}
 }

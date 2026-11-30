@@ -491,6 +491,18 @@ on every download route (`/api/v2/direct-download`, managed and ephemeral
   in an admitted container, not native audio or ebooks. The admitted copy carries
   the served size; for a `.strm` item that is `bloem_remote_sources.remote_size`,
   not the text file's size.
+- Native ebooks download as originals through `NativeEbookDownloads`
+  (`internal/api/handlers/bloem_native_ebook_download.go`), which
+  `Service.AddNativeOriginals` installs beside the video reader. It admits a
+  native file the ebook reader admits (`isEbookFile`) and opens it with
+  `nativeEbookDownloadAuthority`: the same download authority as a native video,
+  but the file is authorized as an ebook (`PlaybackHandler.ResolveNativeEbookFile`),
+  so neither authority opens the other kind. Ebooks are never prepared or converted.
+- The direct-download byte routes accept a `dl` link only because
+  `bloemDirectDownloadChain` (`internal/apiv2/bloem_hooks.go`) rebuilds Bloem's
+  auth prefix around Silo's `RequireDirectDownloadAuth`. Silo's swap replaces the
+  first gate, which on Bloem is the stream-token gate, and without the rebuild
+  Silo's `RequireAuth` refuses every browser download.
 - Serving a native target (`bloemServeNativeOriginal`,
   `internal/downloads/bloem_native_download.go`) never opens the catalog path.
   It opens the file through `strmPlayback.open`, so a storage object goes

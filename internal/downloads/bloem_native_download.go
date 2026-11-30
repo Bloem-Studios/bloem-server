@@ -52,6 +52,43 @@ func (s *Service) SetNativeOriginals(native NativeOriginals) {
 	}
 }
 
+// AddNativeOriginals admits the native files native serves alongside the
+// originals already set (native ebooks beside native videos). A file is served
+// by the first set that admits it.
+func (s *Service) AddNativeOriginals(native NativeOriginals) {
+	if s == nil || native == nil {
+		return
+	}
+	if guard, ok := s.fileRepo.(*nativeStorageFiles); ok {
+		if current := guard.originals(); current != nil {
+			native = nativeOriginalsChain{current, native}
+		}
+		guard.native.Store(&nativeOriginalsBox{native})
+	}
+}
+
+// nativeOriginalsChain serves a file with the first NativeOriginals that
+// admits it.
+type nativeOriginalsChain []NativeOriginals
+
+func (c nativeOriginalsChain) DownloadFile(ctx context.Context, file *models.MediaFile) (*models.MediaFile, bool) {
+	for _, native := range c {
+		if view, ok := native.DownloadFile(ctx, file); ok {
+			return view, true
+		}
+	}
+	return nil, false
+}
+
+func (c nativeOriginalsChain) OpenOriginal(ctx context.Context, r *http.Request, file *models.MediaFile) (NativeOriginal, error) {
+	for _, native := range c {
+		if _, ok := native.DownloadFile(ctx, file); ok {
+			return native.OpenOriginal(ctx, r, file)
+		}
+	}
+	return nil, catalog.ErrItemNotFound
+}
+
 func (s *Service) nativeOriginals() NativeOriginals {
 	if s == nil {
 		return nil

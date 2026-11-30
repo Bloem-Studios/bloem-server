@@ -176,3 +176,22 @@ func TestNativeFilesGetPreparedCopies(t *testing.T) {
 		t.Fatalf("original decision=%+v err=%v", decision, err)
 	}
 }
+
+// Native videos and native ebooks each install their own originals; a file is
+// served by the set that admits it, whichever was installed first.
+func TestNativeOriginalsAddUp(t *testing.T) {
+	native := &models.MediaFile{ID: 1, ContentID: "book", FilePath: "bloem-storage:book", Container: "epub", FileSize: 5}
+	svc := serviceWithFileRepo(GuardNativeStorageFiles(&nativeContainmentFiles{single: native}))
+	svc.itemAccess = allowDownloadItemAccess{}
+	videos := &nativeOriginalsFixture{}
+	books := &nativeOriginalsFixture{admit: true, size: 5, body: "ebook"}
+	svc.SetNativeOriginals(videos)
+	svc.AddNativeOriginals(books)
+	rr := httptest.NewRecorder()
+	if err := svc.ServeDirectForProfile(t.Context(), rr, httptest.NewRequest(http.MethodGet, "/", nil), 7, "profile", 1, FormatOriginal, catalog.AccessFilter{}); err != nil {
+		t.Fatal(err)
+	}
+	if rr.Code != http.StatusOK || rr.Body.String() != "ebook" || videos.opened != nil || books.opened == nil {
+		t.Fatalf("status=%d body=%q", rr.Code, rr.Body.String())
+	}
+}
