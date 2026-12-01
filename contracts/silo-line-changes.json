@@ -946,8 +946,8 @@
    "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "8d39287bc4431e16",
    "func (h *PlaybackHandler) lazyDVRPUStrippableV3(ctx context.Context, file *model": "b086b31ad1c90d94",
    "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e6a33750a9df21b3",
-   "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "4dfd8098e11bc6c4",
-   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "a02b05629a8ca602",
+   "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "c5c49cc71e67de25",
+   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "85e916dd27b8aeb2",
    "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "a06e77bd9a794067",
    "func (h *PlaybackHandler) raceCopySafetyV3(fileID int, plan *playback.PlanV3) {": "e66f2ec5673ea8fd",
    "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "c515d899cf174e14",
@@ -1090,7 +1090,7 @@
    "func (s *Service) Accept(ctx context.Context, token, email, password, deviceName": "7434008ba63cff99"
   },
   "internal/jellycompat/handlers_playback.go": {
-   "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "476cfc763030ebb8"
+   "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "22b326b1cd6268a7"
   },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
@@ -1128,7 +1128,7 @@
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
   },
   "internal/playback/prepare_file.go": {
-   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "a5a3b4d94a652b32"
+   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "8651fddc1ecfef40"
   },
   "internal/playback/remux.go": {
    "func ServeRemuxWithOptions(w http.ResponseWriter, r *http.Request, filePath, out": "7e16dcc09f98f5c9"
@@ -1155,7 +1155,7 @@
    "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "931023eb9858923c",
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
    "func (s *TranscodeSession) restart(": "61959af39cf6f9ab",
-   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "797fa9b8628368b8",
+   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "1f9ae053aac4538f",
    "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "32ed6faf1b230146",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "104f1c742baf9718",
    "func videoPreset(opts TranscodeOpts, hwAccel string) string {": "26de6afe1452a97b"
@@ -1298,5 +1298,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "a292b73f7e1c41de05daf660efd89fee2c1662e5"
+ "silo": "b61570ff06ae7e036b7820a3bc73051650f0de93"
 }
