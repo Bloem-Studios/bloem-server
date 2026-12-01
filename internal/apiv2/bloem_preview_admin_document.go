@@ -36,6 +36,8 @@ type BloemPreviewSettingsOutput struct {
 		CTAMessage        string   `json:"cta_message"`
 		SubscribeLabel    string   `json:"subscribe_label"`
 		SubscribeURL      string   `json:"subscribe_url"`
+		CommunityLabel    string   `json:"community_label"`
+		CommunityURL      string   `json:"community_url"`
 		StorefrontURL     string   `json:"storefront_url"`
 		LaunchURL         string   `json:"launch_url"`
 		MaturityCeiling   string   `json:"maturity_ceiling"`

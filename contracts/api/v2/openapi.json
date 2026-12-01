@@ -31141,6 +31141,15 @@
       "BloemPreviewPresentation": {
         "additionalProperties": false,
         "properties": {
+          "community_label": {
+            "description": "Operator wording for the banner's community link; absent means no such link.",
+            "type": "string"
+          },
+          "community_url": {
+            "description": "Where the banner's community link goes, in a new tab; absent means no such link.",
+            "format": "uri-reference",
+            "type": "string"
+          },
           "cta_label": {
             "type": "string"
           },

@@ -7119,6 +7119,12 @@
           "brand": {
             "type": "string"
           },
+          "community_label": {
+            "type": "string"
+          },
+          "community_url": {
+            "type": "string"
+          },
           "cta_label": {
             "type": "string"
           },
@@ -7213,6 +7219,8 @@
           "cta_message",
           "subscribe_label",
           "subscribe_url",
+          "community_label",
+          "community_url",
           "storefront_url",
           "launch_url",
           "maturity_ceiling",
@@ -12514,6 +12522,14 @@
         "additionalProperties": false,
         "properties": {
           "brand": {
+            "type": "string"
+          },
+          "community_label": {
+            "description": "The banner's link to the operator's community, such as a chat server invite; set together with community_url, and empty clears it.",
+            "type": "string"
+          },
+          "community_url": {
+            "description": "Where the community link goes, opened in a new tab; set together with community_label, and empty clears it.",
             "type": "string"
           },
           "cta_label": {

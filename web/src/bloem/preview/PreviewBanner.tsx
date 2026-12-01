@@ -109,6 +109,10 @@ export default function PreviewBanner() {
   // With a subscription link the banner offers it beside the trial, in place
   // of the plain exit.
   const subscribe = guest ? safePreviewHref(presentation?.subscribe_url) : null;
+  // The operator's community (a chat server invite, say) opens beside the
+  // preview: unlike the exit, following it keeps the visit going.
+  const communityLabel = presentation?.community_label?.trim() ?? "";
+  const community = communityLabel ? safePreviewHref(presentation?.community_url) : null;
   return (
     <div
       ref={banner}
@@ -116,7 +120,18 @@ export default function PreviewBanner() {
       className="sticky top-0 z-50 flex flex-wrap items-center gap-3 border-b bg-[color-mix(in_srgb,var(--primary)_10%,var(--background))] px-4 py-2 text-sm"
     >
       <span>{deadline}</span>
-      <Button size="sm" className="ms-auto" onClick={() => requestSubscription()}>
+      {community && (
+        <Button size="sm" variant="ghost" className="ms-auto" asChild>
+          <a href={community} target="_blank" rel="noopener noreferrer">
+            {communityLabel}
+          </a>
+        </Button>
+      )}
+      <Button
+        size="sm"
+        className={community ? undefined : "ms-auto"}
+        onClick={() => requestSubscription()}
+      >
         {presentation?.cta_label || bt("bloem.preview.cta.subscribeToBrand", { brand: serverName })}
       </Button>
       {subscribe ? (

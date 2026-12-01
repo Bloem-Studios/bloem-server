@@ -92,3 +92,44 @@ it("paints the sticky banner opaque so scrolled artwork never shows through its 
   expect(banner.className).toContain("var(--background)");
   expect(banner.className).not.toMatch(/\bbg-primary\/\d+/);
 });
+it("links the operator's community in a new tab without ending the visit", () => {
+  const requests: string[] = [];
+  vi.stubGlobal("fetch", async (url: unknown) => {
+    requests.push(String(url));
+    return new Response(null, { status: 204 });
+  });
+  render(
+    <PreviewModeContext.Provider
+      value={{
+        ...guestPresentation("https://store.test/plans"),
+        community_label: "Join our Discord",
+        community_url: "https://chat.test/invite",
+      }}
+    >
+      <PreviewBanner />
+    </PreviewModeContext.Provider>,
+  );
+  const link = screen.getByRole("link", { name: "Join our Discord" });
+  expect(link).toHaveAttribute("href", "https://chat.test/invite");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  fireEvent.click(link);
+  expect(requests).not.toContain("/api/v2/auth/logout");
+});
+it("shows no community link unless the operator gives a label and a safe address", () => {
+  for (const [community_label, community_url] of [
+    ["", "https://chat.test/invite"],
+    ["Join our Discord", ""],
+    ["Join our Discord", "javascript:alert(1)"],
+  ]) {
+    const { unmount } = render(
+      <PreviewModeContext.Provider
+        value={{ ...guestPresentation(""), community_label, community_url }}
+      >
+        <PreviewBanner />
+      </PreviewModeContext.Provider>,
+    );
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    unmount();
+  }
+});

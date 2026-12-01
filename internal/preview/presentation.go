@@ -25,6 +25,8 @@ type PresentationFacts struct {
 	CTAMessage     string     `json:"cta_message" doc:"Operator sentence for the subscribe dialog; empty means the client's own."`
 	SubscribeLabel string     `json:"subscribe_label" doc:"Operator wording for the banner's subscription button; empty means the client's own."`
 	SubscribeURL   string     `json:"subscribe_url" format:"uri-reference" doc:"Where the banner's subscription button goes; empty means no such button, only the exit."`
+	CommunityLabel string     `json:"community_label,omitempty" doc:"Operator wording for the banner's community link; absent means no such link."`
+	CommunityURL   string     `json:"community_url,omitempty" format:"uri-reference" doc:"Where the banner's community link goes, in a new tab; absent means no such link."`
 	StorefrontURL  string     `json:"storefront_url" format:"uri-reference"`
 	LaunchURL      string     `json:"launch_url" format:"uri-reference"`
 	// The storefront's free-play offer, present only while free play is on.
@@ -46,7 +48,7 @@ func (s *Store) Presentation(ctx context.Context, account int, session string, g
 	if err != nil {
 		return nil, err
 	}
-	out := &Presentation{PresentationFacts: PresentationFacts{Kind: "personal", CTAURL: settings.CTAURL, CTALabel: settings.CTALabel, ItemCTALabel: settings.ItemCTALabel, CTAMessage: settings.CTAMessage, SubscribeLabel: settings.SubscribeLabel, SubscribeURL: settings.SubscribeURL, StorefrontURL: settings.StorefrontURL, LaunchURL: settings.LaunchURL}}
+	out := &Presentation{PresentationFacts: PresentationFacts{Kind: "personal", CTAURL: settings.CTAURL, CTALabel: settings.CTALabel, ItemCTALabel: settings.ItemCTALabel, CTAMessage: settings.CTAMessage, SubscribeLabel: settings.SubscribeLabel, SubscribeURL: settings.SubscribeURL, CommunityLabel: settings.CommunityLabel, CommunityURL: settings.CommunityURL, StorefrontURL: settings.StorefrontURL, LaunchURL: settings.LaunchURL}}
 	if out.CTAURL == "" {
 		out.CTAURL = settings.StorefrontURL
 	}

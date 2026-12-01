@@ -18,6 +18,8 @@ type SettingsPatch struct {
 	CTAMessage        *string `json:"cta_message,omitempty" doc:"The subscribe dialog's sentence; empty keeps the default."`
 	SubscribeLabel    *string `json:"subscribe_label,omitempty" doc:"The banner's subscription button beside the trial; empty keeps the client's wording."`
 	SubscribeURL      *string `json:"subscribe_url,omitempty" doc:"Where the banner's subscription button goes; empty keeps the plain exit to the storefront."`
+	CommunityLabel    *string `json:"community_label,omitempty" doc:"The banner's link to the operator's community, such as a chat server invite; set together with community_url, and empty clears it."`
+	CommunityURL      *string `json:"community_url,omitempty" doc:"Where the community link goes, opened in a new tab; set together with community_label, and empty clears it."`
 	StorefrontURL     *string `json:"storefront_url,omitempty"`
 	LaunchURL         *string `json:"launch_url,omitempty"`
 	MaturityCeiling   *string `json:"maturity_ceiling,omitempty"`
@@ -52,7 +54,7 @@ func (a *Admin) UpdateSettings(ctx context.Context, actor int, p SettingsPatch, 
 	for _, field := range []struct {
 		value  *string
 		target *string
-	}{{p.Host, &s.Host}, {p.Brand, &s.Brand}, {p.CTAURL, &s.CTAURL}, {p.CTALabel, &s.CTALabel}, {p.ItemCTALabel, &s.ItemCTALabel}, {p.CTAMessage, &s.CTAMessage}, {p.SubscribeLabel, &s.SubscribeLabel}, {p.SubscribeURL, &s.SubscribeURL}, {p.StorefrontURL, &s.StorefrontURL}, {p.LaunchURL, &s.LaunchURL}, {p.MaturityCeiling, &s.MaturityCeiling}, {p.FreePlayURL, &s.FreePlayURL}, {p.FreePlayLabel, &s.FreePlayLabel}} {
+	}{{p.Host, &s.Host}, {p.Brand, &s.Brand}, {p.CTAURL, &s.CTAURL}, {p.CTALabel, &s.CTALabel}, {p.ItemCTALabel, &s.ItemCTALabel}, {p.CTAMessage, &s.CTAMessage}, {p.SubscribeLabel, &s.SubscribeLabel}, {p.SubscribeURL, &s.SubscribeURL}, {p.CommunityLabel, &s.CommunityLabel}, {p.CommunityURL, &s.CommunityURL}, {p.StorefrontURL, &s.StorefrontURL}, {p.LaunchURL, &s.LaunchURL}, {p.MaturityCeiling, &s.MaturityCeiling}, {p.FreePlayURL, &s.FreePlayURL}, {p.FreePlayLabel, &s.FreePlayLabel}} {
 		if field.value != nil {
 			*field.target = *field.value
 		}

@@ -50,8 +50,13 @@ type Settings struct {
 	// SubscribeLabel and SubscribeURL are the banner's second button, the
 	// operator's subscription beside the trial; an empty URL keeps the plain
 	// exit.
-	SubscribeLabel  string
-	SubscribeURL    string
+	SubscribeLabel string
+	SubscribeURL   string
+	// CommunityLabel and CommunityURL are the banner's link to the operator's
+	// community (a chat server invite, say), opened beside the preview rather
+	// than in place of it. Both or neither: an empty pair shows no link.
+	CommunityLabel  string
+	CommunityURL    string
 	StorefrontURL   string
 	LaunchURL       string
 	MaturityCeiling string
@@ -95,7 +100,7 @@ const settingsColumns = `enabled, host, issuer, COALESCE(account_id, 0), ticket_
 	session_ttl_seconds, idle_ttl_seconds, max_concurrent, brand, cta_url, cta_label,
 	storefront_url, launch_url, maturity_ceiling, item_cta_label, cta_message,
 	subscribe_label, subscribe_url, free_play_enabled, free_play_max_active, free_play_url,
-	free_play_label, free_play_seconds`
+	free_play_label, free_play_seconds, community_label, community_url`
 
 func (s *Store) Get(ctx context.Context) (Settings, error) { return getSettings(ctx, s.pool) }
 
@@ -108,7 +113,8 @@ func getSettings(ctx context.Context, db queryRower) (Settings, error) {
 		&out.MaxConcurrent, &out.Brand, &out.CTAURL, &out.CTALabel, &out.StorefrontURL,
 		&out.LaunchURL, &out.MaturityCeiling, &out.ItemCTALabel, &out.CTAMessage,
 		&out.SubscribeLabel, &out.SubscribeURL, &out.FreePlayEnabled, &out.FreePlayMaxActive,
-		&out.FreePlayURL, &out.FreePlayLabel, &out.FreePlaySeconds)
+		&out.FreePlayURL, &out.FreePlayLabel, &out.FreePlaySeconds, &out.CommunityLabel,
+		&out.CommunityURL)
 	if err != nil {
 		return Settings{}, fmt.Errorf("reading preview settings: %w", err)
 	}
@@ -164,13 +170,16 @@ func validate(s Settings) error {
 	if s.MaxConcurrent < 1 || s.MaxConcurrent > 10000 {
 		return fail("capacity must be between 1 and 10000")
 	}
-	for name, value := range map[string]string{"brand": s.Brand, "cta_label": s.CTALabel, "item_cta_label": s.ItemCTALabel, "subscribe_label": s.SubscribeLabel, "maturity_ceiling": s.MaturityCeiling} {
+	for name, value := range map[string]string{"brand": s.Brand, "cta_label": s.CTALabel, "item_cta_label": s.ItemCTALabel, "subscribe_label": s.SubscribeLabel, "community_label": s.CommunityLabel, "maturity_ceiling": s.MaturityCeiling} {
 		if len(value) > 120 {
 			return fail("%s is too long", name)
 		}
 	}
 	if len(s.CTAMessage) > 300 {
 		return fail("cta_message is too long")
+	}
+	if (s.CommunityLabel == "") != (s.CommunityURL == "") {
+		return fail("community_label and community_url go together")
 	}
 	if s.FreePlayMaxActive < 1 || s.FreePlayMaxActive > 1000 {
 		return fail("free play capacity must be between 1 and 1000")
@@ -181,7 +190,7 @@ func validate(s Settings) error {
 	if len(s.FreePlayLabel) > 80 {
 		return fail("free_play_label is too long")
 	}
-	for name, value := range map[string]string{"cta_url": s.CTAURL, "storefront_url": s.StorefrontURL, "launch_url": s.LaunchURL, "subscribe_url": s.SubscribeURL, "free_play_url": s.FreePlayURL} {
+	for name, value := range map[string]string{"cta_url": s.CTAURL, "storefront_url": s.StorefrontURL, "launch_url": s.LaunchURL, "subscribe_url": s.SubscribeURL, "community_url": s.CommunityURL, "free_play_url": s.FreePlayURL} {
 		if len(value) > 2048 {
 			return fail("%s is too long", name)
 		}
@@ -276,12 +285,13 @@ func (s *Store) putInTransaction(ctx context.Context, tx pgx.Tx, next Settings) 
 		cta_url=$10, cta_label=$11, storefront_url=$12, launch_url=$13, maturity_ceiling=$14,
 		item_cta_label=$15, cta_message=$16, subscribe_label=$17, subscribe_url=$18,
 		free_play_enabled=$19, free_play_max_active=$20, free_play_url=$21, free_play_label=$22,
-		free_play_seconds=$23, updated_at=now()`,
+		free_play_seconds=$23, community_label=$24, community_url=$25, updated_at=now()`,
 		next.Enabled, next.Host, next.Issuer, account, keys, int(next.SessionTTL/time.Second),
 		int(next.IdleTTL/time.Second), next.MaxConcurrent, next.Brand, next.CTAURL, next.CTALabel,
 		next.StorefrontURL, next.LaunchURL, next.MaturityCeiling, next.ItemCTALabel, next.CTAMessage,
 		next.SubscribeLabel, next.SubscribeURL, next.FreePlayEnabled, next.FreePlayMaxActive,
-		next.FreePlayURL, next.FreePlayLabel, next.FreePlaySeconds); err != nil {
+		next.FreePlayURL, next.FreePlayLabel, next.FreePlaySeconds, next.CommunityLabel,
+		next.CommunityURL); err != nil {
 		return fmt.Errorf("writing preview settings: %w", err)
 	}
 	return nil

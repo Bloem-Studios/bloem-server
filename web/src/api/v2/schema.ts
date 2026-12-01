@@ -26810,6 +26810,13 @@ export interface components {
       used_seconds: number;
     };
     BloemPreviewPresentation: {
+      /** @description Operator wording for the banner's community link; absent means no such link. */
+      community_label?: string;
+      /**
+       * Format: uri-reference
+       * @description Where the banner's community link goes, in a new tab; absent means no such link.
+       */
+      community_url?: string;
       cta_label: string;
       /** @description Operator sentence for the subscribe dialog; empty means the client's own. */
       cta_message: string;

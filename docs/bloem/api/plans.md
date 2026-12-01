@@ -1190,6 +1190,8 @@ Type: object.
 | --- | --- | --- | --- |
 | `account_id` | integer (int64) | yes |  |
 | `brand` | string | yes |  |
+| `community_label` | string | yes |  |
+| `community_url` | string | yes |  |
 | `cta_label` | string | yes |  |
 | `cta_message` | string | yes |  |
 | `cta_url` | string | yes |  |
@@ -1415,6 +1417,8 @@ Type: object.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `brand` | string |  |  |
+| `community_label` | string |  | The banner's link to the operator's community, such as a chat server invite; set together with community_url, and empty clears it. |
+| `community_url` | string |  | Where the community link goes, opened in a new tab; set together with community_label, and empty clears it. |
 | `cta_label` | string |  |  |
 | `cta_message` | string |  | The subscribe dialog's sentence; empty keeps the default. |
 | `cta_url` | string |  |  |

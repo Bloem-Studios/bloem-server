@@ -3122,7 +3122,7 @@ are refused. Responses use `Cache-Control: no-store`.
 | --- | --- | --- |
 | `POST /account` | `{issuer}` | `201 {account_id}`; repeats reuse the account |
 | `GET /settings` | None | Settings, public keys and read-only account ID; TTLs in seconds; `free_play_supported:true` |
-| `PUT /settings` | `{issuer, enabled?, host?, brand?, cta_url?, cta_label?, item_cta_label?, cta_message?, subscribe_label?, subscribe_url?, storefront_url?, launch_url?, maturity_ceiling?, session_ttl_seconds?, idle_ttl_seconds?, max_concurrent?, free_play_enabled?, free_play_max_active?, free_play_url?, free_play_label?, free_play_seconds?}` | `204`; merges supplied fields atomically |
+| `PUT /settings` | `{issuer, enabled?, host?, brand?, cta_url?, cta_label?, item_cta_label?, cta_message?, subscribe_label?, subscribe_url?, community_label?, community_url?, storefront_url?, launch_url?, maturity_ceiling?, session_ttl_seconds?, idle_ttl_seconds?, max_concurrent?, free_play_enabled?, free_play_max_active?, free_play_url?, free_play_label?, free_play_seconds?}` | `204`; merges supplied fields atomically |
 | `PUT /libraries` | `{issuer, library_ids}`; explicit array, at most 1000 IDs | `{template_revision}`; empty array grants no libraries |
 | `PUT /keys` | `{issuer, public_keys}`; one or two distinct base64 Ed25519 public keys | `204`; replaces the key allowlist |
 | `DELETE /sessions` | `{issuer}` | `204`; revokes guests without disabling the preview |
@@ -3175,7 +3175,9 @@ URL uses the configured value or storefront URL.
 `cta_message` is the subscribe dialog's sentence; both are empty unless the operator set them, and the
 client then keeps its own wording. `subscribe_url` is the operator's subscription, which a guest's
 banner offers beside the trial in place of the plain exit, worded by `subscribe_label` (the client's
-"Subscribe" when empty); an empty `subscribe_url` keeps the exit.
+"Subscribe" when empty); an empty `subscribe_url` keeps the exit. `community_label` and
+`community_url` (set together, absent when empty) are a link to the operator's community, such as a
+chat server invite, which the banner opens in a new tab without ending the visit.
 
 While free play is on and `free_play_url` is set, `preview` also carries the storefront's offer:
 `free_play_url`, `free_play_label` (empty keeps the client's "Play free for N minutes") and
