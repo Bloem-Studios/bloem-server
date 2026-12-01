@@ -268097,6 +268097,9 @@
           "source_video_profile": {
             "type": "string"
           },
+          "source_video_progressive": {
+            "type": "boolean"
+          },
           "target_audio_bitrate_kbps": {
             "format": "int64",
             "type": "integer"
@@ -270250,6 +270253,9 @@
           "source_video_profile": {
             "type": "string"
           },
+          "source_video_progressive": {
+            "type": "boolean"
+          },
           "start_segment_number": {
             "format": "int64",
             "type": "integer"
@@ -270838,6 +270844,9 @@
           },
           "source_video_profile": {
             "type": "string"
+          },
+          "source_video_progressive": {
+            "type": "boolean"
           },
           "start_id": {
             "type": "string"
