@@ -11,14 +11,14 @@ import (
 	"testing"
 )
 
-const prepareFileRetryPinFailure = "Silo changed PrepareFile's retries; follow them in prepareSourceFile (bloem_prepare_file.go), which prepares native inputs"
+const prepareFileRetryPinFailure = "Silo changed PrepareFile's retries or option resolvers; follow them in prepareSourceFile (bloem_prepare_file.go), which prepares native inputs"
 
 // prepareFileRetryLoopSteps are the calls PrepareFile's CPU-decode retry loop
 // makes. prepareSourceFile must make each as often as PrepareFile does.
 var prepareFileRetryLoopSteps = []string{"AdvanceAfterFailure", "Current", "Enabled", "releaseHWDevice"}
 
 // TestPrepareSourceFileFollowsPrepareFileRetries keeps Bloem's copy of
-// PrepareFile for native inputs on Silo's retries. A native input never
+// PrepareFile for native inputs on Silo's retries and option resolvers. A native input never
 // reaches PrepareFile's own loop, so a retry Silo adds there and the copy
 // misses fails native conversions without a sign. The test needs no FFmpeg:
 // it reads the source.
@@ -41,6 +41,14 @@ func TestPrepareSourceFileFollowsPrepareFileRetries(t *testing.T) {
 	// NewSoftwareDecodeRetryPipeline and whatever Silo adds next.
 	for name := range silo {
 		if strings.Contains(name, "Retry") && bloem[name] == 0 {
+			fail("PrepareFile calls %s and prepareSourceFile does not", name)
+		}
+	}
+	// Every option resolver PrepareFile runs before FFmpeg starts:
+	// resolveHEVCTranscodeEncoder, resolveVAAPIRateControl,
+	// resolveHardwareDeinterlace and whatever Silo adds next.
+	for name := range silo {
+		if strings.HasPrefix(name, "resolve") && bloem[name] == 0 {
 			fail("PrepareFile calls %s and prepareSourceFile does not", name)
 		}
 	}

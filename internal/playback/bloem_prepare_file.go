@@ -83,6 +83,9 @@ func prepareSourceFile(ctx context.Context, opts TranscodeOpts, outputPath strin
 	if opts.HWAccel == transcodeHWNone {
 		releaseHWDevice()
 	}
+	if opts, err = resolveHardwareDeinterlace(ctx, opts); err != nil {
+		return fmt.Errorf("prepare-file: %w", err)
+	}
 	// A typed source validates its tone-map revision through its own Validate.
 	if err := validateToneMapSource(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)
