@@ -882,7 +882,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "648dde1907fccdd4"
+   "func main() {": "719920935d42dcda"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -932,8 +932,8 @@
    "func (h *NotificationsHandler) NotificationCapabilities(ctx context.Context) Not": "9d2fd251451610e4"
   },
   "internal/api/handlers/playback.go": {
-   "func (h *PlaybackHandler) HandleGetTranscodeManifest(w http.ResponseWriter, r *h": "33e4364345c084f6",
-   "func (h *PlaybackHandler) HandleGetTranscodeSegment(w http.ResponseWriter, r *ht": "a3fed03f53b301db",
+   "func (h *PlaybackHandler) HandleGetTranscodeManifest(w http.ResponseWriter, r *h": "5cf0dae4876a22e3",
+   "func (h *PlaybackHandler) HandleGetTranscodeSegment(w http.ResponseWriter, r *ht": "5dfebd83739ee859",
    "func (h *PlaybackHandler) ensurePlaybackProbe(ctx context.Context, file *models.": "6461a8cf19cddbcc",
    "func (h *PlaybackHandler) loadAuthorizedFile(r *http.Request, fileID int) (*mode": "674f14d1aae430cd",
    "func (h *PlaybackHandler) loadFileByPreferredID(": "7164adb9cb57ec2c"
@@ -943,7 +943,7 @@
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
-   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "1a302f8ae3c973a6",
+   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "8d39287bc4431e16",
    "func (h *PlaybackHandler) lazyDVRPUStrippableV3(ctx context.Context, file *model": "b086b31ad1c90d94",
    "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e6a33750a9df21b3",
    "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "4dfd8098e11bc6c4",
@@ -964,9 +964,9 @@
    "func (h *ProfileHandler) householdProfileLimit(ctx context.Context, userID int)": "5bb2983194d204cf"
   },
   "internal/api/handlers/stream.go": {
-   "func (h *StreamHandler) HandleStream(w http.ResponseWriter, r *http.Request) {": "3e508c5092c9af5c",
-   "func (h *StreamHandler) SubtitleFonts(ctx context.Context, in SubtitleFontReques": "d627b3713a885cef",
-   "func (h *StreamHandler) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "cf537e0e29cbb62d",
+   "func (h *StreamHandler) HandleStream(w http.ResponseWriter, r *http.Request) {": "f06b9a90b0b77966",
+   "func (h *StreamHandler) SubtitleFonts(ctx context.Context, in SubtitleFontReques": "97f6ea6e47160c87",
+   "func (h *StreamHandler) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "aa4de305beb4d212",
    "func (h *StreamHandler) loadSidecarSession(ctx context.Context, reference, sessi": "744142c40e8530a5"
   },
   "internal/api/handlers/watch_together.go": {
@@ -1176,7 +1176,7 @@
    "func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request) {": "e5b856ffdd467561",
    "func (s *Server) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "9cf6c0c86c893a9f",
    "func (s *Server) handleSubtitleFonts(w http.ResponseWriter, r *http.Request) {": "c04443fc15e88cc0",
-   "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "3b93f4bb70e2d11f",
+   "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "6dfcf980a894f6f5",
    "func (s *Server) serveDirectPlayClaims(w http.ResponseWriter, r *http.Request, c": "df6e236539add45c",
    "func (s *Server) serveRemuxClaims(w http.ResponseWriter, r *http.Request, claims": "8780451c688d92da"
   },
@@ -1298,5 +1298,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "bc17dc056d587d20a1387c4c00b782c1e77a8e36"
+ "silo": "a292b73f7e1c41de05daf660efd89fee2c1662e5"
 }
