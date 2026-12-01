@@ -93,7 +93,7 @@ internal/apiv2/watch.go  # temporary, one line: getWatchState honours catalog.sc
 internal/auth/admin_users_test.go  # complete isolated tenant schema for account paging, revision and session-revocation regressions
 internal/auth/api_key_scopes.go
 internal/auth/jwt.go
-internal/auth/oauth_handler.go  # one field and five call sites: a web sign-in or provider sign-out through an OAuth provider keeps the organization domain it started on (bloem_oauth_domain.go); approved by the owner on 2026-11-01 ("Finish the rest of the open issues")
+internal/auth/oauth_handler.go  # one field and five call sites: a web sign-in or provider sign-out through an OAuth provider keeps the organization domain it started on (bloem_oauth_domain.go); approved by the owner on 2026-11-01 ("Finish the rest of the open issues"); one line: a native flow whose app_state carries the Direct test app's mark ends on that app's own callback scheme, chosen from a fixed two-entry allowlist (bloem_native_app_redirect.go); approved by the owner on 2026-12-01; remove when the test app is retired
 internal/auth/password_hash_test.go  # compose upstream bcrypt test initialization with isolated Bloem auth database lifecycle
 internal/auth/repository.go
 internal/auth/service.go  # added lines only: preview guest and repository fields, the account incarnation in issued claims, a preview-guest refresh hook and refresh binding check, and two setup steps in SetupInitialUser (a profile store that can join the transaction, the first account's organization ownership; bloem_service.go)
@@ -153,6 +153,7 @@ internal/notifications/delivery_repo.go
 internal/notifications/dispatcher.go
 internal/notifications/display.go
 internal/notifications/interest_repo.go
+internal/notifications/push_sender.go  # one hook: the Direct test app's Android devices (device_id prefix) are delivered through Bloem's relay (bloem_direct_test_push.go); approved by the owner on 2026-12-01; remove when the test app is retired
 internal/notifications/relay_credentials.go  # one hook line: the relay rotation Idempotency-Key comes from a server secret (bloem_relay_rotation_key.go), so a leaked old capability cannot replay it
 internal/notifications/relay_credentials_test.go  # the rotation test stores the signing secret the key is derived from
 internal/notifications/release_types.go

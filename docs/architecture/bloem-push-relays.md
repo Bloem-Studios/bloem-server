@@ -22,6 +22,14 @@ through which relay, what each relay sees, and when the server signs up with eac
    sends a Silo app's phone to Bloem's relay, and never a Bloem app's phone, or Bloem's
    own relay credential, to Silo's relay.
 
+**The Direct test app** is the one exception. It is a build of Silo's Android app that
+installs beside the store app and takes its push tokens from Bloem's Firebase project, so
+only Bloem's relay can wake it. It registers through Silo's push routes like the store
+app, but marks its device id with `org.siloserver.silo.direct.`, and the server sends a
+marked Android device through Bloem's relay instead of Silo's. Every other Silo-app
+device, every Apple device included, still goes only to Silo's relay. See
+[how the Direct test app signs in and gets push](bloem-direct-test-app.md).
+
 Each relay has its own **relay credential**: the server's sign-in with that relay. The
 server keeps the two apart, under different settings, and each half of the server can
 only reach its own relay.
@@ -184,6 +192,16 @@ Related pages: [admin app push](bloem-admin-push.md), Silo's
   `BLOEM_PUSH_RELAY_DEVELOPMENT_URL` when set, on every request and redirect hop.
   `NormalizePushRelayURL` alone would still accept Silo's origin.
 
+- **The Direct test app's devices go to Bloem's relay.** A `push_devices` row with
+  `platform = android` and a `device_id` of `org.siloserver.silo.direct.` plus at least
+  one character is sent by `pushSender.bloemDirectTestRelay`: a Bloem relay sender
+  (Bloem's settings, the origin guard) that names this server, built once per Silo
+  sender. The hook is the first statement of `pushSender.send`. Unmarked devices and
+  Apple devices take Silo's path unchanged; a parked Bloem credential fails the push
+  `relay_credential_unavailable` and nothing goes to Silo's relay
+  (`internal/notifications/bloem_direct_test_push.go`,
+  [the Direct test app](bloem-direct-test-app.md)).
+
 ### What goes to Silo's relay for a Silo app
 
 `pushSender.postRelay`, unchanged from Silo, posts to `/v1/apple/send` or
@@ -267,6 +285,10 @@ once the older build stops the settings stay separate.
   (`TestBloemRelaySenderNeverReachesSiloRelay`, `TestRelayOriginGuardRefusesOtherOrigins`),
   and the move (`TestUpgradeMovesBloemRelayCredentialOffSiloKeys`,
   `TestSeparateRelayCredentialsCases`).
+- `internal/notifications/bloem_direct_test_push_test.go`: the Direct test app's marked
+  Android device goes to Bloem's relay with Bloem's capability and a server and profile
+  target; unmarked Android and marked Apple devices go to Silo's relay; a parked Bloem
+  credential fails closed.
 - `internal/notifications/bloem_silo_app_push_test.go`: each Bloem notice still writes
   its inbox row and queues no push for a Silo app's Apple or Android device, while a
   Silo `request.approved` does (`TestBloemOnlyNoticesQueueNoSiloAppPush`).
