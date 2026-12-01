@@ -320,9 +320,13 @@ func (s *Service) CompatLoginWithLocalFallback(ctx context.Context, username, pa
 	}
 	spend := s.newSignInSpend(ctx, budgetName, username)
 	if err = s.reserveSignIn(ctx, spend); err != nil {
+		logRefusedSignIn(ctx, nil, err)
 		return nil, nil, false, err
 	}
-	defer func() { s.finishSignIn(ctx, spend, user, err) }()
+	defer func() {
+		logRefusedSignIn(ctx, user, err)
+		s.finishSignIn(ctx, spend, user, err)
+	}()
 	if fallback != "" {
 		// A fallback is a second password that may be checked, so it spends a
 		// second attempt up front, for every name: charging it only where the
@@ -375,9 +379,13 @@ func (s *Service) LoginWithProvider(
 ) (pair *TokenPair, user *models.User, err error) {
 	spend := s.newSignInSpend(ctx, username, "")
 	if err = s.reserveSignIn(ctx, spend); err != nil {
+		logRefusedSignIn(ctx, nil, err)
 		return nil, nil, err
 	}
-	defer func() { s.finishSignIn(ctx, spend, user, err) }()
+	defer func() {
+		logRefusedSignIn(ctx, user, err)
+		s.finishSignIn(ctx, spend, user, err)
+	}()
 	if providerID == "" {
 		routed, err := s.routePasswordLogin(ctx, username)
 		if err != nil {
@@ -949,7 +957,7 @@ func (s *Service) loginWithProvider(
 ) (*TokenPair, *models.User, error) {
 	provider := s.passwordProviderByID(providerID)
 	if provider == nil {
-		return nil, nil, ErrInvalidCredentials
+		return nil, nil, &signInRefusalError{err: ErrInvalidCredentials, reason: "unknown or turned-off sign-in provider"}
 	}
 
 	creds := Credentials{Username: username, Password: password}
