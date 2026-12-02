@@ -23,6 +23,28 @@ func appendFallbackHiddenCondition(conditions []string, alias string, filter Acc
 	return conditions
 }
 
+// andFallbackHiddenCondition returns condition joined with
+// fallbackHiddenCondition by AND, or condition unchanged when no fallback
+// root is configured. It is for readers that number placeholders by hand: it
+// appends the values to *args and leaves *argIdx at the next free position.
+// The playable target resolver and the recently added TV rows call it only
+// inside their quality-ceiling branch, the one place a hidden copy can change
+// their answer: there a primary above the ceiling must not let its copy under
+// it offer a play target or an arrival, as the version list and episode list
+// already leave the copy out. Without a ceiling any copy's primary already
+// answers, so those queries stay as Silo writes them.
+func andFallbackHiddenCondition(condition, alias string, filter AccessFilter, args *[]any, argIdx *int) string {
+	hidden := fallbackHiddenCondition(alias, filter, func(value any) int {
+		*args = append(*args, value)
+		*argIdx = len(*args) + 1
+		return len(*args)
+	})
+	if hidden == "" {
+		return condition
+	}
+	return condition + " AND " + hidden
+}
+
 // fallbackHiddenCondition is HideFallbackVersionsFor as an SQL condition over
 // the media_files alias: it fails for a file under a fallback root while a
 // sibling of the same item is present, outside the fallback roots, not under

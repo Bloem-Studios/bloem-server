@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -50,7 +51,7 @@ func newFallbackSQLFixture(t *testing.T) *fallbackSQLFixture {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = pool.Exec(ctx, `DELETE FROM media_files WHERE file_path LIKE $1`, base+"/%")
-		_, _ = pool.Exec(ctx, `DELETE FROM episodes WHERE content_id = $1`, f.episode)
+		_, _ = pool.Exec(ctx, `DELETE FROM episodes WHERE series_id = $1`, f.series)
 		_, _ = pool.Exec(ctx, `DELETE FROM media_items WHERE content_id = ANY($1)`, []string{f.movie, f.series})
 		_, _ = pool.Exec(ctx, `DELETE FROM media_folders WHERE id = ANY($1)`, []int{f.library, f.otherLibrary})
 	})
@@ -122,6 +123,22 @@ func (f *fallbackSQLFixture) countFiles(t *testing.T, column, id string, filter 
 		t.Fatal(err)
 	}
 	return n
+}
+
+// playableUnderCeiling reports whether episode passes
+// EpisodePlayableUnderCeilingSQL for a viewer capped at 1080p.
+func (f *fallbackSQLFixture) playableUnderCeiling(t *testing.T, episode string) bool {
+	t.Helper()
+	args := []any{episode}
+	cond := EpisodePlayableUnderCeilingSQL("$1::text", AccessFilter{MaxPlaybackQuality: "1080p"}, func(v any) int {
+		args = append(args, v)
+		return len(args)
+	})
+	var ok bool
+	if err := f.pool.QueryRow(context.Background(), `SELECT `+cond, args...).Scan(&ok); err != nil {
+		t.Fatal(err)
+	}
+	return ok
 }
 
 func TestFallbackHiddenConditionEmptyWithoutRoots(t *testing.T) {
@@ -211,28 +228,130 @@ func TestFallbackCopyCountedOnlyWithoutHealthyPrimary(t *testing.T) {
 // the episode's version.
 func TestEpisodePlayableUnderCeilingIgnoresHiddenCopy(t *testing.T) {
 	f := newFallbackSQLFixture(t)
-	playable := func() bool {
-		t.Helper()
-		args := []any{f.episode}
-		cond := EpisodePlayableUnderCeilingSQL("$1::text", AccessFilter{MaxPlaybackQuality: "1080p"}, func(v any) int {
-			args = append(args, v)
-			return len(args)
-		})
-		var ok bool
-		if err := f.pool.QueryRow(context.Background(), `SELECT `+cond, args...).Scan(&ok); err != nil {
-			t.Fatal(err)
-		}
-		return ok
-	}
-	if !playable() {
+	if !f.playableUnderCeiling(t, f.episode) {
 		t.Fatal("episode with a 720p primary is not playable")
 	}
 	f.exec(t, `UPDATE media_files SET resolution = '2160p' WHERE id = $1`, f.episodePrimary)
-	if playable() {
+	if f.playableUnderCeiling(t, f.episode) {
 		t.Fatal("episode whose only version under the cap is a hidden copy counts as playable")
 	}
 	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = $1`, f.episodePrimary)
-	if !playable() {
+	if !f.playableUnderCeiling(t, f.episode) {
 		t.Fatal("episode with the primary missing and a 1080p copy is not playable")
+	}
+}
+
+// A multi-episode primary (S01E01-E02) hides its multi-episode copy on the
+// second episode too, which only the spanning branches serve: the badge, and
+// playability under a ceiling.
+func TestSpannedFallbackCopyHidden(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	second := f.episode + "-e02"
+	f.exec(t, `INSERT INTO episodes (content_id, series_id, season_number, episode_number, title) VALUES ($1, $2, 1, 2, 'Second')`, second, f.series)
+	f.exec(t, `UPDATE media_files SET multi_episode_start = 1, multi_episode_end = 2 WHERE episode_id = $1`, f.episode)
+	badge := func() string {
+		got, err := NewItemRepository(f.pool).ListOverlaySummaries(context.Background(), []string{second}, AccessFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got[second] == nil {
+			return ""
+		}
+		return got[second].Resolution
+	}
+
+	if got := badge(); got != "720p" {
+		t.Fatalf("spanned badge = %q, want the primary's 720p", got)
+	}
+	if !f.playableUnderCeiling(t, second) {
+		t.Fatal("spanned episode with a 720p primary is not playable")
+	}
+	f.exec(t, `UPDATE media_files SET resolution = '2160p' WHERE id = $1`, f.episodePrimary)
+	if f.playableUnderCeiling(t, second) {
+		t.Fatal("spanned episode whose only version under the cap is a hidden copy counts as playable")
+	}
+	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = $1`, f.episodePrimary)
+	if got := badge(); got != "1080p" {
+		t.Fatalf("spanned badge with the primary missing = %q, want the copy's 1080p", got)
+	}
+	if !f.playableUnderCeiling(t, second) {
+		t.Fatal("spanned episode with the primary missing and a 1080p copy is not playable")
+	}
+}
+
+// A capped viewer gets no play target for a movie or episode whose only
+// version under the cap is a hidden copy, as Silo gives none for a 4K-only
+// item; uncapped viewers, and capped ones once the copy is the version, do.
+func TestPlayableTargetsSkipHiddenCopyUnderCeiling(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	movie := PlayableTargetInput{ContentID: f.movie, Type: "movie"}
+	episode := PlayableTargetInput{ContentID: f.episode, Type: "episode"}
+	targets := func(access AccessFilter) (string, string) {
+		t.Helper()
+		got, err := NewPlayableTargetResolver(f.pool).Resolve(context.Background(), PlayableTargetQuery{
+			UserID: 1, ProfileID: "fallback-sql-test", Items: []PlayableTargetInput{movie, episode}, Access: access,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[movie.Key()], got[episode.Key()]
+	}
+	capped := AccessFilter{MaxPlaybackQuality: "1080p", DisabledLibraryIDs: []int{f.otherLibrary}}
+
+	f.exec(t, `UPDATE media_files SET resolution = '2160p' WHERE id = ANY($1)`, []int64{f.moviePrimary, f.episodePrimary})
+	if m, e := targets(AccessFilter{}); m != f.movie || e != f.episode {
+		t.Fatalf("uncapped targets = %q/%q, want both", m, e)
+	}
+	if m, e := targets(capped); m != "" || e != "" {
+		t.Fatalf("capped targets = %q/%q, want none (only the hidden copies are under the cap)", m, e)
+	}
+	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = ANY($1)`, []int64{f.moviePrimary, f.episodePrimary})
+	if m, e := targets(capped); m != f.movie || e != f.episode {
+		t.Fatalf("capped targets with the primaries missing = %q/%q, want both (the copies are the versions)", m, e)
+	}
+}
+
+// A capped viewer sees no Recently Added TV arrival for an episode whose
+// only version under the cap is a hidden copy; uncapped viewers, and capped
+// ones once the copy is the version, do.
+func TestRecentTVSkipsHiddenCopyUnderCeiling(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	arrived := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	f.exec(t, `INSERT INTO media_item_libraries (content_id, media_folder_id, first_seen_at) VALUES ($1, $2, $3)`, f.series, f.library, arrived)
+	f.exec(t, `INSERT INTO episode_libraries (episode_id, media_folder_id, first_seen_at) VALUES ($1, $2, $3)`, f.episode, f.library, arrived)
+	t.Cleanup(func() {
+		ctx := context.Background()
+		_, _ = f.pool.Exec(ctx, `DELETE FROM episode_libraries WHERE episode_id = $1`, f.episode)
+		_, _ = f.pool.Exec(ctx, `DELETE FROM media_item_libraries WHERE content_id = $1`, f.series)
+	})
+	arrivals := func(access AccessFilter) int {
+		t.Helper()
+		repo := NewRecentTVRepository(f.pool)
+		q := RecentTVQuery{LibraryIDs: []int{f.library}, Access: access, Limit: 10}
+		newest, _, err := repo.ListNewest(context.Background(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, _, _, err := repo.List(context.Background(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(newest) != len(plain) {
+			t.Fatalf("ListNewest = %d targets, List = %d", len(newest), len(plain))
+		}
+		return len(plain)
+	}
+	capped := AccessFilter{MaxPlaybackQuality: "1080p", DisabledLibraryIDs: []int{f.otherLibrary}}
+
+	f.exec(t, `UPDATE media_files SET resolution = '2160p' WHERE id = $1`, f.episodePrimary)
+	if n := arrivals(AccessFilter{}); n != 1 {
+		t.Fatalf("uncapped arrivals = %d, want 1", n)
+	}
+	if n := arrivals(capped); n != 0 {
+		t.Fatalf("capped arrivals = %d, want none (only the hidden copy is under the cap)", n)
+	}
+	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = $1`, f.episodePrimary)
+	if n := arrivals(capped); n != 1 {
+		t.Fatalf("capped arrivals with the primary missing = %d, want 1 (the copy is the version)", n)
 	}
 }

@@ -188,6 +188,7 @@ func (r *PlayableTargetResolver) ResolveTargets(ctx context.Context, q PlayableT
 		"EXISTS (SELECT 1 FROM media_folders pf WHERE pf.id = mf.media_folder_id AND pf.enabled = TRUE)",
 	}
 	if ceiling := MediaFileQualityCeilingSQL("mf", q.Access.MaxPlaybackQuality); ceiling != "" {
+		ceiling = andFallbackHiddenCondition(ceiling, "mf", q.Access, &args, &argIdx) // Bloem: a hidden fallback copy under the ceiling is no play target (bloem_fallback_sql.go)
 		fileConditions = append(fileConditions, ceiling)
 	}
 	effectiveLibraries, none := q.Access.LibraryScope(uniquePositiveInts(q.LibraryIDs))
