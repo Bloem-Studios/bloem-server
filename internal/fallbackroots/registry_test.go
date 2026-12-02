@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -142,109 +143,142 @@ func TestDefaultRegistry(t *testing.T) {
 	}
 }
 
-func TestWatchAppliesOnChangeAndTick(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
+// watchHarness runs Watch on test channels. The test changes value,
+// readErr and applyErr only while the loop waits for a change or a tick, and
+// waits for the loop's read (and Stale check) before changing them again.
+type watchHarness struct {
+	t        *testing.T
+	value    string
+	readErr  error
+	applyErr error
+	stale    atomic.Bool
+	reads    chan struct{}
+	checks   chan struct{}
+	changed  chan struct{}
+	tick     chan time.Time
+	applied  chan []Root
+	done     chan struct{}
+}
 
-	var (
-		value    = `[{"library_id":1,"path":"/fb/a"}]`
-		readErr  error
-		applyErr error
-	)
-	reads := make(chan struct{}, 16)
-	changed := make(chan struct{}, 1)
-	tick := make(chan time.Time, 1)
-	applied := make(chan []Root, 4)
-	// The test changes value and readErr only while the loop waits for a
-	// change or a tick, and reads them back after the loop's read signals.
-	read := func(context.Context) (string, error) {
-		defer func() { reads <- struct{}{} }()
-		return value, readErr
+func startWatchHarness(ctx context.Context, t *testing.T, value string) *watchHarness {
+	h := &watchHarness{
+		t: t, value: value,
+		reads: make(chan struct{}, 16), checks: make(chan struct{}, 16),
+		changed: make(chan struct{}, 1), tick: make(chan time.Time, 1),
+		applied: make(chan []Root, 4), done: make(chan struct{}),
 	}
-	done := make(chan struct{})
 	go func() {
-		defer close(done)
+		defer close(h.done)
 		Watch(ctx, WatchOptions{
-			Read:    read,
-			Changed: changed,
-			Tick:    tick,
+			Read: func(context.Context) (string, error) {
+				defer func() { h.reads <- struct{}{} }()
+				return h.value, h.readErr
+			},
+			Changed: h.changed,
+			Tick:    h.tick,
 			Apply: func(_ context.Context, roots []Root) error {
-				err := applyErr
-				applied <- roots
+				err := h.applyErr
+				h.applied <- roots
 				return err
+			},
+			Stale: func(context.Context, []Root) (bool, error) {
+				defer func() { h.checks <- struct{}{} }()
+				return h.stale.Load(), nil
 			},
 			Logf: func(string, ...any) {},
 		})
 	}()
-	expect := func(want []Root) {
-		t.Helper()
-		select {
-		case got := <-applied:
-			if !slices.Equal(got, want) {
-				t.Fatalf("applied %v, want %v", got, want)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("nothing applied, want %v", want)
-		}
-	}
-	waitRead := func() {
-		t.Helper()
-		select {
-		case <-reads:
-		case <-time.After(5 * time.Second):
-			t.Fatal("the watcher did not read the setting")
-		}
-	}
+	return h
+}
 
-	waitRead()
-	expect([]Root{{LibraryID: 1, Path: "/fb/a"}})
+func (h *watchHarness) wait(ch <-chan struct{}, what string) {
+	h.t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(5 * time.Second):
+		h.t.Fatal("the watcher did not " + what)
+	}
+}
+
+// refresh sends a change or a tick and waits for the read, and for the
+// Stale check when the value is unchanged.
+func (h *watchHarness) refresh(event string, checked bool) {
+	h.t.Helper()
+	if event == "change" {
+		h.changed <- struct{}{}
+	} else {
+		h.tick <- time.Now()
+	}
+	h.wait(h.reads, "read the setting")
+	if checked {
+		h.wait(h.checks, "ask whether the roots are stale")
+	}
+}
+
+func (h *watchHarness) expect(want []Root) {
+	h.t.Helper()
+	select {
+	case got := <-h.applied:
+		if !slices.Equal(got, want) {
+			h.t.Fatalf("applied %v, want %v", got, want)
+		}
+	case <-time.After(5 * time.Second):
+		h.t.Fatalf("nothing applied, want %v", want)
+	}
+}
+
+func TestWatchAppliesOnChangeAndTick(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h := startWatchHarness(ctx, t, `[{"library_id":1,"path":"/fb/a"}]`)
+	h.wait(h.reads, "read the setting")
+	h.expect([]Root{{LibraryID: 1, Path: "/fb/a"}})
 
 	// A settings-changed event with a new value applies it.
-	value = `[{"library_id":1,"path":"/fb/b"}]`
-	changed <- struct{}{}
-	waitRead()
-	expect([]Root{{LibraryID: 1, Path: "/fb/b"}})
+	h.value = `[{"library_id":1,"path":"/fb/b"}]`
+	h.refresh("change", false)
+	h.expect([]Root{{LibraryID: 1, Path: "/fb/b"}})
 
 	// A tick with the same value applies nothing; a tick with a new value
 	// (an event this node missed) applies it.
-	tick <- time.Now()
-	waitRead()
-	value = `[{"library_id":2,"path":"/fb/c"}]`
-	tick <- time.Now()
-	waitRead()
-	expect([]Root{{LibraryID: 2, Path: "/fb/c"}})
+	h.refresh("tick", true)
+	h.value = `[{"library_id":2,"path":"/fb/c"}]`
+	h.refresh("tick", false)
+	h.expect([]Root{{LibraryID: 2, Path: "/fb/c"}})
 
 	// A read error or an invalid value keeps what was applied.
-	readErr = errors.New("database down")
-	tick <- time.Now()
-	waitRead()
-	readErr = nil
-	value = `[{"library_id":1,"path":"relative"}]`
-	changed <- struct{}{}
-	waitRead()
-	value = `[]`
-	changed <- struct{}{}
-	waitRead()
-	expect(nil)
+	h.readErr = errors.New("database down")
+	h.refresh("tick", false)
+	h.readErr = nil
+	h.value = `[{"library_id":1,"path":"relative"}]`
+	h.refresh("change", false)
+	h.value = `[]`
+	h.refresh("change", false)
+	h.expect(nil)
 
 	// A failed apply is retried on the next tick with the same value, and
 	// not again once it succeeds.
-	applyErr = errors.New("sync failed")
-	value = `[{"library_id":3,"path":"/fb/d"}]`
-	changed <- struct{}{}
-	waitRead()
-	expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
-	applyErr = nil
-	tick <- time.Now()
-	waitRead()
-	expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
-	tick <- time.Now()
-	waitRead()
+	h.applyErr = errors.New("sync failed")
+	h.value = `[{"library_id":3,"path":"/fb/d"}]`
+	h.refresh("change", false)
+	h.expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
+	h.applyErr = nil
+	h.refresh("tick", false)
+	h.expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
+	h.refresh("tick", true)
+
+	// An unchanged value is applied again while Stale says so (a rejected
+	// root, a missing path, a retired root), and not after.
+	h.stale.Store(true)
+	h.refresh("tick", true)
+	h.expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
+	h.stale.Store(false)
+	h.refresh("tick", true)
 
 	cancel()
-	<-done
+	<-h.done
 	select {
-	case got := <-applied:
+	case got := <-h.applied:
 		t.Fatalf("unexpected apply %v", got)
 	default:
 	}

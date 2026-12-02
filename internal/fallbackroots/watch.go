@@ -23,6 +23,11 @@ type WatchOptions struct {
 	// it did not take effect, and the same value is applied again on the
 	// next change or tick.
 	Apply func(ctx context.Context, roots []Root) error
+	// Stale reports whether roots, unchanged since they were applied, need
+	// applying again (a root was rejected, a registered path went missing,
+	// or a retired root waits for its files to go). It is asked only when
+	// the value did not change; nil means never. An error counts as no.
+	Stale func(ctx context.Context, roots []Root) (bool, error)
 	// Logf reports a read, parse or apply failure. It may be nil.
 	Logf func(format string, args ...any)
 }
@@ -53,7 +58,7 @@ func (w *Watcher) Refresh(ctx context.Context) {
 		return
 	}
 	canonical := encode(roots)
-	if w.ok && canonical == w.applied {
+	if w.ok && canonical == w.applied && !w.stale(ctx, roots) {
 		return
 	}
 	if err := w.opts.Apply(ctx, roots); err != nil {
@@ -85,6 +90,18 @@ func Watch(ctx context.Context, opts WatchOptions) {
 	w := NewWatcher(opts)
 	w.Refresh(ctx)
 	w.Run(ctx)
+}
+
+func (w *Watcher) stale(ctx context.Context, roots []Root) bool {
+	if w.opts.Stale == nil {
+		return false
+	}
+	stale, err := w.opts.Stale(ctx, roots)
+	if err != nil {
+		w.logf("check %s: %v", SettingKey, err)
+		return false
+	}
+	return stale
 }
 
 func (w *Watcher) logf(format string, args ...any) {

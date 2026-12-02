@@ -16,17 +16,40 @@ import (
 	"github.com/Silo-Server/silo-server/internal/serversettings"
 )
 
-// bloemFallbackRootsTimeout bounds one read, sync and scan enqueue of the
-// fallback roots, including the first one at startup.
+// bloemFallbackRootsTimeout bounds each database step of following the
+// fallback roots (a read, a sync, a check), including the first at startup.
 const bloemFallbackRootsTimeout = 30 * time.Second
 
-type bloemFallbackRootsSync func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error)
+// bloemFallbackRootsStore is what following the fallback roots reads and
+// writes: the setting, Sync, and the roots Sync tracks.
+type bloemFallbackRootsStore struct {
+	read      func(ctx context.Context) (string, error)
+	sync      func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error)
+	tracked   func(ctx context.Context) ([]fallbackroots.Root, error)
+	needsSync func(ctx context.Context, roots []fallbackroots.Root) (bool, error)
+}
 
-// startBloemFallbackRoots installs the process-wide fallback root registry,
-// registers the configured roots as library paths and queues a scan of each
-// newly added one before it returns, then follows bloem.fallback_roots: on a
-// settings-changed event for it, and every fallbackroots.RefreshInterval for
-// an event this node missed. It runs until ctx ends.
+func bloemFallbackRootsPoolStore(pool *pgxpool.Pool) bloemFallbackRootsStore {
+	settings := serversettings.NewServerSettingsRepo(pool)
+	return bloemFallbackRootsStore{
+		read: func(ctx context.Context) (string, error) { return settings.Get(ctx, fallbackroots.SettingKey) },
+		sync: func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error) {
+			return fallbackroots.SyncResult(ctx, pool, roots)
+		},
+		tracked: func(ctx context.Context) ([]fallbackroots.Root, error) { return fallbackroots.Tracked(ctx, pool) },
+		needsSync: func(ctx context.Context, roots []fallbackroots.Root) (bool, error) {
+			return fallbackroots.NeedsSync(ctx, pool, roots)
+		},
+	}
+}
+
+// startBloemFallbackRoots installs the process-wide fallback root registry
+// and, before it returns, fills it and registers the configured roots as
+// library paths (queueing a scan of each newly added one). Then it follows
+// bloem.fallback_roots: on a settings-changed event for it, and every
+// fallbackroots.RefreshInterval for an event this node missed, a rejected
+// root, a library path that went missing, or a retired root whose files
+// may be gone. It runs until ctx ends.
 func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *pgxpool.Pool) *fallbackroots.Registry {
 	registry := fallbackroots.NewRegistry(nil)
 	fallbackroots.SetDefault(registry)
@@ -35,10 +58,6 @@ func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *
 	var scans bloemStorageScans
 	if deps.LibraryScanQueue != nil {
 		scans = deps.LibraryScanQueue
-	}
-	settings := serversettings.NewServerSettingsRepo(pool)
-	sync := func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error) {
-		return fallbackroots.SyncResult(ctx, pool, roots)
 	}
 
 	changed := make(chan struct{}, 1)
@@ -58,27 +77,7 @@ func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *
 	}
 
 	ticker := time.NewTicker(fallbackroots.RefreshInterval)
-	apply := bloemFallbackRootsApply(registry, sync, scans)
-	watcher := fallbackroots.NewWatcher(fallbackroots.WatchOptions{
-		Read: func(ctx context.Context) (string, error) {
-			readCtx, cancel := context.WithTimeout(ctx, bloemFallbackRootsTimeout)
-			defer cancel()
-			return settings.Get(readCtx, fallbackroots.SettingKey)
-		},
-		Changed: changed,
-		Tick:    ticker.C,
-		Apply: func(ctx context.Context, roots []fallbackroots.Root) error {
-			applyCtx, cancel := context.WithTimeout(ctx, bloemFallbackRootsTimeout)
-			defer cancel()
-			return apply(applyCtx, roots)
-		},
-		Logf: func(format string, args ...any) {
-			slog.WarnContext(ctx, "fallback roots setting not applied", "component", "fallbackroots", "detail", fmt.Sprintf(format, args...))
-		},
-	})
-	// The first refresh runs before the server serves, so fallback files are
-	// hidden from the first request.
-	watcher.Refresh(ctx)
+	watcher := bootBloemFallbackRoots(ctx, registry, bloemFallbackRootsPoolStore(pool), scans, changed, ticker.C)
 	go func() {
 		defer ticker.Stop()
 		watcher.Run(ctx)
@@ -86,29 +85,93 @@ func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *
 	return registry
 }
 
-// bloemFallbackRootsApply puts roots into the registry first, so their files
-// are hidden before any scan catalogs them, then registers them as library
-// paths. Each newly added root gets a subtree scan; a library that lost a
-// root gets a library scan, which drops the files outside its paths. A root
-// Sync rejects is logged and not retried until the setting changes; a failed
-// Sync is returned, so the watcher retries it.
-func bloemFallbackRootsApply(registry *fallbackroots.Registry, sync bloemFallbackRootsSync, scans bloemStorageScans) func(context.Context, []fallbackroots.Root) error {
+// bootBloemFallbackRoots fills the registry before the server serves, so
+// fallback files are hidden from the first request: first with the roots
+// Sync tracks (which hold even when the setting cannot be read or parsed),
+// then with the first refresh of the setting. It returns the watcher to run.
+func bootBloemFallbackRoots(
+	ctx context.Context,
+	registry *fallbackroots.Registry,
+	store bloemFallbackRootsStore,
+	scans bloemStorageScans,
+	changed <-chan struct{},
+	tick <-chan time.Time,
+) *fallbackroots.Watcher {
+	bounded := func(ctx context.Context) (context.Context, context.CancelFunc) {
+		return context.WithTimeout(ctx, bloemFallbackRootsTimeout)
+	}
+	trackedCtx, cancel := bounded(ctx)
+	tracked, err := store.tracked(trackedCtx)
+	cancel()
+	if err != nil {
+		slog.WarnContext(ctx, "fallback roots: could not read the tracked roots", "component", "fallbackroots", "error", err)
+	} else {
+		registry.Set(tracked)
+	}
+
+	apply := bloemFallbackRootsApply(registry, store.sync, scans)
+	watcher := fallbackroots.NewWatcher(fallbackroots.WatchOptions{
+		Read: func(ctx context.Context) (string, error) {
+			ctx, cancel := bounded(ctx)
+			defer cancel()
+			return store.read(ctx)
+		},
+		Changed: changed,
+		Tick:    tick,
+		Apply: func(ctx context.Context, roots []fallbackroots.Root) error {
+			ctx, cancel := bounded(ctx)
+			defer cancel()
+			return apply(ctx, roots)
+		},
+		Stale: func(ctx context.Context, roots []fallbackroots.Root) (bool, error) {
+			ctx, cancel := bounded(ctx)
+			defer cancel()
+			return store.needsSync(ctx, roots)
+		},
+		Logf: func(format string, args ...any) {
+			slog.WarnContext(ctx, "fallback roots setting not applied", "component", "fallbackroots", "detail", fmt.Sprintf(format, args...))
+		},
+	})
+	watcher.Refresh(ctx)
+	return watcher
+}
+
+// bloemFallbackRootsApply registers roots as library paths, then sets the
+// registry to what Sync accepted plus the roots it tracks (retired ones
+// stay until their files are gone), and only then queues scans: a subtree
+// scan of each newly added root, and a library scan of each library that
+// lost a root, which drops the files outside its paths. A rejected root is
+// never in the registry; it is logged when the rejections change. A failed
+// Sync is returned, and the registry is left as it was, so the watcher
+// retries it.
+func bloemFallbackRootsApply(
+	registry *fallbackroots.Registry,
+	sync func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error),
+	scans bloemStorageScans,
+) func(context.Context, []fallbackroots.Root) error {
+	var lastRejected string // the watcher calls apply from one goroutine at a time
 	return func(ctx context.Context, roots []fallbackroots.Root) error {
-		registry.Set(roots)
 		report, err := sync(ctx, roots)
+		if err != nil && !errors.Is(err, fallbackroots.ErrRootRejected) {
+			return err
+		}
+		registry.Set(report.Fallback())
+		rejected := ""
 		if err != nil {
-			if !errors.Is(err, fallbackroots.ErrRootRejected) {
-				return err
-			}
+			rejected = err.Error()
+		}
+		if rejected != lastRejected && rejected != "" {
 			slog.WarnContext(ctx, "fallback roots: some roots were not registered", "component", "fallbackroots", "error", err)
 		}
+		lastRejected = rejected
 		for _, root := range report.Added {
 			slog.InfoContext(ctx, "fallback root registered", "component", "fallbackroots", "library_id", root.LibraryID, "root", root.Path)
 			bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeSubtree, root.Path, "fallback_root_added")
 		}
 		rescanned := map[int]bool{}
 		for _, root := range report.Removed {
-			slog.InfoContext(ctx, "fallback root removed", "component", "fallbackroots", "library_id", root.LibraryID, "root", root.Path)
+			slog.InfoContext(ctx, "fallback root removed; its files stay hidden until a library scan drops them",
+				"component", "fallbackroots", "library_id", root.LibraryID, "root", root.Path)
 			if rescanned[root.LibraryID] {
 				continue
 			}
