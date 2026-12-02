@@ -99,6 +99,17 @@ func (i *transcodeExecutionInput) classify(err error) error {
 	return classifyFFmpegFailure(err, i.stderr.String())
 }
 
+// classifyGeneration is classify for a run of opts, as Silo's
+// classifyGenerationFailure: it also marks a failed overlay_cuda subtitle
+// composite (ErrGPUCompositeFailed) from the private tail, so a prepared
+// encode retries with the CPU composite.
+func (i *transcodeExecutionInput) classifyGeneration(err error, opts TranscodeOpts) error {
+	if i == nil || err == nil {
+		return err
+	}
+	return classifyGenerationFailure(err, opts, i.stderr.String())
+}
+
 // bloemInputDemuxError reports whether the current run's FFmpeg, reading a
 // source input, logged ffmpegDemuxErrorLine. Such a run has no Silo stderr
 // writer to notice it, and an exit 0 after a failed read must not teach the

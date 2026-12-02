@@ -59,8 +59,22 @@ func TestPrepareSourceFileFollowsPrepareFileRetries(t *testing.T) {
 	}
 	// PrepareFile classifies each failure from FFmpeg's retained stderr; a
 	// native run classifies from its private tail instead.
-	if silo["classifyFFmpegFailure"] > 0 && run["classify"] == 0 {
+	if silo["classifyFFmpegFailure"] > 0 && run["classify"] == 0 && run["classifyGeneration"] == 0 {
 		fail("PrepareFile classifies FFmpeg failures and runSourcePrepare does not")
+	}
+	// classifyGenerationFailure also marks a failed GPU subtitle composite,
+	// which the retry answers; the native run's classification must too.
+	if silo["classifyGenerationFailure"] > 0 && run["classifyGeneration"] == 0 {
+		fail("PrepareFile classifies generation failures and runSourcePrepare does not")
+	}
+	// Every error PrepareFile tests for with errors.Is, such as
+	// ErrGPUCompositeFailed, prepareSourceFile tests for too.
+	siloTargets := prepareFilePinIsTargets(t, "prepare_file.go", "PrepareFile")
+	bloemTargets := prepareFilePinIsTargets(t, "bloem_prepare_file.go", "prepareSourceFile")
+	for name := range siloTargets {
+		if !bloemTargets[name] {
+			fail("PrepareFile tests for %s and prepareSourceFile does not", name)
+		}
 	}
 }
 
@@ -94,4 +108,40 @@ func prepareFilePinCalls(t *testing.T, file, function string) map[string]int {
 		})
 	}
 	return calls
+}
+
+// prepareFilePinIsTargets lists the errors the named top-level function of
+// file tests for with errors.Is, closures included.
+func prepareFilePinIsTargets(t *testing.T, file, function string) map[string]bool {
+	t.Helper()
+	parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Logf("parse %s: %v", file, err)
+		t.Fatal(prepareFileRetryPinFailure)
+	}
+	targets := map[string]bool{}
+	for _, decl := range parsed.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Name.Name != function || fn.Body == nil {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 2 {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "Is" {
+				return true
+			}
+			if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "errors" {
+				return true
+			}
+			if target, ok := call.Args[1].(*ast.Ident); ok {
+				targets[target.Name] = true
+			}
+			return true
+		})
+	}
+	return targets
 }

@@ -83,6 +83,10 @@ func prepareSourceFile(ctx context.Context, opts TranscodeOpts, outputPath strin
 	if opts.HWAccel == transcodeHWNone {
 		releaseHWDevice()
 	}
+	if opts, err = resolveNVENCOverlayCUDAContext(ctx, opts); err != nil {
+		return fmt.Errorf("prepare-file: %w", err)
+	}
+	opts = resolveBitmapSubtitleFit(opts)
 	if opts, err = resolveHardwareDeinterlace(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)
 	}
@@ -100,33 +104,40 @@ func prepareSourceFile(ctx context.Context, opts TranscodeOpts, outputPath strin
 		wroteOutput, runErr = runSourcePrepare(ctx, runOpts, partPath, logs)
 		return runErr
 	}
-	err = runOnce(opts)
-	if err != nil && ctx.Err() == nil && opts.ToneMapMode != tonemap.ModeHardware {
+	// As PrepareFile: a software retry, or the CPU-decode (or CPU subtitle
+	// composite) pipeline. A frozen hardware tone-map recipe takes only the
+	// failed overlay_cuda composite retry. err's message carries no FFmpeg
+	// diagnostics.
+	retry := func(err error) error {
 		if retryAccel := StartupRetryHWAccel(opts); retryAccel != opts.HWAccel {
 			slog.WarnContext(ctx, "prepared encode failed; retrying with software encoding",
 				"hw_accel", opts.HWAccel, "output", outputPath, "error", err)
 			logs.event("retrying with software encoding", "")
 			retryOpts := opts
 			retryOpts.HWAccel = retryAccel
-			err = runOnce(retryOpts)
-		} else if decodeRetry := NewSoftwareDecodeRetryPipeline(opts, err); decodeRetry.Enabled() {
-			// As PrepareFile: the hardware decoder rejected the source, so
-			// decode on the CPU with the hardware encoder, then fall back to
-			// software. err's message carries no FFmpeg diagnostics.
-			slog.WarnContext(ctx, "prepared encode failed in the hardware decoder; retrying with CPU decoding",
-				"hw_accel", opts.HWAccel, "output", outputPath, "error", err)
-			logs.event("retrying with CPU decoding", "")
-			for {
-				err = runOnce(decodeRetry.Current())
-				if err == nil || ctx.Err() != nil || wroteOutput || !decodeRetry.AdvanceAfterFailure("") {
-					break
-				}
-				if decodeRetry.Current().HWAccel == transcodeHWNone {
-					releaseHWDevice()
-				}
-				logs.event("retrying with software encoding", "")
-			}
+			return runOnce(retryOpts)
 		}
+		decodeRetry := NewSoftwareDecodeRetryPipeline(opts, err)
+		if !decodeRetry.Enabled() {
+			return err
+		}
+		slog.WarnContext(ctx, "prepared encode failed in the hardware decoder; retrying with CPU decoding",
+			"hw_accel", opts.HWAccel, "output", outputPath, "error", err)
+		logs.event("retrying with CPU decoding", "")
+		for {
+			err = runOnce(decodeRetry.Current())
+			if err == nil || ctx.Err() != nil || wroteOutput || !decodeRetry.AdvanceAfterFailure("") {
+				return err
+			}
+			if decodeRetry.Current().HWAccel == transcodeHWNone {
+				releaseHWDevice()
+			}
+			logs.event("retrying with software encoding", "")
+		}
+	}
+	err = runOnce(opts)
+	if err != nil && ctx.Err() == nil && (opts.ToneMapMode != tonemap.ModeHardware || errors.Is(err, ErrGPUCompositeFailed)) {
+		err = retry(err)
 	}
 	if err != nil {
 		return err
@@ -187,7 +198,7 @@ func runSourcePrepare(ctx context.Context, opts TranscodeOpts, partPath string, 
 		wroteOutput = statErr == nil && info.Size() > 0
 		_ = os.Remove(partPath)
 		logs.event("ffmpeg process exit error", formatWaitError(err))
-		return wroteOutput, input.classify(fmt.Errorf("%w: %w", ErrTranscodeFailed, err))
+		return wroteOutput, input.classifyGeneration(fmt.Errorf("%w: %w", ErrTranscodeFailed, err), opts)
 	}
 	logs.event("ffmpeg process exited", "")
 	return false, nil
