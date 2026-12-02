@@ -882,7 +882,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "719920935d42dcda"
+   "func main() {": "7bdd7f79e63ddad8"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -996,7 +996,7 @@
    "func (fakeResolver) Resolve(_ context.Context, in access.ResolveInput) (access.S": "3ee6ec37bb0cf630"
   },
   "internal/apiv2/registry.go": {
-   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "4d1cbe279d049e37"
+   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "8ccaf91c49930d89"
   },
   "internal/auth/admin_users_test.go": {
    "func adminAccountsDB(t *testing.T) *UserRepository {": "2a5c19ecc33fbedf"
@@ -1061,7 +1061,7 @@
    "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "29dd2952a3c99eed"
   },
   "internal/catalogseed/service.go": {
-   "func (s *Service) ImportReader(ctx context.Context, r io.Reader, opts ImportOpti": "a408994a2849dea1"
+   "func (s *Service) ImportReader(ctx context.Context, r io.Reader, opts ImportOpti": "8e3ec088080f045c"
   },
   "internal/config/admin_settings.go": {
    "func NormalizeAdminSetting(key, raw string) (string, error) {": "f7d27d7d0cc37ecd"
@@ -1128,7 +1128,7 @@
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
   },
   "internal/playback/prepare_file.go": {
-   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "8651fddc1ecfef40"
+   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "3f8ed9987001cfb7"
   },
   "internal/playback/remux.go": {
    "func ServeRemuxWithOptions(w http.ResponseWriter, r *http.Request, filePath, out": "7e16dcc09f98f5c9"
@@ -1152,10 +1152,10 @@
    "func (s *TranscodeSession) GetSegment(name string) (string, error) {": "5de236d40a570dd6",
    "func (s *TranscodeSession) WaitForSegment(name string, timeout time.Duration) (s": "06b6977a41e3773d",
    "func (s *TranscodeSession) buildPlaybackManifest(segPrefix, rawQuery string) ([]": "3d0de7ffd5fa107e",
-   "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "931023eb9858923c",
+   "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "93ddbd630ee68b06",
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
-   "func (s *TranscodeSession) restart(": "61959af39cf6f9ab",
-   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "1f9ae053aac4538f",
+   "func (s *TranscodeSession) restart(": "f2c18a5af20e48ec",
+   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "52bcf1313636b6a1",
    "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "32ed6faf1b230146",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "104f1c742baf9718",
    "func videoPreset(opts TranscodeOpts, hwAccel string) string {": "26de6afe1452a97b"
@@ -1298,5 +1298,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "b61570ff06ae7e036b7820a3bc73051650f0de93"
+ "silo": "cf67b46d5d5074e56d2cd0e98d6f4ef1f009a737"
 }
