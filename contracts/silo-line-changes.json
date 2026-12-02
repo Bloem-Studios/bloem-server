@@ -322,7 +322,6 @@
    "lines": [
     "\tbase, err := url.Parse(h.currentHostBaseURL())",
     "\tredirect := h.PostLogoutRedirectURL()",
-    "\treturn NativeAppRedirectURI + \"?\" + q.Encode()",
     "\treturn h.webCompletionURL() + \"?\" + values.Encode()"
    ]
   },
@@ -1003,8 +1002,7 @@
    "func adminAccountsDB(t *testing.T) *UserRepository {": "2a5c19ecc33fbedf"
   },
   "internal/auth/oauth_handler.go": {
-   "func (h *OAuthHandler) Callback(ctx context.Context, in OAuthCallbackInput) stri": "4aeafd9f206b956b",
-   "func (h *OAuthHandler) appRedirect(ctx context.Context, issuer string, q url.Val": "98e53ba24c3e160a"
+   "func (h *OAuthHandler) Callback(ctx context.Context, in OAuthCallbackInput) stri": "4aeafd9f206b956b"
   },
   "internal/auth/repository.go": {
    "func (r *UserRepository) Create(ctx context.Context, input models.CreateUserInpu": "c1f6c882ba429626",
@@ -1109,9 +1107,6 @@
   },
   "internal/notifications/interest_repo.go": {
    "func (r *InterestRepository) ListActiveBySeries(ctx context.Context, tx pgx.Tx,": "454b8a1a712d4466"
-  },
-  "internal/notifications/push_sender.go": {
-   "func (s *pushSender) send(ctx context.Context, attempt PushDeliveryAttempt, devi": "6a1fbc471ae491e6"
   },
   "internal/notifications/relay_credentials.go": {
    "func RotateRelayCredential(ctx context.Context, settings *Settings, client Relay": "3cfac36ab6b8a595"

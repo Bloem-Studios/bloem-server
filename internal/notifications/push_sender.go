@@ -326,9 +326,6 @@ func (s *pushSender) finalizeFailure(ctx context.Context, attempt PushDeliveryAt
 }
 
 func (s *pushSender) send(ctx context.Context, attempt PushDeliveryAttempt, device *PushDevice, token string) (result pushSendResult) {
-	if bloem := s.bloemDirectTestRelay(device); bloem != nil { // Bloem: the Direct test app's devices go to Bloem's relay (bloem_direct_test_push.go)
-		return bloem.send(ctx, attempt, device, token)
-	}
 	ctx, finishObservation := telemetry.StartDependency(ctx, "notifications", "worker", "push")
 	defer func() { finishObservation(deliveryObservationError(ctx, result.OK)) }()
 	credential, err := s.prepareRelayCredential(ctx)

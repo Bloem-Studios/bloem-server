@@ -731,7 +731,7 @@ func (h *OAuthHandler) nativeRedirect(ctx context.Context, issuer, appState, key
 func (h *OAuthHandler) appRedirect(ctx context.Context, issuer string, q url.Values) string {
 	q.Set(oauthIssuerParameter, issuer)
 	h.addServerID(ctx, q)
-	return bloemNativeAppRedirectURI(q.Get("state")) + "?" + q.Encode() // Bloem: the Direct test app's own callback scheme (bloem_native_app_redirect.go)
+	return NativeAppRedirectURI + "?" + q.Encode()
 }
 
 // oauthIssuerParameter names the start origin of the flow an app redirect
