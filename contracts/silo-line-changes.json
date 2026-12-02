@@ -939,7 +939,11 @@
    "func (h *PlaybackHandler) loadFileByPreferredID(": "7164adb9cb57ec2c"
   },
   "internal/api/handlers/playback_missing.go": {
-   "func preflightPlaybackFile(": "d2548cd38d501975"
+   "func preflightPlaybackFile(": "d2548cd38d501975",
+   "func writePlaybackFilePreflightError(w http.ResponseWriter, err error) {": "f31c88cfbd46dd9d"
+  },
+  "internal/api/handlers/playback_service.go": {
+   "func playbackPreflightOperationError(err error) error {": "18a9f76329a539db"
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
@@ -1298,5 +1302,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "cf67b46d5d5074e56d2cd0e98d6f4ef1f009a737"
+ "silo": "571c2e05194dbab62fb1088c6a1d57ab704640d0"
 }

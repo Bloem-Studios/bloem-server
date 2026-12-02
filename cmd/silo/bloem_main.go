@@ -349,6 +349,9 @@ func bloemWireServices(
 		deps.Ambience = ambience.NewService(pool, recipes.RealClock{}, ambienceStore)
 		// S-2 promotion cards: dismissals ride on the per-profile user store.
 		deps.Promotions = promotions.NewService(pool, recipes.RealClock{}, deps.UserStoreProvider)
+		// Storage trouble learned from playback failures: a failing library
+		// root answers 503 until it recovers, then gets a rescan.
+		startBloemStorageTrouble(ctx, deps)
 	}
 
 	// Live TV is a single shared service used by the native API, guide sync,
