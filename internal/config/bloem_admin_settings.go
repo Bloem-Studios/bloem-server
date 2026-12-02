@@ -1,5 +1,7 @@
 package config
 
+import "github.com/Silo-Server/silo-server/internal/fallbackroots"
+
 const (
 	// EbookRequestsEnabledSettingKey controls internal ebook request admission.
 	// Public audiobook requests do not depend on this opt-in.
@@ -16,6 +18,12 @@ const (
 	// until then the server advertises nothing and the apps keep their own updates.
 	// internal/notifications reads it.
 	AdminLiveActivitiesSettingKey = "bloem.notifications.admin_live_activities_enabled"
+
+	// FallbackRootsSettingKey lists the libraries' fallback roots, a JSON array
+	// of {"library_id": int, "path": string}: folders whose files are hidden
+	// second copies, played only when the primary copy cannot play. Empty by
+	// default; internal/fallbackroots reads it and registers the roots.
+	FallbackRootsSettingKey = fallbackroots.SettingKey
 )
 
 // bloemAdminSettingDefaults extends Silo's adminSettingDefaults.
@@ -23,6 +31,7 @@ var bloemAdminSettingDefaults = map[string]string{
 	EbookRequestsEnabledSettingKey:      "false",
 	StrmAllowPrivateAddressesSettingKey: "false",
 	AdminLiveActivitiesSettingKey:       "false",
+	FallbackRootsSettingKey:             "[]",
 	"livetv.dvr_path":                   DefaultLiveTVDVRPath,
 	"livetv.max_transcodes":             "3",
 	"livetv.hw_accel":                   DefaultLiveTVHWAccel,
@@ -55,6 +64,8 @@ func normalizeBloemAdminSetting(key, value string) (string, bool, error) {
 	switch key {
 	case EbookRequestsEnabledSettingKey, StrmAllowPrivateAddressesSettingKey, AdminLiveActivitiesSettingKey, "lan.advertisement_enabled":
 		normalized, err = normalizeAdminBool(key, value)
+	case FallbackRootsSettingKey:
+		normalized, err = fallbackroots.Normalize(value)
 	case "livetv.max_transcodes":
 		normalized, err = normalizeAdminInt(key, value, -1, 1024)
 	case "livetv.hw_accel":

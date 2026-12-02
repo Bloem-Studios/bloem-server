@@ -53,7 +53,9 @@ func init() {
 
 // bloemRestoredDataTables are Bloem's data: organizations and their
 // memberships, entitlements and policy, branding, issue reporting and promotions, book
-// requests, storage-backed library configuration, and the Live TV setup.
+// requests, storage-backed library configuration (with the library paths
+// fallback roots added, which come back with media_folder_paths), and the
+// Live TV setup.
 // Accounts roll back whole with their organizations. Break-glass support
 // access records (bloem_support_access) go with the audit events that name
 // them; each names its login session, which a restore leaves out
@@ -70,6 +72,7 @@ var bloemRestoredDataTables = strings.Fields(`
 	bloem_organization_branding bloem_organization_domains bloem_organization_issue_reporting ambience_packs ambience_assets promotions
 	notification_announcements bloem_upgrade_prompt
 	bloem_book_requests bloem_audiobook_request_integrations bloem_ebook_request_integrations
+	bloem_fallback_root_paths
 	library_storage_locations bloem_storage_sources bloem_storage_installations bloem_storage_installation_archives bloem_storage_selected_roots
 	livetv_tuners livetv_channels livetv_guide_sources livetv_series_rules livetv_recordings
 `)
@@ -257,10 +260,12 @@ var bloemExcludedUserTables = map[string]string{
 }
 
 // bloemServerSpecificSettings describe this server: where it records Live
-// TV and its hardware, its credential for Bloem's push relay, and whether
-// that relay has Live Activities.
+// TV and its hardware, its credential for Bloem's push relay, whether
+// that relay has Live Activities, and the folders on its storage that hold
+// libraries' fallback copies (as storage.).
 var bloemServerSpecificSettings = strings.Fields(`livetv.dvr_path livetv.hw_accel livetv.hw_decode
-	bloem.notifications.push_relay_ bloem.notifications.admin_live_activities_enabled`)
+	bloem.notifications.push_relay_ bloem.notifications.admin_live_activities_enabled
+	bloem.fallback_roots`)
 
 // bloemRestoredSettings are restored as the backup has them: how Live TV
 // plays and transcodes.
@@ -290,6 +295,8 @@ var bloemSettingRules = map[string]settingRule{
 	// Whether this server's push relay has the live_activity mode, as the relay
 	// settings beside it are this server's.
 	"bloem.notifications.admin_live_activities_enabled": {page: "notifications", class: SettingServerSpecific},
+	// Folders on this server's storage, as Silo's storage settings.
+	"bloem.fallback_roots": {page: pageLibrary, class: SettingServerSpecific},
 	// The credential for Bloem's push relay, as Silo's notifications.push_relay_.
 	"bloem.notifications.push_relay_": {page: "notifications", class: SettingServerSpecific},
 }

@@ -352,6 +352,8 @@ func bloemWireServices(
 		// Storage trouble learned from playback failures: a failing library
 		// root answers 503 until it recovers, then gets a rescan.
 		startBloemStorageTrouble(ctx, deps)
+		// Fallback roots: hidden second copies under extra library roots.
+		startBloemFallbackRoots(ctx, deps, pool)
 	}
 
 	// Live TV is a single shared service used by the native API, guide sync,
