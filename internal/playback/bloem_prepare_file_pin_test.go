@@ -57,15 +57,11 @@ func TestPrepareSourceFileFollowsPrepareFileRetries(t *testing.T) {
 			fail("PrepareFile calls %s %d times, prepareSourceFile %d", name, silo[name], bloem[name])
 		}
 	}
-	// PrepareFile classifies each failure from FFmpeg's retained stderr; a
-	// native run classifies from its private tail instead.
-	if silo["classifyFFmpegFailure"] > 0 && run["classify"] == 0 && run["classifyGeneration"] == 0 {
+	// PrepareFile classifies each failure from FFmpeg's retained stderr,
+	// marking a decoder rejection and a failed GPU subtitle composite for the
+	// retry; a native run classifies from its private tail instead.
+	if (silo["classifyFFmpegFailure"] > 0 || silo["classifyGenerationFailure"] > 0) && run["classifyGeneration"] == 0 {
 		fail("PrepareFile classifies FFmpeg failures and runSourcePrepare does not")
-	}
-	// classifyGenerationFailure also marks a failed GPU subtitle composite,
-	// which the retry answers; the native run's classification must too.
-	if silo["classifyGenerationFailure"] > 0 && run["classifyGeneration"] == 0 {
-		fail("PrepareFile classifies generation failures and runSourcePrepare does not")
 	}
 	// Every error PrepareFile tests for with errors.Is, such as
 	// ErrGPUCompositeFailed, prepareSourceFile tests for too.

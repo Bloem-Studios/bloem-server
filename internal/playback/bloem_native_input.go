@@ -78,7 +78,7 @@ type transcodeExecutionInput struct {
 	childJoined chan error
 	joined      chan error
 	// stderr keeps the tail of this run's FFmpeg diagnostics only to classify
-	// its failure (classifyFFmpegFailure), so a GPU decoder rejection takes
+	// its failure (classifyGenerationFailure), so a GPU decoder rejection takes
 	// Silo's CPU-decode retry. The text can name the private source argument:
 	// it never reaches an error, a log, a receipt or a response.
 	stderr *boundedTailBuffer
@@ -90,19 +90,11 @@ func (i *transcodeExecutionInput) classificationStderr() io.Writer {
 	return i.stderr
 }
 
-// classify marks err as Silo's startup paths would from FFmpeg's whole
-// retained stderr, leaving its message unchanged.
-func (i *transcodeExecutionInput) classify(err error) error {
-	if i == nil || err == nil {
-		return err
-	}
-	return classifyFFmpegFailure(err, i.stderr.String())
-}
-
-// classifyGeneration is classify for a run of opts, as Silo's
-// classifyGenerationFailure: it also marks a failed overlay_cuda subtitle
-// composite (ErrGPUCompositeFailed) from the private tail, so a prepared
-// encode retries with the CPU composite.
+// classifyGeneration marks err as Silo's startup paths would from FFmpeg's
+// whole retained stderr (classifyGenerationFailure), leaving its message
+// unchanged: a GPU decoder rejection, and a failed overlay_cuda subtitle
+// composite of a run of opts (ErrGPUCompositeFailed), so a start or a
+// prepared encode takes Silo's CPU retry.
 func (i *transcodeExecutionInput) classifyGeneration(err error, opts TranscodeOpts) error {
 	if i == nil || err == nil {
 		return err
@@ -201,11 +193,12 @@ func prepareTranscodeInput(ctx context.Context, opts TranscodeOpts) (context.Con
 func (s *TranscodeSession) bloemFinishExecutionInput(cmd *exec.Cmd, waitErr error) error {
 	s.mu.Lock()
 	input := s.executionInput
+	opts := s.opts
 	s.mu.Unlock()
 	if input == nil {
 		return waitErr
 	}
-	return input.complete(errors.Join(input.classify(waitErr), finishTranscodeInputProcess(cmd)))
+	return input.complete(errors.Join(input.classifyGeneration(waitErr, opts), finishTranscodeInputProcess(cmd)))
 }
 
 func (i *transcodeExecutionInput) complete(childErr error) error {

@@ -269,3 +269,73 @@ func TestStartReadyTranscodeNativeInputRetriesDecoderRejectionOnCPU(t *testing.T
 	assertNoNativeRetryPrivateArgument(t, "logs", logs.String())
 	assertNoNativeRetryPrivateArgument(t, "FFmpeg log sink", sink.String())
 }
+
+// A live start of a native input under explicit NVENC whose overlay_cuda
+// bitmap subtitle composite fails to configure restarts on the CPU composite
+// with GPU decode and NVENC kept, as Silo's startup retry does for a file.
+// The run's stderr goes only to the private tail, so the failure has to be
+// marked from there.
+func TestStartReadyTranscodeNativeInputRetriesFailedGPUCompositeOnCPU(t *testing.T) {
+	resetDeviceLoad(t)
+	logs := captureNativeRetryLogs(t)
+	dir := t.TempDir()
+	manifest := "#EXTM3U\\n#EXT-X-TARGETDURATION:2\\n" +
+		"#EXTINF:2,\\nseg_00000.ts\\n#EXTINF:2,\\nseg_00001.ts\\n#EXTINF:2,\\nseg_00002.ts\\n"
+	ready := "for n in 0 1 2; do printf x > seg_0000$n.ts; done; printf '" + manifest + "' > stream.m3u8; exec sleep 30"
+	invocations := filepath.Join(dir, "invocations.log")
+	script := filepath.Join(dir, "ffmpeg")
+	fake := "#!/bin/sh\n" +
+		"for last; do :; done\n" +
+		"printf '%s\\n' \"$*\" >> '" + invocations + "'\n" +
+		"case \"$*\" in\n" +
+		"  *overlay_cuda*) echo '[fc#0 @ 0x1] " + ffmpegFilterSetupFailure + "' >&2; exit 1 ;;\n" +
+		"  *) " + ready + " ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(script, []byte(fake), 0o755); err != nil {
+		t.Fatalf("write fake ffmpeg: %v", err)
+	}
+	sink := &nativeRetryLogSink{}
+
+	opts := TranscodeOpts{
+		InputPath:          "native-storage:pinned-ref",
+		InputSource:        nativeRetrySource(),
+		InputFormat:        "mov",
+		SessionID:          "playback-native-composite",
+		OutputDir:          filepath.Join(dir, "out"),
+		FFmpegPath:         script,
+		FFmpegLogSink:      sink,
+		SourceVideoCodec:   "h264",
+		TargetCodecVideo:   "h264",
+		TargetCodecAudio:   "aac",
+		TargetResolution:   "720p",
+		HWAccel:            transcodeHWNVENC,
+		SegmentDuration:    2,
+		AudioTrackIndex:    -1,
+		SubtitleTrackIndex: 0,
+		SubtitleBurnIn:     true,
+		SubtitleCodec:      "hdmv_pgs_subtitle",
+	}
+	pipeline := newAutoTranscodePipeline(context.Background(), opts, newAutoTranscodePipelineCache())
+	session, err := StartReadyTranscode(context.Background(), pipeline, TranscodeStartup{
+		Timeout:     10 * time.Second,
+		LegacyRetry: TranscodeStartupRetryAccelChange,
+	})
+	if session != nil {
+		t.Cleanup(func() { _ = session.Close() })
+	}
+	if err != nil {
+		assertNoNativeRetryPrivateArgument(t, "error", err.Error())
+		t.Fatalf("StartReadyTranscode() error = %v, want a start on the CPU subtitle composite", err)
+	}
+	attempts := readNativeRetryInvocations(t, invocations)
+	if len(attempts) != 2 || !strings.Contains(attempts[0], "overlay_cuda") || strings.Contains(attempts[1], "overlay_cuda") ||
+		!strings.Contains(attempts[1], "h264_nvenc") {
+		t.Fatalf("attempts = %q, want overlay_cuda, then the CPU composite with NVENC", attempts)
+	}
+	if got := session.Opts(); !got.gpuCompositeFailed || got.SoftwareVideoDecode || got.HWAccel != transcodeHWNVENC {
+		t.Fatalf("started session CPU composite %v, CPU decode %v, %q; want the CPU composite on GPU decode and NVENC",
+			got.gpuCompositeFailed, got.SoftwareVideoDecode, got.HWAccel)
+	}
+	assertNoNativeRetryPrivateArgument(t, "logs", logs.String())
+	assertNoNativeRetryPrivateArgument(t, "FFmpeg log sink", sink.String())
+}
