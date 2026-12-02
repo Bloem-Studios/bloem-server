@@ -114,7 +114,7 @@ internal/blobgc/connection_db_test.go  # collectFirst helper and two calls: the 
 internal/branding/branding.go
 internal/catalog/access_filter.go
 internal/catalog/collection_sync_scheduler.go
-internal/catalog/folder_repo.go
+internal/catalog/folder_repo.go  # three hook lines in Update: the paths it writes go through bloemLibraryPaths (bloem_folder_update_tx.go), which keeps current fallback roots and refuses a removed one whose files are still in the catalog (2026-12-02 storage fallback)
 internal/catalog/library_repo.go
 internal/catalog/query_cursor.go  # one hook line: episode lists sorted by air date page through episode_catalog_entries (bloem_episode_cursor_page.go); temporary, "Explore all" on a home row of 815k English TV episodes took 9-10 s a page and often timed out, now milliseconds, 2026-11-11, drop when Silo's cursor page has the projection path
 internal/catalogseed/service.go

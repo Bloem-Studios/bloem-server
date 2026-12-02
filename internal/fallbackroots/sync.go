@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,19 +27,40 @@ var errPathChanged = errors.New("a library path changed during the sync")
 // syncLockKey serializes Sync across nodes.
 const syncLockKey = "bloem:fallback_roots:sync"
 
+// Tracking row origins: a library path Sync added (it removes it when the
+// root leaves the setting), or one an admin had added before the root was
+// configured (Sync never removes it).
+const (
+	originAdded = "added"
+	originAdmin = "admin"
+)
+
+// Lock order, shared with PrepareLibraryPaths so a library edit and a Sync
+// cannot deadlock: the libraries' media_folders rows, then the tracking rows
+// (by path), then media_folder_paths rows.
+
+// RetiredRoot is a root that left the setting (or lost its library path)
+// and stays fallback until its library has no files under it.
+type RetiredRoot struct {
+	Root
+	Since time.Time
+}
+
 // SyncReport says what one Sync changed and which roots are fallback now.
 type SyncReport struct {
-	// Added and Removed are the library paths this Sync added and removed.
+	// Added and Removed are the library paths this Sync added and removed
+	// (or found removed).
 	Added   []Root
 	Removed []Root
 	// Accepted are the configured roots that are library paths of their
 	// library now: Sync's own and ones an admin added. Rejected roots are
 	// not among them.
 	Accepted []Root
-	// Tracked are the roots Sync added that still hold, or may still hold,
-	// catalog files: its current roots and retired ones whose library still
-	// has files under them.
+	// Tracked are the tracking rows after the Sync: current roots and
+	// retired ones that may still have files in the catalog.
 	Tracked []Root
+	// Retired are the retired roots among Tracked.
+	Retired []RetiredRoot
 }
 
 // Fallback is the roots to treat as fallback: Accepted and Tracked, one
@@ -65,10 +86,11 @@ func mergeRoots(lists ...[]Root) []Root {
 // Sync makes the configured roots library paths. A root Sync added earlier
 // that is no longer configured loses its library path and is retired: it
 // stays fallback (Tracked) until its library has no files under it, which a
-// library scan brings about; Sync never deletes catalog files. A library
-// path an admin added is never removed or taken over, even when it is also
-// listed as a fallback root. Rejected roots are reported with
-// ErrRootRejected after the others are registered.
+// library scan brings about, or until a library path covers it again; Sync
+// never deletes catalog files. A configured root that is already an admin's
+// path of the same library is tracked as the admin's: Sync never removes it.
+// Rejected roots are reported with ErrRootRejected after the others are
+// registered.
 func Sync(ctx context.Context, pool *pgxpool.Pool, roots []Root) error {
 	_, err := SyncResult(ctx, pool, roots)
 	return err
@@ -81,90 +103,14 @@ func SyncResult(ctx context.Context, pool *pgxpool.Pool, roots []Root) (SyncRepo
 	if err != nil {
 		return SyncReport{}, err
 	}
-	configured := make(map[string]int, len(roots))
-	for _, r := range roots {
-		configured[r.Path] = r.LibraryID
-	}
-
 	var (
 		report   SyncReport
 		rejected []error
 	)
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		report, rejected = SyncReport{}, nil
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, syncLockKey); err != nil {
-			return fmt.Errorf("lock fallback roots: %w", err)
-		}
-		tracked, err := readTracked(ctx, tx)
-		if err != nil {
-			return err
-		}
-		owned := map[Root]bool{}
-		var gone []Root
-		for _, t := range tracked {
-			if t.retired {
-				continue
-			}
-			keep := configured[t.root.Path] == t.root.LibraryID
-			switch {
-			case t.current != nil && keep:
-				owned[t.root] = true
-				if *t.current != t.id {
-					// A library edit re-created the row: it is still Sync's.
-					if _, err := tx.Exec(ctx, `UPDATE bloem_fallback_root_paths SET media_folder_path_id = $2 WHERE media_folder_path_id = $1`, t.id, *t.current); err != nil {
-						return fmt.Errorf("follow fallback root %s: %w", t.root.Path, err)
-					}
-				}
-			case t.current != nil:
-				tag, err := tx.Exec(ctx, `DELETE FROM media_folder_paths WHERE id = $1 AND media_folder_id = $2 AND path = $3`,
-					*t.current, t.root.LibraryID, t.root.Path)
-				if err != nil {
-					return fmt.Errorf("remove fallback root %s: %w", t.root.Path, err)
-				}
-				if tag.RowsAffected() != 1 {
-					return fmt.Errorf("remove fallback root %s: %w", t.root.Path, errPathChanged)
-				}
-				if err := retire(ctx, tx, t.id); err != nil {
-					return err
-				}
-				report.Removed = append(report.Removed, t.root)
-			default:
-				// The path is gone (an admin removed it, or a library
-				// edit is mid-way); its files may not be. A configured root
-				// is added again below.
-				if err := retire(ctx, tx, t.id); err != nil {
-					return err
-				}
-				gone = append(gone, t.root)
-			}
-		}
-		for _, root := range roots {
-			if owned[root] {
-				report.Accepted = append(report.Accepted, root)
-				continue
-			}
-			added, reason, err := addRoot(ctx, tx, root)
-			if err != nil {
-				return err
-			}
-			if reason != "" {
-				rejected = append(rejected, fmt.Errorf("%w: library %d path %s: %s", ErrRootRejected, root.LibraryID, root.Path, reason))
-				continue
-			}
-			report.Accepted = append(report.Accepted, root)
-			if added {
-				report.Added = append(report.Added, root)
-			}
-		}
-		for _, root := range gone {
-			if !slices.Contains(report.Added, root) {
-				report.Removed = append(report.Removed, root)
-			}
-		}
-		if err := forgetEmptyRetired(ctx, tx); err != nil {
-			return err
-		}
-		report.Tracked, err = trackedRoots(ctx, tx)
+		var err error
+		rejected, err = syncTx(ctx, tx, roots, &report)
 		return err
 	})
 	if err != nil {
@@ -173,57 +119,117 @@ func SyncResult(ctx context.Context, pool *pgxpool.Pool, roots []Root) (SyncRepo
 	return report, errors.Join(rejected...)
 }
 
-// Tracked returns the roots Sync added that are, or may still be, in the
-// catalog: current and retired ones. It lets a node treat them as fallback
-// when the setting cannot be read or parsed.
-func Tracked(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
-	var roots []Root
-	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		var err error
-		roots, err = trackedRoots(ctx, tx)
-		return err
-	})
-	return roots, err
-}
-
-// NeedsSync reports whether a Sync of the unchanged roots would do work: a
-// retired root waits for its files to go, or a configured root is not a
-// library path of its library (it was rejected, or an admin removed it).
-// It is one read; with every root registered and nothing retired, Sync is
-// not needed.
-func NeedsSync(ctx context.Context, pool *pgxpool.Pool, roots []Root) (bool, error) {
-	libraries := make([]int64, len(roots))
-	paths := make([]string, len(roots))
-	for i, r := range roots {
-		libraries[i], paths[i] = int64(r.LibraryID), r.Path
+func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([]error, error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, syncLockKey); err != nil {
+		return nil, fmt.Errorf("lock fallback roots: %w", err)
 	}
-	var needed bool
-	err := pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM bloem_fallback_root_paths WHERE retired_at IS NOT NULL)
-		    OR EXISTS (
-			SELECT 1 FROM unnest($1::bigint[], $2::text[]) AS c(library_id, path)
-			WHERE NOT EXISTS (
-				SELECT 1 FROM media_folder_paths p WHERE p.path = c.path AND p.media_folder_id = c.library_id))`,
-		libraries, paths).Scan(&needed)
+	configured := make(map[string]int, len(roots))
+	libraries := make([]int64, 0, len(roots))
+	for _, r := range roots {
+		configured[r.Path] = r.LibraryID
+		libraries = append(libraries, int64(r.LibraryID))
+	}
+	if _, err := tx.Exec(ctx, `
+		SELECT id FROM media_folders
+		WHERE id = ANY($1) OR id IN (SELECT library_id FROM bloem_fallback_root_paths)
+		ORDER BY id FOR KEY SHARE`, libraries); err != nil {
+		return nil, fmt.Errorf("lock libraries: %w", err)
+	}
+	tracked, err := readTracked(ctx, tx)
 	if err != nil {
-		return false, fmt.Errorf("check fallback roots: %w", err)
+		return nil, err
 	}
-	return needed, nil
+	owned := map[Root]bool{}
+	var gone []Root
+	for _, t := range tracked {
+		if t.retired {
+			continue
+		}
+		keep := configured[t.root.Path] == t.root.LibraryID
+		switch {
+		case t.current != nil && keep:
+			owned[t.root] = true
+			if *t.current != t.id {
+				// A library edit re-created the row: it is still tracked.
+				if _, err := tx.Exec(ctx, `UPDATE bloem_fallback_root_paths SET media_folder_path_id = $2 WHERE media_folder_path_id = $1`, t.id, *t.current); err != nil {
+					return nil, fmt.Errorf("follow fallback root %s: %w", t.root.Path, err)
+				}
+			}
+		case t.current != nil && t.origin == originAdmin:
+			// The admin's own path stays, as an ordinary library path.
+			if _, err := tx.Exec(ctx, `DELETE FROM bloem_fallback_root_paths WHERE media_folder_path_id = $1`, t.id); err != nil {
+				return nil, fmt.Errorf("forget fallback root %s: %w", t.root.Path, err)
+			}
+		case t.current != nil:
+			if err := retire(ctx, tx, t.id); err != nil {
+				return nil, err
+			}
+			tag, err := tx.Exec(ctx, `DELETE FROM media_folder_paths WHERE id = $1 AND media_folder_id = $2 AND path = $3`,
+				*t.current, t.root.LibraryID, t.root.Path)
+			if err != nil {
+				return nil, fmt.Errorf("remove fallback root %s: %w", t.root.Path, err)
+			}
+			if tag.RowsAffected() != 1 {
+				return nil, fmt.Errorf("remove fallback root %s: %w", t.root.Path, errPathChanged)
+			}
+			report.Removed = append(report.Removed, t.root)
+		default:
+			// The path is gone (an admin removed it, or a library edit is
+			// mid-way); its files may not be. A configured root is added
+			// again below.
+			if err := retire(ctx, tx, t.id); err != nil {
+				return nil, err
+			}
+			gone = append(gone, t.root)
+		}
+	}
+	var rejected []error
+	for _, root := range roots {
+		if owned[root] {
+			report.Accepted = append(report.Accepted, root)
+			continue
+		}
+		added, reason, err := addRoot(ctx, tx, root)
+		if err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			rejected = append(rejected, fmt.Errorf("%w: library %d path %s: %s", ErrRootRejected, root.LibraryID, root.Path, reason))
+			continue
+		}
+		report.Accepted = append(report.Accepted, root)
+		if added {
+			report.Added = append(report.Added, root)
+		}
+	}
+	for _, root := range gone {
+		if !slices.Contains(report.Added, root) {
+			report.Removed = append(report.Removed, root)
+		}
+	}
+	if err := forgetSettledRetired(ctx, tx); err != nil {
+		return nil, err
+	}
+	report.Tracked, report.Retired, err = readTrackedRoots(ctx, tx)
+	return rejected, err
 }
 
 type trackedRow struct {
 	id      int
 	root    Root
+	origin  string
 	retired bool
 	current *int // the library's path row for root, if any
 }
 
+// readTracked locks and reads every tracking row, in path order.
 func readTracked(ctx context.Context, tx pgx.Tx) ([]trackedRow, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT t.media_folder_path_id, t.library_id, t.path, t.retired_at IS NOT NULL, p.id
+		SELECT t.media_folder_path_id, t.library_id, t.path, t.origin, t.retired_at IS NOT NULL, p.id
 		FROM bloem_fallback_root_paths t
 		LEFT JOIN media_folder_paths p ON p.path = t.path AND p.media_folder_id = t.library_id
-		ORDER BY t.path`)
+		ORDER BY t.path
+		FOR UPDATE OF t`)
 	if err != nil {
 		return nil, fmt.Errorf("read fallback root paths: %w", err)
 	}
@@ -231,7 +237,7 @@ func readTracked(ctx context.Context, tx pgx.Tx) ([]trackedRow, error) {
 	var all []trackedRow
 	for rows.Next() {
 		var t trackedRow
-		if err := rows.Scan(&t.id, &t.root.LibraryID, &t.root.Path, &t.retired, &t.current); err != nil {
+		if err := rows.Scan(&t.id, &t.root.LibraryID, &t.root.Path, &t.origin, &t.retired, &t.current); err != nil {
 			return nil, fmt.Errorf("read fallback root paths: %w", err)
 		}
 		all = append(all, t)
@@ -249,23 +255,30 @@ func retire(ctx context.Context, tx pgx.Tx, id int) error {
 	return nil
 }
 
-// forgetEmptyRetired deletes the retired roots whose library has no files
-// under them any more, and those whose path is a library path again (an
-// admin added it back; the root is not configured, so it is ordinary). Only
-// retired rows are checked.
-func forgetEmptyRetired(ctx context.Context, tx pgx.Tx) error {
-	rows, err := tx.Query(ctx, `SELECT media_folder_path_id, library_id, path FROM bloem_fallback_root_paths WHERE retired_at IS NOT NULL`)
+// coveredSQL is true for a tracking row t whose path is a library path, or
+// has a library path under it: a library holds that folder now, so what is
+// under it is not hidden as a fallback copy.
+const coveredSQL = `EXISTS (SELECT 1 FROM media_folder_paths cp
+	WHERE cp.path = t.path OR (cp.path ~>=~ (t.path || '/') AND cp.path ~<~ (t.path || '0')))`
+
+// forgetSettledRetired deletes the retired roots whose library has no files
+// under them any more, and those a library path covers again (an admin
+// added it, or a path under it). Only retired rows are read.
+func forgetSettledRetired(ctx context.Context, tx pgx.Tx) error {
+	rows, err := tx.Query(ctx, `SELECT t.media_folder_path_id, t.library_id, t.path, `+coveredSQL+`
+		FROM bloem_fallback_root_paths t WHERE t.retired_at IS NOT NULL`)
 	if err != nil {
 		return fmt.Errorf("read retired fallback roots: %w", err)
 	}
 	type retired struct {
-		id   int
-		root Root
+		id      int
+		root    Root
+		covered bool
 	}
 	var list []retired
 	for rows.Next() {
 		var r retired
-		if err := rows.Scan(&r.id, &r.root.LibraryID, &r.root.Path); err != nil {
+		if err := rows.Scan(&r.id, &r.root.LibraryID, &r.root.Path, &r.covered); err != nil {
 			rows.Close()
 			return fmt.Errorf("read retired fallback roots: %w", err)
 		}
@@ -276,14 +289,15 @@ func forgetEmptyRetired(ctx context.Context, tx pgx.Tx) error {
 		return fmt.Errorf("read retired fallback roots: %w", err)
 	}
 	for _, r := range list {
-		lower, upper := pathscope.DescendantRange(r.root.Path)
-		var held bool
-		if err := tx.QueryRow(ctx, `
-			SELECT NOT EXISTS (SELECT 1 FROM media_folder_paths WHERE path = $2)
-			   AND EXISTS (SELECT 1 FROM media_files
-				WHERE media_folder_id = $1 AND (file_path = $2 OR (file_path ~>=~ $3 AND file_path ~<~ $4)))`,
-			r.root.LibraryID, r.root.Path, lower, upper).Scan(&held); err != nil {
-			return fmt.Errorf("check files under retired fallback root %s: %w", r.root.Path, err)
+		held := false
+		if !r.covered {
+			lower, upper := pathscope.DescendantRange(r.root.Path)
+			if err := tx.QueryRow(ctx, `
+				SELECT EXISTS (SELECT 1 FROM media_files
+					WHERE media_folder_id = $1 AND (file_path = $2 OR (file_path ~>=~ $3 AND file_path ~<~ $4)))`,
+				r.root.LibraryID, r.root.Path, lower, upper).Scan(&held); err != nil {
+				return fmt.Errorf("check files under retired fallback root %s: %w", r.root.Path, err)
+			}
 		}
 		if held {
 			continue
@@ -295,30 +309,9 @@ func forgetEmptyRetired(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-func trackedRoots(ctx context.Context, tx pgx.Tx) ([]Root, error) {
-	rows, err := tx.Query(ctx, `SELECT library_id, path FROM bloem_fallback_root_paths ORDER BY path`)
-	if err != nil {
-		return nil, fmt.Errorf("read fallback root paths: %w", err)
-	}
-	defer rows.Close()
-	var out []Root
-	for rows.Next() {
-		var r Root
-		if err := rows.Scan(&r.LibraryID, &r.Path); err != nil {
-			return nil, fmt.Errorf("read fallback root paths: %w", err)
-		}
-		out = append(out, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read fallback root paths: %w", err)
-	}
-	slices.SortFunc(out, func(a, b Root) int { return strings.Compare(a.Path, b.Path) })
-	return out, nil
-}
-
-// addRoot registers root as a library path Sync owns. It returns why the
-// root was rejected, or added=false with no reason when the library already
-// has the path as an admin added it.
+// addRoot registers root as a library path. It returns why the root was
+// rejected, or added=false with no reason when the library already has the
+// path as an admin added it (then tracked as the admin's).
 func addRoot(ctx context.Context, tx pgx.Tx, root Root) (added bool, reason string, err error) {
 	var exists, sourced bool
 	if err := tx.QueryRow(ctx, `
@@ -334,11 +327,11 @@ func addRoot(ctx context.Context, tx pgx.Tx, root Root) (added bool, reason stri
 		return false, "the library reads from a storage source, not library paths", nil
 	}
 
-	var holder int
-	err = tx.QueryRow(ctx, `SELECT media_folder_id FROM media_folder_paths WHERE path = $1`, root.Path).Scan(&holder)
+	var holder, holderID int
+	err = tx.QueryRow(ctx, `SELECT media_folder_id, id FROM media_folder_paths WHERE path = $1`, root.Path).Scan(&holder, &holderID)
 	switch {
 	case err == nil && holder == root.LibraryID:
-		return false, "", nil
+		return false, "", track(ctx, tx, holderID, root, originAdmin)
 	case err == nil:
 		return false, fmt.Sprintf("the path belongs to library %d", holder), nil
 	case !errors.Is(err, pgx.ErrNoRows):
@@ -363,16 +356,20 @@ func addRoot(ctx context.Context, tx pgx.Tx, root Root) (added bool, reason stri
 		root.LibraryID, root.Path).Scan(&pathID); err != nil {
 		return false, "", fmt.Errorf("add library path %s: %w", root.Path, err)
 	}
-	// A retired row for the same path is taken over: the root is current
-	// again, under its new library path.
+	return true, "", track(ctx, tx, pathID, root, originAdded)
+}
+
+// track records root's library path row. A retired row for the same path is
+// taken over: the root is current again.
+func track(ctx context.Context, tx pgx.Tx, pathID int, root Root, origin string) error {
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO bloem_fallback_root_paths (media_folder_path_id, library_id, path) VALUES ($1, $2, $3)
+		INSERT INTO bloem_fallback_root_paths (media_folder_path_id, library_id, path, origin) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (path) DO UPDATE SET media_folder_path_id = EXCLUDED.media_folder_path_id,
-			library_id = EXCLUDED.library_id, added_at = now(), retired_at = NULL`,
-		pathID, root.LibraryID, root.Path); err != nil {
-		return false, "", fmt.Errorf("record fallback root %s: %w", root.Path, err)
+			library_id = EXCLUDED.library_id, origin = EXCLUDED.origin, added_at = now(), retired_at = NULL`,
+		pathID, root.LibraryID, root.Path, origin); err != nil {
+		return fmt.Errorf("record fallback root %s: %w", root.Path, err)
 	}
-	return true, "", nil
+	return nil
 }
 
 // ancestors lists the folders above a cleaned absolute path, up to and

@@ -5,10 +5,17 @@ import (
 	"time"
 )
 
-// RefreshInterval is how often the setting is re-read when no change event
-// arrives (another node's save whose event this node missed, or a bus that
-// is down), as the notifications settings cache's TTL.
-const RefreshInterval = 15 * time.Second
+const (
+	// RefreshInterval is how often the setting and the database's State are
+	// re-read when no change event arrives (another node's save whose event
+	// this node missed, a bus that is down, another node's Sync), as the
+	// notifications settings cache's TTL.
+	RefreshInterval = 15 * time.Second
+	// MaxSyncBackoff caps the wait between Syncs of an unchanged setting
+	// while the same work stays outstanding (a root that stays rejected, a
+	// retired root whose files a scan has not dropped yet).
+	MaxSyncBackoff = 5 * time.Minute
+)
 
 // WatchOptions configure a Watcher.
 type WatchOptions struct {
@@ -19,24 +26,33 @@ type WatchOptions struct {
 	Changed <-chan struct{}
 	// Tick re-reads the setting on a timer (RefreshInterval). It may be nil.
 	Tick <-chan time.Time
-	// Apply takes a newly read, valid list of roots. A non-nil error means
+	// Apply syncs a newly read, valid list of roots. A non-nil error means
 	// it did not take effect, and the same value is applied again on the
 	// next change or tick.
 	Apply func(ctx context.Context, roots []Root) error
-	// Stale reports whether roots, unchanged since they were applied, need
-	// applying again (a root was rejected, a registered path went missing,
-	// or a retired root waits for its files to go). It is asked only when
-	// the value did not change; nil means never. An error counts as no.
-	Stale func(ctx context.Context, roots []Root) (bool, error)
-	// Logf reports a read, parse or apply failure. It may be nil.
+	// Check reads the database's State for roots that were applied and have
+	// not changed since. It may be nil (nothing is checked).
+	Check func(ctx context.Context, roots []Root) (State, error)
+	// Adopt takes State.Fallback after each Check, so this node follows a
+	// Sync another node ran. It may be nil.
+	Adopt func(fallback []Root)
+	// Now is the clock for the Sync back-off; nil means time.Now.
+	Now func() time.Time
+	// Logf reports a read, parse, check or apply failure. It may be nil.
 	Logf func(format string, args ...any)
 }
 
-// Watcher applies the setting's value whenever it changes.
+// Watcher applies the setting's value whenever it changes, follows the
+// database's State on every refresh, and syncs an unchanged value again
+// while State says there is work, backing off while the same work stays.
 type Watcher struct {
 	opts    WatchOptions
 	applied string
 	ok      bool
+
+	dirty    string        // the outstanding work last seen
+	backoff  time.Duration // the wait after the last Sync for it
+	nextSync time.Time
 }
 
 // NewWatcher returns a watcher that has applied nothing yet.
@@ -45,7 +61,9 @@ func NewWatcher(opts WatchOptions) *Watcher {
 }
 
 // Refresh reads the setting and applies it when it differs from the last
-// value applied. A read or parse failure keeps what was applied.
+// value applied. Otherwise it checks the database's State, adopts its
+// fallback roots, and applies the value again when there is work and the
+// back-off allows. A read or parse failure keeps what was applied.
 func (w *Watcher) Refresh(ctx context.Context) {
 	raw, err := w.opts.Read(ctx)
 	if err != nil {
@@ -58,15 +76,48 @@ func (w *Watcher) Refresh(ctx context.Context) {
 		return
 	}
 	canonical := encode(roots)
-	if w.ok && canonical == w.applied && !w.stale(ctx, roots) {
+	if !w.ok || canonical != w.applied {
+		w.dirty = ""
+		if err := w.opts.Apply(ctx, roots); err != nil {
+			w.ok = false
+			w.logf("apply %s: %v", SettingKey, err)
+			return
+		}
+		w.applied, w.ok = canonical, true
 		return
 	}
+	if w.opts.Check == nil {
+		return
+	}
+	state, err := w.opts.Check(ctx, roots)
+	if err != nil {
+		w.logf("check %s: %v", SettingKey, err)
+		return
+	}
+	if w.opts.Adopt != nil {
+		w.opts.Adopt(state.Fallback)
+	}
+	if state.Dirty == "" {
+		w.dirty = ""
+		return
+	}
+	now := w.now()
+	if state.Dirty != w.dirty {
+		// New work: sync at once.
+		w.dirty, w.backoff, w.nextSync = state.Dirty, 0, now
+	}
+	if now.Before(w.nextSync) {
+		return
+	}
+	if w.backoff == 0 {
+		w.backoff = 2 * RefreshInterval
+	} else {
+		w.backoff = min(2*w.backoff, MaxSyncBackoff)
+	}
+	w.nextSync = now.Add(w.backoff)
 	if err := w.opts.Apply(ctx, roots); err != nil {
-		w.ok = false
 		w.logf("apply %s: %v", SettingKey, err)
-		return
 	}
-	w.applied, w.ok = canonical, true
 }
 
 // Run refreshes on every change signal and tick until ctx ends.
@@ -92,16 +143,11 @@ func Watch(ctx context.Context, opts WatchOptions) {
 	w.Run(ctx)
 }
 
-func (w *Watcher) stale(ctx context.Context, roots []Root) bool {
-	if w.opts.Stale == nil {
-		return false
+func (w *Watcher) now() time.Time {
+	if w.opts.Now != nil {
+		return w.opts.Now()
 	}
-	stale, err := w.opts.Stale(ctx, roots)
-	if err != nil {
-		w.logf("check %s: %v", SettingKey, err)
-		return false
-	}
-	return stale
+	return time.Now()
 }
 
 func (w *Watcher) logf(format string, args ...any) {

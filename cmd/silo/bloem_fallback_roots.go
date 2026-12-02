@@ -20,13 +20,19 @@ import (
 // fallback roots (a read, a sync, a check), including the first at startup.
 const bloemFallbackRootsTimeout = 30 * time.Second
 
+// bloemFallbackRescanAfter is how long a retired root may wait for the
+// library scan that drops its files before a Sync queues that scan again
+// (the first may have failed to queue, or had no queue). Syncs of unchanged
+// roots back off, so this re-queues at most once per back-off period.
+const bloemFallbackRescanAfter = 10 * time.Minute
+
 // bloemFallbackRootsStore is what following the fallback roots reads and
 // writes: the setting, Sync, and the roots Sync tracks.
 type bloemFallbackRootsStore struct {
-	read      func(ctx context.Context) (string, error)
-	sync      func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error)
-	tracked   func(ctx context.Context) ([]fallbackroots.Root, error)
-	needsSync func(ctx context.Context, roots []fallbackroots.Root) (bool, error)
+	read    func(ctx context.Context) (string, error)
+	sync    func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.SyncReport, error)
+	tracked func(ctx context.Context) ([]fallbackroots.Root, error)
+	check   func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.State, error)
 }
 
 func bloemFallbackRootsPoolStore(pool *pgxpool.Pool) bloemFallbackRootsStore {
@@ -37,8 +43,8 @@ func bloemFallbackRootsPoolStore(pool *pgxpool.Pool) bloemFallbackRootsStore {
 			return fallbackroots.SyncResult(ctx, pool, roots)
 		},
 		tracked: func(ctx context.Context) ([]fallbackroots.Root, error) { return fallbackroots.Tracked(ctx, pool) },
-		needsSync: func(ctx context.Context, roots []fallbackroots.Root) (bool, error) {
-			return fallbackroots.NeedsSync(ctx, pool, roots)
+		check: func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.State, error) {
+			return fallbackroots.CheckState(ctx, pool, roots)
 		},
 	}
 }
@@ -46,10 +52,11 @@ func bloemFallbackRootsPoolStore(pool *pgxpool.Pool) bloemFallbackRootsStore {
 // startBloemFallbackRoots installs the process-wide fallback root registry
 // and, before it returns, fills it and registers the configured roots as
 // library paths (queueing a scan of each newly added one). Then it follows
-// bloem.fallback_roots: on a settings-changed event for it, and every
-// fallbackroots.RefreshInterval for an event this node missed, a rejected
-// root, a library path that went missing, or a retired root whose files
-// may be gone. It runs until ctx ends.
+// bloem.fallback_roots on a settings-changed event for it, and every
+// fallbackroots.RefreshInterval it reads the database's State: its registry
+// follows another node's Sync, and outstanding work (a rejected root, a
+// library path that went missing, a retired root whose files may be gone)
+// is synced again, backing off while it stays. It runs until ctx ends.
 func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *pgxpool.Pool) *fallbackroots.Registry {
 	registry := fallbackroots.NewRegistry(nil)
 	fallbackroots.SetDefault(registry)
@@ -109,7 +116,7 @@ func bootBloemFallbackRoots(
 		registry.Set(tracked)
 	}
 
-	apply := bloemFallbackRootsApply(registry, store.sync, scans)
+	apply := bloemFallbackRootsApply(registry, store.sync, scans, time.Now)
 	watcher := fallbackroots.NewWatcher(fallbackroots.WatchOptions{
 		Read: func(ctx context.Context) (string, error) {
 			ctx, cancel := bounded(ctx)
@@ -123,11 +130,12 @@ func bootBloemFallbackRoots(
 			defer cancel()
 			return apply(ctx, roots)
 		},
-		Stale: func(ctx context.Context, roots []fallbackroots.Root) (bool, error) {
+		Check: func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.State, error) {
 			ctx, cancel := bounded(ctx)
 			defer cancel()
-			return store.needsSync(ctx, roots)
+			return store.check(ctx, roots)
 		},
+		Adopt: func(fallback []fallbackroots.Root) { registry.Set(fallback) },
 		Logf: func(format string, args ...any) {
 			slog.WarnContext(ctx, "fallback roots setting not applied", "component", "fallbackroots", "detail", fmt.Sprintf(format, args...))
 		},
@@ -140,14 +148,15 @@ func bootBloemFallbackRoots(
 // registry to what Sync accepted plus the roots it tracks (retired ones
 // stay until their files are gone), and only then queues scans: a subtree
 // scan of each newly added root, and a library scan of each library that
-// lost a root, which drops the files outside its paths. A rejected root is
-// never in the registry; it is logged when the rejections change. A failed
-// Sync is returned, and the registry is left as it was, so the watcher
-// retries it.
+// lost a root, which drops the files outside its paths (again for a root
+// retired longer than bloemFallbackRescanAfter). A rejected root is never in
+// the registry; it is logged when the rejections change. A failed Sync is
+// returned, and the registry is left as it was, so the watcher retries it.
 func bloemFallbackRootsApply(
 	registry *fallbackroots.Registry,
 	sync func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error),
 	scans bloemStorageScans,
+	now func() time.Time,
 ) func(context.Context, []fallbackroots.Root) error {
 	var lastRejected string // the watcher calls apply from one goroutine at a time
 	return func(ctx context.Context, roots []fallbackroots.Root) error {
@@ -169,14 +178,21 @@ func bloemFallbackRootsApply(
 			bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeSubtree, root.Path, "fallback_root_added")
 		}
 		rescanned := map[int]bool{}
+		rescan := func(libraryID int) {
+			if !rescanned[libraryID] {
+				rescanned[libraryID] = true
+				bloemEnqueueFallbackScan(ctx, scans, libraryID, scanqueue.ModeLibrary, "", "fallback_root_removed")
+			}
+		}
 		for _, root := range report.Removed {
 			slog.InfoContext(ctx, "fallback root removed; its files stay hidden until a library scan drops them",
 				"component", "fallbackroots", "library_id", root.LibraryID, "root", root.Path)
-			if rescanned[root.LibraryID] {
-				continue
+			rescan(root.LibraryID)
+		}
+		for _, retired := range report.Retired {
+			if now().Sub(retired.Since) >= bloemFallbackRescanAfter {
+				rescan(retired.LibraryID)
 			}
-			rescanned[root.LibraryID] = true
-			bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeLibrary, "", "fallback_root_removed")
 		}
 		return nil
 	}

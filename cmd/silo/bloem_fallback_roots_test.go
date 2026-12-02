@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/scanqueue"
@@ -51,7 +52,7 @@ func TestBloemFallbackRootsApplyRegistersOnlyAcceptedAndTrackedRoots(t *testing.
 		}, fmt.Errorf("%w: library 2 path /mnt/sharedrives: it overlaps library path /mnt/sharedrives/films",
 			fallbackroots.ErrRootRejected)
 	}
-	apply := bloemFallbackRootsApply(registry, sync, scans)
+	apply := bloemFallbackRootsApply(registry, sync, scans, time.Now)
 	if err := apply(context.Background(), roots); err != nil {
 		t.Fatalf("a rejected root must not fail the apply: %v", err)
 	}
@@ -81,7 +82,7 @@ func TestBloemFallbackRootsApplyRetriesFailedSync(t *testing.T) {
 	sync := func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error) {
 		return fallbackroots.SyncReport{}, errors.New("database down")
 	}
-	apply := bloemFallbackRootsApply(registry, sync, scans)
+	apply := bloemFallbackRootsApply(registry, sync, scans, time.Now)
 	if err := apply(context.Background(), []fallbackroots.Root{{LibraryID: 1, Path: "/fb"}}); err == nil {
 		t.Fatal("a failed sync must fail the apply so it is retried")
 	}
@@ -92,7 +93,7 @@ func TestBloemFallbackRootsApplyRetriesFailedSync(t *testing.T) {
 	apply = bloemFallbackRootsApply(registry, func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error) {
 		root := fallbackroots.Root{LibraryID: 1, Path: "/fb"}
 		return fallbackroots.SyncReport{Added: []fallbackroots.Root{root}, Accepted: []fallbackroots.Root{root}}, nil
-	}, nil)
+	}, nil, time.Now)
 	if err := apply(context.Background(), []fallbackroots.Root{{LibraryID: 1, Path: "/fb"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -117,8 +118,10 @@ func TestBloemFallbackRootsBootKeepsTrackedRootsWithoutAValidSetting(t *testing.
 					t.Error("an invalid setting must not be synced")
 					return fallbackroots.SyncReport{}, nil
 				},
-				tracked:   func(context.Context) ([]fallbackroots.Root, error) { return tracked, nil },
-				needsSync: func(context.Context, []fallbackroots.Root) (bool, error) { return false, nil },
+				tracked: func(context.Context) ([]fallbackroots.Root, error) { return tracked, nil },
+				check: func(context.Context, []fallbackroots.Root) (fallbackroots.State, error) {
+					return fallbackroots.State{}, nil
+				},
 			}
 			bootBloemFallbackRoots(context.Background(), registry, store, nil, nil, nil)
 			if !registry.IsFallback("/fb/tracked/a.mkv") {
@@ -135,11 +138,71 @@ func TestBloemFallbackRootsBootKeepsTrackedRootsWithoutAValidSetting(t *testing.
 		sync: func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error) {
 			return fallbackroots.SyncReport{Accepted: []fallbackroots.Root{accepted}, Tracked: []fallbackroots.Root{accepted}}, nil
 		},
-		tracked:   func(context.Context) ([]fallbackroots.Root, error) { return tracked, nil },
-		needsSync: func(context.Context, []fallbackroots.Root) (bool, error) { return false, nil },
+		tracked: func(context.Context) ([]fallbackroots.Root, error) { return tracked, nil },
+		check: func(context.Context, []fallbackroots.Root) (fallbackroots.State, error) {
+			return fallbackroots.State{}, nil
+		},
 	}
 	bootBloemFallbackRoots(context.Background(), registry, store, nil, nil, nil)
 	if registry.IsFallback("/fb/tracked/a.mkv") || !registry.IsFallback("/fb/new/a.mkv") {
 		t.Fatalf("registry = %v", registry.Roots())
+	}
+}
+
+// A retired root still waiting for its files to go gets its library scan
+// queued again once it is older than bloemFallbackRescanAfter (the first
+// enqueue may have failed); a recent one does not.
+func TestBloemFallbackRootsApplyRequeuesTheScanOfAnOldRetiredRoot(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	registry := fallbackroots.NewRegistry(nil)
+	scans := &recordingScans{}
+	old := fallbackroots.Root{LibraryID: 7, Path: "/fb/old"}
+	recent := fallbackroots.Root{LibraryID: 8, Path: "/fb/recent"}
+	sync := func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error) {
+		return fallbackroots.SyncReport{
+			Tracked: []fallbackroots.Root{old, recent},
+			Retired: []fallbackroots.RetiredRoot{
+				{Root: old, Since: now.Add(-bloemFallbackRescanAfter)},
+				{Root: recent, Since: now.Add(-time.Minute)},
+			},
+		}, nil
+	}
+	apply := bloemFallbackRootsApply(registry, sync, scans, func() time.Time { return now })
+	if err := apply(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	want := []scanCall{{7, scanqueue.ModeLibrary, "", "fallback_root_removed"}}
+	if !slices.Equal(scans.calls, want) {
+		t.Fatalf("scans = %+v, want %+v", scans.calls, want)
+	}
+	if !registry.IsFallback("/fb/old/a.mkv") || !registry.IsFallback("/fb/recent/a.mkv") {
+		t.Fatalf("registry = %v", registry.Roots())
+	}
+}
+
+// Each tick adopts the database's fallback roots, so a node follows a Sync
+// another node ran even when it has nothing to sync itself.
+func TestBloemFallbackRootsTickAdoptsTheDatabaseState(t *testing.T) {
+	registry := fallbackroots.NewRegistry(nil)
+	healed := fallbackroots.Root{LibraryID: 2, Path: "/fb/healed"}
+	syncs := 0
+	store := bloemFallbackRootsStore{
+		read: func(context.Context) (string, error) { return `[{"library_id":2,"path":"/fb/healed"}]`, nil },
+		sync: func(context.Context, []fallbackroots.Root) (fallbackroots.SyncReport, error) {
+			syncs++
+			return fallbackroots.SyncReport{}, fmt.Errorf("%w: not yet", fallbackroots.ErrRootRejected)
+		},
+		tracked: func(context.Context) ([]fallbackroots.Root, error) { return nil, nil },
+		check: func(context.Context, []fallbackroots.Root) (fallbackroots.State, error) {
+			return fallbackroots.State{Fallback: []fallbackroots.Root{healed}}, nil
+		},
+	}
+	watcher := bootBloemFallbackRoots(context.Background(), registry, store, nil, nil, nil)
+	if registry.IsFallback("/fb/healed/a.mkv") || syncs != 1 {
+		t.Fatalf("boot: registry %v, syncs %d", registry.Roots(), syncs)
+	}
+	watcher.Refresh(context.Background())
+	if !registry.IsFallback("/fb/healed/a.mkv") || syncs != 1 {
+		t.Fatalf("tick: registry %v, syncs %d", registry.Roots(), syncs)
 	}
 }

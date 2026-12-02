@@ -181,9 +181,12 @@ func startWatchHarness(ctx context.Context, t *testing.T, value string) *watchHa
 				h.applied <- roots
 				return err
 			},
-			Stale: func(context.Context, []Root) (bool, error) {
+			Check: func(context.Context, []Root) (State, error) {
 				defer func() { h.checks <- struct{}{} }()
-				return h.stale.Load(), nil
+				if h.stale.Load() {
+					return State{Dirty: "retired 3 /fb/old"}, nil
+				}
+				return State{}, nil
 			},
 			Logf: func(string, ...any) {},
 		})
@@ -201,7 +204,7 @@ func (h *watchHarness) wait(ch <-chan struct{}, what string) {
 }
 
 // refresh sends a change or a tick and waits for the read, and for the
-// Stale check when the value is unchanged.
+// State check when the value is unchanged.
 func (h *watchHarness) refresh(event string, checked bool) {
 	h.t.Helper()
 	if event == "change" {
@@ -267,8 +270,8 @@ func TestWatchAppliesOnChangeAndTick(t *testing.T) {
 	h.expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
 	h.refresh("tick", true)
 
-	// An unchanged value is applied again while Stale says so (a rejected
-	// root, a missing path, a retired root), and not after.
+	// An unchanged value is applied again while the State has work (a
+	// rejected root, a missing path, a retired root), and not after.
 	h.stale.Store(true)
 	h.refresh("tick", true)
 	h.expect([]Root{{LibraryID: 3, Path: "/fb/d"}})
@@ -281,5 +284,78 @@ func TestWatchAppliesOnChangeAndTick(t *testing.T) {
 	case got := <-h.applied:
 		t.Fatalf("unexpected apply %v", got)
 	default:
+	}
+}
+
+// fakeWatch drives a Watcher's Refresh directly on a fake clock.
+type fakeWatch struct {
+	now     time.Time
+	state   State
+	applies int
+	adopted [][]Root
+	w       *Watcher
+}
+
+func newFakeWatch(value string) *fakeWatch {
+	f := &fakeWatch{now: time.Unix(1_800_000_000, 0)}
+	f.w = NewWatcher(WatchOptions{
+		Read:  func(context.Context) (string, error) { return value, nil },
+		Apply: func(context.Context, []Root) error { f.applies++; return nil },
+		Check: func(context.Context, []Root) (State, error) { return f.state, nil },
+		Adopt: func(fallback []Root) { f.adopted = append(f.adopted, fallback) },
+		Now:   func() time.Time { return f.now },
+	})
+	return f
+}
+
+// at advances the clock to offset from the start and refreshes.
+func (f *fakeWatch) at(start time.Time, offset time.Duration) {
+	f.now = start.Add(offset)
+	f.w.Refresh(context.Background())
+}
+
+func TestWatchBacksOffWhileTheSameWorkStays(t *testing.T) {
+	f := newFakeWatch(`[{"library_id":1,"path":"/fb/a"}]`)
+	start := f.now
+	f.at(start, 0) // the first value is applied
+	if f.applies != 1 {
+		t.Fatalf("applies = %d", f.applies)
+	}
+
+	f.state = State{Fallback: []Root{{LibraryID: 1, Path: "/fb/a"}}, Dirty: "unregistered 1 /fb/a"}
+	want := map[time.Duration]int{
+		15 * time.Second: 2,                      // new work: synced at once
+		30 * time.Second: 2, 45 * time.Second: 3, // then after 30 s
+		60 * time.Second: 3, 90 * time.Second: 3, 105 * time.Second: 4, // 60 s
+		225 * time.Second: 5,                       // 120 s
+		345 * time.Second: 5, 465 * time.Second: 6, // 240 s
+		705 * time.Second: 6, 765 * time.Second: 7, // capped at 5 min
+		1065 * time.Second: 8,
+	}
+	offsets := []time.Duration{15 * time.Second, 30 * time.Second, 45 * time.Second, 60 * time.Second, 90 * time.Second,
+		105 * time.Second, 225 * time.Second, 345 * time.Second, 465 * time.Second, 705 * time.Second,
+		765 * time.Second, 1065 * time.Second}
+	for _, o := range offsets {
+		f.at(start, o)
+		if f.applies != want[o] {
+			t.Fatalf("at %v applies = %d, want %d", o, f.applies, want[o])
+		}
+	}
+	// Different work syncs at once; settled work syncs never.
+	f.state.Dirty = "retired 1 /fb/old"
+	f.at(start, 1070*time.Second)
+	if f.applies != 9 {
+		t.Fatalf("new work: applies = %d", f.applies)
+	}
+	f.state.Dirty = ""
+	for _, o := range []time.Duration{1080 * time.Second, 2000 * time.Second, 9000 * time.Second} {
+		f.at(start, o)
+	}
+	if f.applies != 9 {
+		t.Fatalf("settled: applies = %d", f.applies)
+	}
+	// Every check hands its fallback roots over, synced or not.
+	if len(f.adopted) != len(offsets)+4 || !slices.Equal(f.adopted[0], []Root{{LibraryID: 1, Path: "/fb/a"}}) {
+		t.Fatalf("adopted %d times: %v", len(f.adopted), f.adopted)
 	}
 }

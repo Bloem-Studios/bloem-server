@@ -3,6 +3,7 @@ package fallbackroots_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -139,11 +140,11 @@ func registryOf(report fallbackroots.SyncReport) *fallbackroots.Registry {
 
 func needsSync(t *testing.T, pool *pgxpool.Pool, roots []fallbackroots.Root) bool {
 	t.Helper()
-	needed, err := fallbackroots.NeedsSync(context.Background(), pool, roots)
+	state, err := fallbackroots.CheckState(context.Background(), pool, roots)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return needed
+	return state.Dirty != ""
 }
 
 func TestSyncAddsAndRemovesOnlyOwnRows(t *testing.T) {
@@ -172,7 +173,9 @@ func TestSyncAddsAndRemovesOnlyOwnRows(t *testing.T) {
 	if got := libraryPaths(t, pool, lib); !slices.Equal(got, []string{adminFallback, fbA, fbB, primary}) {
 		t.Fatalf("library paths = %v", got)
 	}
-	if got := trackedPaths(t, pool); !slices.Equal(got, []string{fbA, fbB}) {
+	// The admin's path is tracked as the admin's, so it stays fallback when
+	// the setting cannot be read.
+	if got := trackedPaths(t, pool); !slices.Equal(got, []string{adminFallback, fbA, fbB}) {
 		t.Fatalf("tracked = %v", got)
 	}
 	if needsSync(t, pool, all) {
@@ -317,7 +320,7 @@ func TestSyncKeepsRemovedRootFallbackUntilItsFilesAreGone(t *testing.T) {
 }
 
 // A configured root whose library path an admin removed is added again on
-// the next sync, and NeedsSync notices it.
+// the next sync, and CheckState reports the work.
 func TestSyncRestoresAMissingConfiguredRoot(t *testing.T) {
 	pool := syncTestPool(t)
 	ctx := context.Background()
@@ -446,6 +449,172 @@ func TestSyncRejectsBadRootsAndKeepsTheRest(t *testing.T) {
 		t.Fatalf("relative root: %v", err)
 	}
 	if err := fallbackroots.Sync(ctx, pool, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// node is one server's view: its own registry and watcher on the shared
+// database, as the wiring builds them.
+type node struct {
+	registry *fallbackroots.Registry
+	watcher  *fallbackroots.Watcher
+}
+
+func newNode(pool *pgxpool.Pool, value *string) *node {
+	n := &node{registry: fallbackroots.NewRegistry(nil)}
+	n.watcher = fallbackroots.NewWatcher(fallbackroots.WatchOptions{
+		Read: func(context.Context) (string, error) { return *value, nil },
+		Apply: func(ctx context.Context, roots []fallbackroots.Root) error {
+			report, err := fallbackroots.SyncResult(ctx, pool, roots)
+			if err != nil && !errors.Is(err, fallbackroots.ErrRootRejected) {
+				return err
+			}
+			n.registry.Set(report.Fallback())
+			return nil
+		},
+		Check: func(ctx context.Context, roots []fallbackroots.Root) (fallbackroots.State, error) {
+			return fallbackroots.CheckState(ctx, pool, roots)
+		},
+		Adopt: func(fallback []fallbackroots.Root) { n.registry.Set(fallback) },
+	})
+	return n
+}
+
+func (n *node) tick() { n.watcher.Refresh(context.Background()) }
+
+// Two nodes share one database: when one heals a rejected root or forgets
+// a retired one, the other's registry follows on its next tick without a
+// setting change.
+func TestTwoNodesConvergeOnTheDatabase(t *testing.T) {
+	pool := syncTestPool(t)
+	ctx := context.Background()
+	base := "/fallback-roots-test/" + uuid.NewString()
+	lib := seedLibrary(t, pool, base+"/movies", base+"/fb/inner")
+	fb := base + "/fb"
+	value := fmt.Sprintf(`[{"library_id":%d,"path":%q}]`, lib, fb)
+	a, b := newNode(pool, &value), newNode(pool, &value)
+
+	// Both apply the setting; the root is rejected (a library path is
+	// under it), so neither treats it as fallback.
+	a.tick()
+	b.tick()
+	if a.registry.IsFallback(fb+"/inner/x.mkv") || b.registry.IsFallback(fb+"/inner/x.mkv") {
+		t.Fatal("a rejected root must not be fallback")
+	}
+
+	// The admin removes the inner path; node A's tick heals the root.
+	if _, err := pool.Exec(ctx, `DELETE FROM media_folder_paths WHERE path = $1`, fb+"/inner"); err != nil {
+		t.Fatal(err)
+	}
+	a.tick()
+	if !a.registry.IsFallback(fb + "/x.mkv") {
+		t.Fatal("node A must register the healed root")
+	}
+	// Node B finds nothing to sync, but follows A's work.
+	b.tick()
+	if !b.registry.IsFallback(fb + "/x.mkv") {
+		t.Fatalf("node B did not follow: %v", b.registry.Roots())
+	}
+
+	// The root leaves the setting while its files remain; both keep it.
+	seedFile(t, pool, lib, fb+"/x.mkv")
+	value = `[]`
+	a.tick()
+	b.tick()
+	if !a.registry.IsFallback(fb+"/x.mkv") || !b.registry.IsFallback(fb+"/x.mkv") {
+		t.Fatal("a retired root with files must stay fallback on both nodes")
+	}
+	// The library scan drops the files; A forgets the root, B follows.
+	if _, err := pool.Exec(ctx, `DELETE FROM media_files WHERE media_folder_id = $1`, lib); err != nil {
+		t.Fatal(err)
+	}
+	a.tick()
+	if a.registry.IsFallback(fb + "/x.mkv") {
+		t.Fatal("node A must forget the root once its files are gone")
+	}
+	b.tick()
+	if b.registry.IsFallback(fb + "/x.mkv") {
+		t.Fatalf("node B did not follow: %v", b.registry.Roots())
+	}
+}
+
+// A primary path an admin adds inside a retired root wins: the retired
+// root stops being fallback at once and the next Sync forgets it.
+func TestRetiredRootYieldsToALibraryPathInsideIt(t *testing.T) {
+	pool := syncTestPool(t)
+	ctx := context.Background()
+	base := "/fallback-roots-test/" + uuid.NewString()
+	lib := seedLibrary(t, pool, base+"/movies")
+	fb := base + "/fb"
+	roots := []fallbackroots.Root{{LibraryID: lib, Path: fb}}
+	if err := fallbackroots.Sync(ctx, pool, roots); err != nil {
+		t.Fatal(err)
+	}
+	seedFile(t, pool, lib, fb+"/old.mkv")
+	if err := fallbackroots.Sync(ctx, pool, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := retiredPaths(t, pool); !slices.Equal(got, []string{fb}) {
+		t.Fatalf("retired = %v", got)
+	}
+
+	if _, err := pool.Exec(ctx, `INSERT INTO media_folder_paths (media_folder_id, path) VALUES ($1, $2)`, lib, fb+"/new"); err != nil {
+		t.Fatal(err)
+	}
+	state, err := fallbackroots.CheckState(ctx, pool, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fallbackroots.NewRegistry(state.Fallback).IsFallback(fb+"/new/primary.mkv") || state.Dirty == "" {
+		t.Fatalf("state = %+v", state)
+	}
+	if tracked, err := fallbackroots.Tracked(ctx, pool); err != nil || len(tracked) != 0 {
+		t.Fatalf("Tracked = %v, %v", tracked, err)
+	}
+	result, err := fallbackroots.SyncResult(ctx, pool, nil)
+	if err != nil || len(result.Tracked) != 0 {
+		t.Fatalf("sync = %+v, %v", result, err)
+	}
+	if got := retiredPaths(t, pool); len(got) != 0 {
+		t.Fatalf("retired = %v", got)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM media_files WHERE media_folder_id = $1`, lib); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A configured root that is already the admin's path of its library is
+// tracked as the admin's: fallback at startup without the setting, and its
+// library path stays when the root leaves the setting.
+func TestAdminHeldRootIsTrackedButNeverRemoved(t *testing.T) {
+	pool := syncTestPool(t)
+	ctx := context.Background()
+	base := "/fallback-roots-test/" + uuid.NewString()
+	held := base + "/held"
+	lib := seedLibrary(t, pool, base+"/movies", held)
+	roots := []fallbackroots.Root{{LibraryID: lib, Path: held}}
+
+	result, err := fallbackroots.SyncResult(ctx, pool, roots)
+	if err != nil || len(result.Added) != 0 || !slices.Equal(result.Accepted, roots) || !slices.Equal(result.Tracked, roots) {
+		t.Fatalf("sync = %+v, %v", result, err)
+	}
+	tracked, err := fallbackroots.Tracked(ctx, pool)
+	if err != nil || !fallbackroots.NewRegistry(tracked).IsFallback(held+"/a.mkv") {
+		t.Fatalf("Tracked = %v, %v", tracked, err)
+	}
+	if needsSync(t, pool, roots) {
+		t.Fatal("settled")
+	}
+
+	seedFile(t, pool, lib, held+"/a.mkv")
+	result, err = fallbackroots.SyncResult(ctx, pool, nil)
+	if err != nil || len(result.Removed) != 0 || len(result.Tracked) != 0 {
+		t.Fatalf("removal = %+v, %v", result, err)
+	}
+	if got := libraryPaths(t, pool, lib); !slices.Equal(got, []string{held, base + "/movies"}) {
+		t.Fatalf("library paths = %v", got)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM media_files WHERE media_folder_id = $1`, lib); err != nil {
 		t.Fatal(err)
 	}
 }

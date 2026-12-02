@@ -1055,6 +1055,7 @@
   "internal/catalog/folder_repo.go": {
    "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
    "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
+   "func (r *FolderRepository) Update(ctx context.Context, id int, input UpdateFolde": "f1660a0504ea579e",
    "func (r *FolderRepository) loadPaths(ctx context.Context, folders []*models.Medi": "04f0dbb4239fc23d",
    "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "302b5d6f263bb340"
   },
