@@ -3,6 +3,7 @@ package bloeminsights
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -21,7 +22,16 @@ type Observer struct {
 	applied atomic.Int64
 	// ready, when set, is closed once Run has subscribed (for tests).
 	ready chan struct{}
+
+	// planMu guards planPending: the class of the latest media request of
+	// each session that served one since the last plan flush.
+	planMu      sync.Mutex
+	planPending map[string]Transport
 }
+
+// planPendingLimit bounds the sessions waiting for a plan flush; a request
+// for another session while it is full waits for that session's next one.
+const planPendingLimit = 4096
 
 // NewObserver builds an observer. geo and facts may be nil.
 func NewObserver(store *Store, geo *bloemgeo.Resolver, facts FactsStore, logger *slog.Logger) *Observer {
@@ -84,13 +94,75 @@ func (o *Observer) apply(ctx context.Context, ev LifecycleEvent) {
 			summary = &s
 		}
 	}
-	if err := o.store.ApplyLifecycle(ctx, ev, geo, summary); err != nil {
+	media := ""
+	if ev.Session != nil && ev.State != "stopped" {
+		plans, err := o.store.PlanTransports(ctx, []string{ev.SessionID})
+		if err != nil {
+			o.logger.WarnContext(ctx, "stream insights could not read a playback plan", "session", ev.SessionID, "error", err)
+		}
+		media = plans[ev.SessionID]
+	}
+	if err := o.store.ApplyLifecycleWithPlan(ctx, ev, geo, summary, media); err != nil {
 		if ctx.Err() == nil {
 			o.logger.WarnContext(ctx, "stream insights could not record a lifecycle event", "session", ev.SessionID, "error", err)
 		}
 		return
 	}
 	o.applied.Add(1)
+}
+
+// NoteMediaRequest notes that sessionID served a media request with facts
+// f, so the next plan flush brings its record up to its current plan. A
+// replan, which publishes no lifecycle event, is seen this way: the client
+// fetches the new plan's media. It never blocks on the database.
+func (o *Observer) NoteMediaRequest(sessionID string, f RequestFacts) {
+	if o == nil || sessionID == "" {
+		return
+	}
+	class := ClassifyViewerLeg(f)
+	o.planMu.Lock()
+	defer o.planMu.Unlock()
+	if o.planPending == nil {
+		o.planPending = map[string]Transport{}
+	}
+	if _, ok := o.planPending[sessionID]; !ok && len(o.planPending) >= planPendingLimit {
+		return
+	}
+	o.planPending[sessionID] = class
+}
+
+// flushPlans applies the current plan of every session noted since the
+// last flush, in one statement.
+func (o *Observer) flushPlans(ctx context.Context) {
+	o.planMu.Lock()
+	pending := o.planPending
+	o.planPending = nil
+	o.planMu.Unlock()
+	if len(pending) == 0 {
+		return
+	}
+	if err := o.store.ApplyPlanTransports(ctx, pending); err != nil && ctx.Err() == nil {
+		o.logger.WarnContext(ctx, "stream insights could not apply playback plans", "sessions", len(pending), "error", err)
+	}
+}
+
+// PlanLoop flushes the noted sessions' plans every period until ctx ends,
+// so a live record follows its plan's media_transport within one period
+// of a media request, with at most one query per period.
+func (o *Observer) PlanLoop(ctx context.Context, every time.Duration) {
+	if o == nil || o.store == nil {
+		return
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			o.flushPlans(ctx)
+		}
+	}
 }
 
 // PruneLoop deletes rows older than keep now and every period until ctx

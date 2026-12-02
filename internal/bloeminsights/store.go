@@ -131,6 +131,16 @@ func transportFromFacts(f *FactsSummary, stopped bool) transportColumns {
 // and transport columns; nil leaves what the record already holds. The
 // viewer's address itself is never stored.
 func (s *Store) ApplyLifecycle(ctx context.Context, ev LifecycleEvent, geo *bloemgeo.Location, facts *FactsSummary) error {
+	return s.ApplyLifecycleWithPlan(ctx, ev, geo, facts, "")
+}
+
+// ApplyLifecycleWithPlan is ApplyLifecycle with media, the media_transport
+// of the session's current plan ("" when not read). While the stream is
+// live a direct plan shows as udp, whatever the facts' latest request says;
+// a switch between two known transports marks the record as changed, and
+// leaving direct without facts shows unknown. A stopped event's facts
+// always decide the class. transport_changed, once set, stays set.
+func (s *Store) ApplyLifecycleWithPlan(ctx context.Context, ev LifecycleEvent, geo *bloemgeo.Location, facts *FactsSummary, media string) error {
 	if s == nil || s.pool == nil || ev.SessionID == "" {
 		return nil
 	}
@@ -159,6 +169,12 @@ func (s *Store) ApplyLifecycle(ctx context.Context, ev LifecycleEvent, geo *bloe
 	if facts != nil {
 		transport = transportFromFacts(facts, c.endedAt != nil)
 	}
+	if media != MediaTransportDirect && media != MediaTransportRegular {
+		media = ""
+	}
+	if media == MediaTransportDirect && c.endedAt == nil {
+		transport.class = TransportUDP
+	}
 	reasons := c.adaptationReasons
 	if reasons == nil {
 		reasons = []string{}
@@ -169,9 +185,9 @@ func (s *Store) ApplyLifecycle(ctx context.Context, ev LifecycleEvent, geo *bloe
 			client_name, client_version, device_platform, play_method, effective_play_method,
 			video_decision, audio_decision, adaptation_reasons, node_id, node_name,
 			viewer_city, viewer_country, viewer_country_code, viewer_lat, viewer_lon, viewer_approx,
-			cf_colo, edge_name, edge_lat, edge_lon, viewer_transport, viewer_proto, server_proto, transport_changed)
+			cf_colo, edge_name, edge_lat, edge_lon, viewer_transport, viewer_proto, server_proto, transport_changed, media_transport)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-			$18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+			$18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $34)
 		ON CONFLICT (session_id) DO UPDATE SET
 			user_id = EXCLUDED.user_id,
 			profile_id = COALESCE(NULLIF(EXCLUDED.profile_id, ''), r.profile_id),
@@ -198,10 +214,15 @@ func (s *Store) ApplyLifecycle(ctx context.Context, ev LifecycleEvent, geo *bloe
 			edge_name = CASE WHEN $33 THEN EXCLUDED.edge_name ELSE r.edge_name END,
 			edge_lat = CASE WHEN $33 THEN EXCLUDED.edge_lat ELSE r.edge_lat END,
 			edge_lon = CASE WHEN $33 THEN EXCLUDED.edge_lon ELSE r.edge_lon END,
-			viewer_transport = CASE WHEN $33 THEN EXCLUDED.viewer_transport ELSE r.viewer_transport END,
+			viewer_transport = CASE
+				WHEN $33 OR EXCLUDED.media_transport = 'direct' THEN EXCLUDED.viewer_transport
+				WHEN EXCLUDED.media_transport = 'regular' AND r.media_transport = 'direct' THEN 'unknown'
+				ELSE r.viewer_transport END,
 			viewer_proto = CASE WHEN $33 THEN EXCLUDED.viewer_proto ELSE r.viewer_proto END,
 			server_proto = CASE WHEN $33 THEN EXCLUDED.server_proto ELSE r.server_proto END,
-			transport_changed = CASE WHEN $33 THEN EXCLUDED.transport_changed ELSE r.transport_changed END
+			transport_changed = r.transport_changed OR ($33 AND EXCLUDED.transport_changed)
+				OR (EXCLUDED.media_transport <> '' AND r.media_transport <> '' AND EXCLUDED.media_transport <> r.media_transport),
+			media_transport = COALESCE(NULLIF(EXCLUDED.media_transport, ''), r.media_transport)
 		WHERE r.last_seq < EXCLUDED.last_seq`,
 		ev.SessionID, c.userID, c.profileID, c.startedAt, c.endedAt, at, ev.Seq,
 		c.clientName, c.clientVersion, c.platform, c.playMethod, c.effectiveMethod,
@@ -209,7 +230,7 @@ func (s *Store) ApplyLifecycle(ctx context.Context, ev LifecycleEvent, geo *bloe
 		city, country, countryCode, viewerLat, viewerLon, approx,
 		transport.cfColo, transport.edgeName, transport.edgeLat, transport.edgeLon, string(transport.class),
 		transport.viewerProto, transport.serverProto, transport.changed,
-		geo != nil, facts != nil)
+		geo != nil, facts != nil, media)
 	if err != nil {
 		return fmt.Errorf("apply lifecycle event for %s: %w", ev.SessionID, err)
 	}

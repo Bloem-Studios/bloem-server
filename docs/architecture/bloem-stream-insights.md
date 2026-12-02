@@ -41,6 +41,13 @@ A live stream shows its latest request's class. A finished stream keeps the clas
 carried most of its requests, and is marked as changed when more than one class
 carried them.
 
+Silo's playback plan also says how the media travels: its `media_transport` is
+`direct` for a Direct connection and `regular` otherwise
+([Media Transport](../direct-connections-api.md#media-transport)). While a stream
+plays, a `direct` plan shows as **udp** from its first second, before any request has
+said so. When a replan switches between `direct` and `regular`, the stream is marked as
+changed. When the stream ends, its requests decide its class, as above.
+
 ## Who was turned away
 
 Every refusal at a limit is recorded: a person's own stream or transcode limit, their
@@ -90,8 +97,8 @@ The code is in `internal/bloeminsights` (records, facts, refusals, queries),
 - Facts are kept six hours per session, in Redis when the server has one
   (`bloem:insights:facts:<session_id>`, a counter per class and the latest facts), and
   in process memory otherwise.
-- When Silo's own `media_transport` lands, it replaces the request protocol for the
-  server-facing leg.
+- Every recorded media request also notes its session for the next plan flush
+  (`Observer.NoteMediaRequest`).
 
 ### Records
 
@@ -101,6 +108,18 @@ The code is in `internal/bloeminsights` (records, facts, refusals, queries),
 - It decodes the event into its own `LifecycleEvent`, a copy of the admin wire shape
   pinned by `lifecycle_wire_test.go`: `apiv2` depends on the handlers that use this
   package.
+- On a live event (started, paused, resumed) it reads the session's plan transport,
+  `playback_v3_attempts.current_plan ->> 'media_transport'` (absent means `regular`),
+  and stores it in `media_transport`: the events carry no plan.
+- A replan publishes no lifecycle event, so `Observer.PlanLoop` flushes every five
+  seconds: one statement reads the current plan of each session that served a media
+  request since the last flush, and updates the live records whose plan transport
+  changed. A `direct` plan sets `viewer_transport` to `udp`. Leaving `direct` takes the
+  class of the latest request, and switching between two known transports sets
+  `transport_changed`. Records that have ended, and sessions without a plan (Jellyfin,
+  Audiobookshelf), are left alone. At most 4096 sessions wait for a flush.
+- A stopped event's facts always set the class and protocols. `transport_changed`,
+  once set, stays set.
 - Records and refusals are kept 90 days; every replica prunes daily. A record with no
   stop is pruned 90 days after its last event, and counts as live for 24 hours.
 

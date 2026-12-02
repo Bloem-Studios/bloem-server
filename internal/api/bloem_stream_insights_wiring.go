@@ -14,6 +14,7 @@ import (
 const (
 	streamInsightsFactsTTL   = 6 * time.Hour
 	streamInsightsPruneEvery = 24 * time.Hour
+	streamInsightsPlanEvery  = 5 * time.Second
 	streamInsightsKeep       = 90 * 24 * time.Hour
 )
 
@@ -41,6 +42,7 @@ func configureBloemStreamInsights(deps *Dependencies) {
 		go observer.Run(ctx, deps.EventsHub)
 	}
 	go observer.PruneLoop(ctx, streamInsightsPruneEvery, streamInsightsKeep)
+	go observer.PlanLoop(ctx, streamInsightsPlanEvery)
 
 	secret := ""
 	if cfg := deps.CurrentConfig(); cfg != nil {
@@ -50,6 +52,7 @@ func configureBloemStreamInsights(deps *Dependencies) {
 		if err := facts.Record(ctx, sessionID, f); err != nil && ctx.Err() == nil {
 			logger.Warn("stream insights could not record request facts", "session", sessionID, "error", err)
 		}
+		observer.NoteMediaRequest(sessionID, f)
 	}, deps.ClientIPResolver, secret)
 
 	var notifier bloeminsights.LimitNotifier

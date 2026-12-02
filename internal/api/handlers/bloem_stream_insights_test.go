@@ -248,3 +248,31 @@ func TestStreamInsightsCapabilityTokenFollowsTheRoutes(t *testing.T) {
 		t.Fatal("a handler without a store was built")
 	}
 }
+
+// A live Direct play reads as udp from its record's plan, even while the
+// facts' latest request says otherwise, and names its media transport; a
+// record marked changed by a replan stays changed under live facts.
+func TestStreamInsightFollowsTheRecordPlan(t *testing.T) {
+	facts := bloeminsights.NewMemoryFactsStore(time.Hour, nil)
+	_ = facts.Record(context.Background(), "si-plan", bloeminsights.RequestFacts{Proto: "HTTP/2.0", At: time.Now()})
+	h := &BloemStreamInsightsHandler{cfg: BloemStreamInsightsConfig{Facts: facts}}
+	row := AdminPlaybackSessionView{SessionID: "si-plan"}
+
+	direct := bloeminsights.RecordView{Transport: bloeminsights.TransportUDP, MediaTransport: bloeminsights.MediaTransportDirect}
+	got := h.insight(context.Background(), row, direct, bloeminsights.Positions{}, nil).Transport
+	if got.Viewer != string(bloeminsights.TransportUDP) || got.MediaTransport != "direct" || got.ServerProto != "HTTP/2.0" || got.Changed {
+		t.Fatalf("direct insight transport = %+v, want udp, media_transport direct and the facts' protocol", got)
+	}
+
+	fallback := bloeminsights.RecordView{Transport: bloeminsights.TransportTCP, MediaTransport: bloeminsights.MediaTransportRegular, TransportChanged: true}
+	got = h.insight(context.Background(), row, fallback, bloeminsights.Positions{}, nil).Transport
+	if got.Viewer != string(bloeminsights.TransportTCP) || got.MediaTransport != "regular" || !got.Changed {
+		t.Fatalf("fallback insight transport = %+v, want tcp, regular and changed", got)
+	}
+
+	h = &BloemStreamInsightsHandler{}
+	got = h.insight(context.Background(), AdminPlaybackSessionView{SessionID: "si-nofacts"}, direct, bloeminsights.Positions{}, nil).Transport
+	if got.Viewer != string(bloeminsights.TransportUDP) || got.MediaTransport != "direct" {
+		t.Fatalf("direct insight without facts = %+v, want udp from the record", got)
+	}
+}

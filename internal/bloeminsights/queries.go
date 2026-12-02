@@ -509,7 +509,10 @@ type RecordView struct {
 	Transport                                    Transport
 	ViewerProto, ServerProto                     string
 	TransportChanged                             bool
-	NodeID                                       *int
+	// MediaTransport is the current plan's media_transport, direct or
+	// regular; "" when no plan was read.
+	MediaTransport string
+	NodeID         *int
 }
 
 // Records reads the stream records of the given sessions.
@@ -519,7 +522,8 @@ func (s *Store) Records(ctx context.Context, sessionIDs []string) (map[string]Re
 		return out, nil
 	}
 	rows, err := s.pool.Query(ctx, `SELECT session_id, viewer_city, viewer_country, viewer_country_code, viewer_lat, viewer_lon, viewer_approx,
-			cf_colo, edge_name, edge_lat, edge_lon, viewer_transport, viewer_proto, server_proto, transport_changed, node_id
+			cf_colo, edge_name, edge_lat, edge_lon, viewer_transport, viewer_proto, server_proto, transport_changed, node_id,
+			media_transport
 		FROM bloem_stream_records WHERE session_id = ANY($1)`, sessionIDs)
 	if err != nil {
 		return nil, err
@@ -529,7 +533,8 @@ func (s *Store) Records(ctx context.Context, sessionIDs []string) (map[string]Re
 		var id, transport string
 		var v RecordView
 		if err := rows.Scan(&id, &v.ViewerCity, &v.ViewerCountry, &v.ViewerCountryCode, &v.ViewerLat, &v.ViewerLon, &v.ViewerApprox,
-			&v.CFColo, &v.EdgeName, &v.EdgeLat, &v.EdgeLon, &transport, &v.ViewerProto, &v.ServerProto, &v.TransportChanged, &v.NodeID); err != nil {
+			&v.CFColo, &v.EdgeName, &v.EdgeLat, &v.EdgeLon, &transport, &v.ViewerProto, &v.ServerProto, &v.TransportChanged, &v.NodeID,
+			&v.MediaTransport); err != nil {
 			return nil, err
 		}
 		v.Transport = Transport(transport)

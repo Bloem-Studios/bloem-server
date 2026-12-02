@@ -7833,8 +7833,16 @@
         "additionalProperties": false,
         "properties": {
           "changed": {
-            "description": "The stream's requests came over more than one class.",
+            "description": "The stream's requests came over more than one class, or a replan switched its media_transport.",
             "type": "boolean"
+          },
+          "media_transport": {
+            "description": "The media_transport of the stream's current playback plan: direct (a Direct connection, whose viewer leg is udp) or regular. Absent when no plan was read, as for Jellyfin and Audiobookshelf streams.",
+            "enum": [
+              "direct",
+              "regular"
+            ],
+            "type": "string"
           },
           "server_proto": {
             "description": "The protocol requests reached this server with.",

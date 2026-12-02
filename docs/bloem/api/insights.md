@@ -358,7 +358,8 @@ Requires a Platform administrative context; organization contexts are refused wi
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `changed` | boolean | yes | The stream's requests came over more than one class. |
+| `changed` | boolean | yes | The stream's requests came over more than one class, or a replan switched its media_transport. |
+| `media_transport` | string: `direct`, `regular` |  | The media_transport of the stream's current playback plan: direct (a Direct connection, whose viewer leg is udp) or regular. Absent when no plan was read, as for Jellyfin and Audiobookshelf streams. |
 | `server_proto` | string |  | The protocol requests reached this server with. |
 | `viewer` | string: `udp`, `tcp`, `cloudflare`, `unknown` | yes | The viewer's leg: udp (HTTP/3 or direct UDP), tcp (HTTP/1.1 or HTTP/2), cloudflare (the viewer reached Cloudflare) or unknown. |
 | `viewer_proto` | string |  |  |

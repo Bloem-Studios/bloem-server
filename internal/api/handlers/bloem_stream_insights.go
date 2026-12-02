@@ -169,7 +169,9 @@ type BloemStreamTransport struct {
 	Viewer      string `json:"viewer" enum:"udp,tcp,cloudflare,unknown" doc:"The viewer's leg: udp (HTTP/3 or direct UDP), tcp (HTTP/1.1 or HTTP/2), cloudflare (the viewer reached Cloudflare) or unknown."`
 	ViewerProto string `json:"viewer_proto,omitempty"`
 	ServerProto string `json:"server_proto,omitempty" doc:"The protocol requests reached this server with."`
-	Changed     bool   `json:"changed" doc:"The stream's requests came over more than one class."`
+	Changed     bool   `json:"changed" doc:"The stream's requests came over more than one class, or a replan switched its media_transport."`
+	// MediaTransport is the playback plan's media_transport.
+	MediaTransport string `json:"media_transport,omitempty" enum:"direct,regular" doc:"The media_transport of the stream's current playback plan: direct (a Direct connection, whose viewer leg is udp) or regular. Absent when no plan was read, as for Jellyfin and Audiobookshelf streams."`
 }
 
 // BloemStreamInsight is one live stream's route, connection and limits.
@@ -274,9 +276,14 @@ func (h *BloemStreamInsightsHandler) insight(ctx context.Context, row AdminPlayb
 	if record.Transport != "" {
 		item.Transport = BloemStreamTransport{Viewer: string(record.Transport), ViewerProto: record.ViewerProto, ServerProto: record.ServerProto, Changed: record.TransportChanged}
 	}
-	// A live stream shows its latest request's class.
+	// A live stream shows its latest request's class, or udp while its
+	// plan is direct.
 	if summary, ok := h.liveFacts(ctx, row.SessionID); ok {
 		item.Transport = liveTransport(summary)
+		item.Transport.Changed = item.Transport.Changed || record.TransportChanged
+		if record.MediaTransport == bloeminsights.MediaTransportDirect {
+			item.Transport.Viewer = string(bloeminsights.TransportUDP)
+		}
 		if summary.Latest.Edge != nil {
 			edge = summary.Latest.Edge
 		}
@@ -284,6 +291,7 @@ func (h *BloemStreamInsightsHandler) insight(ctx context.Context, row AdminPlayb
 			colo = summary.Latest.CFColo
 		}
 	}
+	item.Transport.MediaTransport = record.MediaTransport
 	item.Cloudflare = cloudflareHop(colo)
 	if edge != nil {
 		item.Edge = &BloemStreamEdge{Name: edge.Name, Lat: edge.Latitude, Lon: edge.Longitude}
