@@ -278,6 +278,23 @@ func (t *Tracker) FileInTrouble(fileID int) bool {
 	return st != nil && now.Before(st.troubleUntil)
 }
 
+// TroubledFiles returns the IDs of the files FileInTrouble reports, in
+// ascending order, for readers that apply the check in SQL. It is empty, and
+// allocates nothing, when no file is in trouble.
+func (t *Tracker) TroubledFiles() []int {
+	now := t.opts.Now()
+	t.mu.RLock()
+	var out []int
+	for id, st := range t.files {
+		if now.Before(st.troubleUntil) {
+			out = append(out, id)
+		}
+	}
+	t.mu.RUnlock()
+	sort.Ints(out)
+	return out
+}
+
 // Snapshot returns the troubled folders sorted by Root (then LibraryID).
 func (t *Tracker) Snapshot() []Entry {
 	t.mu.RLock()

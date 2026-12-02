@@ -214,3 +214,25 @@ func TestNilDefaultIsSafe(t *testing.T) {
 		t.Fatal("unrelated path must not be in trouble")
 	}
 }
+
+// TroubledFiles lists exactly the files FileInTrouble answers true for, so
+// SQL readers can mirror the file-level check.
+func TestTroubledFilesListsFilesInTrouble(t *testing.T) {
+	clk := newClock()
+	tr := New(Options{Now: clk.Now})
+	if got := tr.TroubledFiles(); len(got) != 0 {
+		t.Fatalf("TroubledFiles = %v, want none", got)
+	}
+	tr.RecordFileFailure(7, "/m/a.mkv")
+	tr.RecordFileFailure(3, "/m/b.mkv")
+	tr.RecordFileFailure(7, "/m/a.mkv")
+	tr.RecordFileFailure(3, "/m/b.mkv")
+	tr.RecordFileFailure(5, "/m/c.mkv") // one failure: not in trouble
+	if got := tr.TroubledFiles(); len(got) != 2 || got[0] != 3 || got[1] != 7 {
+		t.Fatalf("TroubledFiles = %v, want [3 7]", got)
+	}
+	clk.Advance(11 * time.Minute)
+	if got := tr.TroubledFiles(); len(got) != 0 {
+		t.Fatalf("TroubledFiles after expiry = %v, want none", got)
+	}
+}

@@ -506,6 +506,7 @@ func mediaFileAccessConditions(alias string, filter AccessFilter, bind func(any)
 	if ceiling := MediaFileQualityCeilingSQL(alias, filter.MaxPlaybackQuality); ceiling != "" {
 		conditions = append(conditions, ceiling)
 	}
+	conditions = appendFallbackHiddenCondition(conditions, alias, filter, bind) // Bloem: hidden fallback copies stay out of SQL counts and badges (bloem_fallback_sql.go)
 	return conditions
 }
 
