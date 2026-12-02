@@ -2875,6 +2875,7 @@ func (h *PlaybackHandler) findAlternateFiles(ctx context.Context, source *models
 		return nil, err
 	}
 
+	files = catalog.HideFallbackVersionsFor(files, filter) // Bloem: a hidden fallback copy is no quality or bandwidth alternate (bloem_fallback_versions.go)
 	aliases := catalog.ResolveEditionAliases(files, filter)
 	sourceIndex := slices.IndexFunc(files, func(file *models.MediaFile) bool {
 		return file != nil && file.ID == source.ID && file.EditionKey == source.EditionKey &&

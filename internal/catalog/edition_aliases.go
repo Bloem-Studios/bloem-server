@@ -20,6 +20,7 @@ func (a EditionAliases) Key(key string) string {
 // after grouping. An unreadable or incompatible file keeps the family on its
 // stored keys, since it still appears in the client version list.
 func ResolveEditionAliases(files []*models.MediaFile, filter AccessFilter) EditionAliases {
+	files = HideFallbackVersionsFor(files, filter) // Bloem: a hidden fallback copy joins no alias family (bloem_fallback_versions.go)
 	var families map[string][]*models.MediaFile
 	for _, file := range files {
 		if !FileAllowedByAccess(file, filter) || file.MissingSince != nil || file.EditionKey == "" {
