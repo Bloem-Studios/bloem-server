@@ -219,3 +219,31 @@ func versionIDs(versions []FileVersion) []int {
 	}
 	return ids
 }
+
+// A quality ceiling never lets the copy stand in for a healthy primary: a 4K
+// primary hides its HD copy from a viewer capped at 1080p, who then gets what
+// an item with only a 4K version gives them, no version at all.
+func TestHideFallbackForQualityCappedViewer(t *testing.T) {
+	useTestFallbackRoots(t)
+	primary, fallback := fallbackTestFiles()
+	primary.Resolution = "2160p"
+	files := []*models.MediaFile{primary, fallback}
+	capped := AccessFilter{MaxPlaybackQuality: "1080p"}
+
+	if got := fileIDs(FilterMediaFilesByAccess(files, capped)); len(got) != 0 {
+		t.Fatalf("capped viewer got %v, want no version", got)
+	}
+
+	f := newVersionsFixture(t)
+	movie := f.ids["movie"]
+	copy1080, primary2160 := f.files.files[movie][0], f.files.files[movie][1]
+	copy1080.FilePath = testFallbackRoot + "/Movie (2020)/Movie.mkv"
+	primary2160.FilePath = testFallbackPrimaryRoot + "/Movie (2020)/Movie.mkv"
+	versions, err := f.svc.GetItemVersionsWithOptions(t.Context(), movie, capped, ItemVersionsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(versions) != 0 {
+		t.Fatalf("capped viewer versions = %v, want none (never the copy %d)", versionIDs(versions), copy1080.ID)
+	}
+}

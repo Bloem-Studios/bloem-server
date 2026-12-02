@@ -19,14 +19,18 @@ func HideFallbackVersions(files []*models.MediaFile) []*models.MediaFile {
 }
 
 // HideFallbackVersionsFor is HideFallbackVersions for one viewer: only a
-// primary the viewer may play (FileAllowedByAccess, and the presentation
-// library when the read is scoped to it) hides the fallback copies, so a
-// viewer who cannot reach the primary still gets the copy.
+// primary in a library the viewer may reach (the filter's library allow and
+// deny lists, and the presentation library when the read is scoped to it)
+// hides the fallback copies, so a viewer who cannot reach the primary's
+// library still gets the copy. The playback-quality ceiling is left out on
+// purpose: a 4K primary hides its HD copy from a viewer capped below 4K, who
+// then gets what an item with only a 4K version gives them, never the copy.
 //
-// FilterMediaFilesByAccess and ResolveEditionAliases call it, so version
-// lists, default versions, edition aliases and the playback handler's
-// quality and bandwidth alternates never offer a hidden copy beside a
-// playable primary.
+// FilterMediaFilesByAccess and ResolveEditionAliases call it, and so do the
+// playback handler's alternate versions, the episode list's playability check
+// and the download version pick, which read unfiltered sibling lists: no
+// version list, default, alias, alternate or download offers a hidden copy
+// beside a healthy primary.
 func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*models.MediaFile {
 	roots := fallbackroots.Default()
 	if roots == nil || len(files) == 0 {
@@ -54,11 +58,13 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 }
 
 // hasPlayablePrimary reports whether a file outside the fallback roots is
-// present, visible to the viewer, and not in storage trouble.
+// present, in a library the viewer may reach, and not in storage trouble.
 func hasPlayablePrimary(files []*models.MediaFile, fallback []bool, filter AccessFilter) bool {
+	libraries := filter
+	libraries.MaxPlaybackQuality = ""
 	scopeLibrary := filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil
 	for i, file := range files {
-		if file == nil || fallback[i] || file.MissingSince != nil || !FileAllowedByAccess(file, filter) ||
+		if file == nil || fallback[i] || file.MissingSince != nil || !FileAllowedByAccess(file, libraries) ||
 			(scopeLibrary && file.MediaFolderID != *filter.PresentationLibraryID) {
 			continue
 		}

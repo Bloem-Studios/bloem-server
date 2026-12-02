@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Silo-Server/silo-server/internal/catalog"
@@ -51,5 +53,40 @@ func TestQualityAlternatesExcludeFallback(t *testing.T) {
 	}
 	if lower := handler.lowerVersionV3(t.Context(), playback.StartRequestV3{}, source, settings, catalog.AccessFilter{}); lower == nil {
 		t.Fatal("lowerVersionV3 = nil, want the fallback copy while the primary is in trouble")
+	}
+}
+
+// An episode whose only healthy primary is above the viewer's quality ceiling
+// is left out of the season list, as with no copy: its hidden HD copy does not
+// make it playable, and it never shows files.
+func TestEpisodeCardIgnoresHiddenFallbackForQualityCappedViewer(t *testing.T) {
+	prevRoots, prevTrouble := fallbackroots.Default(), storagetrouble.Default()
+	fallbackroots.SetDefault(fallbackroots.NewRegistry([]fallbackroots.Root{{LibraryID: 1, Path: "/bloem-fallback-test/fallback"}}))
+	storagetrouble.SetDefault(nil)
+	t.Cleanup(func() {
+		fallbackroots.SetDefault(prevRoots)
+		storagetrouble.SetDefault(prevTrouble)
+	})
+	h := &ItemsHandler{fileRepo: ceilingTestFiles{byEpisode: map[string][]*models.MediaFile{
+		"e1": {
+			{ID: 1, MediaFolderID: 1, FilePath: "/bloem-fallback-test/primary/Show/S01E01 2160p.mkv", Resolution: "2160p"},
+			{ID: 2, MediaFolderID: 1, FilePath: "/bloem-fallback-test/fallback/Show/S01E01.mkv", Resolution: "1080p"},
+		},
+	}}}
+	episodes := []*models.Episode{{ContentID: "e1"}}
+
+	got := h.buildEpisodeResponses(t.Context(), ItemViewer{Access: catalog.AccessFilter{MaxPlaybackQuality: "1080p"}}, episodes)
+	if len(got) != 0 {
+		t.Fatalf("capped viewer episodes = %+v, want e1 left out", got)
+	}
+	got = h.buildEpisodeResponses(t.Context(), ItemViewer{Access: catalog.AccessFilter{}}, episodes)
+	var files []string
+	for _, ep := range got {
+		for _, file := range ep.Files {
+			files = append(files, ep.ContentID+":"+strconv.Itoa(file.FileID))
+		}
+	}
+	if strings.Join(files, ",") != "e1:1" {
+		t.Fatalf("unrestricted episode files = %v, want only the primary e1:1", files)
 	}
 }

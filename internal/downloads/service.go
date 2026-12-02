@@ -918,6 +918,7 @@ func (s *Service) episodeItemsWithSkipped(ctx context.Context, userID int, profi
 			skipped = append(skipped, SkippedDownload{EpisodeID: ep.ContentID, Reason: "no_file"})
 			continue
 		}
+		files = catalog.HideFallbackVersionsFor(files, filter) // Bloem: a hidden fallback copy is no download pick (bloem_fallback_versions.go)
 		file := pref.pick(ep.ContentID, allowedCandidates(files, filter))
 		episodeID := ep.ContentID
 		// A multi-episode file serves each episode it spans; download it once,
@@ -1676,6 +1677,7 @@ func (s *Service) resolveFile(ctx context.Context, userID int, req CreateRequest
 	if len(files) == 0 {
 		return nil, catalog.ErrItemNotFound
 	}
+	files = catalog.HideFallbackVersionsFor(files, filter) // Bloem: a hidden fallback copy is no download pick (bloem_fallback_versions.go)
 	files = allowedCandidates(files, filter)
 	if len(files) == 1 {
 		return files[0], nil
