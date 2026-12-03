@@ -206,7 +206,7 @@ func nativeAudioBookMetadata(tracks []StorageAudioTrack) (*parsedAudiobook, []st
 		for _, track := range tracks {
 			names = append(names, track.Entry.Name)
 		}
-		book.applyFilesystemFallbacks(path.Dir(first.Entry.LogicalPath), names)
+		book.applyFilesystemFallbacks(path.Dir(first.Entry.LogicalPath), nil, names) // storage logical paths are already relative to the source root
 		if book.Author != "" {
 			authors = []string{book.Author}
 		}
