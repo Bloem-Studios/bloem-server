@@ -16,6 +16,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/storagetrouble"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // bloemStorageRecoveryEnqueueTimeout bounds queueing the rescan of a folder
@@ -67,6 +68,12 @@ func startBloemStorageTrouble(ctx context.Context, deps *api.Dependencies) *stor
 	}
 	tracker := storagetrouble.New(bloemStorageTroubleOptions(ctx, scans, missing))
 	storagetrouble.SetDefault(tracker)
+	// The storage status as gauges on the operator metrics listener
+	// (SILO_METRICS_LISTEN serves the default registry), for monitoring
+	// that holds no administrative token.
+	if err := handlers.RegisterBloemStorageMetrics(prometheus.DefaultRegisterer); err != nil {
+		slog.WarnContext(ctx, "register the storage status metrics", "component", "storagetrouble", "error", err)
+	}
 	if deps.FolderRepo != nil {
 		handlers.SetStorageFolderResolver(bloemStorageFolderResolver{folders: deps.FolderRepo})
 	}

@@ -1107,7 +1107,7 @@ Read the storage trouble the server has learned and the fallback roots.
 Operation ID: `getBloemStorageStatus`.
 Credentials: `bloemPlatformContext`.
 
-Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.
+Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists. The same status is also served without a token, as the Prometheus gauges bloem_storage_folders_in_trouble, bloem_storage_files_in_trouble, bloem_storage_fallback_roots, bloem_storage_status_up and bloem_storage_last_scrape_timestamp_seconds, on the operator metrics listener (SILO_METRICS_LISTEN, GET /metrics), not on the public API. When a scrape cannot compute the status within 5 seconds it carries only bloem_storage_status_up 0 and the timestamp, and leaves the trouble gauges out.
 
 | Status | Body | Meaning |
 | --- | --- | --- |

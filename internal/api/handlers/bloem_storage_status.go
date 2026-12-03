@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -40,6 +41,16 @@ func HandleBloemStorageStatus(w http.ResponseWriter, r *http.Request) {
 	if !requireStreamInsightsPlatform(w, r) {
 		return
 	}
+	report, _ := bloemStorageStatusReport(r.Context())
+	writeJSON(w, http.StatusOK, report)
+}
+
+// bloemStorageStatusReport is the storage status as the admin endpoint and
+// the operator metrics (BloemStorageCollector) report it: the process-wide
+// storage trouble tracker's folders and files in trouble and the fallback
+// registry's roots. It reads memory only; it never fails today, and the
+// error is there so a caller that must fail closed has one to check.
+func bloemStorageStatusReport(context.Context) (BloemStorageStatus, error) {
 	report := BloemStorageStatus{
 		Healthy:          true,
 		FoldersInTrouble: []BloemStorageTroubleFolder{},
@@ -57,5 +68,5 @@ func HandleBloemStorageStatus(w http.ResponseWriter, r *http.Request) {
 	for _, root := range fallbackroots.Default().Roots() {
 		report.FallbackRoots = append(report.FallbackRoots, BloemStorageFallbackRoot{LibraryID: root.LibraryID, Path: root.Path})
 	}
-	writeJSON(w, http.StatusOK, report)
+	return report, nil
 }

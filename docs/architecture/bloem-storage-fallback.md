@@ -218,6 +218,34 @@ reads memory and never touches the storage, so an alert can poll it:
 Without a running tracker it answers healthy with empty lists. It reports what the node that
 answers has learned, not the whole cluster (see Known gaps).
 
+## Monitoring
+
+The same status is served as Prometheus gauges on the operator metrics listener, the opt-in
+address in `SILO_METRICS_LISTEN` (`GET /metrics`). The public API does not serve them, and
+monitoring needs no administrative token. With `SILO_METRICS_LISTEN` unset there is no listener
+and nothing changes.
+
+| Gauge | Value |
+| --- | --- |
+| `bloem_storage_folders_in_trouble` | The number of entries in the endpoint's `folders_in_trouble`. |
+| `bloem_storage_files_in_trouble` | The endpoint's `files_in_trouble`. |
+| `bloem_storage_fallback_roots` | The number of configured fallback roots (0 with none). |
+| `bloem_storage_status_up` | 1 when the status was computed for this scrape, 0 when it was not. |
+| `bloem_storage_last_scrape_timestamp_seconds` | The Unix time, in seconds, the status was computed. |
+
+Each scrape computes the status from memory with the endpoint's own function, so the values
+are never older than the scrape and nothing runs between scrapes. The computation gets 5
+seconds. When it fails, panics or runs out of time, the scrape carries only
+`bloem_storage_status_up 0` and the timestamp. The three trouble gauges are left out rather
+than reported as 0, so a consumer that reads a missing trouble series as "unknown" never takes
+a failure for health. A computation still stuck from an earlier scrape fails the next scrape at
+once instead of starting another.
+
+The gauges are registered when the server starts its storage trouble tracker
+(`cmd/silo/bloem_storage_trouble.go`), and the collector is
+`internal/api/handlers/bloem_storage_metrics.go`. Like the endpoint, they report what the node
+that serves them has learned.
+
 ## Switching storage
 
 A switchable database can be handed between Bloem and stock Silo
@@ -333,4 +361,5 @@ A root that was already the administrator's own library path stays one, with its
   prefetch file goes through `catalog.HideFallbackVersions` (`internal/keptsub/bloem_fallback.go`).
   The marker analyzer lists its candidates through `intromarkers.SkipFallbackCopies`, which
   `cmd/silo/main.go` applies when it builds the analyzer.
-- **Endpoint:** `internal/api/handlers/bloem_storage_status.go`.
+- **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
+  gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).
