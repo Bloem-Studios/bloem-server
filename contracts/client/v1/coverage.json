@@ -1850,6 +1850,14 @@
       "reason": "The legacy playback/start body was removed from the wire by protocol v3 (pre-lock removals table); the typed shape survives only inside conformance scenarios that pin the 426 client_upgrade_required behaviour."
     },
     {
+      "type": "internal/playback.PlanAttributionEntryV3",
+      "reason": "One entry of an attempt's stored plan attribution (plan, transport, direct path generation): it lives in the playback_v3_attempts.plan_attribution column for throughput accounting and is never written to a client response."
+    },
+    {
+      "type": "internal/playback.PlanAttributionV3",
+      "reason": "Server-side record of which transport each plan of a playback attempt was served on, stored in playback_v3_attempts.plan_attribution and read only to attribute plan_summary samples; no handler returns it."
+    },
+    {
       "type": "internal/playback.PlannerExpectationV3",
       "reason": "Authoring shape for the cross-client protocol conformance corpus: it is marshalled into the versioned test fixtures the clients decode, never by a handler, so the generated DTO set does not carry it."
     },
