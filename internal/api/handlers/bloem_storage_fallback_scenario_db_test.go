@@ -752,8 +752,9 @@ func (sc *storageScenario) stepScanned(t *testing.T) {
 }
 
 // Step 2: the primary folder's storage hangs. The start's stat times out,
-// the folder goes into trouble, and the start plays the copy. The copy is
-// never saved as the preference, and progress lands on the episode.
+// the folder goes into trouble, and the start plays the copy, which is now
+// the episode's one version. The copy is never saved as the preference, and
+// progress lands on the episode.
 func (sc *storageScenario) stepFolderTrouble(t *testing.T) {
 	primary, copyID := sc.fileID(t, sc.primaryRoot, 1), sc.fileID(t, sc.fallbackRoot, 1)
 	// The copy may only play in the primary's place: its start saves no
@@ -766,10 +767,8 @@ func (sc *storageScenario) stepFolderTrouble(t *testing.T) {
 
 	response := sc.requireStartPlays(t, primary, copyID)
 	sc.requireFolderInTrouble(t, "stat_timeout")
-	// The episode stays on its page, the primary still its default version.
-	if got := sc.episodePageVersions(t, 1, catalog.AccessFilter{}); len(got) == 0 || got[0] != primary {
-		t.Fatalf("episode page versions with the folder in trouble = %v, want the primary %d first", got, primary)
-	}
+	// The copy stands in for the primary that cannot play: one version.
+	sc.requireOneVersion(t, 1, copyID)
 
 	// The test media is one second long.
 	if _, err := sc.handler.ApplyProgressV2(sc.requestContext(), sc.caller, response.SessionID, PlaybackProgressCommand{Sequence: 1, Position: 0.25}); err != nil {
@@ -827,7 +826,9 @@ func (sc *storageScenario) stepMissing(t *testing.T) {
 	if got := sc.versionCount(t, 1); got != 1 {
 		t.Fatalf("version count with the primary missing = %d, want the copy alone", got)
 	}
-	// The page's version, the copy, plays.
+	// A start by the missing primary's ID (continue watching, a deep link)
+	// plays the copy, and so does a start of the page's version.
+	sc.requireStartPlays(t, primary, copyID)
 	sc.requireStartPlays(t, copyID, copyID)
 
 	for ep := 1; ep <= 2; ep++ {
