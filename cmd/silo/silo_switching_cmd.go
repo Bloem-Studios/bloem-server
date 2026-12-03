@@ -9,6 +9,8 @@ import (
 
 	"github.com/Silo-Server/silo-server/internal/config"
 	"github.com/Silo-Server/silo-server/internal/database"
+	"github.com/Silo-Server/silo-server/internal/fallbackroots"
+	"github.com/Silo-Server/silo-server/internal/fallbackroots/silohandover"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
 
@@ -17,8 +19,10 @@ import (
 // it, so enabling only checks what Silo cannot honor and turns on the guards
 // (one organization, no profile logins) and the placement of Silo's writes.
 // prepare holds the logins of pooled households just before stock Silo serves
-// the database (stock Silo does not enforce a household's shared pool);
-// resume releases them, and Bloem runs it itself when it starts.
+// the database (stock Silo does not enforce a household's shared pool), and
+// withdraws the fallback roots and their files (stock Silo would list them as
+// ordinary versions); resume releases the logins and adds the roots back, and
+// Bloem runs it itself when it starts.
 func runSiloSwitchingCommand(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return errors.New("usage: silo silo-switching {status|enable|disable|prepare|resume}")
@@ -54,17 +58,17 @@ func runSiloSwitchingCommand(ctx context.Context, args []string) error {
 			return err
 		}
 	case "prepare":
-		held, err := tenancy.PrepareForSilo(ctx, pool)
-		if err != nil {
-			return err
-		}
+		held, err := tenancy.PrepareForSilo(ctx, pool, silohandover.New(pool, printLinef))
 		fmt.Printf("household logins held for Silo: %d\n", held)
-	case "resume":
-		released, err := tenancy.ResumeAfterSilo(ctx, pool)
 		if err != nil {
 			return err
 		}
+	case "resume":
+		released, err := tenancy.ResumeAfterSilo(ctx, pool, silohandover.New(pool, printLinef))
 		fmt.Printf("household logins released: %d\n", released)
+		if err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown silo-switching command %q", command)
 	}
@@ -79,8 +83,19 @@ func runSiloSwitchingCommand(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("households: %d with %d logins; pooled: %d with %d logins; held for Silo: %d\n",
 		households.Households, households.Logins, households.Pooled, households.PooledLogins, households.Held)
-	if enabled && households.PooledLogins > households.Held {
+	fallback, err := fallbackroots.ReadSiloStatus(ctx, pool)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("fallback roots: %d library paths, %d withdrawn for Silo, %d an administrator's own paths; fallback files outside library paths: %d\n",
+		fallback.Registered, fallback.Withdrawn, fallback.Admin, fallback.Files)
+	if fallback.Admin > 0 {
+		fmt.Println("an administrator's own fallback root stays a library path: Silo lists its files as ordinary versions")
+	}
+	if enabled && (households.PooledLogins > households.Held || fallback.Registered > 0 || fallback.Files > 0) {
 		fmt.Println("before Silo serves this database, run: silo silo-switching prepare")
 	}
 	return nil
 }
+
+func printLinef(format string, args ...any) { fmt.Printf(format+"\n", args...) }

@@ -80,6 +80,14 @@ them:
 `silo silo-switching status` counts the households, the shared pools and the
 logins paused for Silo.
 
+- **Silo doesn't know fallback copies.** Bloem can keep a second copy of a
+  movie or episode in a fallback folder, hidden until the main copy can't play.
+  Silo would show every one as an ordinary version. So `prepare` also takes
+  the fallback folders Bloem added out of their libraries, with their files.
+  While Silo serves there is no fallback; when Bloem serves again it puts them
+  back and scans them. Watch progress belongs to the movie or episode, so
+  nothing is lost.
+
 ## Two ways Silo is installed
 
 ![Separate containers on the left, Silo's all-in-one container on the right](images/silo-switching/two-layouts.svg)

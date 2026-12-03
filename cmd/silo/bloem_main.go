@@ -30,6 +30,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/config"
 	"github.com/Silo-Server/silo-server/internal/directconn"
+	"github.com/Silo-Server/silo-server/internal/fallbackroots/silohandover"
 	"github.com/Silo-Server/silo-server/internal/imagecache"
 	"github.com/Silo-Server/silo-server/internal/lanadvert"
 	"github.com/Silo-Server/silo-server/internal/livetv"
@@ -274,9 +275,10 @@ func bloemWireCoreDependencies(ctx context.Context, deps *api.Dependencies, pool
 		// wired.
 		deps.OwnershipBootstrapper = tenancyOwnershipBootstrapper{store: tenancy.NewStore(pool)}
 		// Bloem serves this database again: give back the household logins
-		// `silo silo-switching prepare` held while stock Silo served it.
-		if released, err := tenancy.ResumeAfterSilo(ctx, pool); err != nil {
-			slog.WarnContext(ctx, "release household logins held for Silo failed", "component", "silo_switching", "error", err)
+		// `silo silo-switching prepare` held while stock Silo served it, and
+		// the fallback roots it withdrew.
+		if released, err := tenancy.ResumeAfterSilo(ctx, pool, silohandover.New(pool, nil)); err != nil {
+			slog.WarnContext(ctx, "resume after Silo failed", "component", "silo_switching", "logins_released", released, "error", err)
 		} else if released > 0 {
 			slog.InfoContext(ctx, "released household logins held for Silo", "component", "silo_switching", "logins", released)
 		}

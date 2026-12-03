@@ -55,18 +55,43 @@ func SiloSwitchingHouseholds(ctx context.Context, pool *pgxpool.Pool) (SiloHouse
 	return h, nil
 }
 
+// SiloHandover is a Bloem feature's own step in handing a switchable
+// database to stock Silo and back, for data stock Silo would misread (for
+// example fallback roots, internal/fallbackroots/silohandover). Each method
+// must be safe to run again, and resume must be harmless when prepare never
+// ran: Bloem resumes every time it starts.
+type SiloHandover interface {
+	PrepareForSilo(ctx context.Context) error
+	ResumeAfterSilo(ctx context.Context) error
+}
+
 // PrepareForSilo holds the logins of every pooled household so stock Silo can
 // serve the database: each is switched off where stock Silo reads it
 // (users.enabled) and its sign-ins end, and it is listed in
 // bloem_household_silo_holds so Bloem gives it back. A login an
 // administrator disabled is left alone; one the household switched off is
 // held as it is. It refuses unless switching is on, the only state stock Silo
-// may serve. It returns how many logins it newly held; running it again is
-// safe.
-func PrepareForSilo(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+// may serve. Then it runs each handover's prepare, in order; their failures
+// are returned together, after the logins are held. It returns how many
+// logins it newly held; running it again is safe.
+func PrepareForSilo(ctx context.Context, pool *pgxpool.Pool, handovers ...SiloHandover) (int, error) {
 	if pool == nil {
 		return 0, errors.New("tenancy: prepare for Silo requires a database pool")
 	}
+	held, err := prepareHouseholdsForSilo(ctx, pool)
+	if err != nil {
+		return held, err
+	}
+	var failed []error
+	for _, h := range handovers {
+		if err := h.PrepareForSilo(ctx); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return held, errors.Join(failed...)
+}
+
+func prepareHouseholdsForSilo(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	held := 0
 	err := withSiloSwitchingLock(ctx, pool, func(tx pgx.Tx, enabled bool) error {
 		if !enabled {
@@ -108,12 +133,23 @@ func PrepareForSilo(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 // again: each comes back as its household is now, enabled under an enabled
 // main account and switched off by the household under a suspended one, so
 // it returns with its main account. A login an administrator wrote while
-// stock Silo served has already left the hold. Bloem runs it when it starts;
-// it returns how many logins it released.
-func ResumeAfterSilo(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+// stock Silo served has already left the hold. Then it runs each handover's
+// resume, in order, even when releasing the logins failed; the failures are
+// returned together. Bloem runs it when it starts; it returns how many
+// logins it released.
+func ResumeAfterSilo(ctx context.Context, pool *pgxpool.Pool, handovers ...SiloHandover) (int, error) {
 	if pool == nil {
 		return 0, errors.New("tenancy: resume after Silo requires a database pool")
 	}
+	released, err := resumeHouseholdsAfterSilo(ctx, pool)
+	failed := []error{err}
+	for _, h := range handovers {
+		failed = append(failed, h.ResumeAfterSilo(ctx))
+	}
+	return released, errors.Join(failed...)
+}
+
+func resumeHouseholdsAfterSilo(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	released := 0
 	err := withSiloSwitchingLock(ctx, pool, func(tx pgx.Tx, _ bool) error {
 		rows, err := tx.Query(ctx, `

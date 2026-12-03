@@ -10,6 +10,7 @@ package tenancy_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -218,8 +219,56 @@ func TestAnAdministratorWriteTakesALoginOutOfTheHold(t *testing.T) {
 
 func TestPrepareForSiloNeedsSwitching(t *testing.T) {
 	ctx, pool, _ := buildTenantPool(t)
-	if _, err := tenancy.PrepareForSilo(ctx, pool); err == nil {
+	handover := &recordedHandover{}
+	if _, err := tenancy.PrepareForSilo(ctx, pool, handover); err == nil {
 		t.Fatal("prepared a database stock Silo cannot serve")
+	}
+	if handover.prepared != 0 {
+		t.Fatal("a handover ran for a database stock Silo must not serve")
+	}
+}
+
+// recordedHandover counts its runs and fails when told to.
+type recordedHandover struct {
+	prepared, resumed int
+	fail              error
+}
+
+func (h *recordedHandover) PrepareForSilo(context.Context) error {
+	h.prepared++
+	return h.fail
+}
+
+func (h *recordedHandover) ResumeAfterSilo(context.Context) error {
+	h.resumed++
+	return h.fail
+}
+
+// A Bloem feature's handover runs with the households': after the logins
+// are held, and after they are released. A failed handover fails the step,
+// which is safe to run again; the logins it already held or released stay so.
+func TestSiloSwitchingRunsTheHandovers(t *testing.T) {
+	ctx, f := newHouseholdsFixture(t)
+	ok, failing := &recordedHandover{}, &recordedHandover{fail: errors.New("withdraw failed")}
+	held, err := tenancy.PrepareForSilo(ctx, f.pool, ok, failing)
+	if !errors.Is(err, failing.fail) {
+		t.Fatalf("prepare = %d, %v; want the handover's failure", held, err)
+	}
+	if ok.prepared != 1 || failing.prepared != 1 {
+		t.Fatalf("handovers prepared %d and %d times, want once each", ok.prepared, failing.prepared)
+	}
+	if s := readLogin(t, ctx, f.pool, f.pooledLogin); !s.held {
+		t.Fatalf("pooled login after a failed handover: %+v; want held", s)
+	}
+	released, err := tenancy.ResumeAfterSilo(ctx, f.pool, ok, failing)
+	if !errors.Is(err, failing.fail) || released != 1 {
+		t.Fatalf("resume = %d, %v; want the login released and the handover's failure", released, err)
+	}
+	if ok.resumed != 1 || failing.resumed != 1 {
+		t.Fatalf("handovers resumed %d and %d times, want once each", ok.resumed, failing.resumed)
+	}
+	if s := readLogin(t, ctx, f.pool, f.pooledLogin); !s.enabled || s.held {
+		t.Fatalf("login after resume: %+v; want released", s)
 	}
 }
 
