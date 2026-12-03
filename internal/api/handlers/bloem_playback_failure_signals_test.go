@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -11,6 +13,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/playback"
 	"github.com/Silo-Server/silo-server/internal/rootcheck"
+	"github.com/Silo-Server/silo-server/internal/storagetrouble"
 )
 
 type failureSignalFiles struct{ file *models.MediaFile }
@@ -61,7 +64,11 @@ func newSignalFixture(t *testing.T) *signalFixture {
 	}
 	t.Cleanup(func() {
 		if fx.readHang != nil {
-			close(fx.readHang)
+			select {
+			case <-fx.readHang:
+			default:
+				close(fx.readHang)
+			}
 		}
 		corroboration.wg.Wait()
 		corroboration.reads.Wait()
@@ -169,42 +176,87 @@ func TestYoungReadInFlightDoesNotSpendReport(t *testing.T) {
 	}
 }
 
-// With every read slot held by hung reads, a new session's signal for a file
-// of the same folder is corroborated by them; one for another folder is
-// dropped.
-func TestFullCapCorroboratedByHungReadOfSameFolder(t *testing.T) {
+// siblingFile is another file of the same library under root.
+func siblingFile(fx *signalFixture, root string, id int) *models.MediaFile {
+	return &models.MediaFile{ID: id, MediaFolderID: fx.file.MediaFolderID, FilePath: filepath.Join(root, "other"+strconv.Itoa(id)+".mkv")}
+}
+
+// With every read slot held by a segment-started read hung past the threshold,
+// a replan signal for another file under the same root is corroborated.
+func TestFullCapCorroboratedByHungReadOfSameRoot(t *testing.T) {
 	fx := newSignalFixture(t)
 	fx.readHang = make(chan struct{})
 	maxCorroborationReads = 1
 	verdicts := fx.verdicts()
 	ctx := context.Background()
 
-	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
-	<-verdicts // the one slot is now held by a read hung past the threshold
+	bloemSegmentWaitTimeout(ctx, "t1", fx.file.ID, fx.file.FilePath)
+	<-verdicts // the slot is held by a read hung past the threshold, its root resolved
 
-	sibling := *fx.file
-	sibling.ID = 77
-	sibling.FilePath = fx.file.FilePath + ".2"
-	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", &sibling), &sibling)
+	sibling := siblingFile(fx, fx.root, 77)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", sibling), sibling)
 	fx.settle()
 	if fx.tracker.FileInTrouble(sibling.ID) {
 		t.Fatal("one corroborated signal is failure 1")
 	}
-	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), signalRecord("s3", &sibling), &sibling)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), signalRecord("s3", sibling), sibling)
 	fx.settle()
 	if !fx.tracker.FileInTrouble(sibling.ID) {
-		t.Fatal("two sessions' signals corroborated by a hung read of the folder must put the file in trouble")
+		t.Fatal("two sessions' signals corroborated by a hung read of the root must put the file in trouble")
 	}
+}
 
-	other := *fx.file
-	other.ID = 78
-	other.MediaFolderID = 9
-	other.FilePath = fx.file.FilePath + ".3"
-	bloemRecordReplanFailureV3(ctx, stallReplan("r4"), signalRecord("s4", &other), &other)
-	bloemRecordReplanFailureV3(ctx, stallReplan("r5"), signalRecord("s5", &other), &other)
+// A library has several roots: reads hung on root A say nothing about a
+// stalled stream from healthy root B.
+func TestFullCapNotCorroboratedByHungReadOfOtherRoot(t *testing.T) {
+	fx := newSignalFixture(t)
+	rootB := t.TempDir()
+	SetStorageFolderResolver(storageFolderResolverFunc(func(_ context.Context, libraryID int, paths []string) ([]storagetrouble.Folder, error) {
+		out := make([]storagetrouble.Folder, len(paths))
+		for i, p := range paths {
+			for _, root := range []string{fx.root, rootB} {
+				if filepath.Dir(p) == root {
+					out[i] = storagetrouble.Folder{LibraryID: libraryID, Root: root}
+				}
+			}
+		}
+		return out, nil
+	}))
+	fx.readHang = make(chan struct{})
+	maxCorroborationReads = 1
+	verdicts := fx.verdicts()
+	ctx := context.Background()
+
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+	<-verdicts
+
+	onB := siblingFile(fx, rootB, 78)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", onB), onB)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), signalRecord("s3", onB), onB)
 	fx.settle()
-	if fx.tracker.FileInTrouble(other.ID) {
-		t.Fatal("a file of another folder must not be corroborated by this folder's hung read")
+	if fx.tracker.FileInTrouble(onB.ID) {
+		t.Fatal("a hung read of root A must not corroborate a stall on root B of the same library")
+	}
+}
+
+// A segment signal dropped for a young read in flight is not spent: the same
+// session can report the file again.
+func TestDroppedSegmentSignalCanReportAgain(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readHang = make(chan struct{})
+	corroborationHangAfter = time.Hour
+	ctx := context.Background()
+
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+	bloemSegmentWaitTimeout(ctx, "t2", fx.file.ID, fx.file.FilePath) // young read in flight: dropped
+	close(fx.readHang)                                               // later reads return at once
+	fx.settle()
+	corroboration.reads.Wait()
+	before := fx.reads.Load()
+	bloemSegmentWaitTimeout(ctx, "t2", fx.file.ID, fx.file.FilePath)
+	fx.settle()
+	if fx.reads.Load() != before+1 {
+		t.Fatalf("reads = %d, want %d: the dropped signal's session must be heard again", fx.reads.Load(), before+1)
 	}
 }
 

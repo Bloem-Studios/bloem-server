@@ -124,3 +124,19 @@ func TestOpenSegmentWithRecovery_NewGenerationSlowStartNotesNothing(t *testing.T
 		}
 	})
 }
+
+// A stall of the current generation (it produced, then stopped) still reports.
+func TestOpenSegmentWithRecovery_CurrentGenerationStallNotesTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		got := captureTimeoutReports(t)
+		session, _ := stalledTimeoutSession(t)
+		session.generationStartedAt = time.Now().Add(-time.Hour)
+		_, err := OpenSegmentWithRecovery(context.Background(), session, "seg_00002.ts", SegmentRecoveryOptions{SessionID: "x", Component: "api"})
+		if !errors.Is(err, ErrSegmentNotFound) {
+			t.Fatalf("err = %v, want ErrSegmentNotFound", err)
+		}
+		if got.calls != 1 {
+			t.Fatalf("a current-generation stall reported %d timeouts, want 1", got.calls)
+		}
+	})
+}

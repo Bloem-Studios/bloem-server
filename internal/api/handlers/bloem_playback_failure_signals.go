@@ -6,7 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
-	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -176,11 +176,12 @@ func SetPlaybackFileLookup(l FilePathResolver) {
 	segmentTimeoutFiles.mu.Unlock()
 }
 
-// corroborationRead is one read in flight: when it started and which folder
-// group its file belongs to.
+// corroborationFlight is one read in flight: when it started and the library
+// root holding its file, resolved off the request path ("" until then, or when
+// unknown).
 type corroborationFlight struct {
 	started time.Time
-	group   string
+	root    string
 }
 
 // corroboration tracks the reads in flight, by file id. A read blocked in the
@@ -190,15 +191,6 @@ var corroboration struct {
 	reads    sync.WaitGroup // the reads themselves, which may stay blocked
 	mu       sync.Mutex
 	inFlight map[int]corroborationFlight
-}
-
-// corroborationGroup names the folder a file lives in: its library when
-// known, else its directory.
-func corroborationGroup(file *models.MediaFile) string {
-	if file.MediaFolderID > 0 {
-		return "library:" + strconv.Itoa(file.MediaFolderID)
-	}
-	return "dir:" + filepath.Dir(file.FilePath)
 }
 
 // bloemRecordReplanFailureV3 turns a replan's report of a stalled stream into a
@@ -232,12 +224,9 @@ func bloemRecordReplanFailureV3(ctx context.Context, req playback.ReplanRequestV
 }
 
 // bloemSegmentWaitTimeout is playback.SegmentWaitTimeoutHook: a stalled
-// transcode of a catalog file, reported at most once per transcode session.
+// transcode of a catalog file, reported at most once per session and file.
 func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID int, inputPath string) {
 	if storagetrouble.Default() == nil || mediaFileID <= 0 || inputPath == "" {
-		return
-	}
-	if !bloemSignalLedger.first("transcode\x00" + sessionID + "\x00" + inputPath) {
 		return
 	}
 	bloemCorroborateFailure(ctx, sessionID, &models.MediaFile{ID: mediaFileID, FilePath: inputPath}, 0)
@@ -250,8 +239,9 @@ func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID 
 //     threshold: that is the corroboration, so the failure is noted at once.
 //   - The file's read is in flight but young: the signal waits for nothing and
 //     is dropped, to be heard again.
-//   - The reads in flight are at the cap: a read of the same folder that has
-//     hung past the threshold corroborates, else the signal is dropped with a
+//   - The reads in flight are at the cap: a read under the same library root
+//     (the file's path is under the root the hung read's file resolved to) that
+//     has hung past the threshold corroborates, else the signal is dropped with a
 //     rate-limited warning.
 //   - Otherwise a bounded read starts off the request path; a storage error
 //     notes the failure at once, a read still blocked at the threshold notes it
@@ -260,7 +250,6 @@ func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID 
 // A session's report is spent only when it is counted or a read starts for it.
 func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models.MediaFile, fraction float64) {
 	key := "file\x00" + sessionID + "\x00" + file.FilePath
-	group := corroborationGroup(file)
 	now := time.Now()
 	hangAfter, maxReads, verdict, readFile := corroborationHangAfter, maxCorroborationReads, corroborationVerdict, corroborationRead
 
@@ -277,7 +266,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 		return
 	}
 	if len(corroboration.inFlight) >= maxReads {
-		hung := hungInGroup(group, now, hangAfter)
+		hung := hungUnderRoot(file.FilePath, now, hangAfter)
 		corroboration.mu.Unlock()
 		if hung {
 			if bloemSignalLedger.first(key) {
@@ -293,7 +282,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 		corroboration.mu.Unlock()
 		return
 	}
-	corroboration.inFlight[file.ID] = corroborationFlight{started: now, group: group}
+	corroboration.inFlight[file.ID] = corroborationFlight{started: now}
 	corroboration.mu.Unlock()
 
 	read := make(chan error, 1)
@@ -309,7 +298,16 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	corroboration.wg.Add(1)
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
-		timer := time.NewTimer(hangAfter)
+		file := bloemEnrichFile(ctx, file)
+		if root := bloemStorageTrouble.resolveRoot(ctx, file, hangAfter); root != "" {
+			corroboration.mu.Lock()
+			if flight, ok := corroboration.inFlight[file.ID]; ok {
+				flight.root = root
+				corroboration.inFlight[file.ID] = flight
+			}
+			corroboration.mu.Unlock()
+		}
+		timer := time.NewTimer(max(0, hangAfter-time.Since(now)))
 		defer timer.Stop()
 		var failed bool
 		select {
@@ -329,11 +327,12 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	}(context.WithoutCancel(ctx))
 }
 
-// hungInGroup reports whether a read of the folder group has been blocked
-// past the threshold. corroboration.mu must be held.
-func hungInGroup(group string, now time.Time, hangAfter time.Duration) bool {
+// hungUnderRoot reports whether a read whose file is under the same library
+// root as path has been blocked past the threshold. A library has several
+// roots, and one hung says nothing about another. corroboration.mu must be held.
+func hungUnderRoot(path string, now time.Time, hangAfter time.Duration) bool {
 	for _, other := range corroboration.inFlight {
-		if other.group == group && now.Sub(other.started) >= hangAfter {
+		if other.root != "" && now.Sub(other.started) >= hangAfter && (path == other.root || strings.HasPrefix(path, other.root+string(filepath.Separator))) {
 			return true
 		}
 	}
@@ -355,29 +354,55 @@ func bloemNoteCorroboratedFailure(ctx context.Context, file *models.MediaFile) {
 	}(context.WithoutCancel(ctx))
 }
 
-// bloemCheckFileFolder checks the file's folder in the background, which marks
-// it only when the check fails. The file is loaded when the signal knew only
-// its id and path.
-func bloemCheckFileFolder(ctx context.Context, file *models.MediaFile) {
-	if file.MediaFolderID <= 0 {
-		segmentTimeoutFiles.mu.RLock()
-		lookup := segmentTimeoutFiles.lookup
-		segmentTimeoutFiles.mu.RUnlock()
-		if lookup == nil {
-			return
-		}
-		loadCtx, cancel := context.WithTimeout(ctx, storageTroubleJobTimeout)
-		defer cancel()
-		loaded, err := lookup.GetByID(loadCtx, file.ID)
-		if err != nil || loaded == nil {
-			return
-		}
-		if loaded.FilePath != file.FilePath {
-			slog.DebugContext(ctx, "not checking a folder: the file's path changed since the signal",
-				"component", "storagetrouble", "file_id", file.ID)
-			return
-		}
-		file = loaded
+// bloemEnrichFile returns the catalog file for a signal that knew only its id
+// and path, or the signal's file when it cannot be loaded or its path changed.
+func bloemEnrichFile(ctx context.Context, file *models.MediaFile) *models.MediaFile {
+	if file.MediaFolderID > 0 {
+		return file
 	}
-	bloemStorageTrouble.report(ctx, storageTroubleCheck, file, "")
+	segmentTimeoutFiles.mu.RLock()
+	lookup := segmentTimeoutFiles.lookup
+	segmentTimeoutFiles.mu.RUnlock()
+	if lookup == nil {
+		return file
+	}
+	loadCtx, cancel := context.WithTimeout(ctx, storageTroubleJobTimeout)
+	defer cancel()
+	loaded, err := lookup.GetByID(loadCtx, file.ID)
+	if err != nil || loaded == nil {
+		return file
+	}
+	if loaded.FilePath != file.FilePath {
+		slog.DebugContext(ctx, "not using the catalog file: its path changed since the signal",
+			"component", "storagetrouble", "file_id", file.ID)
+		return file
+	}
+	return loaded
+}
+
+// bloemCheckFileFolder checks the file's folder in the background, which marks
+// it only when the check fails.
+func bloemCheckFileFolder(ctx context.Context, file *models.MediaFile) {
+	bloemStorageTrouble.report(ctx, storageTroubleCheck, bloemEnrichFile(ctx, file), "")
+}
+
+// resolveRoot returns the library root holding file, or "" when it cannot be
+// resolved within timeout. It runs off the request path.
+func (r *storageTroubleReporter) resolveRoot(ctx context.Context, file *models.MediaFile, timeout time.Duration) string {
+	if file.MediaFolderID <= 0 {
+		return ""
+	}
+	r.mu.Lock()
+	resolver := r.resolver
+	r.mu.Unlock()
+	if resolver == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	folders, err := resolver.ResolveStorageFolders(ctx, file.MediaFolderID, []string{file.FilePath})
+	if err != nil || len(folders) != 1 || !markableStorageFolder(folders[0]) {
+		return ""
+	}
+	return folders[0].Root
 }
