@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -119,8 +120,10 @@ func TestTroubledPrimaryKeptWithoutHealthyFallback(t *testing.T) {
 	files := []*models.MediaFile{primary, fallback}
 	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
 	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackRoot}, "test")
-	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10, 11}) {
-		t.Fatalf("both in trouble: HideFallbackVersions = %v, want both [10 11]", got)
+	// Both in trouble: the item shows one version, the primary, not two
+	// that cannot play.
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10}) {
+		t.Fatalf("both in trouble: HideFallbackVersions = %v, want the primary alone [10]", got)
 	}
 
 	tracker = storagetrouble.New(storagetrouble.Options{})
@@ -152,6 +155,85 @@ func TestTroubledPrimaryHiddenBesideHealthyPrimary(t *testing.T) {
 	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
 	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{primary, fallback, healthy})); !slices.Equal(got, []int{12}) {
 		t.Fatalf("HideFallbackVersions = %v, want the healthy primary alone [12]", got)
+	}
+}
+
+// A copy in trouble beside a primary in trouble is hidden, also beside a
+// healthy copy, which then stands in alone; a copy whose primary is missing
+// stays even in trouble, as the item's last version.
+func TestTroubledCopyHiddenBesideTroubledPrimary(t *testing.T) {
+	tracker := useTestFallbackRoots(t)
+	primary, fallback := fallbackTestFiles()
+	healthyCopy := &models.MediaFile{ID: 13, ContentID: "movie", MediaFolderID: 1, FilePath: testFallbackRoot + "/Movie (2020)/Movie copy.mkv", Resolution: "1080p"}
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
+	for range 2 {
+		tracker.RecordFileFailure(fallback.ID, fallback.FilePath)
+	}
+	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{primary, fallback, healthyCopy})); !slices.Equal(got, []int{13}) {
+		t.Fatalf("HideFallbackVersions = %v, want the healthy copy alone [13]", got)
+	}
+	missing := *primary
+	missing.MissingSince = new(time.Now())
+	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{&missing, fallback})); !slices.Equal(got, []int{10, 11}) {
+		t.Fatalf("primary missing: HideFallbackVersions = %v, want both [10 11]", got)
+	}
+}
+
+// A multipart item never loses a part: a part's copy is hidden only by a
+// healthy primary of the same part, and a part's primary in trouble only by
+// a healthy copy of the same part.
+func TestMultipartTroubleKeepsEveryPart(t *testing.T) {
+	tracker := useTestFallbackRoots(t)
+	part := func(id, index int, root string) *models.MediaFile {
+		return &models.MediaFile{ID: id, ContentID: "movie", MediaFolderID: 1, FilePath: root + "/Movie (2020)/Movie - part" + strconv.Itoa(index) + ".mkv",
+			Resolution: "1080p", PresentationPartIndex: index, PresentationPartTotal: 2}
+	}
+	p1, p2 := part(10, 1, testFallbackPrimaryRoot), part(12, 2, testFallbackPrimaryRoot)
+	c1, c2 := part(11, 1, testFallbackRoot), part(13, 2, testFallbackRoot)
+	files := []*models.MediaFile{p1, p2, c1, c2}
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10, 12}) {
+		t.Fatalf("healthy: HideFallbackVersions = %v, want the primaries [10 12]", got)
+	}
+	for range 2 {
+		tracker.RecordFileFailure(p1.ID, p1.FilePath)
+	}
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{12, 11}) {
+		t.Fatalf("part 1's primary in trouble: HideFallbackVersions = %v, want part 2's primary and part 1's copy [12 11]", got)
+	}
+}
+
+// Trouble on a folder of a library without a fallback root hides nothing: no
+// copy can stand in there, so neither the Go rule nor the SQL condition reads
+// it (the condition binds only the troubled roots of libraries with a
+// fallback root).
+func TestTroubleOutsideFallbackLibrariesIgnored(t *testing.T) {
+	tracker := useTestFallbackRoots(t)
+	primary, fallback := fallbackTestFiles()
+	primary.MediaFolderID = 3
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 3, Root: testFallbackPrimaryRoot}, "test")
+	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{primary, fallback})); !slices.Equal(got, []int{10}) {
+		t.Fatalf("HideFallbackVersions = %v, want the primary [10]", got)
+	}
+
+	for i := range 50 {
+		tracker.MarkFolder(storagetrouble.Folder{LibraryID: 3, Root: "/bloem-fallback-test/course-" + strconv.Itoa(i)}, "test")
+	}
+	var bound []any
+	condition := fallbackHiddenCondition("mf", AccessFilter{}, func(v any) int { bound = append(bound, v); return len(bound) })
+	healthy := storagetrouble.New(storagetrouble.Options{})
+	storagetrouble.SetDefault(healthy)
+	var healthyBound []any
+	healthyCondition := fallbackHiddenCondition("mf", AccessFilter{}, func(v any) int { healthyBound = append(healthyBound, v); return len(healthyBound) })
+	if condition != healthyCondition || len(bound) != len(healthyBound) {
+		t.Fatalf("51 troubled roots of a library without a fallback root changed the condition:\n%s\n(%d binds), want the healthy one:\n%s\n(%d binds)",
+			condition, len(bound), healthyCondition, len(healthyBound))
+	}
+	storagetrouble.SetDefault(tracker)
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
+	bound = nil
+	fallbackHiddenCondition("mf", AccessFilter{}, func(v any) int { bound = append(bound, v); return len(bound) })
+	if rootValues := 4; len(bound) != len(healthyBound)+rootValues { // pathscope.RangeCoverageClauses binds 4 values a root
+		t.Fatalf("one troubled root of the fallback library bound %d values, want the healthy %d plus that root's %d", len(bound), len(healthyBound), rootValues)
 	}
 }
 

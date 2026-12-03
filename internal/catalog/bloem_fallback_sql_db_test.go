@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
+	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/storagetrouble"
 )
 
@@ -394,11 +396,17 @@ func TestTroubledPrimaryHiddenBehindCopySQL(t *testing.T) {
 		t.Fatalf("badges = %q/%q, want the copies' 1080p", movie, episode)
 	}
 
-	// Both in trouble: nothing is hidden.
+	// Both in trouble: the primary alone, never two versions that cannot play.
 	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.library, Root: f.fallbackDir}, "test")
-	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary, f.movieFallback}) {
-		t.Fatalf("movie files with both folders in trouble = %v, want both", got)
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary}) {
+		t.Fatalf("movie files with both folders in trouble = %v, want the primary %d", got, f.moviePrimary)
 	}
+	// A copy in trouble whose primary is missing stays: the last version.
+	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = $1`, f.moviePrimary)
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.movieFallback}) {
+		t.Fatalf("movie files with the primary missing and the copy in trouble = %v, want the copy %d", got, f.movieFallback)
+	}
+	f.exec(t, `UPDATE media_files SET missing_since = NULL WHERE id = $1`, f.moviePrimary)
 
 	// A copy the viewer cannot reach leaves the primary.
 	f.tracker = storagetrouble.New(storagetrouble.Options{})
@@ -416,5 +424,124 @@ func TestTroubledPrimaryHiddenBehindCopySQL(t *testing.T) {
 	storagetrouble.SetDefault(storagetrouble.New(storagetrouble.Options{}))
 	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary}) {
 		t.Fatalf("movie files after the trouble cleared = %v, want the primary %d", got, f.moviePrimary)
+	}
+}
+
+// A copy in trouble beside a primary in trouble is hidden, also when a
+// healthy copy stands in for the primary, as HideFallbackVersionsFor does.
+func TestTroubledCopyHiddenBesideTroubledPrimarySQL(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	healthyCopy := f.insertFile(t, f.movie, "", f.library, f.fallbackDir+"/Movie/Movie copy.mkv", "1080p")
+	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.library, Root: f.primaryRoot}, "test")
+	for range 2 {
+		f.tracker.RecordFileFailure(int(f.movieFallback), "")
+	}
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{healthyCopy}) {
+		t.Fatalf("movie files = %v, want the healthy copy %d alone", got, healthyCopy)
+	}
+}
+
+// A multipart movie never loses a part: part 1's primary in trouble hides
+// behind part 1's copy, and part 2's healthy primary hides only part 2's copy.
+func TestMultipartTroubleKeepsEveryPartSQL(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	f.exec(t, `UPDATE media_files SET presentation_part_index = 1, presentation_part_total = 2 WHERE id = ANY($1)`,
+		[]int64{f.moviePrimary, f.movieFallback})
+	part2 := f.insertFile(t, f.movie, "", f.library, f.primaryRoot+"/Movie/Movie part2.mkv", "720p")
+	copy2 := f.insertFile(t, f.movie, "", f.library, f.fallbackDir+"/Movie/Movie part2.mkv", "1080p")
+	f.exec(t, `UPDATE media_files SET presentation_part_index = 2, presentation_part_total = 2 WHERE id = ANY($1)`, []int64{part2, copy2})
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary, part2}) {
+		t.Fatalf("healthy movie files = %v, want the primaries %d and %d", got, f.moviePrimary, part2)
+	}
+	for range 2 {
+		f.tracker.RecordFileFailure(int(f.moviePrimary), "")
+	}
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.movieFallback, part2}) {
+		t.Fatalf("movie files with part 1's primary in trouble = %v, want part 1's copy %d and part 2's primary %d", got, f.movieFallback, part2)
+	}
+}
+
+// Folder trouble in a library without a fallback root changes nothing: no
+// copy can stand in there, and the condition binds none of its roots.
+func TestTroubleOutsideFallbackLibrariesIgnoredSQL(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	f.exec(t, `UPDATE media_files SET media_folder_id = $1 WHERE id = $2`, f.otherLibrary, f.moviePrimary)
+	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.otherLibrary, Root: f.primaryRoot}, "test")
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary}) {
+		t.Fatalf("movie files = %v, want the primary %d (its library has no fallback root)", got, f.moviePrimary)
+	}
+}
+
+// fallbackVersionFile is one file of TestFallbackHidingGoMatchesSQL's items:
+// a copy (under the fallback root) or a primary, of a part (0 for a whole
+// file).
+type fallbackVersionFile struct {
+	copy        bool
+	part, total int
+}
+
+// HideFallbackVersions and fallbackHiddenCondition agree on every
+// combination of troubled files of a single-file, a multipart, a mixed and a
+// two-primary movie, with no folder in trouble, the primary folder in trouble
+// in a library without a fallback root (ignored by both), and the fallback
+// folder in trouble in the fallback library.
+func TestFallbackHidingGoMatchesSQL(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	items := map[string][]fallbackVersionFile{
+		"single":        {{}, {copy: true}, {copy: true}},
+		"multipart":     {{part: 1, total: 2}, {part: 2, total: 2}, {copy: true, part: 1, total: 2}, {copy: true, part: 2, total: 2}},
+		"mixed":         {{part: 1, total: 2}, {part: 2, total: 2}, {copy: true}},
+		"two primaries": {{}, {}, {copy: true}},
+	}
+	folders := map[string]*storagetrouble.Folder{
+		"no folder":                        nil,
+		"primary folder, other library":    {LibraryID: f.otherLibrary, Root: f.primaryRoot},
+		"fallback folder, its own library": {LibraryID: f.library, Root: f.fallbackDir},
+	}
+	for name, specs := range items {
+		f.exec(t, `DELETE FROM media_files WHERE content_id = $1`, f.movie)
+		files := make([]*models.MediaFile, len(specs))
+		for i, spec := range specs {
+			root := f.primaryRoot
+			if spec.copy {
+				root = f.fallbackDir
+			}
+			file := &models.MediaFile{ContentID: f.movie, MediaFolderID: f.library, FilePath: root + "/Movie/" + strconv.Itoa(i) + ".mkv",
+				Resolution: "1080p", PresentationPartIndex: spec.part, PresentationPartTotal: spec.total}
+			file.ID = int(f.insertFile(t, f.movie, "", f.library, file.FilePath, file.Resolution))
+			f.exec(t, `UPDATE media_files SET presentation_part_index = NULLIF($1, 0), presentation_part_total = NULLIF($2, 0) WHERE id = $3`,
+				spec.part, spec.total, file.ID)
+			files[i] = file
+		}
+		for folderName, folder := range folders {
+			for mask := range 1 << len(files) {
+				f.tracker = storagetrouble.New(storagetrouble.Options{})
+				storagetrouble.SetDefault(f.tracker)
+				if folder != nil {
+					f.tracker.MarkFolder(*folder, "test")
+				}
+				for i, file := range files {
+					if mask&(1<<i) != 0 {
+						f.tracker.RecordFileFailure(file.ID, file.FilePath)
+						f.tracker.RecordFileFailure(file.ID, file.FilePath)
+					}
+				}
+				var goIDs []int64
+				covered := map[int]bool{}
+				for _, file := range HideFallbackVersions(files) {
+					goIDs = append(goIDs, int64(file.ID))
+					covered[file.PresentationPartIndex] = true
+				}
+				for part := 1; part <= 2 && !covered[0]; part++ {
+					if !covered[part] && slices.ContainsFunc(specs, func(s fallbackVersionFile) bool { return s.part == part }) {
+						t.Errorf("%s, %s, troubled files mask %04b: part %d lost its last file", name, folderName, mask, part)
+					}
+				}
+				slices.Sort(goIDs)
+				if sqlIDs := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(goIDs, sqlIDs) {
+					t.Errorf("%s, %s, troubled files mask %04b: Go keeps %v, SQL %v", name, folderName, mask, goIDs, sqlIDs)
+				}
+			}
+		}
 	}
 }

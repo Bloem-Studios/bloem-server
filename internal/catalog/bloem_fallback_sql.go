@@ -46,15 +46,20 @@ func andFallbackHiddenCondition(condition, alias string, filter AccessFilter, ar
 }
 
 // fallbackHiddenCondition is HideFallbackVersionsFor as an SQL condition over
-// the media_files alias. It fails for a file under a fallback root while a
-// sibling of the same item is present, outside the fallback roots, not under
-// a troubled folder, not a troubled file, and in a library the viewer may
+// the media_files alias. A sibling counts when it is present, another file of
+// the same item and part (sameFallbackPart), and in a library the viewer may
 // reach by library access and the read's library scope (never by the
-// playback-quality ceiling). It also fails for a file outside the fallback
-// roots that is in trouble (its folder or itself) while a sibling under a
-// fallback root passes the same tests: the copy stands in for the primary
-// that cannot play. Siblings share the episode_id of an episode's file, or
-// the content_id of a file with no episode_id (a movie's).
+// playback-quality ceiling); it is healthy when neither it nor its folder is
+// in trouble. The condition fails for
+//
+//   - a file under a fallback root beside a healthy sibling outside the roots
+//     (a primary), or, when the file is in trouble, beside any primary;
+//   - a file outside the roots that is in trouble beside a healthy copy that is
+//     shown (no healthy primary of the copy's own part), or beside both a
+//     healthy copy and a healthy primary.
+//
+// Siblings share the episode_id of an episode's file, or the content_id of a
+// file with no episode_id (a movie's).
 //
 // It returns "" and binds nothing when no fallback root is configured, so
 // queries stay as Silo writes them. bind records a value and returns its
@@ -63,58 +68,94 @@ func andFallbackHiddenCondition(condition, alias string, filter AccessFilter, ar
 //
 // The trouble state is a snapshot taken when the query is built, as the Go
 // rule reads it when the list is filtered; with nothing in trouble only the
-// first test is rendered. The fallback root test comes first, and the
-// trouble test first in the second, so a file outside the roots and out of
-// trouble never runs a sibling probe, which reads the partial episode_id or
-// content_id index on present files.
+// first test is rendered, and only the troubled folders of libraries with a
+// fallback root are bound (bindTroubleCondition). The fallback root test
+// comes first, and the trouble test first in the others, so a file outside
+// the roots and out of trouble never runs a sibling probe, which reads the
+// partial episode_id or content_id index on present files.
 //
 // The resolution fields denormalised into episode_catalog_entries (and the
 // resolution sort over media_files) still see the copies: a copy is capped
 // at 1080p and is a second copy of the same title, so it does not raise an
 // item's best resolution beside its primary.
 func fallbackHiddenCondition(alias string, filter AccessFilter, bind func(any) int) string {
-	var roots []string
-	for _, root := range fallbackroots.Default().Roots() {
-		roots = append(roots, root.Path)
-	}
+	roots := fallbackroots.Default().Roots()
 	if len(roots) == 0 {
 		return ""
 	}
-	fallbackAt := bindRangeCoverage(roots, bind)
-	inFallback := func(column string) string {
-		return rangeCoverageSQL(column, roots, fallbackAt)
+	paths := make([]string, 0, len(roots))
+	for _, root := range roots {
+		paths = append(paths, root.Path)
 	}
-	troubled := bindTroubleCondition(bind)
+	fallbackAt := bindRangeCoverage(paths, bind)
+	inFallback := func(column string) string {
+		return rangeCoverageSQL(column, paths, fallbackAt)
+	}
+	troubled := bindTroubleCondition(roots, bind)
 	reach := siblingReachConditions(filter, bind)
-	healthy := func(copies bool) string {
-		sibling := []string{"sibling.missing_since IS NULL", "sibling.id <> " + alias + ".id"}
+	// sibling is an EXISTS probe for a sibling of alias's item, aliased as,
+	// of part's part and other than part: a copy or a primary, healthy when
+	// asked, passing more.
+	sibling := func(as, part string, copies, healthy bool, more ...string) string {
+		tests := []string{as + ".missing_since IS NULL", as + ".id <> " + part + ".id"}
 		if copies {
-			sibling = append(sibling, inFallback("sibling.file_path"))
+			tests = append(tests, inFallback(as+".file_path"))
 		} else {
-			sibling = append(sibling, "NOT "+inFallback("sibling.file_path"))
+			tests = append(tests, "NOT "+inFallback(as+".file_path"))
 		}
-		if trouble := troubled("sibling"); trouble != "" {
-			sibling = append(sibling, "NOT "+trouble)
+		if trouble := troubled(as); healthy && trouble != "" {
+			tests = append(tests, "NOT "+trouble)
 		}
-		return siblingExistsSQL(alias, strings.Join(append(sibling, reach...), " AND "))
+		tests = append(tests, sameFallbackPartSQL(part, as))
+		tests = append(tests, reach(as)...)
+		return siblingExistsSQL(alias, as, strings.Join(append(tests, more...), " AND "))
 	}
 
-	hidden := "NOT (" + inFallback(alias+".file_path") + " AND " + healthy(false) + ")"
-	if trouble := troubled(alias); trouble != "" {
-		hidden += " AND NOT (" + trouble + " AND NOT " + inFallback(alias+".file_path") + " AND " + healthy(true) + ")"
+	hidden := "NOT (" + inFallback(alias+".file_path") + " AND " + sibling("sibling", alias, false, true) + ")"
+	trouble := troubled(alias)
+	if trouble == "" {
+		return hidden
 	}
+	// A copy in trouble beside any primary of its part.
+	hidden += " AND NOT (" + inFallback(alias+".file_path") + " AND " + trouble + " AND " + sibling("sibling", alias, false, false) + ")"
+	// A primary in trouble beside a healthy copy of its part, when a healthy
+	// primary of its part is shown too or such a copy is shown (no healthy
+	// primary of the copy's own part hides it). The plain copy probe comes
+	// first, so a primary without a copy, the common case in an outage, runs
+	// one probe.
+	shownCopy := sibling("sibling", alias, true, true, "NOT "+sibling("shown", "sibling", false, true))
+	hidden += " AND NOT (" + trouble + " AND NOT " + inFallback(alias+".file_path") + " AND " + sibling("sibling", alias, true, true) +
+		" AND (" + sibling("sibling", alias, false, true) + " OR " + shownCopy + "))"
 	return hidden
 }
 
-// bindTroubleCondition binds the troubled folders and files of the storage
-// trouble tracker and returns the condition that a media_files alias is in
-// trouble, "" when nothing is.
-func bindTroubleCondition(bind func(any) int) func(alias string) string {
+// sameFallbackPartSQL is sameFallbackPart over two media_files aliases.
+func sameFallbackPartSQL(a, b string) string {
+	return fmt.Sprintf("(COALESCE(%[1]s.presentation_part_total, 0) <= 1 OR COALESCE(%[2]s.presentation_part_total, 0) <= 1 OR "+
+		"COALESCE(%[1]s.presentation_part_index, 0) = COALESCE(%[2]s.presentation_part_index, 0))", a, b)
+}
+
+// bindTroubleCondition binds the troubled files and the troubled folders of
+// the libraries with a fallback root (fallbackTrouble) and returns the
+// condition that a media_files alias is in trouble, "" when nothing is. A
+// broad outage can put hundreds of roots in trouble; only those of the few
+// libraries with a fallback root can change what a reader sees.
+func bindTroubleCondition(roots []fallbackroots.Root, bind func(any) int) func(alias string) string {
 	tracker := storagetrouble.Default()
 	if tracker == nil {
 		return func(string) string { return "" }
 	}
-	folders, files := troubledFolderRoots(tracker.Snapshot()), tracker.TroubledFiles()
+	libraries := make(map[int]bool, len(roots))
+	for _, root := range roots {
+		libraries[root.LibraryID] = true
+	}
+	var entries []storagetrouble.Entry
+	for _, entry := range tracker.Snapshot() {
+		if libraries[entry.LibraryID] {
+			entries = append(entries, entry)
+		}
+	}
+	folders, files := troubledFolderRoots(entries), tracker.TroubledFiles()
 	var foldersAt, filesAt int
 	if len(folders) > 0 {
 		foldersAt = bindRangeCoverage(folders, bind)
@@ -137,30 +178,37 @@ func bindTroubleCondition(bind func(any) int) func(alias string) string {
 	}
 }
 
-// siblingReachConditions are the library tests a sibling must pass to count:
-// the filter's library allow and deny lists, and the presentation library
-// when the read is scoped to it.
-func siblingReachConditions(filter AccessFilter, bind func(any) int) []string {
-	var reach []string
+// siblingReachConditions binds the library tests a sibling must pass to
+// count, and returns them for a sibling alias: the filter's library allow and
+// deny lists, and the presentation library when the read is scoped to it.
+func siblingReachConditions(filter AccessFilter, bind func(any) int) func(as string) []string {
+	var formats []string
 	if filter.AllowedLibraryIDs != nil {
-		reach = append(reach, fmt.Sprintf("sibling.media_folder_id = ANY($%d)", bind(filter.AllowedLibraryIDs)))
+		formats = append(formats, fmt.Sprintf("%%[1]s.media_folder_id = ANY($%d)", bind(filter.AllowedLibraryIDs)))
 	}
 	if len(filter.DisabledLibraryIDs) > 0 {
-		reach = append(reach, fmt.Sprintf("NOT (sibling.media_folder_id = ANY($%d))", bind(filter.DisabledLibraryIDs)))
+		formats = append(formats, fmt.Sprintf("NOT (%%[1]s.media_folder_id = ANY($%d))", bind(filter.DisabledLibraryIDs)))
 	}
 	if filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil {
-		reach = append(reach, fmt.Sprintf("sibling.media_folder_id = $%d", bind(*filter.PresentationLibraryID)))
+		formats = append(formats, fmt.Sprintf("%%[1]s.media_folder_id = $%d", bind(*filter.PresentationLibraryID)))
 	}
-	return reach
+	return func(as string) []string {
+		reach := make([]string, 0, len(formats))
+		for _, format := range formats {
+			reach = append(reach, fmt.Sprintf(format, as))
+		}
+		return reach
+	}
 }
 
-// siblingExistsSQL runs one probe for a sibling of alias passing where: by
-// episode_id for an episode's file, by content_id for a movie's.
-func siblingExistsSQL(alias, where string) string {
+// siblingExistsSQL runs one probe, aliased as, for a sibling of item's row
+// passing where: by episode_id for an episode's file, by content_id for a
+// movie's.
+func siblingExistsSQL(item, as, where string) string {
 	return fmt.Sprintf(`CASE WHEN %[1]s.episode_id IS NOT NULL
-		THEN EXISTS (SELECT 1 FROM media_files sibling WHERE sibling.episode_id = %[1]s.episode_id AND %[2]s)
-		ELSE EXISTS (SELECT 1 FROM media_files sibling WHERE sibling.content_id = %[1]s.content_id AND sibling.episode_id IS NULL AND %[2]s)
-		END`, alias, where)
+		THEN EXISTS (SELECT 1 FROM media_files %[2]s WHERE %[2]s.episode_id = %[1]s.episode_id AND %[3]s)
+		ELSE EXISTS (SELECT 1 FROM media_files %[2]s WHERE %[2]s.content_id = %[1]s.content_id AND %[2]s.episode_id IS NULL AND %[3]s)
+		END`, item, as, where)
 }
 
 // bindRangeCoverage binds the values pathscope.RangeCoverageClauses takes for

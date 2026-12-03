@@ -13,10 +13,12 @@ import (
 // fallback copy reads as the item's ordinary version. A primary in trouble
 // is dropped in turn while a copy that is present and not in trouble stands
 // in for it, so the item never shows the primary that cannot play beside its
-// copy; when every copy is in trouble or gone, the primary stays, and no
-// item loses its last version. It keeps the order, does not change files,
-// and returns files itself when it drops nothing, which is always the case
-// when no fallback registry is installed. It answers from memory only.
+// copy. A copy in trouble is dropped beside a present primary, so an item
+// whose primary and copy are both in trouble shows one version, the primary.
+// No item loses its last version, and no part of a multipart item its last
+// file. It keeps the order, does not change files, and returns files itself
+// when it drops nothing, which is always the case when no fallback registry
+// is installed. It answers from memory only.
 func HideFallbackVersions(files []*models.MediaFile) []*models.MediaFile {
 	return HideFallbackVersionsFor(files, AccessFilter{})
 }
@@ -29,6 +31,12 @@ func HideFallbackVersions(files []*models.MediaFile) []*models.MediaFile {
 // other. The playback-quality ceiling is left out on purpose: a 4K primary
 // hides its HD copy from a viewer capped below 4K, who then gets what an item
 // with only a 4K version gives them, never the copy.
+//
+// Files stand in for each other only within one part (sameFallbackPart): a
+// part's copy is hidden by a healthy primary of that part, and a part's
+// primary in trouble by a copy of that part which is shown. Folder trouble
+// counts only in libraries with a fallback root, the only place a copy can
+// stand in (fallbackTrouble); fallbackHiddenCondition is the same rule in SQL.
 //
 // FilterMediaFilesByAccess and ResolveEditionAliases call it, and so do the
 // playback handler's alternate versions, the episode list's playability check
@@ -52,16 +60,58 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 	if fallback == nil {
 		return files
 	}
-	hideCopies := hasHealthySibling(files, fallback, filter, false)
-	hideTroubled := hasHealthySibling(files, fallback, filter, true)
+	troubled := make([]bool, len(files))
+	reachable := make([]bool, len(files))
+	inTrouble := fallbackTrouble(roots)
+	libraries := filter
+	libraries.MaxPlaybackQuality = ""
+	scopeLibrary := filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil
+	for i, file := range files {
+		if file == nil {
+			continue
+		}
+		troubled[i] = inTrouble(file)
+		reachable[i] = file.MissingSince == nil && FileAllowedByAccess(file, libraries) &&
+			(!scopeLibrary || file.MediaFolderID == *filter.PresentationLibraryID)
+	}
+	// sibling reports whether a file j other than i, present and reachable,
+	// of i's part, is a copy (or a primary), and healthy when that is asked.
+	sibling := func(i int, copies, healthy bool) bool {
+		for j, file := range files {
+			if j != i && file != nil && reachable[j] && fallback[j] == copies && (!healthy || !troubled[j]) &&
+				sameFallbackPart(files[i], file) {
+				return true
+			}
+		}
+		return false
+	}
+	// shownCopy reports whether a healthy copy of i's part is kept: no healthy
+	// primary of its own part hides it.
+	shownCopy := func(i int) bool {
+		for j, file := range files {
+			if j != i && file != nil && reachable[j] && fallback[j] && !troubled[j] && sameFallbackPart(files[i], file) &&
+				!sibling(j, false, true) {
+				return true
+			}
+		}
+		return false
+	}
+	hidden := func(i int) bool {
+		if fallback[i] {
+			// A healthy primary of its part hides a copy; any present
+			// primary of its part hides a copy in trouble.
+			return sibling(i, false, true) || (troubled[i] && sibling(i, false, false))
+		}
+		// A primary in trouble hides behind a copy of its part that is
+		// shown, or beside a healthy primary of its part and a healthy copy.
+		return troubled[i] && (shownCopy(i) || (sibling(i, false, true) && sibling(i, true, true)))
+	}
 	kept := make([]*models.MediaFile, 0, len(files))
 	for i, file := range files {
-		switch {
-		case fallback[i] && hideCopies:
-		case !fallback[i] && hideTroubled && file != nil && storagetrouble.InTrouble(file.ID, file.FilePath):
-		default:
-			kept = append(kept, file)
+		if file != nil && hidden(i) {
+			continue
 		}
+		kept = append(kept, file)
 	}
 	if len(kept) == len(files) {
 		return files
@@ -69,21 +119,36 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 	return kept
 }
 
-// hasHealthySibling reports whether a file that is a fallback copy (wantCopy
-// true) or a primary (wantCopy false) is present, in a library the viewer may
-// reach, and not in storage trouble.
-func hasHealthySibling(files []*models.MediaFile, fallback []bool, filter AccessFilter, wantCopy bool) bool {
-	libraries := filter
-	libraries.MaxPlaybackQuality = ""
-	scopeLibrary := filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil
-	for i, file := range files {
-		if file == nil || fallback[i] != wantCopy || file.MissingSince != nil || !FileAllowedByAccess(file, libraries) ||
-			(scopeLibrary && file.MediaFolderID != *filter.PresentationLibraryID) {
-			continue
-		}
-		if !storagetrouble.InTrouble(file.ID, file.FilePath) {
-			return true
-		}
+// sameFallbackPart reports whether two sibling files can stand in for each
+// other: either is a whole presentation (one part), or both are the same part
+// of a multipart one. A whole file thus counts for every part, so a healthy
+// part of a multipart primary still hides a single-file copy.
+func sameFallbackPart(a, b *models.MediaFile) bool {
+	return a.PresentationPartTotal <= 1 || b.PresentationPartTotal <= 1 || a.PresentationPartIndex == b.PresentationPartIndex
+}
+
+// fallbackTrouble returns the trouble test the hiding rule uses: the file is
+// in trouble itself, or lies under a troubled folder of a library that has a
+// fallback root. Trouble elsewhere cannot make a copy stand in, and leaving it
+// out keeps the SQL condition (bindTroubleCondition) small during a broad
+// outage.
+func fallbackTrouble(roots *fallbackroots.Registry) func(*models.MediaFile) bool {
+	tracker := storagetrouble.Default()
+	if tracker == nil {
+		return func(*models.MediaFile) bool { return false }
 	}
-	return false
+	libraries := fallbackLibraries(roots)
+	keep := func(libraryID int) bool { return libraries[libraryID] }
+	return func(file *models.MediaFile) bool {
+		return tracker.FileInTrouble(file.ID) || tracker.FolderInTroubleAmong(file.FilePath, keep)
+	}
+}
+
+// fallbackLibraries is the set of libraries with a fallback root.
+func fallbackLibraries(roots *fallbackroots.Registry) map[int]bool {
+	libraries := make(map[int]bool)
+	for _, root := range roots.Roots() {
+		libraries[root.LibraryID] = true
+	}
+	return libraries
 }
