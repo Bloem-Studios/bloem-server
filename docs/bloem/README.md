@@ -126,6 +126,7 @@ same path. Read the upstream document together with its overlay.
 - [How Bloem looks inside a stored file](../architecture/bloem-native-probe.md) — trusted ffprobe input, shared read budgets and process cleanup.
 - [How playback works across several API servers](../architecture/bloem-cluster-media.md) — which node owns Live TV and native media sessions, on Silo's playback attempts and heartbeats.
 - [How access is checked as content leaves the server](../architecture/delivery-boundary-enforcement.md) — library access rechecked where bytes or rows leave the server.
+- [How failing storage and fallback copies work](../architecture/bloem-storage-fallback.md) — library folders and files in trouble answer "try again" at once, a hidden fallback copy plays in their place, recovery, the admin status endpoint, the switch to stock Silo and known gaps.
 
 ### Requests and preview
 

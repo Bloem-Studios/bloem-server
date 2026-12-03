@@ -19,7 +19,8 @@ it reads them.
    one is a hidden copy of an episode or movie. When the main copy can't play, the copy plays
    in its place.
 4. **It recovers by itself.** Only folders in trouble are checked again, every 20 seconds. When
-   one answers, the server clears it and queues a rescan of that folder.
+   one answers, the server clears it. It rescans that folder only when files there may have
+   been lost (see [Recovery](#recovery)).
 
 ## How a folder gets marked
 
@@ -31,18 +32,27 @@ A library folder (root) goes into trouble when a real request shows it failing:
   unreachable, or empty (the sign of a lost mount). A not-found answer alone marks nothing,
   because one deleted file is not an outage. The file is marked missing as before.
 
+The filesystem root `/` is never marked: it would put every path in trouble.
+
 A single file goes into trouble only on evidence that its data won't read. Two kinds of report
 count, and each must be confirmed first:
 
-- A player's failure report (a replan) counts only when it says the stream stopped arriving:
-  `browser_engine_read_failed`, `browser_engine_startup_timeout` or `startup_timeout`. Codec,
-  transport and plan failures are routine on healthy files and never count.
+- A player's failure report (a replan) counts only when it says the stream stopped arriving.
+  From the web player: `browser_engine_read_failed`, `browser_engine_startup_timeout` or
+  `startup_timeout`. From Android and Android TV: `transport_stall`, `http_failure` or
+  `source_unavailable`. From Apple: `playback_error` or `network_degraded`. Codec, render and
+  plan failures are routine on healthy files and never count.
 - A transcode segment that timed out counts only when the encoder made no progress at all
   during the wait. An encoder that is restarting, or that is a new generation still starting
-  up, does not count.
+  up, does not count. On a transcode node the node does not judge the file itself. It answers
+  the segment with the header `X-Bloem-Transcode-Input-Stalled: 1`, and the API server that
+  relays the segment strips the header and reports the session's file.
 
 Each playback session counts once per file. A client that retries, or walks down its fallback
-ladder, cannot reach the threshold alone.
+ladder, cannot reach the threshold alone. There is one exception: once a read check has
+returned a storage error for a file (not a hang), a second failure report (replan) from the
+same session for that file counts too. Hangs still need two different sessions, and segment
+timeouts still count once per session.
 
 Every reported failure is then checked by a quick read of that file (64 KiB), off the request
 path. If the storage returns an error, the failure counts at once. If the read is still
@@ -55,7 +65,14 @@ trouble for 10 minutes, and its entry expires on its own. The next play uses the
 A confirmed failure also checks the file's folder in the background, and marks it only if that
 check fails.
 
+## Recovery
+
 An empty folder does not count as recovered. It stays in trouble until it has files again.
+
+When a folder answers again, the server rescans it only when files there may have been lost:
+a file under it was marked missing during the trouble, or the folder was marked because it was
+empty (`empty_root`) or not found (`not_found`). If the server cannot tell, it rescans. After a
+short blip that marked nothing, the trouble just clears, and healthy storage is not walked.
 
 ## Fallback roots
 
@@ -65,9 +82,21 @@ The server setting `bloem.fallback_roots` is a JSON array:
 [{"library_id": 2, "path": "/mnt/copies/movies"}]
 ```
 
-Each path must be absolute, no root may contain another, and the library must exist. The
-server registers each root as a path of its library, so the scanner catalogs the files, and it
-removes only the paths it added. A root taken out of the setting is retired: it stays hidden
+The server checks each root:
+
+- the path must be absolute and not `/`, and no root may equal or contain another;
+- the library must exist and be a movie, TV or mixed library;
+- the library must not read from a storage source (S3, Bookwarehouse);
+- the path must not belong to another library, and must not lie inside, or contain, one of
+  the library's own paths.
+
+A root that fails a library check is rejected with a logged warning; the others are still
+registered, and the rejected one is registered once the libraries allow it. A path that is
+already a path of the same library counts as the administrator's own: it stays an ordinary
+library path, and stock Silo lists its files as ordinary versions.
+
+The server registers each root as a path of its library, so the scanner catalogs the files,
+and it removes only the paths it added. A root taken out of the setting is retired: it stays hidden
 until the library has no files under it. Every node follows the database, so all nodes agree.
 A fallback copy has to be matched to the same episode or movie by the normal scan.
 
@@ -86,13 +115,30 @@ copy in trouble is then hidden in its turn, so the item shows one version, the c
 trouble clears and the main copy hides the copy again. When the copy is in trouble too, missing,
 or out of the viewer's reach, the main copy stays: an item never loses its last version.
 
+A multipart item is judged part by part. A copy stands in only for the part it covers (a
+whole-file copy covers every part), and a main part in trouble is hidden only while a copy of
+that part is actually shown, so no part is left without a file.
+
+Listings, counts and badges consider a folder in trouble only in libraries that have a fallback
+root, since only there can a copy stand in. Elsewhere the version lists stay as Silo shows them.
+Playback still sees every folder in trouble: the start check answers 503 and retries there too.
+
 ## Playing the copy
 
 When a playback start or replan names a file that is missing or in trouble, the server plays the
 item's fallback copy in its place. This holds for a file already marked missing too, so a start
-from a remembered file (continue watching, a link) plays the copy. Audio and subtitle choices move with it, and the viewer's
-access checks still apply. A seek during an outage moves to the copy at the same position. A
-copy is never saved as the viewer's preferred version.
+from a remembered file (continue watching, a link) plays the copy. Audio and subtitle choices
+move with it, and the viewer's access checks still apply. A seek during an outage moves to the
+copy at the same position.
+
+It works the other way too. When a start or replan names the fallback copy (a stale page, a
+session that began during the outage, a cached id), and the item has a primary that is present,
+the viewer may play, and passes its check, the primary plays. On a replan, the file the
+session first asked for is tried first. The requested id stays as the client sent it; only the
+file that plays changes. When the copy fails and the primary is healthy, the primary plays as
+well.
+
+A copy is never saved as the viewer's preferred version.
 
 With no copy, a start answers `503 source_unavailable` and a replan answers
 `dependency_unavailable`, so the client tries again.
@@ -111,32 +157,84 @@ reads memory and never touches the storage, so an alert can poll it:
 ```
 
 `healthy` is false while any folder is in trouble. Files in trouble are counted, not listed.
-Without a running tracker it answers healthy with empty lists.
+Without a running tracker it answers healthy with empty lists. It reports what the node that
+answers has learned, not the whole cluster (see Known gaps).
 
 ## Switching storage
 
-When an administrator switches a library from one Silo to another with prepare, prepare
-withdraws the fallback roots, so a copy is not left catalogued under a library that is moving.
-This is handled by a separate change that lands alongside this one.
+A switchable database can be handed between Bloem and stock Silo
+([silo-backend-switching.md](silo-backend-switching.md#fallback-roots)). Stock Silo knows
+nothing of fallback roots: it would scan them and list every copy as an ordinary version
+anyone can pick.
+
+- `silo silo-switching prepare`, run with Bloem stopped, withdraws the fallback roots Bloem
+  added from their libraries and removes their copies from the catalog. While Silo serves there
+  is no fallback.
+- When it has fallback work to do, it refuses while a movie or episode has only a fallback
+  copy in its library, because stock Silo's first scan would remove that item. It lists the
+  titles. Pass `-accept-fallback-only-items` to go ahead.
+- In the same case it refuses while any node has sent a heartbeat in the last 2 minutes,
+  because a running Bloem node adds the roots back within seconds. Pass `-allow-running-nodes`
+  to go ahead.
+- `silo silo-switching resume` adds the withdrawn roots back and queues a scan of each, so the
+  copies return, hidden as before. Bloem runs it itself when it starts.
+
+A root that was already the administrator's own library path stays one, with its files.
 
 ## Known gaps
 
 - A disk that lists its folders but won't read file data raises no folder alarm. Such a failure
-  is caught only through per-file signals. It takes two sessions whose failures are confirmed
-  by a read check (see above). Until then each file's first failures still show the viewer an
-  error.
-- The tracker lives in memory. A restart forgets what it learned and learns it again from the
-  next failures.
+  is caught only through per-file signals, each confirmed by a read check. It takes two
+  sessions, or for a confirmed storage error a second report from the same session (see
+  above). Until then each file's first failures still show the viewer an error.
+- The tracker lives in memory, on each API node. Nodes do not share what they learned: one
+  node can have a folder in trouble while another still tries it. A restart forgets what the
+  node learned, and it learns it again from the next failures.
+- The status endpoint reports only the node that answers the request. Behind a load balancer,
+  poll every node to see the whole picture.
 - Trouble is found by playing. A file nobody plays is not checked.
+- Only the v3 playback start and replan play the fallback copy. Other ways to start playback
+  do not, such as the Jellyfin-compatible API (`internal/jellycompat`), whose clients name a
+  file by `MediaSourceId`. There a missing or failing primary is answered as before this
+  feature.
+- A transcode node's stall reaches the core only when the core relays the node's segments: the
+  API-egress route, `relayToTranscodeNode`, which is how production runs today. Three paths do
+  not report: a node segment served directly to the client (direct node media), the
+  Jellyfin-compatible HLS relay (`internal/jellycompat/streams.go`), and a proxy node's relay
+  (`internal/proxy/server.go`). The last two pass the `X-Bloem-Transcode-Input-Stalled: 1`
+  header through to the client unread. It is harmless, carries no data, and was left in place
+  so no new seams were needed.
+- The `X-Bloem-Transcode-Input-Stalled` header is not declared in the node streaming protocol
+  description (`internal/transcodenode/streaming_protocol.go`, a Silo file). Declaring it would
+  add a seam.
+- The core checks a node's stall by reading the file through the core's own mount. A node whose
+  own mount hangs while the core's reads fine never puts the file in trouble. That is intended
+  (the preflight decides by the core's view), but a mount failure on the node alone stays
+  invisible to this signal.
+- A node stall is put on the playback session's current file, looked up when the stall arrives.
+  If a replan moved the session to another file in between, the signal names the new file. The
+  read check is the guard here.
+- Some client classifications are broad. Apple's `playback_error` also covers a profile the
+  device can't play, and Android's `http_failure` covers any HTTP error status. Each such report
+  costs one bounded 64 KiB read, and nothing counts unless that read errors or hangs.
+- A second report from the same session counts only once a read has already returned a
+  storage error. If the session's second replan arrives while that read is still running, it
+  is dropped and does not count.
 
 ## For developers
 
 - **Trouble tracker:** `internal/storagetrouble` (`Default()`, `Snapshot()`, `TroubledFiles()`).
   `cmd/silo/bloem_storage_trouble.go` installs it, resolves a failing file to its folder, and
-  queues the recovery rescan (`storage_recovered`, subtree mode).
+  queues the recovery rescan (`storage_recovered`, subtree mode) when `bloemStorageNeedsRescan`
+  says files may have been lost.
+- **Per-file signals:** `internal/api/handlers/bloem_playback_failure_signals.go` (the replan
+  classifications, the read check, `bloemRelayedSegmentStall` for a relayed node segment). A
+  transcode node sets the stall header in `internal/playback/bloem_segment_timeout.go`
+  (`ReportStalledInput`), wrapped in by `cmd/silo/bloem_transcode_node_signals.go`.
 - **Preflight:** `internal/api/handlers/bloem_storage_preflight.go`; see
   `bloem-silo-fixes-pending-upstream.md`.
-- **Fallback roots:** `internal/fallbackroots` (registry, sync, watcher, library-edit guard).
+- **Fallback roots:** `internal/fallbackroots` (registry, sync, watcher, library-edit guard);
+  the switch to stock Silo is `internal/fallbackroots/silohandover`.
   Hiding is `catalog.HideFallbackVersions(For)` in Go and one condition in
   `mediaFileAccessConditions` for SQL. Silo files carry one-line hooks, declared in
   `contracts/seams.txt`.
