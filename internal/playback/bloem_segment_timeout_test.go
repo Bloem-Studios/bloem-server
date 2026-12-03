@@ -107,3 +107,20 @@ func TestOpenSegmentWithRecovery_RestartingAndStoppedWaitNotesNothing(t *testing
 		}
 	})
 }
+
+// A new generation that has produced nothing yet inherits the previous
+// generation's output: its slow start is not a stalled input.
+func TestOpenSegmentWithRecovery_NewGenerationSlowStartNotesNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		got := captureTimeoutReports(t)
+		session, _ := stalledTimeoutSession(t)
+		session.generationStartedAt = time.Now()
+		_, err := OpenSegmentWithRecovery(context.Background(), session, "seg_00002.ts", SegmentRecoveryOptions{SessionID: "x", Component: "api"})
+		if !errors.Is(err, ErrSegmentNotFound) {
+			t.Fatalf("err = %v, want ErrSegmentNotFound", err)
+		}
+		if got.calls != 0 {
+			t.Fatalf("a new generation's slow start reported %d timeouts", got.calls)
+		}
+	})
+}

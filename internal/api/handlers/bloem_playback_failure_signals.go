@@ -5,8 +5,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"path/filepath"
+	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/fspath"
@@ -51,17 +52,46 @@ var replanReadStallClassifications = map[string]bool{
 const (
 	// corroborationReadBytes is how much of the file the check reads.
 	corroborationReadBytes = 64 << 10
-	// maxCorroborationReads caps the reads in flight at once; a signal that
-	// finds the cap reached is dropped.
-	maxCorroborationReads = 8
+	// signalWarnEvery spaces the warnings about a signal that cannot be heard.
+	signalWarnEvery = time.Minute
 	// signalMemory is how long a session's report of a file is remembered.
 	signalMemory = 10 * time.Minute
 	// maxSignalMemory bounds the remembered reports.
 	maxSignalMemory = 4096
 )
 
-// corroborationTimeout bounds the corroborating read, a variable for tests.
-var corroborationTimeout = 3 * time.Second
+// corroborationHangAfter is how long the corroborating read may stay blocked
+// before it counts as a hang; a spun-down disk takes 5 to 15 seconds to answer
+// a first read. A read that returns a storage error counts at once. Variable
+// for tests. (The preflight's own, shorter bound is unrelated.)
+var corroborationHangAfter = 15 * time.Second
+
+// maxCorroborationReads caps the reads in flight at once, a variable for tests.
+var maxCorroborationReads = 8
+
+// corroborationVerdict, when set, is told how each read ended (a test seam).
+var corroborationVerdict func(fileID int, failed bool)
+
+// warnLimiter spaces a warning, keyed by what it is about.
+var warnLimiter struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+func bloemSignalWarn(ctx context.Context, key, msg string, args ...any) {
+	now := time.Now()
+	warnLimiter.mu.Lock()
+	if warnLimiter.last == nil {
+		warnLimiter.last = make(map[string]time.Time)
+	}
+	if at, ok := warnLimiter.last[key]; ok && now.Sub(at) < signalWarnEvery {
+		warnLimiter.mu.Unlock()
+		return
+	}
+	warnLimiter.last[key] = now
+	warnLimiter.mu.Unlock()
+	slog.WarnContext(ctx, "storage failure signal degraded", append([]any{"component", "storagetrouble", "detail", msg}, args...)...)
+}
 
 // corroborationRead reads a sample of the file near position fraction of its
 // length (0 when unknown), a seam for tests. It owns its buffer, so a caller
@@ -124,6 +154,7 @@ func (l *signalLedger) first(key string) bool {
 			}
 		}
 		if len(l.seen) >= maxSignalMemory {
+			bloemSignalWarn(context.Background(), "ledger_full", "storage failure signals are being dropped: too many sessions reported within the last minutes")
 			return false
 		}
 	}
@@ -145,11 +176,29 @@ func SetPlaybackFileLookup(l FilePathResolver) {
 	segmentTimeoutFiles.mu.Unlock()
 }
 
-// corroboration tracks the reads in flight.
+// corroborationRead is one read in flight: when it started and which folder
+// group its file belongs to.
+type corroborationFlight struct {
+	started time.Time
+	group   string
+}
+
+// corroboration tracks the reads in flight, by file id. A read blocked in the
+// kernel stays here until it returns; its age is itself evidence.
 var corroboration struct {
-	wg       sync.WaitGroup
-	inFlight sync.Map // file id -> struct{}
-	active   atomic.Int32
+	wg       sync.WaitGroup // verdicts and folder checks
+	reads    sync.WaitGroup // the reads themselves, which may stay blocked
+	mu       sync.Mutex
+	inFlight map[int]corroborationFlight
+}
+
+// corroborationGroup names the folder a file lives in: its library when
+// known, else its directory.
+func corroborationGroup(file *models.MediaFile) string {
+	if file.MediaFolderID > 0 {
+		return "library:" + strconv.Itoa(file.MediaFolderID)
+	}
+	return "dir:" + filepath.Dir(file.FilePath)
 }
 
 // bloemRecordReplanFailureV3 turns a replan's report of a stalled stream into a
@@ -194,48 +243,114 @@ func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID 
 	bloemCorroborateFailure(ctx, sessionID, &models.MediaFile{ID: mediaFileID, FilePath: inputPath}, 0)
 }
 
-// bloemCorroborateFailure reads the file off the request path and notes one
-// failure of it, once per session, only when the read fails with a storage
-// error or hangs. A signal is dropped when the file already has a read in
-// flight or the global cap is reached, so a hung mount holds few goroutines.
+// bloemCorroborateFailure corroborates one session's signal about a file and
+// notes one failure of it, at most once per session and file.
+//
+//   - The file has a read in flight that is still blocked past the hang
+//     threshold: that is the corroboration, so the failure is noted at once.
+//   - The file's read is in flight but young: the signal waits for nothing and
+//     is dropped, to be heard again.
+//   - The reads in flight are at the cap: a read of the same folder that has
+//     hung past the threshold corroborates, else the signal is dropped with a
+//     rate-limited warning.
+//   - Otherwise a bounded read starts off the request path; a storage error
+//     notes the failure at once, a read still blocked at the threshold notes it
+//     then.
+//
+// A session's report is spent only when it is counted or a read starts for it.
 func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models.MediaFile, fraction float64) {
-	if !bloemSignalLedger.first("file\x00" + sessionID + "\x00" + file.FilePath) {
+	key := "file\x00" + sessionID + "\x00" + file.FilePath
+	group := corroborationGroup(file)
+	now := time.Now()
+	hangAfter, maxReads, verdict, readFile := corroborationHangAfter, maxCorroborationReads, corroborationVerdict, corroborationRead
+
+	corroboration.mu.Lock()
+	if corroboration.inFlight == nil {
+		corroboration.inFlight = make(map[int]corroborationFlight)
+	}
+	if flight, running := corroboration.inFlight[file.ID]; running {
+		hung := now.Sub(flight.started) >= hangAfter
+		corroboration.mu.Unlock()
+		if hung && bloemSignalLedger.first(key) {
+			bloemNoteCorroboratedFailure(ctx, file)
+		}
 		return
 	}
-	if corroboration.active.Add(1) > maxCorroborationReads {
-		corroboration.active.Add(-1)
+	if len(corroboration.inFlight) >= maxReads {
+		hung := hungInGroup(group, now, hangAfter)
+		corroboration.mu.Unlock()
+		if hung {
+			if bloemSignalLedger.first(key) {
+				bloemNoteCorroboratedFailure(ctx, file)
+			}
+			return
+		}
+		bloemSignalWarn(ctx, "reads_capped", "storage failure signals are being dropped: the corroborating reads are at their cap, so storage reads are hanging",
+			"in_flight", maxReads)
 		return
 	}
-	if _, running := corroboration.inFlight.LoadOrStore(file.ID, struct{}{}); running {
-		corroboration.active.Add(-1)
+	if !bloemSignalLedger.first(key) {
+		corroboration.mu.Unlock()
 		return
 	}
+	corroboration.inFlight[file.ID] = corroborationFlight{started: now, group: group}
+	corroboration.mu.Unlock()
+
 	read := make(chan error, 1)
-	release := func() {
-		corroboration.inFlight.Delete(file.ID)
-		corroboration.active.Add(-1)
-	}
+	corroboration.reads.Add(1)
 	go func() {
-		defer release()
-		read <- corroborationRead(file.FilePath, fraction)
+		defer corroboration.reads.Done()
+		err := readFile(file.FilePath, fraction)
+		corroboration.mu.Lock()
+		delete(corroboration.inFlight, file.ID)
+		corroboration.mu.Unlock()
+		read <- err
 	}()
 	corroboration.wg.Add(1)
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
-		timer := time.NewTimer(corroborationTimeout)
+		timer := time.NewTimer(hangAfter)
 		defer timer.Stop()
+		var failed bool
 		select {
 		case err := <-read:
-			if _, storage := storageErrnoReason(err); err == nil || !storage {
-				return
-			}
+			_, failed = storageErrnoReason(err)
 		case <-timer.C:
+			failed = true
+			bloemSignalWarn(ctx, "read_hung", "a corroborating read of a media file is blocked: its storage lists files but does not return their data",
+				"file_id", file.ID)
 		}
-		tracker := storagetrouble.Default()
-		if tracker == nil {
-			return
+		if verdict != nil {
+			defer verdict(file.ID, failed)
 		}
-		tracker.RecordFileFailure(file.ID, file.FilePath)
+		if failed {
+			bloemNoteCorroboratedFailure(ctx, file)
+		}
+	}(context.WithoutCancel(ctx))
+}
+
+// hungInGroup reports whether a read of the folder group has been blocked
+// past the threshold. corroboration.mu must be held.
+func hungInGroup(group string, now time.Time, hangAfter time.Duration) bool {
+	for _, other := range corroboration.inFlight {
+		if other.group == group && now.Sub(other.started) >= hangAfter {
+			return true
+		}
+	}
+	return false
+}
+
+// bloemNoteCorroboratedFailure notes one failure of file and checks its
+// folder in the background.
+func bloemNoteCorroboratedFailure(ctx context.Context, file *models.MediaFile) {
+	tracker := storagetrouble.Default()
+	if tracker == nil {
+		return
+	}
+	tracker.RecordFileFailure(file.ID, file.FilePath)
+	corroboration.wg.Add(1)
+	go func(ctx context.Context) {
+		defer corroboration.wg.Done()
 		bloemCheckFileFolder(ctx, file)
 	}(context.WithoutCancel(ctx))
 }

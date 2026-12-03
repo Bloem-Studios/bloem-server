@@ -48,9 +48,9 @@ func newSignalFixture(t *testing.T) *signalFixture {
 	base := newStoragePreflightFixture(t)
 	fx := &signalFixture{storagePreflightFixture: base, file: base.playableFile(t)}
 	SetPlaybackFileLookup(failureSignalFiles{file: fx.file})
-	previousLedger, previousRead, previousTimeout, previousProbe := bloemSignalLedger, corroborationRead, corroborationTimeout, playbackStorageProbe
+	previousLedger, previousRead, previousHang, previousProbe, previousCap := bloemSignalLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads
 	bloemSignalLedger = &signalLedger{}
-	corroborationTimeout = 20 * time.Millisecond
+	corroborationHangAfter = 20 * time.Millisecond
 	playbackStorageProbe = func(context.Context, string) rootcheck.Result { return rootcheck.Result{Reachable: true} }
 	corroborationRead = func(string, float64) error {
 		fx.reads.Add(1)
@@ -64,7 +64,12 @@ func newSignalFixture(t *testing.T) *signalFixture {
 			close(fx.readHang)
 		}
 		corroboration.wg.Wait()
-		bloemSignalLedger, corroborationRead, corroborationTimeout, playbackStorageProbe = previousLedger, previousRead, previousTimeout, previousProbe
+		corroboration.reads.Wait()
+		bloemSignalLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads = previousLedger, previousRead, previousHang, previousProbe, previousCap
+		corroborationVerdict = nil
+		corroboration.mu.Lock()
+		corroboration.inFlight = nil
+		corroboration.mu.Unlock()
 		SetPlaybackFileLookup(nil)
 	})
 	return fx
@@ -115,21 +120,91 @@ func TestReportedFailureOnReadableFileIsNotTrouble(t *testing.T) {
 	}
 }
 
+// verdicts reports each corroboration read's end on a channel.
+func (fx *signalFixture) verdicts() chan bool {
+	ch := make(chan bool, 16)
+	corroborationVerdict = func(_ int, failed bool) { ch <- failed }
+	return ch
+}
+
+// Storage that lists files but blocks their reads: the first session's read
+// hangs and counts as failure 1; a second session's signal, with that read
+// still blocked, is corroborated by it and puts the file in trouble.
 func TestHungReadCountsAsFailure(t *testing.T) {
 	fx := newSignalFixture(t)
 	fx.readHang = make(chan struct{})
+	verdicts := fx.verdicts()
 	ctx := context.Background()
+
 	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
-	fx.settle()
-	// The first read is still blocked: a second session's signal is dropped
-	// instead of piling up another read.
+	if failed := <-verdicts; !failed {
+		t.Fatal("a read still blocked at the threshold must count as a failure")
+	}
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("one hung read is failure 1, not trouble")
+	}
 	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", fx.file), fx.file)
 	fx.settle()
 	if fx.reads.Load() != 1 {
-		t.Fatalf("reads = %d, want 1 while the first is hung", fx.reads.Load())
+		t.Fatalf("reads = %d, want 1: the second session needs no new read", fx.reads.Load())
+	}
+	if !fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("two sessions' reports of a file whose read stays hung must put it in trouble")
+	}
+}
+
+// A young read in flight neither counts nor spends the session's report.
+func TestYoungReadInFlightDoesNotSpendReport(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readHang = make(chan struct{})
+	corroborationHangAfter = time.Hour
+	ctx := context.Background()
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", fx.file), fx.file)
+	if !bloemSignalLedger.first("file\x00s2\x00" + fx.file.FilePath) {
+		t.Fatal("a dropped signal must leave its session's report unspent")
 	}
 	if fx.tracker.FileInTrouble(fx.file.ID) {
-		t.Fatal("a single hung read is one failure, not trouble")
+		t.Fatal("nothing was corroborated")
+	}
+}
+
+// With every read slot held by hung reads, a new session's signal for a file
+// of the same folder is corroborated by them; one for another folder is
+// dropped.
+func TestFullCapCorroboratedByHungReadOfSameFolder(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readHang = make(chan struct{})
+	maxCorroborationReads = 1
+	verdicts := fx.verdicts()
+	ctx := context.Background()
+
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+	<-verdicts // the one slot is now held by a read hung past the threshold
+
+	sibling := *fx.file
+	sibling.ID = 77
+	sibling.FilePath = fx.file.FilePath + ".2"
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", &sibling), &sibling)
+	fx.settle()
+	if fx.tracker.FileInTrouble(sibling.ID) {
+		t.Fatal("one corroborated signal is failure 1")
+	}
+	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), signalRecord("s3", &sibling), &sibling)
+	fx.settle()
+	if !fx.tracker.FileInTrouble(sibling.ID) {
+		t.Fatal("two sessions' signals corroborated by a hung read of the folder must put the file in trouble")
+	}
+
+	other := *fx.file
+	other.ID = 78
+	other.MediaFolderID = 9
+	other.FilePath = fx.file.FilePath + ".3"
+	bloemRecordReplanFailureV3(ctx, stallReplan("r4"), signalRecord("s4", &other), &other)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r5"), signalRecord("s5", &other), &other)
+	fx.settle()
+	if fx.tracker.FileInTrouble(other.ID) {
+		t.Fatal("a file of another folder must not be corroborated by this folder's hung read")
 	}
 }
 

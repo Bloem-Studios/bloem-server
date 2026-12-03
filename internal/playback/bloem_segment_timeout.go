@@ -17,7 +17,7 @@ var SegmentWaitTimeoutHook func(ctx context.Context, sessionID string, mediaFile
 // noteSegmentWaitTimeout reports a segment wait of session that ended without
 // the segment, given the decision made before the wait. Only a wait on a
 // running, not restarting encode with a manifest whose output did not advance
-// and is stale counts.
+// and is stale, from the current generation, counts.
 func noteSegmentWaitTimeout(ctx context.Context, session *TranscodeSession, decision SegmentRecoveryDecision) {
 	hook := SegmentWaitTimeoutHook
 	if hook == nil || !decision.Wait {
@@ -29,6 +29,11 @@ func noteSegmentWaitTimeout(ctx context.Context, session *TranscodeSession, deci
 	}
 	now := time.Now()
 	after := session.SegmentProgress(now)
+	// Output left by an earlier generation says nothing about this encoder,
+	// which may only be starting slowly.
+	if progressPredatesGeneration(after) || (!after.GenerationStartedAt.IsZero() && after.LastProducedAt.Before(after.GenerationStartedAt)) {
+		return
+	}
 	if after.Restarting || !after.Running || !after.LastProducedAt.Equal(before.LastProducedAt) ||
 		now.Sub(after.LastProducedAt) <= staleProducedWindow(after.SegmentDuration) {
 		return
