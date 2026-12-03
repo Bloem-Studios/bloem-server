@@ -102,9 +102,7 @@ func OpenSegmentWithRecovery(
 	if session.pastEndOfStream(segNum) {
 		return nil, pastEndOfStreamError(segNum)
 	}
-	if decision.Wait {
-		noteSegmentWaitTimeout(ctx, session) // Bloem: a wait that timed out is one file failure (2026-12-02 storage fallback)
-	}
+	noteSegmentWaitTimeout(ctx, session, decision) // Bloem: a wait that saw no output is a file failure signal (2026-12-02 storage fallback)
 
 	// If the segment is still missing (timed out, or outside the active encode
 	// range), either restart at the exact manifest-derived timeline position or
