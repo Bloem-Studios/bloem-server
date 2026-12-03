@@ -57,7 +57,7 @@ tenant in the ticket store's optional server-owned authority binding. Contextles
 upgrade and periodic checks revalidate that same account/session/profile, organization,
 membership and revisions; they cannot silently select another tenant. Unbound
 login-session tickets fail closed. The binding is neither client input nor part of the
-public ticket response. One-use consumption, expiry, Origin, PIN, policy fingerprint and
+public ticket response. One-use consumption, expiry, PIN, policy fingerprint and
 revocation checks above remain in force. See
 [security invariants](../../architecture/bloem-security-foundation.md#native-seasonal-delivery-and-events-authority)
 and [bounded browser evidence](../../architecture/bloem-web-feature-coverage.md#validation-status).
