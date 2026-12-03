@@ -123,12 +123,9 @@ table. See [SQLite user-store versions](bloem-upstream-adapters.md#sqlite-user-s
 
 Silo's native API (`/api/v2`) lets a page on any origin read its answers, with an
 uncredentialed `Access-Control-Allow-Origin: *` (`internal/apiv2/cors.go`); the few
-operations marked `SameOrigin` get no CORS. Moonfin's Xbox app (Moonfin-Client/Smart-TV
-3.1.x) runs its page at `moonfin.internal` inside a WebView that enforces CORS.
-`useBloemClientOrigins` (`internal/api/bloem_client_origins.go`) answers the preflight of
-the origins in `bloemClientOrigins` for `/api/v2/` before Silo's handler does, never with
-credentials: the app sends its own bearer token, and no website can serve a page from
-those origins. Silo's answer now covers the same requests, so the entry can go.
+operations marked `SameOrigin` get no CORS. That covers apps whose page runs in a WebView
+that enforces CORS, such as Moonfin's Xbox app (Moonfin-Client/Smart-TV 3.1.x, page at
+`moonfin.internal`), so Bloem adds no origin list of its own.
 Silo's v2 WebSockets accept any Origin and rely on their single-use ticket. Bloem's
 organization live socket keeps its own origin check (`socketOriginAllowed`, in
 `internal/api/handlers/bloem_socket_origin.go`).
