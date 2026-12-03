@@ -97,9 +97,11 @@ func (h *Handover) CheckPrepareForSilo(ctx context.Context) error {
 				"stop every node first (one that crashed counts until its heartbeat is that old), or pass -allow-running-nodes",
 			status.RunningNodes, fallbackroots.RunningNodesWindow))
 	}
-	items, err := fallbackroots.FallbackOnlyItems(ctx, h.pool)
-	if err != nil {
-		return err
+	var items []fallbackroots.FallbackOnlyItem
+	if status.FallbackOnly > 0 {
+		if items, err = fallbackroots.FallbackOnlyItems(ctx, h.pool); err != nil {
+			return err
+		}
 	}
 	if len(items) > 0 {
 		h.logf("%d movies or episodes have only a fallback copy in their library:", len(items))
@@ -182,17 +184,19 @@ func (h *Handover) deleteOutsideRoots(ctx context.Context, library int, candidat
 	return deleted, nil
 }
 
-// ResumeAfterSilo, when a fallback root Sync added is no library path,
-// syncs the setting: the configured roots become library paths again, and a
-// scan of each is queued (a library scan for a library that lost a root).
+// ResumeAfterSilo, when a fallback root Sync added is no library path
+// (fallbackroots.WithdrawnRoots, which reads no files: Bloem resumes at every
+// start), syncs the setting: the configured roots become library paths
+// again, and a scan of each is queued (a library scan for a library that
+// lost a root).
 // With nothing withdrawn it does nothing; Bloem's own following of the
 // setting (cmd/silo/bloem_fallback_roots.go) does the rest.
 func (h *Handover) ResumeAfterSilo(ctx context.Context) error {
-	status, err := fallbackroots.ReadSiloStatus(ctx, h.pool)
+	withdrawn, err := fallbackroots.WithdrawnRoots(ctx, h.pool)
 	if err != nil {
 		return err
 	}
-	if status.Withdrawn == 0 {
+	if withdrawn == 0 {
 		return nil
 	}
 	raw, err := h.settings.Get(ctx, fallbackroots.SettingKey)

@@ -89,7 +89,8 @@ logins paused for Silo.
   episode that only has a fallback copy (one that arrived while the main storage
   was down) has nothing left for Silo to play, and Silo's first scan removes it,
   with its place in collections. Watch progress stays, and comes back with the
-  movie or episode when Bloem scans the copy again. `prepare` lists these titles
+  movie or episode when Bloem scans the copy again and matches it to the same
+  movie or episode as before. `prepare` lists these titles
   and asks you to confirm with `-accept-fallback-only-items`. Stop Bloem on every
   node first: `prepare` refuses while one is running, because it would put the
   folders back. Before starting Silo, `status` should show `0 library paths` for

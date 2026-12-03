@@ -7,9 +7,11 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/bloemtestdb"
@@ -480,4 +482,59 @@ func TestPrepareForSiloKeepsFilesALibraryPathCovers(t *testing.T) {
 			t.Fatalf("the other library's files = %v", got)
 		}
 	})
+}
+
+// sqlRecorder records the SQL of every statement a pool runs.
+type sqlRecorder struct {
+	mu  sync.Mutex
+	sql []string
+}
+
+func (r *sqlRecorder) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sql = append(r.sql, data.SQL)
+	return ctx
+}
+
+func (r *sqlRecorder) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func (r *sqlRecorder) statements() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.sql)
+}
+
+// Bloem resumes at every start. With nothing withdrawn, resume reads only
+// the tracking and path rows: no query over the catalog's files, which on a
+// large library (every fallback copy) would delay each start.
+func TestResumeAfterSiloReadsNoFilesWhenNothingWasWithdrawn(t *testing.T) {
+	f := newFixture(t)
+	config, err := pgxpool.ParseConfig(os.Getenv("SILO_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := &sqlRecorder{}
+	config.ConnConfig.Tracer = recorder
+	traced, err := pgxpool.NewWithConfig(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(traced.Close)
+
+	if err := silohandover.New(traced, silohandover.Options{}).ResumeAfterSilo(context.Background()); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	statements := recorder.statements()
+	if len(statements) == 0 {
+		t.Fatal("the tracer saw no statement")
+	}
+	for _, sql := range statements {
+		if strings.Contains(sql, "media_files") {
+			t.Fatalf("resume with nothing withdrawn read the catalog's files:\n%s", sql)
+		}
+	}
+	if got := libraryPaths(t, f.pool, f.lib); !slices.Equal(got, []string{f.adminRoot, f.fallback, f.primary}) {
+		t.Fatalf("library paths = %v", got)
+	}
 }

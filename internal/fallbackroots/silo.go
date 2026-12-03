@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Silo-Server/silo-server/internal/database/readtx"
 )
 
 // Handing a switchable database to stock Silo (docs/architecture/
@@ -50,10 +52,12 @@ type SiloStatus struct {
 // would scan, or files it would list.
 func (s SiloStatus) Pending() bool { return s.Registered > 0 || s.Files > 0 }
 
-// ReadSiloStatus reads the SiloStatus.
+// ReadSiloStatus reads the SiloStatus. Its counts read every fallback copy
+// (filesToWithdrawSQL), so it serves status and prepare, not Bloem's start
+// (WithdrawnRoots).
 func ReadSiloStatus(ctx context.Context, pool *pgxpool.Pool) (SiloStatus, error) {
 	var s SiloStatus
-	err := pool.QueryRow(ctx, `
+	err := readtx.Query(ctx, pool, `
 		SELECT count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $1 AND p.id IS NOT NULL),
 		       count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $1 AND p.id IS NULL),
 		       count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $2 AND p.id IS NOT NULL),
@@ -62,12 +66,32 @@ func ReadSiloStatus(ctx context.Context, pool *pgxpool.Pool) (SiloStatus, error)
 		       (SELECT count(*) FROM node_heartbeats WHERE updated_at > now() - $3::interval)
 		FROM bloem_fallback_root_paths t
 		LEFT JOIN media_folder_paths p ON p.path = t.path AND p.media_folder_id = t.library_id`,
-		originAdded, originAdmin, RunningNodesWindow.String()).
-		Scan(&s.Registered, &s.Withdrawn, &s.Admin, &s.Files, &s.FallbackOnly, &s.RunningNodes)
+		[]any{originAdded, originAdmin, RunningNodesWindow.String()},
+		func(rows pgx.Rows) error {
+			if !rows.Next() {
+				return rows.Err()
+			}
+			return rows.Scan(&s.Registered, &s.Withdrawn, &s.Admin, &s.Files, &s.FallbackOnly, &s.RunningNodes)
+		}, readtx.NoJIT)
 	if err != nil {
 		return SiloStatus{}, fmt.Errorf("read fallback roots for Silo: %w", err)
 	}
 	return s, nil
+}
+
+// WithdrawnRoots counts the current roots Sync added whose library path is
+// gone (SiloStatus.Withdrawn), reading only the tracking and path rows: Bloem
+// runs it at every start.
+func WithdrawnRoots(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+	var n int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*) FROM bloem_fallback_root_paths t
+		WHERE t.retired_at IS NULL AND t.origin = $1
+		  AND NOT EXISTS (SELECT 1 FROM media_folder_paths p WHERE p.path = t.path AND p.media_folder_id = t.library_id)`,
+		originAdded).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count withdrawn fallback roots: %w", err)
+	}
+	return n, nil
 }
 
 // WithdrawForSilo removes the library path of every current root Sync added,
@@ -107,20 +131,35 @@ func WithdrawForSilo(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
 	return withdrawn, nil
 }
 
-// filesToWithdrawSQL selects the files (mf.*) that prepare deletes: under a
+// filesToWithdrawSQL selects the files that prepare deletes: under a
 // tracked root (current or retired) of their library, and outside every
 // path of their library that stays after WithdrawForSilo (all but the
 // current roots Sync added). That is what the scanner's ListIDsOutsideRoots
 // finds once the roots are withdrawn: a path covers a file at or under it,
 // so a library path that is an ancestor of a root keeps its files, and
 // another library's path keeps none. Before and after the withdrawal it
-// selects the same files.
+// selects the same files. It selects only the columns the queries here use,
+// and reaches the files from the (few) tracking rows by an index range scan
+// per root (idx_media_files_folder_file_path_pattern), never by reading
+// every file: OFFSET 0 keeps the lateral subquery from being flattened into
+// a join the planner may run over the whole table.
 const filesToWithdrawSQL = `
-	SELECT mf.* FROM media_files mf
-	WHERE EXISTS (SELECT 1 FROM bloem_fallback_root_paths t
-		WHERE t.library_id = mf.media_folder_id
-		  AND (mf.file_path = t.path OR (mf.file_path ~>=~ (t.path || '/') AND mf.file_path ~<~ (t.path || '0'))))
-	  AND NOT EXISTS (SELECT 1 FROM media_folder_paths p
+	SELECT DISTINCT mf.id, mf.media_folder_id, mf.content_id, mf.episode_id, mf.extra_id, mf.missing_since,
+	       mf.season_number, mf.episode_number
+	FROM bloem_fallback_root_paths t
+	CROSS JOIN LATERAL (
+		SELECT f.id, f.media_folder_id, f.file_path, f.content_id, f.episode_id, f.extra_id, f.missing_since,
+		       f.season_number, f.episode_number
+		FROM media_files f
+		WHERE f.media_folder_id = t.library_id
+		  AND (f.file_path = t.path OR (f.file_path ~>=~ (t.path || '/') AND f.file_path ~<~ (t.path || '0')))
+		OFFSET 0) mf
+	WHERE ` + staysUncoveredSQL + `
+`
+
+// staysUncoveredSQL is true for a file mf that no path of its library
+// covers once WithdrawForSilo has removed the current roots Sync added.
+const staysUncoveredSQL = `NOT EXISTS (SELECT 1 FROM media_folder_paths p
 		WHERE p.media_folder_id = mf.media_folder_id
 		  AND (mf.file_path = p.path
 		       OR (mf.file_path ~>=~ (rtrim(p.path, '/') || '/') AND mf.file_path ~<~ (rtrim(p.path, '/') || '0')))
@@ -132,20 +171,19 @@ const filesToWithdrawSQL = `
 // deletes (filesToWithdrawSQL). The caller deletes them through the
 // scanner's delete path, so the rows that hang off a file go with it.
 func FilesToWithdraw(ctx context.Context, pool *pgxpool.Pool) (map[int][]int, error) {
-	rows, err := pool.Query(ctx, `SELECT w.id, w.media_folder_id FROM (`+filesToWithdrawSQL+`) w ORDER BY w.id`)
-	if err != nil {
-		return nil, fmt.Errorf("list fallback files to withdraw: %w", err)
-	}
-	defer rows.Close()
 	out := map[int][]int{}
-	for rows.Next() {
-		var id, library int
-		if err := rows.Scan(&id, &library); err != nil {
-			return nil, fmt.Errorf("list fallback files to withdraw: %w", err)
-		}
-		out[library] = append(out[library], id)
-	}
-	if err := rows.Err(); err != nil {
+	err := readtx.Query(ctx, pool, `SELECT w.id, w.media_folder_id FROM (`+filesToWithdrawSQL+`) w ORDER BY w.id`, nil,
+		func(rows pgx.Rows) error {
+			for rows.Next() {
+				var id, library int
+				if err := rows.Scan(&id, &library); err != nil {
+					return err
+				}
+				out[library] = append(out[library], id)
+			}
+			return rows.Err()
+		}, readtx.NoJIT)
+	if err != nil {
 		return nil, fmt.Errorf("list fallback files to withdraw: %w", err)
 	}
 	return out, nil
@@ -156,20 +194,33 @@ func FilesToWithdraw(ctx context.Context, pool *pgxpool.Pool) (map[int][]int, er
 // deletes: an episode by episode_id, anything else by content_id. Stock
 // Silo's scan removes the library membership of an item with no present
 // file, and deletes the item when no library holds it.
+//
+// It runs at every status and prepare, over every fallback copy, so each
+// copy is checked with one probe of the partial indexes on present files
+// (idx_media_files_active_episode_folder, idx_media_files_active_content_folder),
+// and "not deleted too" with a hashed lookup in the materialized candidates.
+// The redundant o.id <> w.id keeps the probe correlated, so the planner does
+// not hash every present file of every library instead. The queries run
+// with JIT off (readtx.NoJIT): their cost estimate crosses jit_above_cost,
+// and compiling took ten times as long as running them (20,000 copies:
+// about 1.2 s of JIT against about 0.1 s of work).
 const fallbackOnlySQL = `
+	WITH w AS MATERIALIZED (` + filesToWithdrawSQL + `)
 	SELECT DISTINCT w.media_folder_id,
 	       COALESCE(w.episode_id, w.content_id) AS key,
 	       COALESCE(NULLIF(mi.title, ''), w.content_id) ||
 	         CASE WHEN w.episode_id IS NULL THEN ''
 	              ELSE ' S' || lpad(COALESCE(w.season_number, 0)::text, 2, '0') ||
 	                   'E' || lpad(COALESCE(w.episode_number, 0)::text, 2, '0') END AS title
-	FROM (` + filesToWithdrawSQL + `) w
+	FROM w
 	LEFT JOIN media_items mi ON mi.content_id = w.content_id
 	WHERE w.missing_since IS NULL AND w.extra_id IS NULL AND COALESCE(w.episode_id, w.content_id, '') <> ''
-	  AND NOT EXISTS (SELECT 1 FROM media_files o
-		WHERE o.media_folder_id = w.media_folder_id AND o.missing_since IS NULL
-		  AND (CASE WHEN w.episode_id IS NOT NULL THEN o.episode_id = w.episode_id ELSE o.content_id = w.content_id END)
-		  AND o.id NOT IN (SELECT x.id FROM (` + filesToWithdrawSQL + `) x))`
+	  AND (w.episode_id IS NULL OR NOT EXISTS (SELECT 1 FROM media_files o
+		WHERE o.episode_id = w.episode_id AND o.media_folder_id = w.media_folder_id AND o.missing_since IS NULL
+		  AND o.id <> w.id AND o.id NOT IN (SELECT x.id FROM w x)))
+	  AND (w.episode_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM media_files o
+		WHERE o.content_id = w.content_id AND o.media_folder_id = w.media_folder_id AND o.missing_since IS NULL
+		  AND o.id <> w.id AND o.id NOT IN (SELECT x.id FROM w x)))`
 
 // FallbackOnlyItem is a movie or episode whose only present file in its
 // library is a fallback copy prepare deletes.
@@ -184,14 +235,16 @@ type FallbackOnlyItem struct {
 // by title. Stock Silo's first library scan then removes their membership,
 // and deletes an item no library holds, with what cascades from it.
 func FallbackOnlyItems(ctx context.Context, pool *pgxpool.Pool) ([]FallbackOnlyItem, error) {
-	rows, err := pool.Query(ctx, `SELECT f.media_folder_id, f.key, f.title FROM (`+fallbackOnlySQL+`) f ORDER BY f.title, f.key`)
-	if err != nil {
-		return nil, fmt.Errorf("list fallback-only items: %w", err)
-	}
-	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (FallbackOnlyItem, error) {
-		var it FallbackOnlyItem
-		return it, row.Scan(&it.LibraryID, &it.Key, &it.Title)
-	})
+	var items []FallbackOnlyItem
+	err := readtx.Query(ctx, pool, `SELECT f.media_folder_id, f.key, f.title FROM (`+fallbackOnlySQL+`) f ORDER BY f.title, f.key`, nil,
+		func(rows pgx.Rows) error {
+			var err error
+			items, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (FallbackOnlyItem, error) {
+				var it FallbackOnlyItem
+				return it, row.Scan(&it.LibraryID, &it.Key, &it.Title)
+			})
+			return err
+		}, readtx.NoJIT)
 	if err != nil {
 		return nil, fmt.Errorf("list fallback-only items: %w", err)
 	}

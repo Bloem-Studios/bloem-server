@@ -153,7 +153,7 @@ the same columns. What remains is what Silo cannot honor, and one flag,
 
 | Command | Effect |
 |---|---|
-| `silo silo-switching status` | Reports whether the database is switchable, and its households: main accounts with logins, logins, households with a shared pool and their logins, and logins held for Silo. Then the fallback roots (`fallbackroots.ReadSiloStatus`): those Sync added that are library paths, those withdrawn for Silo, those that are an administrator's own library paths, and the catalog's files under a fallback root that no library path covers. While switching is on and a pooled household's logins are not all held, or a fallback root or its files would reach Silo, it reminds to run `prepare` before Silo serves. |
+| `silo silo-switching status` | Reports whether the database is switchable, and its households: main accounts with logins, logins, households with a shared pool and their logins, and logins held for Silo. Then the fallback roots (`fallbackroots.ReadSiloStatus`): those Sync added that are library paths, those withdrawn for Silo, those that are an administrator's own library paths, the fallback files `prepare` would remove (`FilesToWithdraw`: under a fallback root of their library and outside every path of that library that stays once the roots are withdrawn), the movies and episodes with only a fallback copy (`FallbackOnlyItems`), and the nodes with a heartbeat in the last 2 minutes. While switching is on and a pooled household's logins are not all held, or a fallback root or its files would reach Silo, it reminds to run `prepare` before Silo serves. |
 | `silo silo-switching enable` | Refuses unless there is exactly one organization and no profile has its own login. Then gives every account its default-organization membership, reconciles membership roles from `users.role`, and sets the flag. Idempotent. |
 | `silo silo-switching prepare [-accept-fallback-only-items] [-allow-running-nodes]` | Run with Bloem stopped, just before Silo serves. Refuses unless switching is on. Holds the logins of every household whose shared pool limits streams or transcodes: each enabled login is switched off and signed out (`bloem_household_revoke_sign_ins`), and each such login, or one the household had already switched off, is listed in `bloem_household_silo_holds`. A login an administrator disabled is left alone. Then it runs each Bloem feature's handover (`tenancy.SiloHandover`); the fallback roots' (`internal/fallbackroots/silohandover`) withdraws them, below. Idempotent. |
 | `silo silo-switching resume` | Releases the held logins: each comes back enabled under an enabled main account, or switched off by the household (`household_disabled`) under a suspended one. Then it runs each handover's resume, which restores the withdrawn fallback roots, below. Bloem runs it when it starts (`bloemWireCoreDependencies`). Idempotent. |
@@ -217,10 +217,17 @@ roots whose files may still be in the catalog. Stock Silo never reads it.
     one `local-<hash of its path>`. So Bloem's rescan of the same copy recreates the
     same id once the copy is matched as before, and the progress rows connect again.
     Override: `-accept-fallback-only-items`.
+- **Cost.** `status` and `prepare` read every fallback copy. `FilesToWithdraw`
+  reaches the files from the tracking rows by an index range scan per root, and
+  each copy's copy-only check is one probe of the partial indexes on present files
+  (`idx_media_files_active_episode_folder`, `idx_media_files_active_content_folder`).
+  The queries run with JIT off (`readtx.NoJIT`): compiling them cost ten times as
+  long as running them.
 - **Library kinds.** `Sync` rejects a fallback root of a library that is not a
   movie, TV or mixed library (`librarykind`), so only video items are affected.
 - **resume** (`silohandover.Handover.ResumeAfterSilo`): when some `added` root is
-  current but has no library path (`fallbackroots.SiloStatus.Withdrawn`), it reads
+  current but has no library path (`fallbackroots.WithdrawnRoots`, which reads only
+  the tracking and path rows, because Bloem resumes at every start), it reads
   the setting and runs `fallbackroots.SyncResult`. Sync adds each configured root
   back and queues a subtree scan of it (`scan_runs`, trigger `fallback_root_added`).
   A root that left the setting while Silo served is retired and forgotten, its
