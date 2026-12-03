@@ -402,14 +402,39 @@ func bloemPluginContent(service apiv2.PluginContentService, boundary bloemPlugin
 	return content
 }
 
-// bloemSocketAs returns a v2 socket newChiRouter just built as its concrete
-// type, so the Bloem line after it can wrap it with the tenant authority. A
-// socket of any other type is a wiring bug that would serve the socket
-// without that authority, so it stops the server instead.
-func bloemSocketAs[T any](socket any) T {
-	s, ok := socket.(T)
+// The v2 sockets newChiRouter just built, as their concrete types, so the
+// Bloem line after each can wrap it with the tenant authority. A socket of any
+// other type is a wiring bug that would serve it without that authority, so
+// it stops the server instead.
+
+func bloemAdminLogsSocket(socket any) *handlers.AdminLogsSocketV2 {
+	s, ok := socket.(*handlers.AdminLogsSocketV2)
 	if !ok {
-		panic(fmt.Sprintf("bloem: v2 socket is %T, want %T", socket, *new(T)))
+		panic(fmt.Sprintf("bloem: admin logs socket is %T", socket))
+	}
+	return s
+}
+
+func bloemPlaybackControlSocket(socket any) *handlers.PlaybackControlSocketV2 {
+	s, ok := socket.(*handlers.PlaybackControlSocketV2)
+	if !ok {
+		panic(fmt.Sprintf("bloem: playback control socket is %T", socket))
+	}
+	return s
+}
+
+func bloemWatchTogetherSocket(socket any) *handlers.WatchTogetherSocketV2 {
+	s, ok := socket.(*handlers.WatchTogetherSocketV2)
+	if !ok {
+		panic(fmt.Sprintf("bloem: watch together socket is %T", socket))
+	}
+	return s
+}
+
+func bloemEventsSocket(socket any) *handlers.EventsSocketV2 {
+	s, ok := socket.(*handlers.EventsSocketV2)
+	if !ok {
+		panic(fmt.Sprintf("bloem: events socket is %T", socket))
 	}
 	return s
 }
