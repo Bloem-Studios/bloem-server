@@ -28,7 +28,8 @@ mounts the storage as a folder. It asks the plugin for a list of files and for
 the bytes it needs, when it needs them.
 
 An S3 source can hold **ebooks**, **movies** and **audiobooks**; Bookwarehouse
-holds ebooks and audiobooks. Series can't come from storage yet. Viewers read,
+holds ebooks, audiobooks, **manga** and **comics**. Manga and comics both fill
+manga libraries: a comics library is a manga library named Comics. Series can't come from storage yet. Viewers read,
 watch and listen as with any other title, but these files can't be downloaded,
 and Jellyfin and Audiobookshelf apps don't get them.
 

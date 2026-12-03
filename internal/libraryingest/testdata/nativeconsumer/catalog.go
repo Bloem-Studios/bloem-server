@@ -34,12 +34,17 @@ type catalogDirectory struct {
 	// lists as added or changed, and the file IDs it reports removed.
 	Changed []string `json:"changed,omitempty"`
 	Removed []string `json:"removed,omitempty"`
+	// Ext names its files' extension, which is otherwise the directory ID;
+	// Series is the series every file of a manga directory belongs to.
+	Ext    string `json:"ext,omitempty"`
+	Series string `json:"series,omitempty"`
 }
 
 type catalogFile struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Revision string `json:"revision"`
+	Index    string `json:"index,omitempty"`
 }
 
 const catalogPageSize = 2
@@ -86,11 +91,15 @@ func (s *server) listCatalog(r *storagev1.ListRequest) (*storagev1.ListResponse,
 				removed = append(removed, dir.ID+"/"+id)
 			}
 		}
+		ext := dir.Ext
+		if ext == "" {
+			ext = dir.ID
+		}
 		for _, f := range files {
-			name := f.ID + "." + dir.ID
+			name := f.ID + "." + ext
 			entries = append(entries, &storagev1.Entry{Id: dir.ID + "/" + f.ID, Name: name, LogicalPath: dir.ID + "/" + name,
 				Kind: storagev1.EntryKind_ENTRY_KIND_FILE, Size: 1024, ModifiedUnixNano: 1700000000000000000, Revision: f.Revision,
-				Ebook: &storagev1.EbookMetadata{Title: f.Title, Authors: []string{"Catalog Writer"}}})
+				Ebook: &storagev1.EbookMetadata{Title: f.Title, Authors: []string{"Catalog Writer"}, Series: dir.Series, SeriesIndex: f.Index}})
 		}
 	}
 	offset := 0

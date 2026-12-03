@@ -114,6 +114,7 @@ uses any more.
 ## Reading, watching and listening
 
 - **Ebooks** open in the reader, which reads the pieces it needs from the source.
+- **Manga and comics** chapters open in the same reader, as CBZ archives.
 - **Movies** play through Silo's usual playback; see
   [how stored movies play](bloem-native-video-playback.md).
 - **Audiobooks** play directly, track by track; see
@@ -716,6 +717,34 @@ call with entry IDs that stay stable for the same object, and returns zero-byte
 folder marker objects as the directory, never as files (the scan also skips
 zero-byte files).
 
+### Manga
+
+A manga library takes a source that declares media kind `manga` or `comics`;
+Bloem has no comics library type, so comics fill a manga library too. It has
+the shape of Silo's manga folders: each directory of chapter archives is one
+series. The plugin must describe each CBZ or CBR chapter (`EbookMetadata`):
+chapters are never parsed during a scan, and a chapter without metadata, or any
+other file, stays a journal entry.
+
+- `scanner.PublishStorageMangaTx` publishes a page in its authorized
+  transaction. Chapters are published as storage ebooks are, as readable
+  `ebook` items, except that each is keyed by its own path: chapter titles
+  repeat across series (`Alien #1`) and carry no ISBN, so two series never
+  share a chapter item. The metadata's `series` and `series_index` link the
+  chapter, not an `ebook_series` row, as for chapters on disk.
+- One `manga` series item per directory, anchored in
+  `media_item_provider_ids` (provider `manga_series`) by
+  `manga:storage:<library>:<location>:<directory>`, so two series that share a
+  title stay apart. It joins the library explicitly (it has no file) and its
+  `manga_chapters` links commit in the same transaction. A series from a
+  `manga` source is created `pending`, for manga enrichment; one from a
+  `comics` source is created `matched`, because manga providers do not
+  describe comics.
+- After a location completes, series left without chapters are deleted
+  (`DeleteOrphanedStorageMangaSeries`), as at the end of every manga scan on
+  disk. A removed chapter goes after two complete listings miss it, like any
+  stored file, and its series goes with its last chapter.
+
 ### Incremental listing
 
 A directory's final page may carry a `change_token`, stored in
@@ -839,8 +868,9 @@ cancellation. GET/HEAD, ranges and conditional requests behave as for local
 files; ETags hash the opaque revision. A provider failure at open or before
 the first byte is sent is an ordinary HTTP error, such as 404 for a missing book
 or 503 for an unavailable provider; after bytes were sent the response is
-aborted without an error document. Stored ebooks and audiobooks are not
-downloaded; stored movies download as the original file or as a converted copy
+aborted without an error document. The reader serves EPUB, PDF and CBZ; the
+web reader opens a CBZ itself, with range requests. Stored ebooks and
+audiobooks are not downloaded; stored movies download as the original file or as a converted copy
 ([how stored movies play](bloem-native-video-playback.md#downloads)).
 
 ### Protocol

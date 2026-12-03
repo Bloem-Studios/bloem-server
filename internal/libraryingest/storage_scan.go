@@ -461,6 +461,14 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 					result.ScanResult.MembershipsRemoved += removed
 				}
 			}
+			if librarykind.IsManga(folder.Type) {
+				// Swept chapters are gone; their series follow them.
+				if removed, err := c.scanner.DeleteOrphanedStorageMangaSeries(job, folder.ID); err != nil {
+					slog.WarnContext(job, "storage scan: removing manga series without chapters failed; the next scan retries it", "component", "libraryingest", "library_id", folder.ID, "error", err)
+				} else {
+					result.ScanResult.ItemsDeleted += removed
+				}
+			}
 			matchStats.log(job, folder.ID)
 			if deferred := probeGate.deferredCount(); deferred > 0 {
 				slog.InfoContext(job, "storage scan: episode probes deferred to a later scan", "component", "libraryingest", "library_id", folder.ID, "deferred", deferred)
@@ -490,7 +498,7 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 			// Listing an ebook page needs nothing this page writes, so the
 			// next one is listed while this one is applied.
 			if err == nil && !librarykind.IsMovie(folder.Type) && !librarykind.IsTV(folder.Type) && !page.GetComplete() {
-				following = c.fetchFollowing(job, lease, checkpoint, page.GetNextCursor(), source, provider, media)
+				following = c.fetchFollowing(job, folder.Type, lease, checkpoint, page.GetNextCursor(), source, provider, media)
 			}
 		}
 		if err != nil {
@@ -534,6 +542,8 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 				var moviePage scanner.StorageMoviePublishResult
 				moviePage, nextSeriesDir, err = c.publishMoviePage(ctx, tx, folder, location, source.ConfigurationRevision, uniqueMovies, &seriesDir, checkpoint.DirectoryID, pageSidecars)
 				published, matches = moviePage.StoragePublishResult, moviePage.Matches
+			case librarykind.IsManga(folder.Type):
+				published, err = c.scanner.PublishStorageMangaTx(ctx, tx, folder, location, source.ConfigurationRevision, uniqueBooks, !declaresComics(description, source.ProviderSourceID))
 			case librarykind.IsAudiobook(folder.Type):
 				var allowedTracks []scanner.StorageAudioTrack
 				for _, track := range audio {
@@ -634,7 +644,7 @@ func (c *StorageScanner) fetchAndPrepare(ctx context.Context, folder *models.Med
 		prepared, err = c.prepareMovies(ctx, folder, selection.Location, source, lease, checkpoint, page)
 		movies, sidecars, skipped, excluded = prepared.movies, prepared.sidecars, prepared.skipped, prepared.excluded
 	default:
-		books, skipped, err = c.prepare(ctx, media, source, page.GetEntries())
+		books, skipped, err = c.prepare(ctx, folder.Type, media, source, page.GetEntries())
 	}
 	return page, books, movies, sidecars, skipped, excluded, false, err
 }
@@ -666,12 +676,22 @@ func (c *StorageScanner) snapshot(ctx context.Context, source storagesource.Sour
 
 // prepare turns a page's EPUB and PDF entries into publishable books. Entries
 // with provider metadata need no file access; others are read and parsed.
-// Other files are recorded in the listing journal but not published.
-func (c *StorageScanner) prepare(ctx context.Context, media mediasource.Source, source storagesource.SourceConfig, entries []*storagev1.Entry) ([]scanner.StorageEbook, int, error) {
+// Other files are recorded in the listing journal but not published. A manga
+// library takes CBZ and CBR chapters instead, from provider metadata only.
+func (c *StorageScanner) prepare(ctx context.Context, libraryType string, media mediasource.Source, source storagesource.SourceConfig, entries []*storagev1.Entry) ([]scanner.StorageEbook, int, error) {
 	books := make([]scanner.StorageEbook, 0, len(entries))
 	skipped := 0
+	manga := librarykind.IsManga(libraryType)
 	for _, e := range entries {
 		if e.GetKind() != storagev1.EntryKind_ENTRY_KIND_FILE {
+			continue
+		}
+		if manga {
+			if chapter, ok := scanner.StorageMangaChapterFromEntry(e); ok {
+				books = append(books, chapter)
+			} else {
+				skipped++
+			}
 			continue
 		}
 		if suffix := strings.ToLower(path.Ext(e.GetName())); suffix != ".epub" && suffix != ".pdf" {

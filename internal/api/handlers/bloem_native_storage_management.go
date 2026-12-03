@@ -721,7 +721,7 @@ func (h *BloemNativeStorageManagementHandler) nativeStorageCapabilities(ctx cont
 	}
 	combinations := []nativeStorageSourceMedia{{SourceKind: "filesystem", MediaKinds: []string{"movies", "series", "ebooks", "audiobooks", "podcasts"}}}
 	if editing {
-		bookwarehouse := []string{"ebooks"}
+		bookwarehouse := []string{"ebooks", "manga"}
 		if audio {
 			bookwarehouse = append(bookwarehouse, "audiobooks")
 		}

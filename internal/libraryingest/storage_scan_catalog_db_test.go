@@ -45,12 +45,15 @@ type catalogDirectory struct {
 	Files   []catalogBook `json:"files"`
 	Changed []string      `json:"changed,omitempty"`
 	Removed []string      `json:"removed,omitempty"`
+	Ext     string        `json:"ext,omitempty"`
+	Series  string        `json:"series,omitempty"`
 }
 
 type catalogBook struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Revision string `json:"revision"`
+	Index    string `json:"index,omitempty"`
 }
 
 // catalogScan is an ebook library on the native consumer's catalog source,
@@ -65,6 +68,13 @@ type catalogScan struct {
 }
 
 func newCatalogScan(t *testing.T) *catalogScan {
+	t.Helper()
+	return newCatalogScanOf(t, "ebooks", "catalog")
+}
+
+// newCatalogScanOf is newCatalogScan for a library type and native consumer
+// mode, such as a manga library on the "manga-catalog" source.
+func newCatalogScanOf(t *testing.T, libraryType, mode string) *catalogScan {
 	t.Helper()
 	if os.Getenv("SILO_TEST_DATABASE_URL") == "" {
 		t.Skip("SILO_TEST_DATABASE_URL is not set")
@@ -102,12 +112,12 @@ func newCatalogScan(t *testing.T) *catalogScan {
 	notify := filepath.Join(t.TempDir(), "catalog")
 	installed, err := registry.Install(ctx, plugins.NativeStorageInstallRequest{ArtifactKey: "fixture", Binary: binary,
 		Source: storagesource.SourceConfig{OwnerID: owner, ProviderSourceID: "books", RootEntryID: "root", Enabled: true},
-		Config: map[string]map[string]any{"source": {"mode": "catalog", "notify": notify}}})
+		Config: map[string]map[string]any{"source": {"mode": mode, "notify": notify}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	locations := nativestorage.NewLibraryLocations(pool)
-	folder, err := catalog.NewFolderRepository(pool).Create(ctx, catalog.CreateFolderInput{Type: "ebooks", Name: "Catalog source",
+	folder, err := catalog.NewFolderRepository(pool).Create(ctx, catalog.CreateFolderInput{Type: libraryType, Name: "Catalog source",
 		AttachStorage: func(ctx context.Context, tx pgx.Tx, id int) error {
 			return locations.AttachTx(ctx, tx, installed.Source.Key, id)
 		}})

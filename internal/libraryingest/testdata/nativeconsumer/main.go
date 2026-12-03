@@ -149,6 +149,10 @@ func (s *server) Describe(ctx context.Context, _ *storagev1.DescribeRequest) (*s
 	if s.mode == "series" {
 		d.Sources[0].MediaKinds = []string{"series"}
 	}
+	if s.mode == "manga-catalog" {
+		// A manga library also reads a comics source.
+		d.Sources[0].MediaKinds = []string{"comics"}
+	}
 	if strings.HasPrefix(s.mode, "audio") {
 		d.Sources[0].DirectoryOnlyListing = s.mode != "audio-no-directory"
 		if s.mode != "audio-no-kind" {
@@ -184,7 +188,7 @@ func (s *server) signal(kind string) {
 }
 func (s *server) List(ctx context.Context, r *storagev1.ListRequest) (*storagev1.ListResponse, error) {
 	s.audit("list")
-	if s.mode == "catalog" {
+	if s.mode == "catalog" || s.mode == "manga-catalog" {
 		return s.listCatalog(r)
 	}
 	if s.mode == "series" {
