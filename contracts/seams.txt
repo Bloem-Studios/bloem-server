@@ -147,7 +147,7 @@ internal/invitations/repository_atomic_test.go  # fully migrated isolated databa
 internal/invitations/service.go  # added lines only: Accept names the invitation's organization before Silo's account creation (bloemInvitationAccountContext, bloem_service.go)
 internal/jellycompat/handlers_playback.go  # three hook lines (S6): the remote transcode start refuses a native-storage or .strm input before it is sent (playback.RefuseContextRemoteStart), so it runs on the API server; Silo's thin transcode nodes read sources only through core grants, which name file paths. Approved 2026-11-12 for worker HLS, repurposed 2026-11-16; chosen over wrapping NodeClient's transport, which Silo's client test pins to *http.Transport
 internal/jellycompat/streamtelemetry.go  # two lines (S1): attachCompatStream notes the compat session, playback session and file for the request's context media host (playback.NoteContextStream); the one place every Jellyfin stream handler names them, so native-storage files play for Jellyfin clients, approved 2026-11-12
-internal/keptsub/prefetch.go  # one import and three hook lines at the top of targets' add: no subtitle track of a file under a fallback root is prefetched (fallbackroots.SkipsBackgroundReads, 2026-12-03 storage fallback: no whole-file background reads of fallback copies)
+internal/keptsub/prefetch.go  # one hook line in NextEpisodeFile: the episode files it picks from go through bloemShownEpisodeFiles (bloem_fallback.go, catalog.HideFallbackVersions), so the next episode's prefetch reads the primary, not a fallback copy with a lower id ( 2026-12-03 storage fallback: no whole-file background reads of fallback copies)
 internal/libraryingest/executor.go
 internal/mail/layout_test.go  # default alt text and logo size derive from branding.DefaultServerName and the embedded default wordmark; Bloem pins its own in bloem_brand_test.go
 internal/mediasample/run.go  # three hook lines: Run refuses a native catalog location (a .strm file, a storage identity) before ffmpeg starts, as -i or inside its stdin concat list, as a permanent invalid-data failure (bloem_native_input.go); never hand ffmpeg a .strm/native catalog path, approved 2026-11-12
@@ -214,8 +214,8 @@ internal/routeinventory/classify.go  # upstreamable: Bloem middleware classifica
 internal/scanner/ebook_scan.go
 internal/scanner/ebook_skip.go  # one Bloem field, coverRetry, which the ebook scan sets after Silo's preload (bloemWithEbookCoverRetries) so a failed local cover is retried
 internal/scanner/file_repo.go  # native selected-target authorization boundary
-internal/scanner/probe.go  # one import and three hook lines in probeMediaFile, before the duration packet scan: a file under a fallback root returns its header probe without the whole-file scan (fallbackroots.SkipsBackgroundReads, 2026-12-03 storage fallback: no whole-file background reads of fallback copies)
-internal/scanner/scanner.go  # also two Bloem hooks: the video walk takes .strm files (bloemStrmFile) and probeFile hands them to probeBloemStrm
+internal/scanner/probe.go  # three hook lines in probeMediaFile, before the duration packet scan: the scan's probe of a file under a fallback root returns its header probe without the whole-file scan; playback's repair probe still scans (bloemScanSkipsPacketScan, bloem_fallback_probe.go, 2026-12-03 storage fallback: no whole-file background reads of fallback copies)
+internal/scanner/scanner.go  # also two Bloem hooks: the video walk takes .strm files (bloemStrmFile) and probeFile hands them to probeBloemStrm; three hook lines in scanStateNeedsProbeRepair leave a fallback copy whose only gap is an unknown duration unrepaired, so scans probe it once (bloemScanSkipsDurationRepair, bloem_fallback_probe.go, 2026-12-03 storage fallback)
 internal/sections/fetcher.go
 internal/sections/types.go
 internal/server/frontend.go  # upstream candidate (2026-11-29 production audit): CSP frame-ancestors 'self' (clickjacking)

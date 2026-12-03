@@ -1120,9 +1120,6 @@
   "internal/jellycompat/handlers_playback.go": {
    "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "ade765e07f3ead5b"
   },
-  "internal/keptsub/prefetch.go": {
-   "func (p *Prefetcher) targets(ctx context.Context, req PrefetchRequest) []prefetc": "01b90646a2734bd2"
-  },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
    "func (e *Executor) scan(ctx context.Context, folder *models.MediaFolder, mode sc": "43e0c6c0b55a09cf"
@@ -1253,7 +1250,8 @@
    "func (s *Scanner) probeFile(ctx context.Context, filePath string) (probe *ProbeD": "0d5f1da48392314e",
    "func (s *Scanner) reconcileLibraryMemberships(ctx context.Context, folderID int,": "5d83a70ed126a22b",
    "func (s *Scanner) reconcileScopedLibraryMemberships(ctx context.Context, folderI": "0bde8f10d4f52e8b",
-   "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5"
+   "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5",
+   "func scanStateNeedsProbeRepair(existing *scanStateFile, fileSize int64, fileModi": "aa8c8b5b8ca4c373"
   },
   "internal/sections/fetcher.go": {
    "func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar": "80ed9dfd3536182d"

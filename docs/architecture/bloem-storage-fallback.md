@@ -185,19 +185,21 @@ SQL form when the job is queued by one SQL statement:
   counted, so the backfill list moves on to other files.
 - **Intro and credits detection.** No candidate list holds a copy: the nightly pass, a season
   group, the lazy analysis a playback starts, the silence refinement and the movie credits pages.
-  A movie page that copies thinned out is filled from the pages after it, so the pass still
-  reaches every primary.
-- **Subtitle prefetch.** A playback start prefetches no embedded subtitle track of a copy,
-  whether the copy is playing or is the next episode's file.
-- **The duration packet scan.** When a header gives no duration, the probe of a primary file
-  scans every video packet to measure it. A copy's probe skips that scan and keeps the duration
-  unknown.
+  A movie page or silence list that copies thinned out is filled from further down the list, so
+  the copies never starve the primaries behind them.
+- **Subtitle prefetch.** The next episode's file is the version the catalog shows
+  (`catalog.HideFallbackVersions`): its primary while the primary is healthy, whatever the files'
+  ids, and the copy only while it stands in for a primary in trouble.
+- **The duration packet scan.** When a header gives no duration, the scan's probe of a primary
+  file scans every video packet to measure it. The scan's probe of a copy skips that scan and
+  stores the duration as unknown, and later scans do not probe the copy again for that gap alone.
+  Playback's repair probe of a copy being played still measures it.
 
 The scan's probe still runs on a copy: the header, the first video frame's side data, and the
 Matroska track list. Some jobs are not gated: those that read a single frame (an extra's card
 image, a movie's generated poster), and those that follow a person's request or a playback of
 the copy itself (an AI subtitle, an offline download, the automatic sync of a subtitle played on
-the copy). With no fallback root, every job runs as Silo runs it.
+the copy, the subtitle prefetch of a copy being played). With no fallback root, every job runs as Silo runs it.
 
 ## Seeing it
 
@@ -327,7 +329,8 @@ A root that was already the administrator's own library path stays one, with its
   hooks in `playback_v3.go`.
 - **Background jobs:** `fallbackroots.SkipsBackgroundReads` and `SkipsBackgroundReadsSQL`
   (`internal/fallbackroots/background.go`), called from hooks in `internal/trickplay`,
-  `internal/chapterthumbs`, `internal/keptsub/prefetch.go` and `internal/scanner/probe.go`.
+  `internal/chapterthumbs` and `internal/scanner` (`bloem_fallback_probe.go`); the next episode's
+  prefetch file goes through `catalog.HideFallbackVersions` (`internal/keptsub/bloem_fallback.go`).
   The marker analyzer lists its candidates through `intromarkers.SkipFallbackCopies`, which
   `cmd/silo/main.go` applies when it builds the analyzer.
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`.

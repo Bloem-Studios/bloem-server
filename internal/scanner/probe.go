@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/fspath"
 	"github.com/Silo-Server/silo-server/internal/lang"
 	"github.com/Silo-Server/silo-server/internal/mediaprobe"
@@ -182,7 +181,7 @@ func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li
 
 	probe := convertProbeDataForKind(&raw, forceAudioDetails)
 	applyMatroskaSubtitleTracks(ctx, filePath, probe)
-	if fallbackroots.SkipsBackgroundReads(filePath) {
+	if bloemScanSkipsPacketScan(readFrameSideData, filePath) {
 		return probe, nil
 	}
 	if probe.Duration == 0 {

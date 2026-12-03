@@ -3759,6 +3759,9 @@ func scanStateNeedsProbeRepair(existing *scanStateFile, fileSize int64, fileModi
 	if !canRepairProbe || probeRejectionStands(existing, fileSize, fileModifiedAt) {
 		return false
 	}
+	if bloemScanSkipsDurationRepair(existing) {
+		return false
+	}
 	return needsCriticalProbeRepairScanState(existing)
 }
 

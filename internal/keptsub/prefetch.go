@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/playback"
 )
@@ -203,9 +202,6 @@ type prefetchTarget struct {
 func (p *Prefetcher) targets(ctx context.Context, req PrefetchRequest) []prefetchTarget {
 	var targets []prefetchTarget
 	add := func(file *models.MediaFile, want func(models.SubtitleTrack) bool) {
-		if fallbackroots.SkipsBackgroundReads(file.FilePath) {
-			return
-		}
 		for ordinal, track := range file.SubtitleTracks {
 			if len(targets) < maxPrefetchTracks && want(track) {
 				targets = append(targets, prefetchTarget{path: file.FilePath, ref: *playback.EmbeddedSubtitleRefFor(file, ordinal)})
@@ -263,6 +259,7 @@ func NextEpisodeFile(episodes EpisodeLookup, files EpisodeFiles) NextFileFunc {
 	if episodes == nil || files == nil {
 		return nil
 	}
+	files = bloemShownEpisodeFiles{files}
 	return func(ctx context.Context, file *models.MediaFile) (*models.MediaFile, error) {
 		if file == nil || file.EpisodeID == "" {
 			return nil, nil

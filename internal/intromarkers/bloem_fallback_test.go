@@ -77,7 +77,7 @@ func TestAnalyzerListsNoFallbackCopies(t *testing.T) {
 	analyzer := &Analyzer{repo: inner}
 	SkipFallbackCopies(analyzer)
 	SkipFallbackCopies(analyzer) // wraps once
-	if wrapped, ok := analyzer.repo.(bloemFallbackCandidates); !ok || wrapped.introRepository != inner {
+	if wrapped, ok := analyzer.repo.(FallbackCandidates); !ok || wrapped.introRepository != inner {
 		t.Fatalf("the analyzer lists candidates through %T", analyzer.repo)
 	}
 	ctx := context.Background()
@@ -116,7 +116,7 @@ func TestMovieCandidatePagesSkipFallbackCopies(t *testing.T) {
 		movies = append(movies, Candidate{FileID: id, FilePath: path})
 	}
 	inner := &fallbackListRepo{movies: movies}
-	repo := bloemFallbackCandidates{inner}
+	repo := FallbackCandidates{inner}
 	ctx := context.Background()
 
 	fallbackroots.SetDefault(nil)
@@ -141,5 +141,49 @@ func TestMovieCandidatePagesSkipFallbackCopies(t *testing.T) {
 	}
 	if !slices.Equal(seen, []int{6, 7, 8, 9}) {
 		t.Fatalf("the movie pass saw %v, want the primaries 6..9", seen)
+	}
+}
+
+// silenceListRepo lists r.silence's first limit candidates, as the silence
+// backfill query does: files with no attempt first, so copies that never
+// get one stay at the head.
+type silenceListRepo struct {
+	introRepository
+	silence []Candidate
+	calls   int
+}
+
+func (r *silenceListRepo) ListChapterSilenceBackfillCandidates(_ context.Context, limit int, _ Config, _ string) ([]Candidate, error) {
+	r.calls++
+	return slices.Clone(r.silence[:min(limit, len(r.silence))]), nil
+}
+
+// The silence backfill takes the first limit files and has no cursor, so a
+// list the copies thinned out is asked again for more: the copies at its
+// head never starve the primaries behind them.
+func TestSilenceBackfillCandidatesSkipFallbackCopies(t *testing.T) {
+	t.Cleanup(func() { fallbackroots.SetDefault(nil) })
+	var silence []Candidate
+	for id := range 8 {
+		path := "/media/tv/e.mkv"
+		if id < 5 {
+			path = "/fb/tv/e.mkv"
+		}
+		silence = append(silence, Candidate{FileID: id, FilePath: path})
+	}
+	inner := &silenceListRepo{silence: silence}
+	repo := FallbackCandidates{inner}
+	ctx := context.Background()
+
+	got, err := repo.ListChapterSilenceBackfillCandidates(ctx, 2, Config{}, "n")
+	if err != nil || !slices.Equal(fileIDs(got), []int{0, 1}) || inner.calls != 1 {
+		t.Fatalf("with no registry: %v %v after %d calls, want the inner list", fileIDs(got), err, inner.calls)
+	}
+	fallbackroots.SetDefault(fallbackroots.NewRegistry([]fallbackroots.Root{{LibraryID: 2, Path: "/fb"}}))
+	for limit, want := range map[int][]int{2: {5, 6}, 3: {5, 6, 7}, 10: {5, 6, 7}} {
+		got, err := repo.ListChapterSilenceBackfillCandidates(ctx, limit, Config{}, "n")
+		if err != nil || !slices.Equal(fileIDs(got), want) {
+			t.Errorf("limit %d: %v %v, want the primaries %v", limit, fileIDs(got), err, want)
+		}
 	}
 }

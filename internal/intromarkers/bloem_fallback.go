@@ -7,25 +7,31 @@ import (
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 )
 
-// bloemFallbackCandidates lists the analyzer's candidates without the files
+// FallbackCandidates lists the analyzer's candidates without the files
 // under a fallback root (fallbackroots.SkipsBackgroundReads). Intro and
 // credits detection fingerprint minutes of a file's audio, and a season
 // group fingerprints every episode in it, so a copy that stayed in the lists
 // would be read from storage where every read costs, even by a lazy analysis
 // that a primary's playback started. With no fallback root every list is the
 // repository's own.
-type bloemFallbackCandidates struct {
+type FallbackCandidates struct {
 	introRepository
 }
 
+// WithoutFallbackCopies returns repo's candidate lists as the analyzer
+// reads them once SkipFallbackCopies has applied.
+func WithoutFallbackCopies(repo *Repository) FallbackCandidates {
+	return FallbackCandidates{repo}
+}
+
 // SkipFallbackCopies makes a list its candidates through
-// bloemFallbackCandidates. cmd/silo calls it on the analyzer it builds.
+// FallbackCandidates. cmd/silo calls it on the analyzer it builds.
 func SkipFallbackCopies(a *Analyzer) {
 	if a == nil {
 		return
 	}
-	if _, done := a.repo.(bloemFallbackCandidates); !done {
-		a.repo = bloemFallbackCandidates{a.repo}
+	if _, done := a.repo.(FallbackCandidates); !done {
+		a.repo = FallbackCandidates{a.repo}
 	}
 }
 
@@ -38,29 +44,51 @@ func withoutFallbackCopies(candidates []Candidate, err error) ([]Candidate, erro
 	return slices.DeleteFunc(candidates, skipsCandidate), nil
 }
 
-func (r bloemFallbackCandidates) ListEligibleCandidatePage(ctx context.Context, after *episodeCandidateCursor, seasons int) ([]Candidate, *episodeCandidateCursor, error) {
+func (r FallbackCandidates) ListEligibleCandidatePage(ctx context.Context, after *episodeCandidateCursor, seasons int) ([]Candidate, *episodeCandidateCursor, error) {
 	candidates, next, err := r.introRepository.ListEligibleCandidatePage(ctx, after, seasons)
 	candidates, err = withoutFallbackCopies(candidates, err)
 	return candidates, next, err
 }
 
-func (r bloemFallbackCandidates) ListCandidatesForEpisode(ctx context.Context, episodeID string) ([]Candidate, error) {
+func (r FallbackCandidates) ListCandidatesForEpisode(ctx context.Context, episodeID string) ([]Candidate, error) {
 	return withoutFallbackCopies(r.introRepository.ListCandidatesForEpisode(ctx, episodeID))
 }
 
-func (r bloemFallbackCandidates) ListCandidatesForGroup(ctx context.Context, mediaFolderID int, seasonID, analysisGroupKey string) ([]Candidate, error) {
+func (r FallbackCandidates) ListCandidatesForGroup(ctx context.Context, mediaFolderID int, seasonID, analysisGroupKey string) ([]Candidate, error) {
 	return withoutFallbackCopies(r.introRepository.ListCandidatesForGroup(ctx, mediaFolderID, seasonID, analysisGroupKey))
 }
 
-func (r bloemFallbackCandidates) ListChapterSilenceBackfillCandidates(ctx context.Context, limit int, cfg Config, node string) ([]Candidate, error) {
-	return withoutFallbackCopies(r.introRepository.ListChapterSilenceBackfillCandidates(ctx, limit, cfg, node))
+// ListChapterSilenceBackfillCandidates leaves the copies out of the silence
+// backfill. Its query takes the first limit files, those never attempted
+// first, and has no cursor; a copy never gets an attempt, so a copy that
+// reached the list (its markers predate the root) would stay at its head.
+// A list the copies thinned out is therefore asked again for more files,
+// until it holds limit primaries or the query runs out,
+// so the copies never starve the primaries behind them. A list with no copy
+// is returned as the repository returned it.
+func (r FallbackCandidates) ListChapterSilenceBackfillCandidates(ctx context.Context, limit int, cfg Config, node string) ([]Candidate, error) {
+	want := limit
+	for {
+		listed, err := r.introRepository.ListChapterSilenceBackfillCandidates(ctx, want, cfg, node)
+		if err != nil || !slices.ContainsFunc(listed, skipsCandidate) {
+			return listed, err
+		}
+		listedCount := len(listed)
+		kept := slices.DeleteFunc(listed, skipsCandidate)
+		if len(kept) >= limit || listedCount < want {
+			return kept[:min(limit, len(kept))], nil
+		}
+		// The order is stable across calls, so the same copies come first.
+		// Doubling bounds the calls by the log of how many copies lead.
+		want = max(want*2, listedCount-len(kept)+limit)
+	}
 }
 
-func (r bloemFallbackCandidates) ListMovieCandidatesForItem(ctx context.Context, contentID string) ([]Candidate, error) {
+func (r FallbackCandidates) ListMovieCandidatesForItem(ctx context.Context, contentID string) ([]Candidate, error) {
 	return withoutFallbackCopies(r.introRepository.ListMovieCandidatesForItem(ctx, contentID))
 }
 
-func (r bloemFallbackCandidates) ListMovieCandidatesForFile(ctx context.Context, fileID int) ([]Candidate, error) {
+func (r FallbackCandidates) ListMovieCandidatesForFile(ctx context.Context, fileID int) ([]Candidate, error) {
 	return withoutFallbackCopies(r.introRepository.ListMovieCandidatesForFile(ctx, fileID))
 }
 
@@ -69,7 +97,7 @@ func (r bloemFallbackCandidates) ListMovieCandidatesForFile(ctx context.Context,
 // is filled from the pages after it until it holds limit candidates or the
 // list ends; the cursor is the last page's. A page with no copy is returned
 // as the repository returned it.
-func (r bloemFallbackCandidates) ListMovieCandidates(ctx context.Context, node string, after *movieCandidateCursor, limit int) ([]Candidate, *movieCandidateCursor, error) {
+func (r FallbackCandidates) ListMovieCandidates(ctx context.Context, node string, after *movieCandidateCursor, limit int) ([]Candidate, *movieCandidateCursor, error) {
 	var kept []Candidate
 	for {
 		page, next, err := r.introRepository.ListMovieCandidates(ctx, node, after, limit)

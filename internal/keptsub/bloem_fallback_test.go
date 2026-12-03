@@ -8,29 +8,44 @@ import (
 	"github.com/Silo-Server/silo-server/internal/models"
 )
 
-// A playback start prefetches no subtitle track of a file under a fallback
-// root: neither the playing file's nor the next episode's, which
-// NextEpisodeFile can find under the root while its primary is healthy.
-func TestPrefetchSkipsFallbackCopies(t *testing.T) {
-	t.Cleanup(func() { fallbackroots.SetDefault(nil) })
-	fallbackroots.SetDefault(fallbackroots.NewRegistry([]fallbackroots.Root{{LibraryID: 2, Path: "/fb"}}))
-	tracks := []models.SubtitleTrack{{Index: 2, Codec: "subrip", Language: "en"}}
-	file := func(id int, path string) *models.MediaFile {
-		return &models.MediaFile{ID: id, FilePath: path, SubtitleTracks: tracks}
-	}
-	targetsOf := func(playing, next *models.MediaFile) []prefetchTarget {
-		p := &Prefetcher{next: func(context.Context, *models.MediaFile) (*models.MediaFile, error) { return next, nil }}
-		return p.targets(context.Background(), PrefetchRequest{File: playing, Language: "en", LearnOverrideTags: true})
-	}
+type fallbackEpisodes struct{}
 
-	if got := targetsOf(file(1, "/media/tv/e1.mkv"), file(2, "/fb/tv/e2.mkv")); len(got) != 1 || got[0].path != "/media/tv/e1.mkv" {
-		t.Fatalf("next episode under the root: targets %+v, want only the playing file's track", got)
-	}
-	if got := targetsOf(file(1, "/fb/tv/e1.mkv"), file(2, "/media/tv/e2.mkv")); len(got) != 1 || got[0].path != "/media/tv/e2.mkv" {
-		t.Fatalf("playing a copy: targets %+v, want only the next episode's track", got)
-	}
+func (fallbackEpisodes) GetByID(_ context.Context, id string) (*models.Episode, error) {
+	return &models.Episode{ContentID: id, SeriesID: "series", SeasonNumber: 1, EpisodeNumber: 1}, nil
+}
+
+func (fallbackEpisodes) ListAdjacentInSeries(context.Context, string, int, int) ([]*models.Episode, error) {
+	return []*models.Episode{
+		{ContentID: "e1", SeriesID: "series", SeasonNumber: 1, EpisodeNumber: 1},
+		{ContentID: "e2", SeriesID: "series", SeasonNumber: 1, EpisodeNumber: 2},
+	}, nil
+}
+
+// fallbackEpisodeFiles lists the next episode's files as the scanner
+// repository does, by id: the copy was cataloged first.
+type fallbackEpisodeFiles []*models.MediaFile
+
+func (f fallbackEpisodeFiles) GetByEpisodeID(context.Context, string) ([]*models.MediaFile, error) {
+	return f, nil
+}
+
+// The next episode's file is the version the catalog shows: its primary
+// while the primary is healthy, even when the copy under a fallback root has
+// the lower id. Without a registry the first file of the library wins, as in
+// Silo.
+func TestNextEpisodeFilePicksThePrimaryOverAFallbackCopy(t *testing.T) {
+	t.Cleanup(func() { fallbackroots.SetDefault(nil) })
+	copyFile := &models.MediaFile{ID: 7, EpisodeID: "e2", MediaFolderID: 2, FilePath: "/fb/tv/e2.mkv"}
+	primary := &models.MediaFile{ID: 9, EpisodeID: "e2", MediaFolderID: 2, FilePath: "/media/tv/e2.mkv"}
+	playing := &models.MediaFile{ID: 3, EpisodeID: "e1", MediaFolderID: 2, FilePath: "/media/tv/e1.mkv"}
+	next := NextEpisodeFile(fallbackEpisodes{}, fallbackEpisodeFiles{copyFile, primary})
+
 	fallbackroots.SetDefault(nil)
-	if got := targetsOf(file(1, "/fb/tv/e1.mkv"), file(2, "/fb/tv/e2.mkv")); len(got) != 2 {
-		t.Fatalf("with no registry: targets %+v, want both files' tracks", got)
+	if got, err := next(context.Background(), playing); err != nil || got != copyFile {
+		t.Fatalf("with no registry: next file %+v, %v; want the first, as Silo picks", got, err)
+	}
+	fallbackroots.SetDefault(fallbackroots.NewRegistry([]fallbackroots.Root{{LibraryID: 2, Path: "/fb"}}))
+	if got, err := next(context.Background(), playing); err != nil || got != primary {
+		t.Fatalf("next file %+v, %v; want the primary, not the fallback copy", got, err)
 	}
 }
