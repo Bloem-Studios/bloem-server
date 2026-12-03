@@ -1107,7 +1107,7 @@ Read the storage trouble the server has learned and the fallback roots.
 Operation ID: `getBloemStorageStatus`.
 Credentials: `bloemPlatformContext`.
 
-Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.
+Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.
 
 | Status | Body | Meaning |
 | --- | --- | --- |
@@ -1438,7 +1438,7 @@ Requires a current platform administrative context. Reports from memory, without
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `fallback_roots` | array of [`BloemStorageFallbackRoot`](#bloemstoragefallbackroot) | yes | The configured fallback roots, sorted by path. Empty when none are configured. |
-| `files_in_trouble` | integer (int64) | yes | How many single files are in trouble because they repeatedly failed to read. |
+| `files_in_trouble` | integer (int64) | yes | How many single files are in trouble because they repeatedly failed to read, each failure confirmed by a read check. |
 | `folders_in_trouble` | array of [`BloemStorageTroubleFolder`](#bloemstoragetroublefolder) | yes | Every library root currently in trouble, sorted by path. Empty when nothing is wrong or no tracker is running. |
 | `healthy` | boolean | yes | False when any library root is in trouble. |
 

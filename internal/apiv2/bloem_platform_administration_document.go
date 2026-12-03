@@ -427,7 +427,7 @@ func registerBloemPlatformAdministrationDocument(reg *Registry) {
 
 	{
 		op := bloemAdminDocumentOp(reg, "GET", "/admin/platform/storage/status", "getBloemStorageStatus", "Read the storage trouble the server has learned and the fallback roots.", "bloemPlatformContext", 200)
-		op.Description = "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists."
+		op.Description = "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists."
 		registerBloemChiDocument[struct{}, bloemJSONOutput[handlers.BloemStorageStatus]](reg, op)
 	}
 

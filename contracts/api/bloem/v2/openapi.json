@@ -7696,7 +7696,7 @@
             "type": "array"
           },
           "files_in_trouble": {
-            "description": "How many single files are in trouble because they repeatedly failed to read.",
+            "description": "How many single files are in trouble because they repeatedly failed to read, each failure confirmed by a read check.",
             "format": "int64",
             "type": "integer"
           },
@@ -38952,7 +38952,7 @@
     },
     "/api/bloem/v2/admin/platform/storage/status": {
       "get": {
-        "description": "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.",
+        "description": "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.",
         "operationId": "getBloemStorageStatus",
         "responses": {
           "200": {

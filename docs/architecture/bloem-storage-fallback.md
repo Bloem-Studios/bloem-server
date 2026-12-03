@@ -31,10 +31,29 @@ A library folder (root) goes into trouble when a real request shows it failing:
   unreachable, or empty (the sign of a lost mount). A not-found answer alone marks nothing,
   because one deleted file is not an outage. The file is marked missing as before.
 
-A single file goes into trouble after two failures within 2 minutes, from a client's playback
-failure report (a replan) or from a transcode segment that timed out. A segment timeout also
-checks the input's folder in the background and marks it only if that check fails. A file stays
-in trouble for 10 minutes, and its entry expires on its own.
+A single file goes into trouble only on evidence that its data won't read. Two kinds of report
+count, and each must be confirmed first:
+
+- A player's failure report (a replan) counts only when it says the stream stopped arriving:
+  `browser_engine_read_failed`, `browser_engine_startup_timeout` or `startup_timeout`. Codec,
+  transport and plan failures are routine on healthy files and never count.
+- A transcode segment that timed out counts only when the encoder made no progress at all
+  during the wait. An encoder that is restarting, or that is a new generation still starting
+  up, does not count.
+
+Each playback session counts once per file. A client that retries, or walks down its fallback
+ladder, cannot reach the threshold alone.
+
+Every reported failure is then checked by a quick read of that file (64 KiB), off the request
+path. If the storage returns an error, the failure counts at once. If the read is still
+blocked after 15 seconds, it counts as hung. At most 8 such reads run at once. When all 8 are
+busy, a read already hung on the same storage folder vouches for other files on that folder.
+Otherwise the report is dropped, and a warning is logged.
+
+When 2 confirmed failures from different sessions land within 2 minutes, the file is in
+trouble for 10 minutes, and its entry expires on its own. The next play uses the fallback copy.
+A confirmed failure also checks the file's folder in the background, and marks it only if that
+check fails.
 
 An empty folder does not count as recovered. It stays in trouble until it has files again.
 
@@ -99,8 +118,9 @@ This is handled by a separate change that lands alongside this one.
 ## Known gaps
 
 - A disk that lists its folders but won't read file data raises no folder alarm. Such a failure
-  is caught only through per-file signals, and only after two of them agree (see above). Until
-  then each file's first failures still show the viewer an error.
+  is caught only through per-file signals. It takes two sessions whose failures are confirmed
+  by a read check (see above). Until then each file's first failures still show the viewer an
+  error.
 - The tracker lives in memory. A restart forgets what it learned and learns it again from the
   next failures.
 - Trouble is found by playing. A file nobody plays is not checked.

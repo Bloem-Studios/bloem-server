@@ -28,7 +28,7 @@ type BloemStorageFallbackRoot struct {
 type BloemStorageStatus struct {
 	Healthy          bool                        `json:"healthy" doc:"False when any library root is in trouble."`
 	FoldersInTrouble []BloemStorageTroubleFolder `json:"folders_in_trouble" nullable:"false" doc:"Every library root currently in trouble, sorted by path. Empty when nothing is wrong or no tracker is running."`
-	FilesInTrouble   int                         `json:"files_in_trouble" doc:"How many single files are in trouble because they repeatedly failed to read."`
+	FilesInTrouble   int                         `json:"files_in_trouble" doc:"How many single files are in trouble because they repeatedly failed to read, each failure confirmed by a read check."`
 	FallbackRoots    []BloemStorageFallbackRoot  `json:"fallback_roots" nullable:"false" doc:"The configured fallback roots, sorted by path. Empty when none are configured."`
 }
 
