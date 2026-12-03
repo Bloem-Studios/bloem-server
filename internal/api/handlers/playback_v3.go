@@ -6319,6 +6319,7 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 	if err != nil || currentEffectiveFile == nil {
 		return playback.DecisionResponseV3{}, *record, nil, &transportErrorV3{reason: "source_unavailable", message: "The effective media source is unavailable."}
 	}
+	bloemRecordReplanFailureV3(r.Context(), req, record, currentEffectiveFile) // Bloem: a reported failure is one file failure (bloem_playback_failure_signals.go, 2026-12-02 storage fallback)
 	effectiveFile := currentEffectiveFile
 	if !seekReanchor {
 		// A seek reanchor reuses the frozen recipe, which already names the

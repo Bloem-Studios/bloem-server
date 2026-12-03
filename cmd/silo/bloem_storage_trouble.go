@@ -41,6 +41,9 @@ func startBloemStorageTrouble(ctx context.Context, deps *api.Dependencies) *stor
 	if deps.FolderRepo != nil {
 		handlers.SetStorageFolderResolver(bloemStorageFolderResolver{folders: deps.FolderRepo})
 	}
+	if deps.FileRepo != nil {
+		handlers.SetPlaybackFileLookup(deps.FileRepo)
+	}
 	go tracker.Run(ctx)
 	return tracker
 }
