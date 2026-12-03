@@ -48,6 +48,27 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 	if roots == nil || len(files) == 0 {
 		return files
 	}
+	fallback := markFallbackFiles(files, roots)
+	if fallback == nil {
+		return files
+	}
+	h := newFallbackHiding(files, fallback, fallbackTrouble(roots), filter)
+	kept := make([]*models.MediaFile, 0, len(files))
+	for i, file := range files {
+		if file != nil && h.hidden(i) {
+			continue
+		}
+		kept = append(kept, file)
+	}
+	if len(kept) == len(files) {
+		return files
+	}
+	return kept
+}
+
+// markFallbackFiles reports which files lie under a fallback root, or nil
+// when none does.
+func markFallbackFiles(files []*models.MediaFile, roots *fallbackroots.Registry) []bool {
 	var fallback []bool
 	for i, file := range files {
 		if file != nil && roots.IsFallback(file.FilePath) {
@@ -57,12 +78,25 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 			fallback[i] = true
 		}
 	}
-	if fallback == nil {
-		return files
+	return fallback
+}
+
+// fallbackHiding holds one sibling list's facts for HideFallbackVersionsFor:
+// which files are copies, in trouble, and present and reachable for the viewer.
+type fallbackHiding struct {
+	files     []*models.MediaFile
+	fallback  []bool
+	troubled  []bool
+	reachable []bool
+}
+
+func newFallbackHiding(files []*models.MediaFile, fallback []bool, inTrouble func(*models.MediaFile) bool, filter AccessFilter) *fallbackHiding {
+	h := &fallbackHiding{
+		files:     files,
+		fallback:  fallback,
+		troubled:  make([]bool, len(files)),
+		reachable: make([]bool, len(files)),
 	}
-	troubled := make([]bool, len(files))
-	reachable := make([]bool, len(files))
-	inTrouble := fallbackTrouble(roots)
 	libraries := filter
 	libraries.MaxPlaybackQuality = ""
 	scopeLibrary := filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil
@@ -70,53 +104,46 @@ func HideFallbackVersionsFor(files []*models.MediaFile, filter AccessFilter) []*
 		if file == nil {
 			continue
 		}
-		troubled[i] = inTrouble(file)
-		reachable[i] = file.MissingSince == nil && FileAllowedByAccess(file, libraries) &&
+		h.troubled[i] = inTrouble(file)
+		h.reachable[i] = file.MissingSince == nil && FileAllowedByAccess(file, libraries) &&
 			(!scopeLibrary || file.MediaFolderID == *filter.PresentationLibraryID)
 	}
-	// sibling reports whether a file j other than i, present and reachable,
-	// of i's part, is a copy (or a primary), and healthy when that is asked.
-	sibling := func(i int, copies, healthy bool) bool {
-		for j, file := range files {
-			if j != i && file != nil && reachable[j] && fallback[j] == copies && (!healthy || !troubled[j]) &&
-				sameFallbackPart(files[i], file) {
-				return true
-			}
+	return h
+}
+
+// sibling reports whether a file j other than i, present and reachable, of
+// i's part, is a copy (or a primary), and healthy when that is asked.
+func (h *fallbackHiding) sibling(i int, copies, healthy bool) bool {
+	for j, file := range h.files {
+		if j != i && file != nil && h.reachable[j] && h.fallback[j] == copies && (!healthy || !h.troubled[j]) &&
+			sameFallbackPart(h.files[i], file) {
+			return true
 		}
-		return false
 	}
-	// shownCopy reports whether a healthy copy of i's part is kept: no healthy
-	// primary of its own part hides it.
-	shownCopy := func(i int) bool {
-		for j, file := range files {
-			if j != i && file != nil && reachable[j] && fallback[j] && !troubled[j] && sameFallbackPart(files[i], file) &&
-				!sibling(j, false, true) {
-				return true
-			}
+	return false
+}
+
+// shownCopy reports whether a healthy copy of i's part is kept: no healthy
+// primary of its own part hides it.
+func (h *fallbackHiding) shownCopy(i int) bool {
+	for j, file := range h.files {
+		if j != i && file != nil && h.reachable[j] && h.fallback[j] && !h.troubled[j] &&
+			sameFallbackPart(h.files[i], file) && !h.sibling(j, false, true) {
+			return true
 		}
-		return false
 	}
-	hidden := func(i int) bool {
-		if fallback[i] {
-			// A healthy primary of its part hides a copy; any present
-			// primary of its part hides a copy in trouble.
-			return sibling(i, false, true) || (troubled[i] && sibling(i, false, false))
-		}
-		// A primary in trouble hides behind a copy of its part that is
-		// shown, or beside a healthy primary of its part and a healthy copy.
-		return troubled[i] && (shownCopy(i) || (sibling(i, false, true) && sibling(i, true, true)))
+	return false
+}
+
+func (h *fallbackHiding) hidden(i int) bool {
+	if h.fallback[i] {
+		// A healthy primary of its part hides a copy; any present primary of
+		// its part hides a copy in trouble.
+		return h.sibling(i, false, true) || (h.troubled[i] && h.sibling(i, false, false))
 	}
-	kept := make([]*models.MediaFile, 0, len(files))
-	for i, file := range files {
-		if file != nil && hidden(i) {
-			continue
-		}
-		kept = append(kept, file)
-	}
-	if len(kept) == len(files) {
-		return files
-	}
-	return kept
+	// A primary in trouble hides behind a copy of its part that is shown, or
+	// beside a healthy primary of its part and a healthy copy.
+	return h.troubled[i] && (h.shownCopy(i) || (h.sibling(i, false, true) && h.sibling(i, true, true)))
 }
 
 // sameFallbackPart reports whether two sibling files can stand in for each
