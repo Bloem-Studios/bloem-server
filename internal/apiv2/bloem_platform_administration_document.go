@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Silo-Server/silo-server/internal/adminpeople"
+	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	"github.com/Silo-Server/silo-server/internal/entitlements"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
@@ -422,6 +423,12 @@ func registerBloemPlatformAdministrationDocument(reg *Registry) {
 			422: "validation_failed: enabled is missing.",
 		})
 		registerBloemChiDocument[bloemJSONInput[BloemPlatformIssueReporting], bloemJSONOutput[BloemPlatformIssueReporting]](reg, op)
+	}
+
+	{
+		op := bloemAdminDocumentOp(reg, "GET", "/admin/platform/storage/status", "getBloemStorageStatus", "Read the storage trouble the server has learned and the fallback roots.", "bloemPlatformContext", 200)
+		op.Description = "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists."
+		registerBloemChiDocument[struct{}, bloemJSONOutput[handlers.BloemStorageStatus]](reg, op)
 	}
 
 	{

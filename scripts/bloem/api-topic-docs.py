@@ -35,9 +35,10 @@ TOPICS = [
     ("storage", "Storage sources", "bloem-storage-sources.md",
      [("Native storage", "bloem-native-storage.md"), ("Native video playback", "bloem-native-video-playback.md"),
       ("Native audiobook presentations", "bloem-native-audio-playback.md")],
-     [r"^/admin/(platform|organization)/(native-storage|library-locations)(/|$)"],
+     [r"^/admin/(platform|organization)/(native-storage|library-locations)(/|$)",
+      r"^/admin/platform/storage/status$"],
      "Storage plugins, sources, credential rotation, bucket and folder browsing, and library locations, in the "
-     "platform scope and in an organization's own scope."),
+     "platform scope and in an organization's own scope, and the platform report of storage trouble and fallback roots."),
     ("requests", "Requests", "bloem-requests.md",
      [("Bloem request policy", "bloem-request-policy.md"), ("Audiobook requests", "bloem-audiobook-requests.md"),
       ("Ebook requests", "bloem-ebook-request-foundation.md")],

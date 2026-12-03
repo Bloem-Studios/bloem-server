@@ -256,6 +256,7 @@ func mountBloemRoutes(r chi.Router, system *handlers.BloemSystemHandler, session
 				system.SetOrgStreamLimitsAvailable(true)
 			}
 			mountBloemNativeStorageManagement(r, surfaces.NativeStorage)
+			r.Get("/platform/storage/status", handlers.HandleBloemStorageStatus)
 			if entitlementHandler != nil {
 				entitlement := entitlementHandler
 				// The catalog list (with create, on the same path), the revisions

@@ -5,7 +5,7 @@
 > Do not edit by hand: change the handler's OpenAPI declaration, run `make bloem-openapi`, then
 > the script. Shared conventions, credentials and the error body are on the [index](README.md).
 
-Storage plugins, sources, credential rotation, bucket and folder browsing, and library locations, in the platform scope and in an organization's own scope.
+Storage plugins, sources, credential rotation, bucket and folder browsing, and library locations, in the platform scope and in an organization's own scope, and the platform report of storage trouble and fallback roots.
 
 For the plain-language picture, read the [Storage sources explainer](../../architecture/bloem-storage-sources.md). The invariants are in:
 
@@ -13,7 +13,7 @@ For the plain-language picture, read the [Storage sources explainer](../../archi
 - [Native video playback](../../architecture/bloem-native-video-playback.md)
 - [Native audiobook presentations](../../architecture/bloem-native-audio-playback.md)
 
-## Operations (42)
+## Operations (43)
 
 | Method and path | Summary |
 | --- | --- |
@@ -59,6 +59,7 @@ For the plain-language picture, read the [Storage sources explainer](../../archi
 | [`GET /api/bloem/v2/admin/platform/native-storage/sources/{source_key}/browse`](#get-apibloemv2adminplatformnative-storagesourcessource_keybrowse) | Browse authorized directories without starting discovery or opening files. |
 | [`PUT /api/bloem/v2/admin/platform/native-storage/sources/{source_key}/configuration`](#put-apibloemv2adminplatformnative-storagesourcessource_keyconfiguration) | Replace complete configuration only while the source namespace is empty. |
 | [`POST /api/bloem/v2/admin/platform/native-storage/sources/{source_key}/credentials`](#post-apibloemv2adminplatformnative-storagesourcessource_keycredentials) | Replace only the S3 access key, secret key and session token of an enabled source, including one a library uses. Credentials are never returned. |
+| [`GET /api/bloem/v2/admin/platform/storage/status`](#get-apibloemv2adminplatformstoragestatus) | Read the storage trouble the server has learned and the fallback roots. |
 
 ## Reference
 
@@ -1099,6 +1100,22 @@ Strict application/json object, at most 1 MiB. Exact field names; duplicate or u
 | 413 | [`BloemNativeStorageError`](#bloemnativestorageerror) | request_too_large: the JSON body exceeds 1 MiB. |
 | 503 | [`BloemNativeStorageError`](#bloemnativestorageerror) | native_storage_unavailable: native storage, the source, its provider or the database is unavailable. mutation_outcome_unknown returns operation_id, operation and authorized known recovery identifiers; a lost commit acknowledgement is not rollback. tenant_unavailable: administrative authority could not be checked. |
 
+### `GET /api/bloem/v2/admin/platform/storage/status`
+
+Read the storage trouble the server has learned and the fallback roots.
+
+Operation ID: `getBloemStorageStatus`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemStorageStatus`](#bloemstoragestatus) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
 ## Schemas
 
 ### AdminFormConditionView
@@ -1408,6 +1425,32 @@ Strict application/json object, at most 1 MiB. Exact field names; duplicate or u
 | --- | --- | --- | --- |
 | `library` | [`BloemLibraryCreateOptions`](#bloemlibrarycreateoptions) | yes |  |
 | `selections` | array of [`RootSelection`](#rootselection) | yes |  |
+
+### BloemStorageFallbackRoot
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `library_id` | integer (int64) | yes | The library the fallback root belongs to. |
+| `path` | string | yes | The fallback root path. |
+
+### BloemStorageStatus
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `fallback_roots` | array of [`BloemStorageFallbackRoot`](#bloemstoragefallbackroot) | yes | The configured fallback roots, sorted by path. Empty when none are configured. |
+| `files_in_trouble` | integer (int64) | yes | How many single files are in trouble because they repeatedly failed to read. |
+| `folders_in_trouble` | array of [`BloemStorageTroubleFolder`](#bloemstoragetroublefolder) | yes | Every library root currently in trouble, sorted by path. Empty when nothing is wrong or no tracker is running. |
+| `healthy` | boolean | yes | False when any library root is in trouble. |
+
+### BloemStorageTroubleFolder
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `last_check` | string (date-time) | yes | When the root was last probed for recovery; the zero time before the first probe. |
+| `library_id` | integer (int64) | yes | The library the root belongs to. |
+| `reason` | string | yes | Short machine reason the root is in trouble. |
+| `root` | string | yes | The library root path. |
+| `since` | string (date-time) | yes | When the root was first marked as in trouble. |
 
 ### BrowseDirectory
 
