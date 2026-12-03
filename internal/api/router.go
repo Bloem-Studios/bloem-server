@@ -2879,7 +2879,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.AdminLogsSocket = handlers.NewAdminLogsSocketV2(handlers.NewAdminLogsHandler(deps.OpsLogRepo, deps.ActivityLogRepo, deps.LogStreamHub), evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceAdminLogs), sessionRepo, userRepo, viewerResolver, actingAdmin)
 		// Bloem: the socket carries the tenant authority (wraps the socket built above).
 		tenantStore := tenancy.NewStore(deps.DB)
-		v2deps.AdminLogsSocket = handlers.WrapBloemAdminLogsSocketV2(v2deps.AdminLogsSocket.(*handlers.AdminLogsSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+		v2deps.AdminLogsSocket = handlers.WrapBloemAdminLogsSocketV2(bloemSocketAs[*handlers.AdminLogsSocketV2](v2deps.AdminLogsSocket), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 	}
 	if autoscanHandler != nil {
 		v2deps.AutoscanDelivery = autoscanHandler
@@ -3031,7 +3031,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			v2deps.PlaybackControlSocket = handlers.NewPlaybackControlSocketV2(playbackHandler, deps.RedisClient, sessionRepo, userRepo, viewerResolver, actingAdmin)
 			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.PlaybackControlSocket = handlers.WrapBloemPlaybackControlSocketV2(v2deps.PlaybackControlSocket.(*handlers.PlaybackControlSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.PlaybackControlSocket = handlers.WrapBloemPlaybackControlSocketV2(bloemSocketAs[*handlers.PlaybackControlSocketV2](v2deps.PlaybackControlSocket), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 		}
 		// Raw v2 delivery shares the byte-protocol handlers; fonts use the typed
 		// service. Both retain token-carried reconstruction and deny markers.
@@ -3162,7 +3162,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			v2deps.WatchTogetherSocket = handlers.NewWatchTogetherSocketV2(watchTogetherHandler, watchtogether.NewRoomSocketCredentialStore(deps.RedisClient), sessionRepo, userRepo, viewerResolver, actingAdmin)
 			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.WatchTogetherSocket = handlers.WrapBloemWatchTogetherSocketV2(v2deps.WatchTogetherSocket.(*handlers.WatchTogetherSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.WatchTogetherSocket = handlers.WrapBloemWatchTogetherSocketV2(bloemSocketAs[*handlers.WatchTogetherSocketV2](v2deps.WatchTogetherSocket), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 			playbackHandler.WatchTogetherAvailable = true
 		}
 	}
@@ -3178,7 +3178,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			v2deps.EventsSocket = handlers.NewEventsSocketV2(events, evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceEvents), sessionRepo, userRepo, viewerResolver, actingAdmin, socketKeys)
 			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.EventsSocket = handlers.WrapBloemEventsSocketV2(v2deps.EventsSocket.(*handlers.EventsSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.EventsSocket = handlers.WrapBloemEventsSocketV2(bloemSocketAs[*handlers.EventsSocketV2](v2deps.EventsSocket), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 		}
 	}
 	if issueSvc != nil {

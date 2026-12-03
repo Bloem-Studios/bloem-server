@@ -401,3 +401,15 @@ func bloemPluginContent(service apiv2.PluginContentService, boundary bloemPlugin
 	content.WrapAccess(boundary.content)
 	return content
 }
+
+// bloemSocketAs returns a v2 socket newChiRouter just built as its concrete
+// type, so the Bloem line after it can wrap it with the tenant authority. A
+// socket of any other type is a wiring bug that would serve the socket
+// without that authority, so it stops the server instead.
+func bloemSocketAs[T any](socket any) T {
+	s, ok := socket.(T)
+	if !ok {
+		panic(fmt.Sprintf("bloem: v2 socket is %T, want %T", socket, *new(T)))
+	}
+	return s
+}
