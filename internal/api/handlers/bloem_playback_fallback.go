@@ -185,8 +185,6 @@ type bloemReplanSourceV3 struct {
 	// reports that it loaded as itself.
 	requested         *models.MediaFile
 	requestedResolved bool
-	// seek marks a seek-scoped replan, which never changes the file.
-	seek bool
 	// desired is the viewer's track intent, nil when none is stored.
 	desired *playback.DesiredTracksV3
 	// start is the replan's request, in the failing file's track terms.
@@ -196,18 +194,22 @@ type bloemReplanSourceV3 struct {
 
 // bloemReplanPreflightV3 is the replan's preflight of the effective file. A
 // file that passes is returned as it is. A missing or unavailable file moves
-// the replan, unless it is seek-scoped: from a fallback copy back to the
-// requested primary when that plays again, else to a copy of the file that
-// passes, with the tracks moved as an intent change moves them. When nothing
-// plays, an unavailable source is a dependency that is down, which decides no
-// replan and is retried; anything else is Silo's terminal.
+// the replan: from a fallback copy back to the requested primary when that
+// plays again, else to a copy of the file that passes, with the tracks moved
+// as an intent change moves them. A seek-scoped replan moves too: Silo keeps
+// a seek on the version it plays, and the copy and its primary are the same
+// content, so the seek position stays valid; a seek reanchor that moved then
+// plans afresh (the hook in executeReplanV3), as its frozen recipe names the
+// failed file. No other version is ever tried here. When nothing plays, an
+// unavailable source is a dependency that is down, which decides no replan
+// and is retried; anything else is Silo's terminal.
 func (h *PlaybackHandler) bloemReplanPreflightV3(r *http.Request, file *models.MediaFile, in bloemReplanSourceV3) (*models.MediaFile, *transportErrorV3) {
 	ctx := r.Context()
 	err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub)
 	if err == nil {
 		return file, nil
 	}
-	if bloemFallbackApplies(err) && !in.seek {
+	if bloemFallbackApplies(err) {
 		if h.bloemReturnsToRequestedV3(ctx, file, in) && h.bloemMoveReplanTracksV3(ctx, file, in.requested, in) {
 			return in.requested, nil
 		}

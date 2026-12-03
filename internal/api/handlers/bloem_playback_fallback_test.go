@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/Silo-Server/silo-server/internal/config"
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
@@ -402,5 +405,123 @@ func TestSubtitleFontsUnavailableSourceIs503(t *testing.T) {
 	failure, ok := errors.AsType[*APIError](err)
 	if !ok || failure.Status != http.StatusServiceUnavailable || failure.Code != "source_unavailable" || failure.RetryAfter != 5 {
 		t.Fatalf("fonts error = %#v, want 503 source_unavailable with Retry-After 5", err)
+	}
+}
+
+func seekReplanV3(started playback.DecisionResponseV3, operation playback.ReplanOperationV3, id string, position float64) playback.ReplanRequestV3 {
+	startRequest := v3HandlerStartRequest()
+	currentKey := playback.PlanAttemptKeyV3(*started.PlaybackPlan, startRequest.ClientPlaybackContext.Output.OutputContextID, nil)
+	replan := playback.ReplanRequestV3{
+		ProtocolVersion:       playback.ProtocolV3,
+		Operation:             operation,
+		PlaybackAttemptID:     startRequest.PlaybackAttemptID,
+		ReplanRequestID:       id,
+		FailedPlanID:          started.PlaybackPlan.PlanID,
+		PlanAttemptID:         "plan-attempt-" + id,
+		PlanAttemptKey:        currentKey,
+		AttemptedPlanKeys:     []string{currentKey},
+		AttemptCount:          1,
+		QualityPreference:     startRequest.QualityPreference,
+		PositionSeconds:       position,
+		SelectedTracks:        started.PlaybackPlan.SelectedTracks,
+		Capabilities:          startRequest.Capabilities,
+		ClientPlaybackContext: startRequest.ClientPlaybackContext,
+	}
+	if operation == playback.ReplanOperationSeekFailureRecoveryV3 {
+		replan.Failure = playback.FailureV3{Classification: "decoder_failure", Message: "the seek's route failed"}
+	}
+	return replan
+}
+
+// A seek during an outage moves onto the copy at the seek position: the copy
+// is the same content, so the position stays valid. Silo's rule that a seek
+// never changes version still holds for every other version.
+func TestSeekReplanSwitchesToFallback(t *testing.T) {
+	for _, operation := range []playback.ReplanOperationV3{playback.ReplanOperationSeekReanchorV3, playback.ReplanOperationSeekFailureRecoveryV3} {
+		t.Run(string(operation), func(t *testing.T) {
+			fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+			started := fx.startPlayable(t, v3HandlerStartRequest().PlaybackAttemptID)
+			requireEffectiveFile(t, started, fx.primary.ID)
+
+			fx.primaryFolderInTrouble()
+			replanned := replanPlaybackDecisionV2(t, fx.handler, started.SessionID, seekReplanV3(started, operation, "seek-fallback-0001", 321))
+			requireEffectiveFile(t, replanned, fx.fallback.ID)
+			if got := replanned.PlaybackPlan.Timeline.SourceStartSeconds; got != 321 {
+				t.Fatalf("source start = %v, want the seek position 321", got)
+			}
+			record, err := fx.handler.PlanStoreV3.GetAttempt(context.Background(), started.SessionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if record.EffectiveMediaFileID != fx.fallback.ID || !record.FrozenRecipe.ValidFor(record.CurrentPlan) {
+				t.Fatalf("stored attempt effective %d (recipe valid %v), want the copy %d with a fresh recipe",
+					record.EffectiveMediaFileID, record.FrozenRecipe.ValidFor(record.CurrentPlan), fx.fallback.ID)
+			}
+			session, err := fx.sessions.GetSession(started.SessionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if session.MediaFileID != fx.fallback.ID {
+				t.Fatalf("live session file = %d, want the copy %d", session.MediaFileID, fx.fallback.ID)
+			}
+		})
+	}
+}
+
+// Without a copy, a seek during an outage is still the retryable 503.
+func TestSeekReplanWithoutFallbackIsRetryable(t *testing.T) {
+	fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true, withoutFallback: true})
+	started := fx.startPlayable(t, v3HandlerStartRequest().PlaybackAttemptID)
+	fx.primaryFolderInTrouble()
+	replan := seekReplanV3(started, playback.ReplanOperationSeekReanchorV3, "seek-no-fallback-0001", 321)
+	body, err := json.Marshal(replan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = fx.handler.ReplanPlaybackV2(newAuthorizedPlaybackContext(), PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation},
+		started.SessionID, PlaybackReplanCommand{Request: replan, Digest: ReplanDigestV3(body)})
+	var op *PlaybackOperationError
+	if !errors.As(err, &op) || op.Status != http.StatusServiceUnavailable || op.RetryAfter <= 0 {
+		t.Fatalf("seek replan error = %#v, want a retryable 503", err)
+	}
+}
+
+// A session that plays the copy is served the copy's bytes by the direct
+// stream route: its library recheck and file load do not refuse a file the
+// version lists hide.
+func TestDirectStreamServesFallbackCopy(t *testing.T) {
+	fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+	if err := os.WriteFile(fx.fallback.FilePath, []byte("fallback-copy-bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fx.handler.JWTSecret = "test-secret"
+	fx.primaryFolderInTrouble()
+	started := fx.startPlayable(t, "attempt-direct-fallback")
+	requireEffectiveFile(t, started, fx.fallback.ID)
+	if started.PlaybackPlan.Delivery != playback.DeliveryOriginalHTTPV3 {
+		t.Fatalf("delivery = %q, want direct play", started.PlaybackPlan.Delivery)
+	}
+
+	stream := NewStreamHandler(fx.sessions, mapPlaybackFileResolver{files: map[int]*models.MediaFile{fx.primary.ID: fx.primary, fx.fallback.ID: fx.fallback}})
+	stream.TM = fx.handler.TranscodeManager()
+	stream.PlanStoreV3 = fx.handler.PlanStoreV3
+	stream.JWTSecret = fx.handler.JWTSecret
+	fetch := func(rangeHeader string) *httptest.ResponseRecorder {
+		routeCtx := chi.NewRouteContext()
+		routeCtx.URLParams.Add("session_id", started.SessionID)
+		request := httptest.NewRequest(http.MethodGet, started.PlaybackPlan.Stream.URL, nil).
+			WithContext(context.WithValue(newAuthorizedPlaybackContext(), chi.RouteCtxKey, routeCtx))
+		if rangeHeader != "" {
+			request.Header.Set("Range", rangeHeader)
+		}
+		rr := httptest.NewRecorder()
+		stream.HandleStream(rr, request)
+		return rr
+	}
+	if rr := fetch(""); rr.Code != http.StatusOK || rr.Body.String() != "fallback-copy-bytes" {
+		t.Fatalf("direct stream = %d %q, want 200 with the copy's bytes", rr.Code, rr.Body.String())
+	}
+	if rr := fetch("bytes=0-7"); rr.Code != http.StatusPartialContent || rr.Body.String() != "fallback" {
+		t.Fatalf("ranged direct stream = %d %q, want 206 with the copy's first bytes", rr.Code, rr.Body.String())
 	}
 }

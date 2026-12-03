@@ -6402,10 +6402,11 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 	}
 	start.FileID = effectiveFile.ID
 	// Bloem: a missing or unavailable file moves to its fallback copy, and an unavailable one decides no replan (bloem_playback_fallback.go).
-	effectiveFile, preflightErr := h.bloemReplanPreflightV3(r, effectiveFile, bloemReplanSourceV3{requested: requestedFile, requestedResolved: requestedEditionResolved, seek: seekScopedRecovery, desired: desired, start: &start, subtitleDegraded: &subtitleDegraded})
+	effectiveFile, preflightErr := h.bloemReplanPreflightV3(r, effectiveFile, bloemReplanSourceV3{requested: requestedFile, requestedResolved: requestedEditionResolved, desired: desired, start: &start, subtitleDegraded: &subtitleDegraded})
 	if preflightErr != nil {
 		return playback.DecisionResponseV3{}, *record, nil, preflightErr
 	}
+	seekReanchor = seekReanchor && effectiveFile.ID == currentEffectiveFile.ID // Bloem: a seek moved onto the fallback copy plans afresh
 	seekDuration := float64(effectiveFile.Duration)
 	if seekReanchor && record.FrozenRecipe.ValidFor(record.CurrentPlan) {
 		seekDuration = record.FrozenRecipe.SourceDurationSeconds
