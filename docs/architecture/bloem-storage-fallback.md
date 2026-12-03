@@ -81,12 +81,16 @@ copy is invisible. It is not a version, default, edition, download choice, quali
 alternate, play target or new arrival. Counts, badges and `MediaSourceCount` leave it out too.
 The viewer's quality cap never lets a hidden copy through.
 
-When the item has no healthy main copy, the fallback copy shows as its ordinary version.
+When the item has no healthy main copy, the fallback copy shows as its ordinary version. A main
+copy in trouble is then hidden in its turn, so the item shows one version, the copy, until the
+trouble clears and the main copy hides the copy again. When the copy is in trouble too, missing,
+or out of the viewer's reach, the main copy stays: an item never loses its last version.
 
 ## Playing the copy
 
 When a playback start or replan names a file that is missing or in trouble, the server plays the
-item's fallback copy in its place. Audio and subtitle choices move with it, and the viewer's
+item's fallback copy in its place. This holds for a file already marked missing too, so a start
+from a remembered file (continue watching, a link) plays the copy. Audio and subtitle choices move with it, and the viewer's
 access checks still apply. A seek during an outage moves to the copy at the same position. A
 copy is never saved as the viewer's preferred version.
 

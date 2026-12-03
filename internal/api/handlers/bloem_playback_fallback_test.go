@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/config"
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/models"
@@ -524,4 +526,68 @@ func TestDirectStreamServesFallbackCopy(t *testing.T) {
 	if rr := fetch("bytes=0-7"); rr.Code != http.StatusPartialContent || rr.Body.String() != "fallback" {
 		t.Fatalf("ranged direct stream = %d %q, want 206 with the copy's first bytes", rr.Code, rr.Body.String())
 	}
+}
+
+// A start that names a primary already marked missing (a cached file ID:
+// continue watching, a deep link) plays the copy, with the primary as the
+// requested file. Without a copy the viewer may play, Silo's 404 stays.
+func TestStartByMarkedMissingPrimaryPlaysFallback(t *testing.T) {
+	markMissing := func(t *testing.T, fx *playbackFallbackFixture) {
+		t.Helper()
+		if err := os.Remove(fx.primary.FilePath); err != nil {
+			t.Fatal(err)
+		}
+		fx.primary.MissingSince = new(time.Now())
+	}
+	t.Run("copy", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true, episode: true})
+		markMissing(t, fx)
+		response := fx.startPlayable(t, "attempt-marked-missing")
+		requireEffectiveFile(t, response, fx.fallback.ID)
+		if response.PlaybackPlan.RequestedMediaFileID != fx.primary.ID {
+			t.Fatalf("requested file = %d, want the primary %d", response.PlaybackPlan.RequestedMediaFileID, fx.primary.ID)
+		}
+	})
+	var op *PlaybackOperationError
+	t.Run("no copy", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true, withoutFallback: true})
+		markMissing(t, fx)
+		if _, err := fx.start(t, "attempt-marked-missing-alone"); !errors.As(err, &op) || op.Status != http.StatusNotFound {
+			t.Fatalf("start = %#v, want Silo's 404", err)
+		}
+	})
+	t.Run("copy the viewer may not play", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		markMissing(t, fx)
+		fx.fallback.MediaFolderID = 2
+		fx.handler.ItemAccess = allowAllPlaybackItemAccess{}
+		ctx := access.SetScope(newAuthorizedPlaybackContext(), access.Scope{UserID: 1, DisabledLibraryIDs: []int{2}})
+		request := v3HandlerStartRequest()
+		request.PlaybackAttemptID = "attempt-marked-missing-unreachable"
+		if _, err := fx.handler.StartPlaybackV2(ctx, PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation}, request); !errors.As(err, &op) || op.Status != http.StatusNotFound {
+			t.Fatalf("start = %#v, want Silo's 404", err)
+		}
+	})
+	t.Run("no registry", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		markMissing(t, fx)
+		fallbackroots.SetDefault(nil)
+		if _, err := fx.start(t, "attempt-marked-missing-no-roots"); !errors.As(err, &op) || op.Status != http.StatusNotFound {
+			t.Fatalf("start = %#v, want Silo's 404", err)
+		}
+	})
+}
+
+// A session playing a primary that is then marked missing replans onto the
+// copy.
+func TestReplanFromMarkedMissingPrimaryUsesFallback(t *testing.T) {
+	fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+	started := fx.startPlayable(t, v3HandlerStartRequest().PlaybackAttemptID)
+	requireEffectiveFile(t, started, fx.primary.ID)
+	if err := os.Remove(fx.primary.FilePath); err != nil {
+		t.Fatal(err)
+	}
+	fx.primary.MissingSince = new(time.Now())
+	replanned := replanPlaybackDecisionV2(t, fx.handler, started.SessionID, failureReplanV3(started, "marked-missing-replan-0001"))
+	requireEffectiveFile(t, replanned, fx.fallback.ID)
 }

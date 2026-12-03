@@ -2,11 +2,13 @@ package catalog
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
@@ -125,6 +127,23 @@ func (f *fallbackSQLFixture) countFiles(t *testing.T, column, id string, filter 
 	return n
 }
 
+// passing lists, in ID order, the present files of the movie (or the
+// episode) that pass MediaFileAccessSQL.
+func (f *fallbackSQLFixture) passing(t *testing.T, column, id string, filter AccessFilter) []int64 {
+	t.Helper()
+	conditions, args := MediaFileAccessSQL("mf", filter, []any{id})
+	conditions = append([]string{"mf." + column + " = $1", "mf.missing_since IS NULL"}, conditions...)
+	rows, err := f.pool.Query(context.Background(), `SELECT mf.id FROM media_files mf WHERE `+strings.Join(conditions, " AND ")+` ORDER BY mf.id`, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids
+}
+
 // playableUnderCeiling reports whether episode passes
 // EpisodePlayableUnderCeilingSQL for a viewer capped at 1080p.
 func (f *fallbackSQLFixture) playableUnderCeiling(t *testing.T, episode string) bool {
@@ -199,8 +218,11 @@ func TestFallbackCopyCountedOnlyWithoutHealthyPrimary(t *testing.T) {
 	for range 2 {
 		f.tracker.RecordFileFailure(int(f.moviePrimary), "")
 	}
-	if m, e := count(AccessFilter{}); m != 2 || e != 1 {
-		t.Fatalf("counts with the movie primary file in trouble = %d/%d, want 2/1", m, e)
+	if m, e := count(AccessFilter{}); m != 1 || e != 1 {
+		t.Fatalf("counts with the movie primary file in trouble = %d/%d, want 1/1 (the copy stands in)", m, e)
+	}
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.movieFallback}) {
+		t.Fatalf("movie files with its primary file in trouble = %v, want the copy %d", got, f.movieFallback)
 	}
 	f.tracker = storagetrouble.New(storagetrouble.Options{})
 	storagetrouble.SetDefault(f.tracker)
@@ -353,5 +375,46 @@ func TestRecentTVSkipsHiddenCopyUnderCeiling(t *testing.T) {
 	f.exec(t, `UPDATE media_files SET missing_since = now() WHERE id = $1`, f.episodePrimary)
 	if n := arrivals(capped); n != 1 {
 		t.Fatalf("capped arrivals with the primary missing = %d, want 1 (the copy is the version)", n)
+	}
+}
+
+// A primary in trouble (folder or file) hides behind a healthy copy the
+// viewer can reach by library, as HideFallbackVersionsFor does; it stays
+// when the copy is in trouble too or out of the viewer's reach.
+func TestTroubledPrimaryHiddenBehindCopySQL(t *testing.T) {
+	f := newFallbackSQLFixture(t)
+	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.library, Root: f.primaryRoot}, "test")
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.movieFallback}) {
+		t.Fatalf("movie files with the primary folder in trouble = %v, want the copy %d", got, f.movieFallback)
+	}
+	if got := f.passing(t, "episode_id", f.episode, AccessFilter{}); len(got) != 1 || got[0] == f.episodePrimary {
+		t.Fatalf("episode files with the primary folder in trouble = %v, want the copy alone", got)
+	}
+	if movie, episode := f.badges(t, AccessFilter{}); movie != "1080p" || episode != "1080p" {
+		t.Fatalf("badges = %q/%q, want the copies' 1080p", movie, episode)
+	}
+
+	// Both in trouble: nothing is hidden.
+	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.library, Root: f.fallbackDir}, "test")
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary, f.movieFallback}) {
+		t.Fatalf("movie files with both folders in trouble = %v, want both", got)
+	}
+
+	// A copy the viewer cannot reach leaves the primary.
+	f.tracker = storagetrouble.New(storagetrouble.Options{})
+	storagetrouble.SetDefault(f.tracker)
+	f.tracker.MarkFolder(storagetrouble.Folder{LibraryID: f.library, Root: f.primaryRoot}, "test")
+	f.exec(t, `UPDATE media_files SET media_folder_id = $1 WHERE id = $2`, f.otherLibrary, f.movieFallback)
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{DisabledLibraryIDs: []int{f.otherLibrary}}); !slices.Equal(got, []int64{f.moviePrimary}) {
+		t.Fatalf("movie files with the copy out of reach = %v, want the primary %d", got, f.moviePrimary)
+	}
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.movieFallback}) {
+		t.Fatalf("movie files for a viewer reaching the copy = %v, want the copy %d", got, f.movieFallback)
+	}
+
+	// Once the trouble clears, the primary hides the copy again.
+	storagetrouble.SetDefault(storagetrouble.New(storagetrouble.Options{}))
+	if got := f.passing(t, "content_id", f.movie, AccessFilter{}); !slices.Equal(got, []int64{f.moviePrimary}) {
+		t.Fatalf("movie files after the trouble cleared = %v, want the primary %d", got, f.moviePrimary)
 	}
 }

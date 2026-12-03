@@ -144,6 +144,7 @@
     "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\tif h.ChapterThumbnailQueuer != nil {",
     "\tparts, err := h.FileVersionFetcher.GetByContentID(ctx, file.ContentID)",
+    "\trequestedFile, err := h.loadAuthorizedFile(r, req.FileID)",
     "\treturn normalizeDecisionResponseV3(playback.DecisionResponseV3{ProtocolVersion: playback.ProtocolV3, ServerFeatures: playback.ServerFeaturesV3(), Outcome: playback.OutcomePlayableV3, SessionID: record.SessionID, PlaybackPlan: &plan})",
     "\ttimeline, timelineErr := h.prepareTransportTimelineV3(r.Context(), session, file, result)",
     "\tunlock := h.tm.LockSessionLifecycle(session.ID)"

@@ -2253,7 +2253,7 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 	// The device's direct state is read here, once, before any route is
 	// resolved: planning and route selection only read fields of it.
 	r = r.WithContext(h.withDirectRequestV3(r.Context(), userID, req.MediaTransport))
-	requestedFile, err := h.loadAuthorizedFile(r, req.FileID)
+	requestedFile, err := h.bloemLoadAuthorizedStartFileV3(r, req.FileID) // Bloem: a missing file with a fallback copy starts (bloem_playback_fallback.go)
 	if err != nil {
 		return playback.DecisionResponseV3{}, playbackFileOperationError(err)
 	}

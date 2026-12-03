@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -33,37 +34,7 @@ import (
 // copy may be filed under another edition or group; for a multipart item
 // only the copy of the same part is taken.
 func (h *PlaybackHandler) bloemFallbackFor(ctx context.Context, requested *models.MediaFile, filter catalog.AccessFilter) (*models.MediaFile, error) {
-	roots := fallbackroots.Default()
-	versions := h.playbackVersionFiles()
-	if roots == nil || requested == nil || versions == nil {
-		return nil, nil
-	}
-	var files []*models.MediaFile
-	var err error
-	if requested.EpisodeID != "" {
-		files, err = versions.GetByEpisodeID(ctx, requested.EpisodeID)
-	} else {
-		files, err = versions.GetByContentID(ctx, requested.ContentID)
-	}
-	if err != nil {
-		slog.WarnContext(ctx, "could not list the fallback copies of an unplayable file", logComponentKey, playbackLogValueV3, "file_id", requested.ID, "error", err)
-		return nil, nil
-	}
-	candidates := make([]*models.MediaFile, 0, len(files))
-	for _, f := range files {
-		if f == nil || f.ID == requested.ID || f.MissingSince != nil || !roots.IsFallback(f.FilePath) ||
-			!catalog.FileAllowedByAccess(f, filter) {
-			continue
-		}
-		if requested.PresentationPartTotal > 1 && f.PresentationPartIndex != requested.PresentationPartIndex {
-			continue
-		}
-		candidates = append(candidates, f)
-	}
-	// A copy of the same edition first.
-	slices.SortStableFunc(candidates, func(a, b *models.MediaFile) int {
-		return bloemBoolRank(a.EditionKey != requested.EditionKey) - bloemBoolRank(b.EditionKey != requested.EditionKey)
-	})
+	candidates := h.bloemFallbackCandidates(ctx, requested, filter)
 	var candidateErr error
 	for _, candidate := range candidates {
 		file := h.ensurePlaybackProbe(ctx, candidate)
@@ -81,6 +52,81 @@ func (h *PlaybackHandler) bloemFallbackFor(ctx context.Context, requested *model
 		return file, nil
 	}
 	return nil, candidateErr
+}
+
+// bloemFallbackCandidates lists requested's copies bloemFallbackFor tries,
+// in its order: siblings under a fallback root that are present and that the
+// viewer may play, of the same part, a copy of the same edition first. It
+// reads the catalog only and never touches the storage.
+func (h *PlaybackHandler) bloemFallbackCandidates(ctx context.Context, requested *models.MediaFile, filter catalog.AccessFilter) []*models.MediaFile {
+	roots := fallbackroots.Default()
+	versions := h.playbackVersionFiles()
+	if roots == nil || requested == nil || versions == nil {
+		return nil
+	}
+	var files []*models.MediaFile
+	var err error
+	if requested.EpisodeID != "" {
+		files, err = versions.GetByEpisodeID(ctx, requested.EpisodeID)
+	} else {
+		files, err = versions.GetByContentID(ctx, requested.ContentID)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "could not list the fallback copies of an unplayable file", logComponentKey, playbackLogValueV3, "file_id", requested.ID, "error", err)
+		return nil
+	}
+	candidates := make([]*models.MediaFile, 0, len(files))
+	for _, f := range files {
+		if f == nil || f.ID == requested.ID || f.MissingSince != nil || !roots.IsFallback(f.FilePath) ||
+			!catalog.FileAllowedByAccess(f, filter) {
+			continue
+		}
+		if requested.PresentationPartTotal > 1 && f.PresentationPartIndex != requested.PresentationPartIndex {
+			continue
+		}
+		candidates = append(candidates, f)
+	}
+	// A copy of the same edition first.
+	slices.SortStableFunc(candidates, func(a, b *models.MediaFile) int {
+		return bloemBoolRank(a.EditionKey != requested.EditionKey) - bloemBoolRank(b.EditionKey != requested.EditionKey)
+	})
+	return candidates
+}
+
+// bloemLoadAuthorizedStartFileV3 is loadAuthorizedFile for the file a start
+// names. Silo refuses a file marked missing there, before the preflight that
+// plays a fallback copy in its place, so a start from a cached file ID
+// (continue watching, a deep link) would end in a 404 while the copy plays.
+// A missing file with a copy the viewer may play passes instead, when it
+// passes every other check loadAuthorizedFile makes; its preflight then
+// fails as missing and the start plays the copy (bloemStartPreflightV3). A
+// missing file without such a copy keeps Silo's answer.
+func (h *PlaybackHandler) bloemLoadAuthorizedStartFileV3(r *http.Request, fileID int) (*models.MediaFile, error) {
+	file, err := h.loadAuthorizedFile(r, fileID)
+	if !errors.Is(err, catalog.ErrItemNotFound) || fallbackroots.Default() == nil || h.fileResolver == nil {
+		return file, err
+	}
+	missing, lookupErr := h.fileResolver.GetByID(r.Context(), fileID)
+	if lookupErr != nil || missing == nil || missing.MissingSince == nil {
+		return file, err
+	}
+	present := *missing
+	present.MissingSince = nil
+	if _, authErr := h.loadAuthorizedFileFrom(r, bloemOneFileResolver{file: &present}, fileID); authErr != nil {
+		return file, err
+	}
+	if len(h.bloemFallbackCandidates(r.Context(), missing, requestAccessFilter(r))) == 0 {
+		return file, err
+	}
+	return missing, nil
+}
+
+// bloemOneFileResolver answers one file, so loadAuthorizedFileFrom checks it
+// as it stands.
+type bloemOneFileResolver struct{ file *models.MediaFile }
+
+func (r bloemOneFileResolver) GetByID(context.Context, int) (*models.MediaFile, error) {
+	return r.file, nil
 }
 
 func bloemBoolRank(b bool) int {

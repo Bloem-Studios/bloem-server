@@ -76,26 +76,82 @@ func TestKeepFallbackWhenPrimaryMissing(t *testing.T) {
 	}
 }
 
-func TestKeepFallbackWhenPrimaryFolderInTrouble(t *testing.T) {
+// A primary in trouble hides behind its healthy copy, which is then the
+// item's one version; once the trouble clears, the primary hides the copy
+// again.
+func TestTroubledPrimaryHidesBehindFallback(t *testing.T) {
 	tracker := useTestFallbackRoots(t)
 	primary, fallback := fallbackTestFiles()
 	files := []*models.MediaFile{primary, fallback}
 	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
 
-	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10, 11}) {
-		t.Fatalf("HideFallbackVersions = %v, want both [10 11]", got)
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{11}) {
+		t.Fatalf("HideFallbackVersions = %v, want the copy alone [11]", got)
+	}
+	if got := fileIDs(FilterMediaFilesByAccess(files, AccessFilter{})); !slices.Equal(got, []int{11}) {
+		t.Fatalf("FilterMediaFilesByAccess = %v, want the copy alone [11]", got)
+	}
+
+	storagetrouble.SetDefault(storagetrouble.New(storagetrouble.Options{}))
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10}) {
+		t.Fatalf("HideFallbackVersions after the trouble cleared = %v, want the primary [10]", got)
 	}
 }
 
-func TestKeepFallbackWhenPrimaryFileInTrouble(t *testing.T) {
+func TestTroubledPrimaryFileHidesBehindFallback(t *testing.T) {
 	tracker := useTestFallbackRoots(t)
 	primary, fallback := fallbackTestFiles()
 	files := []*models.MediaFile{primary, fallback}
 	tracker.RecordFileFailure(primary.ID, primary.FilePath)
 	tracker.RecordFileFailure(primary.ID, primary.FilePath)
 
+	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{11}) {
+		t.Fatalf("HideFallbackVersions = %v, want the copy alone [11]", got)
+	}
+}
+
+// The last playable version is never hidden: a primary in trouble stays when
+// its copy is in trouble too, missing, or in a library the viewer cannot
+// reach, and the copy stays beside it.
+func TestTroubledPrimaryKeptWithoutHealthyFallback(t *testing.T) {
+	tracker := useTestFallbackRoots(t)
+	primary, fallback := fallbackTestFiles()
+	files := []*models.MediaFile{primary, fallback}
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackRoot}, "test")
 	if got := fileIDs(HideFallbackVersions(files)); !slices.Equal(got, []int{10, 11}) {
-		t.Fatalf("HideFallbackVersions = %v, want both [10 11]", got)
+		t.Fatalf("both in trouble: HideFallbackVersions = %v, want both [10 11]", got)
+	}
+
+	tracker = storagetrouble.New(storagetrouble.Options{})
+	storagetrouble.SetDefault(tracker)
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
+	missing := *fallback
+	missing.MissingSince = new(time.Now())
+	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{primary, &missing})); !slices.Equal(got, []int{10, 11}) {
+		t.Fatalf("copy missing: HideFallbackVersions = %v, want both [10 11]", got)
+	}
+
+	elsewhere := *fallback
+	elsewhere.MediaFolderID = 2
+	viewer := AccessFilter{DisabledLibraryIDs: []int{2}}
+	if got := fileIDs(HideFallbackVersionsFor([]*models.MediaFile{primary, &elsewhere}, viewer)); !slices.Equal(got, []int{10, 11}) {
+		t.Fatalf("copy out of reach: HideFallbackVersionsFor = %v, want both [10 11]", got)
+	}
+	if got := fileIDs(FilterMediaFilesByAccess([]*models.MediaFile{primary, &elsewhere}, viewer)); !slices.Equal(got, []int{10}) {
+		t.Fatalf("copy out of reach: FilterMediaFilesByAccess = %v, want the primary [10]", got)
+	}
+}
+
+// Beside a healthy primary, both the copy and a primary in trouble are
+// hidden.
+func TestTroubledPrimaryHiddenBesideHealthyPrimary(t *testing.T) {
+	tracker := useTestFallbackRoots(t)
+	primary, fallback := fallbackTestFiles()
+	healthy := &models.MediaFile{ID: 12, ContentID: "movie", MediaFolderID: 1, FilePath: "/bloem-fallback-test/other/Movie (2020)/Movie.mkv", Resolution: "2160p"}
+	tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: testFallbackPrimaryRoot}, "test")
+	if got := fileIDs(HideFallbackVersions([]*models.MediaFile{primary, fallback, healthy})); !slices.Equal(got, []int{12}) {
+		t.Fatalf("HideFallbackVersions = %v, want the healthy primary alone [12]", got)
 	}
 }
 
