@@ -5731,6 +5731,9 @@ func (h *PlaybackHandler) replanPlaybackApplicationV3(r *http.Request, sessionID
 		return playback.DecisionResponseV3{}, playbackOperationError(http.StatusConflict, "stale_playback_plan", "The failed plan is no longer current")
 	}
 	response, updated, transport, replanErr := h.executeReplanWithRetryV3(r, record, req)
+	if replanErr == nil && response.Terminal != nil { // Bloem: a terminal replan names the negotiated client features, as the branch below does (bloem_playback_v3_ext.go)
+		response = decisionResponseForFeaturesV3(response, record.NormalizedRequest.ClientFeatures)
+	}
 	if replanErr != nil {
 		if transport != nil {
 			transport.rollback()
@@ -6650,10 +6653,7 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 		// the caller does.
 		terminalRecord := *record
 		terminalRecord.PlanAttribution = playback.ReplanPlanAttribution(req.ReplanRequestID, nil)
-		return decisionResponseForFeaturesV3(
-			playback.NewTerminalResponseV3(result.Terminal.Reason, result.Terminal.Message, result.Terminal.Retryable),
-			start.ClientFeatures,
-		), terminalRecord, nil, nil
+		return playback.NewTerminalResponseV3(result.Terminal.Reason, result.Terminal.Message, result.Terminal.Retryable), terminalRecord, nil, nil
 	}
 	// Replans degrade the same two ways starts do, and clients read the same
 	// contract: silently swapping audio to the default or turning subtitles

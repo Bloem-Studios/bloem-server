@@ -2866,11 +2866,10 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.ScanControls = libraryHandler
 	}
 	if deps.OpsLogRepo != nil && deps.ActivityLogRepo != nil && deps.LogStreamHub != nil && sessionRepo != nil && userRepo != nil {
-		socket := handlers.NewAdminLogsSocketV2(handlers.NewAdminLogsHandler(deps.OpsLogRepo, deps.ActivityLogRepo, deps.LogStreamHub), evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceAdminLogs), sessionRepo, userRepo, viewerResolver, actingAdmin)
-		v2deps.AdminLogsSocket = socket
-		// Bloem: the socket carries the tenant authority (replaces the line above).
+		v2deps.AdminLogsSocket = handlers.NewAdminLogsSocketV2(handlers.NewAdminLogsHandler(deps.OpsLogRepo, deps.ActivityLogRepo, deps.LogStreamHub), evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceAdminLogs), sessionRepo, userRepo, viewerResolver, actingAdmin)
+		// Bloem: the socket carries the tenant authority (wraps the socket built above).
 		tenantStore := tenancy.NewStore(deps.DB)
-		v2deps.AdminLogsSocket = handlers.WrapBloemAdminLogsSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+		v2deps.AdminLogsSocket = handlers.WrapBloemAdminLogsSocketV2(v2deps.AdminLogsSocket.(*handlers.AdminLogsSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 	}
 	if autoscanHandler != nil {
 		v2deps.AutoscanDelivery = autoscanHandler
@@ -3019,11 +3018,10 @@ func newChiRouter(deps Dependencies) chi.Router {
 	if playbackHandler != nil {
 		v2deps.Playback = playbackHandler
 		if sessionRepo != nil && userRepo != nil {
-			socket := handlers.NewPlaybackControlSocketV2(playbackHandler, deps.RedisClient, sessionRepo, userRepo, viewerResolver, actingAdmin)
-			v2deps.PlaybackControlSocket = socket
-			// Bloem: the socket carries the tenant authority (replaces the line above).
+			v2deps.PlaybackControlSocket = handlers.NewPlaybackControlSocketV2(playbackHandler, deps.RedisClient, sessionRepo, userRepo, viewerResolver, actingAdmin)
+			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.PlaybackControlSocket = handlers.WrapBloemPlaybackControlSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.PlaybackControlSocket = handlers.WrapBloemPlaybackControlSocketV2(v2deps.PlaybackControlSocket.(*handlers.PlaybackControlSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 		}
 		// Raw v2 delivery shares the byte-protocol handlers; fonts use the typed
 		// service. Both retain token-carried reconstruction and deny markers.
@@ -3151,11 +3149,10 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.WatchTogetherCapability = watchTogetherHandler
 		v2deps.WatchTogetherCreate = watchTogetherHandler
 		if deps.RedisClient != nil && sessionRepo != nil && userRepo != nil {
-			socket := handlers.NewWatchTogetherSocketV2(watchTogetherHandler, watchtogether.NewRoomSocketCredentialStore(deps.RedisClient), sessionRepo, userRepo, viewerResolver, actingAdmin)
-			v2deps.WatchTogetherSocket = socket
-			// Bloem: the socket carries the tenant authority (replaces the line above).
+			v2deps.WatchTogetherSocket = handlers.NewWatchTogetherSocketV2(watchTogetherHandler, watchtogether.NewRoomSocketCredentialStore(deps.RedisClient), sessionRepo, userRepo, viewerResolver, actingAdmin)
+			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.WatchTogetherSocket = handlers.WrapBloemWatchTogetherSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.WatchTogetherSocket = handlers.WrapBloemWatchTogetherSocketV2(v2deps.WatchTogetherSocket.(*handlers.WatchTogetherSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 			playbackHandler.WatchTogetherAvailable = true
 		}
 	}
@@ -3168,11 +3165,10 @@ func newChiRouter(deps Dependencies) chi.Router {
 			if apiKeyRepo != nil {
 				socketKeys = apiKeyRepo
 			}
-			socket := handlers.NewEventsSocketV2(events, evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceEvents), sessionRepo, userRepo, viewerResolver, actingAdmin, socketKeys)
-			v2deps.EventsSocket = socket
-			// Bloem: the socket carries the tenant authority (replaces the line above).
+			v2deps.EventsSocket = handlers.NewEventsSocketV2(events, evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceEvents), sessionRepo, userRepo, viewerResolver, actingAdmin, socketKeys)
+			// Bloem: the socket carries the tenant authority (wraps the socket built above).
 			tenantStore := tenancy.NewStore(deps.DB)
-			v2deps.EventsSocket = handlers.WrapBloemEventsSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
+			v2deps.EventsSocket = handlers.WrapBloemEventsSocketV2(v2deps.EventsSocket.(*handlers.EventsSocketV2), sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 		}
 	}
 	if issueSvc != nil {
