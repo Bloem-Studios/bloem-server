@@ -99,8 +99,10 @@ type bloemSiblings struct {
 	// those under a fallback root in copies, each a file of the same edition
 	// first.
 	primaries, copies []*models.MediaFile
-	// editions are the editions (bloemEditionOf) of every primary the viewer
-	// may play, present or marked missing.
+	// editions are the editions (bloemEditionOf) of every primary of the
+	// viewer's libraries, present or marked missing, whatever its quality:
+	// the viewer's quality cap limits which primary may play, never which
+	// editions the item has (catalog.HideFallbackVersionsFor clears it too).
 	editions map[string]bool
 }
 
@@ -113,8 +115,9 @@ type bloemSiblings struct {
 // still reads as present and healthy, which it does until the failure that
 // brought the caller here is recorded and read back. The edition and
 // presentation-group match of findAlternateFiles is left out on purpose, as a
-// copy may be filed under another edition or group; a copy gives way only to
-// the primaries bloemCopyReturn allows. For a multipart item only the files
+// copy may be filed under another edition or group (its group key comes from
+// its release name); a copy gives way only to the primaries bloemCopyReturn
+// allows. For a multipart item only the files
 // of the same part are taken.
 func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.MediaFile, filter catalog.AccessFilter) bloemSiblings {
 	var out bloemSiblings
@@ -135,8 +138,10 @@ func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.Medi
 		return out
 	}
 	out.editions = make(map[string]bool)
+	libraries := filter
+	libraries.MaxPlaybackQuality = ""
 	for _, f := range files {
-		if f == nil || f.ID == file.ID || !catalog.FileAllowedByAccess(f, filter) {
+		if f == nil || f.ID == file.ID || !catalog.FileAllowedByAccess(f, libraries) {
 			continue
 		}
 		if file.PresentationPartTotal > 1 && f.PresentationPartIndex != file.PresentationPartIndex {
@@ -147,6 +152,7 @@ func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.Medi
 			out.editions[bloemEditionOf(f)] = true
 		}
 		switch {
+		case !catalog.FileAllowedByAccess(f, filter):
 		case f.MissingSince != nil:
 		case fallback:
 			out.copies = append(out.copies, f)
@@ -191,8 +197,10 @@ type bloemCopyReturn struct {
 //     edition: the same edition (bloemEditionOf), or, for a copy that names
 //     no edition, the item's only one (editions), as such a copy cannot say
 //     which of several cuts it holds;
-//   - of the copy's presentation group and kind, where both name one, as
-//     findAlternateFiles requires;
+//   - of the copy's presentation structure (bloemSamePresentation): its kind,
+//     episodes and parts. The name-derived presentation group is not
+//     compared, as a copy is grabbed under another release name than its
+//     primary;
 //   - for a whole-file copy of a multipart item, part 1 only, which starts
 //     where the copy does. A start begins there; a replan moves only while
 //     its position lies inside part 1, where the two clocks agree, since
@@ -209,10 +217,7 @@ func (b bloemCopyReturn) stands(fallback, primary *models.MediaFile, editions ma
 	if b.first != nil && primary.ID == b.first.ID {
 		return true
 	}
-	if fallback.PresentationGroupKey != "" && primary.PresentationGroupKey != "" && fallback.PresentationGroupKey != primary.PresentationGroupKey {
-		return false
-	}
-	if fallback.PresentationKind != "" && primary.PresentationKind != "" && fallback.PresentationKind != primary.PresentationKind {
+	if !bloemSamePresentation(fallback, primary) {
 		return false
 	}
 	edition := bloemEditionOf(primary)
@@ -220,6 +225,33 @@ func (b bloemCopyReturn) stands(fallback, primary *models.MediaFile, editions ma
 		return len(editions) == 1 && editions[edition]
 	}
 	return bloemEditionOf(fallback) == edition
+}
+
+// bloemSamePresentation reports whether a copy and a primary present the
+// item alike: the same kind where both name one, the same episodes (a double
+// episode never stands in for a single one, nor the reverse), and, where both
+// are cut into parts, the same part of as many parts. A whole file beside a
+// part is left to stands' part 1 rule.
+func bloemSamePresentation(fallback, primary *models.MediaFile) bool {
+	if fallback.PresentationKind != "" && primary.PresentationKind != "" && fallback.PresentationKind != primary.PresentationKind {
+		return false
+	}
+	if bloemEpisodeRange(fallback) != bloemEpisodeRange(primary) {
+		return false
+	}
+	if fallback.PresentationPartTotal > 1 && primary.PresentationPartTotal > 1 {
+		return fallback.PresentationPartTotal == primary.PresentationPartTotal && fallback.PresentationPartIndex == primary.PresentationPartIndex
+	}
+	return true
+}
+
+// bloemEpisodeRange is the run of episodes a multi-episode file covers, the
+// zero range for any other file.
+func bloemEpisodeRange(file *models.MediaFile) [2]int {
+	if file.MultiEpisodeEnd <= file.MultiEpisodeStart {
+		return [2]int{}
+	}
+	return [2]int{file.MultiEpisodeStart, file.MultiEpisodeEnd}
 }
 
 // primaries lists the primaries that may stand in for fallback, first first.

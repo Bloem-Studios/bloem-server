@@ -136,10 +136,16 @@ stale page, a session that began during the outage, a cached id), the copy gives
 primary only when that primary may stand in for it:
 
 - on a replan, the file the session first asked for, tried first;
-- otherwise a primary of the copy's own edition (`theatrical_cut` counts as `theatrical`) and,
-  where both name one, its presentation group. A copy that names no edition matches only when
-  the item has a single edition; with two or more it cannot tell which cut it holds, and it
-  stays;
+- otherwise a primary of the copy's own edition (`theatrical_cut` counts as `theatrical`) that
+  presents the item the same way: the same presentation kind where both name one, the same
+  episodes (a double episode returns only to the double), and, where both are cut into parts,
+  the same part of as many parts. The presentation group is not compared, because it comes from
+  the file name and a copy is grabbed under another release name than its primary. A copy that
+  names no edition matches only when the item has a single edition; with two or more it cannot
+  tell which cut it holds, and it stays. The editions are counted over every primary in the
+  viewer's libraries, whatever the viewer's quality cap, so a 4K cut above the cap still counts.
+  The cap applies only to the primary that plays: when the only primary of the copy's edition
+  is above it, the copy plays;
 - for a whole-file copy of a multipart item, part 1 only. A start returns to part 1. A replan
   returns only while the position lies inside part 1, where the copy's clock and part 1's
   agree; past it the session stays on the copy.
@@ -150,7 +156,7 @@ at most 3 seconds. A read that errors or does not answer in time keeps the copy.
 a read that fails by the per-file signal rules (a storage error at once, or still blocked after
 15 seconds) also counts as that session's confirmed failure of the primary. Storage that lists
 its files but won't read them thus does not pull a working session back to a dead primary once
-the primary's trouble has expired. A primary already in trouble is passed over before anything
+the primary's trouble has expired, except through a quality or output change (see Known gaps). A primary already in trouble is passed over before anything
 touches it, so a probe never waits on hung storage.
 
 When no primary qualifies, the copy plays, so another edition is never played or saved in its
@@ -245,6 +251,19 @@ A root that was already the administrator's own library path stays one, with its
   and that one start plays the copy.
 - A session on a whole-file copy of a multipart item stays on the copy once it is past part 1,
   even after the parts recover, until a new start.
+- A start that names a whole-file copy of a multipart item returns to part 1 whatever its start
+  position. A resume on the copy's clock past part 1's end (a `last_file_id` or a cached id) is
+  then applied to part 1: the start position is resolved after the preflight that picks the
+  file.
+- Silo's own replan for a quality or output change (`playback_v3.go`, the intent-change branch)
+  returns a session to the primary it asked for on that file's check alone, before the Bloem
+  preflight runs, with no read of the primary's data. Once the primary's trouble has expired, on
+  storage that lists its files but won't read them, such a replan can move a session from the
+  copy back to the dead primary, where it stalls until the next failure report.
+- An edition is compared by key, and a copy's key can come from a release-name heuristic
+  (`REMASTERED`, `IMAX`, `EXTENDED`). Such a labelled copy of a single-edition item whose primary
+  carries no edition key does not match that primary, so a start that names the copy plays the
+  copy while the primary is healthy.
 
 ## For developers
 

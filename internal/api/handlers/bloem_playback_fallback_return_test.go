@@ -2,11 +2,14 @@ package handlers
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/playback"
 	"github.com/Silo-Server/silo-server/internal/storagetrouble"
@@ -312,4 +315,135 @@ func TestCopyLeavesOnlyForAPrimaryThatReads(t *testing.T) {
 			t.Fatalf("the replan waited %v on a hung read", took)
 		}
 	})
+}
+
+// startFileAs is the start of fileID by a viewer of scope.
+func (fx *playbackFallbackFixture) startFileAs(t *testing.T, scope access.Scope, fileID int, attemptID string) playback.DecisionResponseV3 {
+	t.Helper()
+	request := v3HandlerStartRequest()
+	request.FileID = fileID
+	request.PlaybackAttemptID = attemptID
+	ctx := access.SetScope(newAuthorizedPlaybackContext(), scope)
+	response, err := fx.handler.StartPlaybackV2(ctx, PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation}, request)
+	if err != nil {
+		t.Fatalf("start of file %d: %v", fileID, err)
+	}
+	if response.SessionID != "" {
+		fx.handler.waitForPlaybackStartSideEffectsV3(context.Background(), response.SessionID)
+	}
+	return response
+}
+
+// A viewer's quality cap decides which primary may play, never which
+// editions the item has. A 4K theatrical primary above the cap still makes
+// the item one of two editions, so an unlabelled copy never gives way to the
+// 1080p extended cut, and no start saves the extended cut as the preference.
+func TestFallbackCopyOfCappedViewerNeverChangesEdition(t *testing.T) {
+	fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+	extended := fx.addPrimary(t, 85, "extended")
+	fx.primary.Resolution = "2160p"
+	capped := access.Scope{UserID: 1, MaxPlaybackQuality: "1080p"}
+
+	response := fx.startFileAs(t, capped, fx.fallback.ID, "attempt-capped-copy")
+	requireEffectiveFile(t, response, fx.fallback.ID)
+	pref, err := fx.store.GetSeriesPlaybackPreference(context.Background(), "profile-1", "movie-1")
+	if err != nil || (pref != nil && (pref.FileID == extended.ID || pref.EditionKey == extended.EditionKey)) {
+		t.Fatalf("preference = %+v (%v), want never the extended cut", pref, err)
+	}
+
+	filter := AccessFilterFromContext(access.SetScope(newAuthorizedPlaybackContext(), capped), "")
+	for _, candidate := range fx.handler.bloemFallbackCandidates(context.Background(), fx.fallback, filter) {
+		if candidate.ID == extended.ID || candidate.ID == fx.primary.ID {
+			t.Fatalf("a failed copy's candidates hold primary %d, want neither the extended cut nor a primary above the cap", candidate.ID)
+		}
+	}
+
+	// Without the cap the theatrical primary is still another edition than
+	// the extended cut, and the unlabelled copy stays.
+	requireEffectiveFile(t, fx.startFilePlayable(t, fx.fallback.ID, "attempt-uncapped-copy"), fx.fallback.ID)
+}
+
+// addCopy adds another fallback copy of the item, a copy of the first with
+// its own id, under the same fallback root.
+func (fx *playbackFallbackFixture) addCopy(t *testing.T, id int, name string) *models.MediaFile {
+	t.Helper()
+	value := *fx.fallback
+	file := &value
+	file.ID = id
+	file.FilePath = filepath.Join(filepath.Dir(fx.fallback.FilePath), name)
+	if err := os.WriteFile(file.FilePath, []byte("video"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fx.files[id] = file
+	fx.setVersions(append(fx.versions, file))
+	return file
+}
+
+// A copy is grabbed under another release name than its primary, so their
+// name-derived presentation groups never agree. A copy gives way by
+// structure instead: a double episode to the primary of the same episodes.
+func TestFallbackDoubleEpisodeCopyReturnsToItsPrimary(t *testing.T) {
+	setup := func(t *testing.T) *playbackFallbackFixture {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true, episode: true})
+		for _, f := range []*models.MediaFile{fx.primary, fx.fallback} {
+			f.PresentationKind, f.MultiEpisodeStart, f.MultiEpisodeEnd = "multi_episode", 1, 2
+		}
+		fx.primary.PresentationGroupKey = "Show Pilot"
+		fx.fallback.PresentationGroupKey = "Show 1080p WEB DL x264 GRP"
+		return fx
+	}
+	t.Run("start naming the copy after recovery", func(t *testing.T) {
+		fx := setup(t)
+		fx.fileInTrouble(fx.primary)
+		requireEffectiveFile(t, fx.startFilePlayable(t, fx.fallback.ID, "attempt-double-copy-down"), fx.fallback.ID)
+		fx.clearTrouble()
+		requireEffectiveFile(t, fx.startFilePlayable(t, fx.fallback.ID, "attempt-double-copy-back"), fx.primary.ID)
+	})
+	t.Run("replan of a copy session after recovery", func(t *testing.T) {
+		fx := setup(t)
+		fx.fileInTrouble(fx.primary)
+		started := fx.startFilePlayable(t, fx.fallback.ID, v3HandlerStartRequest().PlaybackAttemptID)
+		requireEffectiveFile(t, started, fx.fallback.ID)
+		fx.clearTrouble()
+		requireEffectiveFile(t, fx.seekReplan(t, started, "double-copy-0001", 120), fx.primary.ID)
+	})
+	t.Run("the copy fails, the primary is healthy", func(t *testing.T) {
+		fx := setup(t)
+		fx.fileInTrouble(fx.primary)
+		started := fx.startFilePlayable(t, fx.fallback.ID, v3HandlerStartRequest().PlaybackAttemptID)
+		requireEffectiveFile(t, started, fx.fallback.ID)
+		fx.clearTrouble()
+		fx.tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: filepath.Dir(fx.fallback.FilePath)}, "enotconn")
+		requireEffectiveFile(t, replanPlaybackDecisionV2(t, fx.handler, started.SessionID, failureReplanV3(started, "double-copy-fails-0001")), fx.primary.ID)
+	})
+	// Another episode range is another presentation: a copy of the first
+	// episode alone never gives way to the double.
+	t.Run("copy of one episode", func(t *testing.T) {
+		fx := setup(t)
+		fx.fallback.PresentationKind, fx.fallback.MultiEpisodeStart, fx.fallback.MultiEpisodeEnd = "", 0, 0
+		requireEffectiveFile(t, fx.startFilePlayable(t, fx.fallback.ID, "attempt-single-copy"), fx.fallback.ID)
+	})
+}
+
+// A two-part item with a two-part copy under another release name: each
+// part of the copy gives way to the same part of the primary.
+func TestFallbackPartCopiesReturnPartByPart(t *testing.T) {
+	fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+	part2 := fx.addPrimary(t, 86, fx.primary.EditionKey)
+	copy2 := fx.addCopy(t, 87, "movie.part2.mp4")
+	for _, f := range []*models.MediaFile{fx.primary, part2} {
+		f.PresentationKind, f.PresentationGroupKey, f.PresentationPartTotal = "multipart_movie", "Movie", 2
+	}
+	for _, f := range []*models.MediaFile{fx.fallback, copy2} {
+		f.PresentationKind, f.PresentationGroupKey, f.PresentationPartTotal = "multipart_movie", "Movie 1080p BluRay x264 GRP", 2
+	}
+	fx.primary.PresentationPartIndex, fx.fallback.PresentationPartIndex = 1, 1
+	part2.PresentationPartIndex, copy2.PresentationPartIndex = 2, 2
+
+	requireEffectiveFile(t, fx.startFilePlayable(t, fx.fallback.ID, "attempt-part1-copy"), fx.primary.ID)
+	requireEffectiveFile(t, fx.startFilePlayable(t, copy2.ID, "attempt-part2-copy"), part2.ID)
+
+	// A copy cut into another number of parts is another presentation.
+	copy2.PresentationPartTotal = 3
+	requireEffectiveFile(t, fx.startFilePlayable(t, copy2.ID, "attempt-part2-of-3-copy"), copy2.ID)
 }
