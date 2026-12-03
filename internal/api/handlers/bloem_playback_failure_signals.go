@@ -177,7 +177,7 @@ func SetPlaybackFileLookup(l FilePathResolver) {
 }
 
 // corroborationFlight is one read in flight: when it started and the library
-// root holding its file, resolved off the request path ("" until then, or when
+// root holding its file, resolved beside the read ("" until then, or when
 // unknown).
 type corroborationFlight struct {
 	started time.Time
@@ -295,28 +295,30 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 		corroboration.mu.Unlock()
 		read <- err
 	}()
-	corroboration.wg.Add(1)
+	// The hang clock starts with the read. The root is resolved beside it, so a
+	// slow database can neither delay a hang verdict nor fake one.
+	timer := time.NewTimer(hangAfter)
+	corroboration.wg.Add(2)
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
-		file := bloemEnrichFile(ctx, file)
-		if root := bloemStorageTrouble.resolveRoot(ctx, file, hangAfter); root != "" {
-			corroboration.mu.Lock()
-			if flight, ok := corroboration.inFlight[file.ID]; ok {
-				flight.root = root
-				corroboration.inFlight[file.ID] = flight
-			}
-			corroboration.mu.Unlock()
-		}
-		timer := time.NewTimer(max(0, hangAfter-time.Since(now)))
+		bloemResolveFlightRoot(ctx, file, now)
+	}(context.WithoutCancel(ctx))
+	go func(ctx context.Context) {
+		defer corroboration.wg.Done()
 		defer timer.Stop()
 		var failed bool
 		select {
 		case err := <-read:
 			_, failed = storageErrnoReason(err)
 		case <-timer.C:
-			failed = true
-			bloemSignalWarn(ctx, "read_hung", "a corroborating read of a media file is blocked: its storage lists files but does not return their data",
-				"file_id", file.ID)
+			select {
+			case err := <-read: // returned as the threshold passed: no hang
+				_, failed = storageErrnoReason(err)
+			default:
+				failed = true
+				bloemSignalWarn(ctx, "read_hung", "a corroborating read of a media file is blocked: its storage lists files but does not return their data",
+					"file_id", file.ID)
+			}
 		}
 		if verdict != nil {
 			defer verdict(file.ID, failed)
@@ -325,6 +327,37 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 			bloemNoteCorroboratedFailure(ctx, file)
 		}
 	}(context.WithoutCancel(ctx))
+}
+
+// bloemResolveFlightRoot finds the library root of the file whose read started
+// at started and stores it on that read's in-flight entry, for cap-full
+// corroboration. It takes as long as the database does (bounded by
+// storageTroubleJobTimeout per lookup) and has no bearing on the read's own
+// verdict. A read that has already returned needs no root.
+func bloemResolveFlightRoot(ctx context.Context, file *models.MediaFile, started time.Time) {
+	current := func() bool {
+		corroboration.mu.Lock()
+		defer corroboration.mu.Unlock()
+		flight, ok := corroboration.inFlight[file.ID]
+		return ok && flight.started.Equal(started)
+	}
+	if !current() {
+		return
+	}
+	file = bloemEnrichFile(ctx, file)
+	if !current() {
+		return
+	}
+	root := bloemStorageTrouble.resolveRoot(ctx, file, storageTroubleJobTimeout)
+	if root == "" {
+		return
+	}
+	corroboration.mu.Lock()
+	if flight, ok := corroboration.inFlight[file.ID]; ok && flight.started.Equal(started) {
+		flight.root = root
+		corroboration.inFlight[file.ID] = flight
+	}
+	corroboration.mu.Unlock()
 }
 
 // hungUnderRoot reports whether a read whose file is under the same library

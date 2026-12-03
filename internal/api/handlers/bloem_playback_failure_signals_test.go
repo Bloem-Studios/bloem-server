@@ -2,12 +2,15 @@ package handlers
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/models"
@@ -191,7 +194,8 @@ func TestFullCapCorroboratedByHungReadOfSameRoot(t *testing.T) {
 	ctx := context.Background()
 
 	bloemSegmentWaitTimeout(ctx, "t1", fx.file.ID, fx.file.FilePath)
-	<-verdicts // the slot is held by a read hung past the threshold, its root resolved
+	<-verdicts  // the slot is held by a read hung past the threshold
+	fx.settle() // and its root is resolved
 
 	sibling := siblingFile(fx, fx.root, 77)
 	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", sibling), sibling)
@@ -229,6 +233,7 @@ func TestFullCapNotCorroboratedByHungReadOfOtherRoot(t *testing.T) {
 
 	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
 	<-verdicts
+	fx.settle() // root A is resolved
 
 	onB := siblingFile(fx, rootB, 78)
 	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", onB), onB)
@@ -258,6 +263,137 @@ func TestDroppedSegmentSignalCanReportAgain(t *testing.T) {
 	if fx.reads.Load() != before+1 {
 		t.Fatalf("reads = %d, want %d: the dropped signal's session must be heard again", fx.reads.Load(), before+1)
 	}
+}
+
+// slowRoots makes every root lookup block until release is closed, holds every
+// read until fx.readHang is closed, uses the production hang threshold and
+// records the logs. Call it inside a synctest bubble.
+func (fx *signalFixture) slowRoots(t *testing.T) (release chan struct{}, lookups *atomic.Int32, logs *recordingLogHandler) {
+	t.Helper()
+	release, lookups, logs = make(chan struct{}), &atomic.Int32{}, &recordingLogHandler{}
+	fx.readHang = make(chan struct{})
+	corroborationHangAfter = 15 * time.Second
+	SetStorageFolderResolver(storageFolderResolverFunc(func(_ context.Context, libraryID int, paths []string) ([]storagetrouble.Folder, error) {
+		lookups.Add(1)
+		<-release // a database far slower than the hang threshold
+		out := make([]storagetrouble.Folder, len(paths))
+		for i := range paths {
+			out[i] = storagetrouble.Folder{LibraryID: libraryID, Root: fx.root}
+		}
+		return out, nil
+	}))
+	warnLimiter.mu.Lock()
+	previousWarns := warnLimiter.last
+	warnLimiter.last = nil
+	warnLimiter.mu.Unlock()
+	previousLog := slog.Default()
+	slog.SetDefault(slog.New(logs))
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+		slog.SetDefault(previousLog)
+		warnLimiter.mu.Lock()
+		warnLimiter.last = previousWarns
+		warnLimiter.mu.Unlock()
+	})
+	return release, lookups, logs
+}
+
+// hangWarned reports whether a read was logged as hung.
+func hangWarned(logs *recordingLogHandler) bool {
+	logs.mu.Lock()
+	defer logs.mu.Unlock()
+	for _, entry := range logs.entries {
+		if strings.Contains(entry, "corroborating read of a media file is blocked") {
+			return true
+		}
+	}
+	return false
+}
+
+// A database slower than the hang threshold, while the reads return their
+// data, must never turn a healthy read into a hang.
+func TestSlowRootLookupNeverFakesAHang(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newSignalFixture(t)
+		release, lookups, logs := fx.slowRoots(t)
+		maxCorroborationReads = 32
+		verdicts := fx.verdicts()
+		ctx := context.Background()
+
+		const files = 12
+		for i := range files {
+			file := siblingFile(fx, fx.root, 100+i)
+			bloemRecordReplanFailureV3(ctx, stallReplan("r"), signalRecord("s"+strconv.Itoa(i), file), file)
+		}
+		synctest.Wait()
+		if lookups.Load() != files {
+			t.Fatalf("root lookups started = %d, want %d", lookups.Load(), files)
+		}
+		time.Sleep(time.Second) //nolint:forbidigo // synctest fake clock: sleeping advances time; nothing waits on the real clock.
+		close(fx.readHang)      // every read returns its data; every root lookup stays blocked
+		synctest.Wait()
+		time.Sleep(2 * corroborationHangAfter) //nolint:forbidigo // synctest fake clock, as above.
+		close(release)
+		fx.settle()
+
+		if len(verdicts) != files {
+			t.Fatalf("verdicts = %d, want %d", len(verdicts), files)
+		}
+		for range files {
+			if <-verdicts {
+				t.Fatal("a read that returned its data was judged hung while its root lookup was slow")
+			}
+		}
+		if hangWarned(logs) {
+			t.Fatal("no read hung, yet a hang was logged")
+		}
+		for i := range files {
+			if fx.tracker.FileInTrouble(100 + i) {
+				t.Fatalf("file %d is in trouble", 100+i)
+			}
+		}
+	})
+}
+
+// A read that stays blocked is judged hung at the threshold, however long the
+// root lookup beside it takes.
+func TestHungReadVerdictAtThresholdDespiteSlowRootLookup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newSignalFixture(t)
+		release, lookups, logs := fx.slowRoots(t)
+		verdicts := fx.verdicts()
+		ctx := context.Background()
+
+		bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+		synctest.Wait()
+		if lookups.Load() != 1 {
+			t.Fatalf("root lookups started = %d, want 1", lookups.Load())
+		}
+		time.Sleep(corroborationHangAfter - time.Millisecond) //nolint:forbidigo // synctest fake clock: sleeping advances time; nothing waits on the real clock.
+		synctest.Wait()
+		if len(verdicts) != 0 {
+			t.Fatal("a verdict came before the hang threshold")
+		}
+		time.Sleep(time.Millisecond) //nolint:forbidigo // synctest fake clock, as above.
+		synctest.Wait()
+		select {
+		case failed := <-verdicts:
+			if !failed {
+				t.Fatal("a read still blocked at the threshold must count as a failure")
+			}
+		default:
+			t.Fatal("no verdict at the hang threshold while the root lookup was blocked")
+		}
+		if !hangWarned(logs) {
+			t.Fatal("a hung read must be logged")
+		}
+		close(release)
+		fx.settle()
+	})
 }
 
 func TestOneSessionAndOneRequestCountOnce(t *testing.T) {
