@@ -42,11 +42,17 @@ func (a bloemAudiobookRouter) connection(ctx context.Context, in bookrequests.Au
 	if _, exists := c.PluginConfig["service_kind"]; exists {
 		return nil, bookrequests.ErrInvalid
 	}
-	// Every saved credential must still be bound to the URL it was entered
-	// for. Bloem's own editor keeps that true, but Silo's generic editor (in
-	// the mirrored switching phase) or a direct SQL edit can move a URL under
-	// a saved composite; the host refuses rather than relying on the plugin.
-	if _, refusal := boundAudiobookCredentials(c.APIKeyRef, c.PluginConfig); refusal != "" {
+	// A Bookwarehouse connection carries its URL and plain key like the
+	// ebook one. Every credential an audiobook plugin connection saved must
+	// still be bound to the URL it was entered for. Bloem's own editor keeps
+	// that true, but Silo's generic editor (in the mirrored switching phase)
+	// or a direct SQL edit can move a URL under a saved composite; the host
+	// refuses rather than relying on the plugin.
+	if in.Integration.Bookwarehouse {
+		if c.BaseURL == "" {
+			return nil, bookrequests.ErrConflict
+		}
+	} else if _, refusal := boundAudiobookCredentials(c.APIKeyRef, c.PluginConfig); refusal != "" {
 		return nil, bookrequests.ErrConflict
 	}
 	config, err := structpb.NewStruct(c.PluginConfig)
@@ -116,7 +122,7 @@ func (a bloemAudiobookRouter) Fulfill(ctx context.Context, in bookrequests.Audio
 	if t == nil || t.ConnectionId != connection.Id || t.Quality != "audiobook" || (t.Status != "queued" && t.Status != "downloading") || !bookrequests.ValidAudiobookExternalStatus(t.ExternalStatus) {
 		return bookrequests.AudiobookOutcome{}, bookrequests.ErrInvalid
 	}
-	if _, err = bookrequests.ParseAudiobookReceipt(t.ExternalId, in.SubmissionID, in.Attempt); err != nil {
+	if _, err = bookrequests.ParseAudiobookReceiptFor(in.Integration, t.ExternalId, in.SubmissionID, in.Attempt); err != nil {
 		return bookrequests.AudiobookOutcome{}, bookrequests.ErrInvalid
 	}
 	out.Kind, out.Receipt, out.ProviderStatus, out.ExternalStatus = bookrequests.AudiobookHandedOff, bookrequests.Receipt{ExternalID: t.ExternalId, Status: t.Status}, t.Status, t.ExternalStatus
@@ -130,7 +136,7 @@ func (a bloemAudiobookRouter) CheckStatus(ctx context.Context, in bookrequests.A
 	if err != nil {
 		return bookrequests.AudiobookOutcome{}, err
 	}
-	if _, err = bookrequests.ParseAudiobookReceipt(receipt.ExternalID, in.SubmissionID, in.Attempt); err != nil {
+	if _, err = bookrequests.ParseAudiobookReceiptFor(in.Integration, receipt.ExternalID, in.SubmissionID, in.Attempt); err != nil {
 		return bookrequests.AudiobookOutcome{}, bookrequests.ErrInvalid
 	}
 	client, err := a.resolver.RequestRouterClient(ctx, in.Integration.InstallationID, in.Integration.CapabilityID)
@@ -159,6 +165,11 @@ func (a bloemAudiobookRouter) CheckStatus(ctx context.Context, in bookrequests.A
 		}
 	}
 	if t.Status == "completed" && (t.ExternalStatus != "verified" || out.Decision == nil || out.Decision.Outcome != "verified") {
+		return bookrequests.AudiobookOutcome{}, bookrequests.ErrInvalid
+	}
+	// The host finds a Bookwarehouse download in the library by the
+	// Bookwarehouse audiobook it became.
+	if t.Status == "completed" && in.Integration.Bookwarehouse && out.Decision.AudiobookID == "" {
 		return bookrequests.AudiobookOutcome{}, bookrequests.ErrInvalid
 	}
 	if t.ExternalStatus == "review" && (out.Decision == nil || out.Decision.Outcome != "review") {

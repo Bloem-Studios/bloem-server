@@ -12,6 +12,12 @@ export interface AudiobookIntegration {
   binding_revision: number;
   ready: boolean;
   /**
+   * A Bookwarehouse requests plugin connection: plugin_config holds base_url
+   * and allow_http, its one credential is api_key, and it binds to a
+   * Bookwarehouse audiobook library without download folders.
+   */
+  bookwarehouse?: boolean;
+  /**
    * Saved settings, filled by the setup listing for a platform administrator
    * only. Absent there means the saved settings could not be read.
    */
@@ -23,7 +29,7 @@ export interface AudiobookSetup {
   available: boolean;
   integrations: AudiobookIntegration[];
   libraries: { id: number; name: string; language: string; paths: string[] }[];
-  installations: { id: number; name: string; capability_id: string }[];
+  installations: { id: number; name: string; capability_id: string; bookwarehouse?: boolean }[];
 }
 export interface AudiobookConnectionInput {
   name: string;

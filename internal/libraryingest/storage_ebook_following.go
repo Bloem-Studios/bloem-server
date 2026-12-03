@@ -22,14 +22,14 @@ type followingPage struct {
 	err        error
 }
 
-func (c *StorageScanner) fetchFollowing(ctx context.Context, lease storagesource.Lease, checkpoint storagesource.Checkpoint, next string, source storagesource.SourceConfig, provider storagev1.StorageProviderClient, media mediasource.Source) *followingPage {
+func (c *StorageScanner) fetchFollowing(ctx context.Context, libraryType string, lease storagesource.Lease, checkpoint storagesource.Checkpoint, next string, source storagesource.SourceConfig, provider storagev1.StorageProviderClient, media mediasource.Source) *followingPage {
 	ctx, cancel := context.WithCancel(ctx)
 	f := &followingPage{checkpoint: storagesource.Checkpoint{DirectoryID: checkpoint.DirectoryID, Cursor: next}, cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(f.done)
 		f.page, f.err = c.sources.FetchFollowingPage(ctx, lease, checkpoint, next, provider)
 		if f.err == nil {
-			f.books, f.skipped, f.err = c.prepare(ctx, media, source, f.page.GetEntries())
+			f.books, f.skipped, f.err = c.prepare(ctx, libraryType, media, source, f.page.GetEntries())
 		}
 	}()
 	return f

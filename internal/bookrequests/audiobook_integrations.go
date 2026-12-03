@@ -14,8 +14,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// AudiobookRequestPluginID is the only plugin the audiobook lane dispatches to.
-const AudiobookRequestPluginID = "bloem.requests.audiobooks"
+// AudiobookRequestPluginID is the audiobook lane's own request plugin, which
+// downloads into folders of a local library. The Bookwarehouse requests plugin
+// (EbookRequestPluginID) also serves the lane with capability
+// AudiobookBookwarehouseCapabilityID: Bookwarehouse stores the download, and
+// the request completes from a library that reads from Bookwarehouse.
+const (
+	AudiobookRequestPluginID           = "bloem.requests.audiobooks"
+	AudiobookBookwarehouseCapabilityID = "audiobooks"
+)
 
 // audiobookIdentityFrom selects an integration's identity only; no
 // configuration digest (D3). A platform-owned integration serves the default
@@ -24,15 +31,16 @@ const AudiobookRequestPluginID = "bloem.requests.audiobooks"
 // Silo's service_kind, which would create a movie/series fallback route.
 const audiobookIdentityFrom = `
  FROM request_integrations ri
- JOIN plugin_installations pi ON pi.id=ri.installation_id AND pi.enabled AND pi.kind='plugin' AND pi.plugin_id='` + AudiobookRequestPluginID + `'
+ JOIN plugin_installations pi ON pi.id=ri.installation_id AND pi.enabled AND pi.kind='plugin' AND pi.plugin_id IN ('` + AudiobookRequestPluginID + `','` + EbookRequestPluginID + `')
  JOIN plugin_capabilities pc ON pc.plugin_installation_id=pi.id AND pc.capability_type='request_router.v1' AND pc.capability_id=ri.capability_id
  JOIN resource_owners ro ON ro.id=pi.owner_id
  JOIN organizations o ON o.id=$1 AND (o.status='active' OR (o.is_default AND o.status='initializing'))
  WHERE ri.enabled AND ri.supported_media_types=ARRAY['audiobook']::text[] AND ri.api_key_ref<>''
+ AND (pi.plugin_id='` + AudiobookRequestPluginID + `' OR (ri.capability_id='` + AudiobookBookwarehouseCapabilityID + `' AND ri.base_url<>''))
  AND NOT (ri.plugin_config ? 'service_kind')
  AND ((ro.kind='organization' AND ro.organization_id=o.id) OR (ro.kind='platform' AND o.is_default))`
 
-const audiobookIdentityColumns = `SELECT ri.id,ri.name,pi.id,ri.capability_id,pi.owner_id`
+const audiobookIdentityColumns = `SELECT ri.id,ri.name,pi.id,ri.capability_id,pi.owner_id,pi.plugin_id='` + EbookRequestPluginID + `'`
 
 // audiobookLibraryOwnership mirrors findLibraryMatch: an organization-owned
 // folder, or a platform folder with an active entitlement for $1.
@@ -52,6 +60,10 @@ type AudiobookIntegrationSummary struct {
 	DownloadRoots   []string `json:"download_roots"`
 	BindingRevision int64    `json:"binding_revision"`
 	Ready           bool     `json:"ready"`
+	// Bookwarehouse marks a Bookwarehouse requests plugin connection: it
+	// takes a URL and API key instead of download clients, and binds to a
+	// Bookwarehouse audiobook library without download folders.
+	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
 	// PluginConfig and StoredCredentials are filled by the setup listing for
 	// a platform administrator only, so an editor can start from the saved
 	// settings. Credential values are never returned; StoredCredentials names
@@ -71,7 +83,7 @@ type AudiobookLibrary struct {
 
 func scanAudiobookIdentity(row pgx.Row, org uuid.UUID) (AudiobookIntegration, error) {
 	in := AudiobookIntegration{OrganizationID: org, DownloadRoots: []string{}}
-	err := row.Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.OwnerID)
+	err := row.Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.OwnerID, &in.Bookwarehouse)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return in, ErrConflict
 	}
@@ -104,7 +116,9 @@ func loadAudiobookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID, id 
 	if err != nil {
 		return in, err
 	}
-	if validDownloadRoots(roots, library.Paths) != nil {
+	if ready, err := audiobookBindingReady(ctx, tx, in, roots, library); err != nil {
+		return in, err
+	} else if !ready {
 		return in, ErrConflict
 	}
 	in.DownloadRoots, in.Language = roots, library.Language
@@ -172,6 +186,46 @@ func loadAudiobookLibrary(ctx context.Context, q interface {
 		library.Paths = append(library.Paths, path)
 	}
 	return library, rows.Err()
+}
+
+// audiobookBindingReady reports whether a stored binding can serve in. A
+// request plugin downloads into dedicated folders of the library; a
+// Bookwarehouse connection's binding has no folders, and its library must
+// read from a Bookwarehouse storage source.
+func audiobookBindingReady(ctx context.Context, q querier, in AudiobookIntegration, roots []string, library AudiobookLibrary) (bool, error) {
+	if !in.Bookwarehouse {
+		return validDownloadRoots(roots, library.Paths) == nil, nil
+	}
+	if len(roots) != 0 {
+		return false, nil
+	}
+	return bookwarehouseAudiobookLibrary(ctx, q, library.ID)
+}
+
+// bookwarehouseAudiobookLibrary reports whether a library reads from an
+// enabled source of the Bookwarehouse storage plugin.
+func bookwarehouseAudiobookLibrary(ctx context.Context, q querier, libraryID int) (bool, error) {
+	var serves bool
+	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM library_storage_locations l JOIN bloem_storage_sources s ON s.key=l.source_key
+ WHERE l.folder_id=$1 AND s.enabled AND s.plugin_id=$2)`, libraryID, StorageRequestPluginID).Scan(&serves)
+	return serves, err
+}
+
+// bookwarehouseAudiobookBinding checks a Bookwarehouse connection's binding:
+// Bookwarehouse stores the download, so there are no download folders, and
+// the library reads from Bookwarehouse.
+func bookwarehouseAudiobookBinding(ctx context.Context, q querier, libraryID int, roots []string) error {
+	if len(roots) != 0 {
+		return fmt.Errorf("%w: this connection downloads into Bookwarehouse and takes no download folders", ErrInvalid)
+	}
+	serves, err := bookwarehouseAudiobookLibrary(ctx, q, libraryID)
+	if err != nil {
+		return err
+	}
+	if !serves {
+		return fmt.Errorf("%w: choose an audiobook library that reads from Bookwarehouse", ErrInvalid)
+	}
+	return nil
 }
 
 // validDownloadRoots requires dedicated, absolute, clean roots inside the
@@ -267,11 +321,11 @@ func (s *Service) ListAudiobookIntegrations(ctx context.Context, v Viewer) ([]Au
 	out := []AudiobookIntegrationSummary{}
 	for rows.Next() {
 		var in AudiobookIntegration
-		if err = rows.Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.OwnerID); err != nil {
+		if err = rows.Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.OwnerID, &in.Bookwarehouse); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		out = append(out, AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}})
+		out = append(out, AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}, Bookwarehouse: in.Bookwarehouse})
 	}
 	err = rows.Err()
 	rows.Close()
@@ -296,7 +350,9 @@ func (s *Service) ListAudiobookIntegrations(ctx context.Context, v Viewer) ([]Au
 			return nil, err
 		}
 		out[i].LibraryName = library.Name
-		out[i].Ready = validDownloadRoots(roots, library.Paths) == nil
+		if out[i].Ready, err = audiobookBindingReady(ctx, tx, AudiobookIntegration{Bookwarehouse: out[i].Bookwarehouse}, roots, library); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -371,7 +427,7 @@ func (s *Service) SetAudiobookIntegrationLibrary(ctx context.Context, v Viewer, 
 	if err != nil {
 		return AudiobookIntegrationSummary{}, err
 	}
-	summary := AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}}
+	summary := AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}, Bookwarehouse: in.Bookwarehouse}
 	if libraryID == 0 {
 		if _, err = tx.Exec(ctx, `DELETE FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, v.OrganizationID); err != nil {
 			return summary, err
@@ -389,7 +445,12 @@ func (s *Service) SetAudiobookIntegrationLibrary(ctx context.Context, v Viewer, 
 		}
 		cleaned = append(cleaned, strings.TrimSpace(root))
 	}
-	if err = validDownloadRoots(cleaned, library.Paths); err != nil {
+	if in.Bookwarehouse {
+		err = bookwarehouseAudiobookBinding(ctx, tx, libraryID, cleaned)
+	} else {
+		err = validDownloadRoots(cleaned, library.Paths)
+	}
+	if err != nil {
 		return summary, err
 	}
 	for _, root := range cleaned {

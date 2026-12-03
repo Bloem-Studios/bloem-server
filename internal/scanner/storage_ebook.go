@@ -36,6 +36,12 @@ type StorageEbook struct {
 	// isbnPlaceholder records that the source gave a placeholder ISBN, which
 	// was dropped.
 	isbnPlaceholder bool
+	// groupKey, when set, is the identity the file joins instead of one
+	// derived from its metadata (see StorageMangaChapterFromEntry).
+	groupKey string
+	// mangaSeries and mangaIndex name a manga chapter's series and its place
+	// in it. They link the chapter to its series item, not to an ebook series.
+	mangaSeries, mangaIndex string
 }
 
 // isPlaceholderISBN reports a normalized ISBN that passes its checksum but
@@ -87,6 +93,9 @@ func rawISBNDigits(raw string) string {
 // source such as Bookwarehouse keeps every book in one flat directory, where
 // the title alone would join unrelated books that share it.
 func storageEbookGroupKey(b *StorageEbook) string {
+	if b.groupKey != "" {
+		return b.groupKey
+	}
 	if b.isbnPlaceholder && !slices.ContainsFunc(b.Book.Authors, func(a string) bool { return normalizeEbookIdentityPart(a) != "" }) {
 		if p := strings.TrimSpace(filepath.Clean(b.Entry.GetLogicalPath())); p != "." {
 			return "ebook:path:" + p
@@ -663,7 +672,7 @@ func (s *Scanner) reconcileStorageItemsTx(ctx context.Context, tx pgx.Tx, folder
 
 func (s *Scanner) SweepStorageLocationCountsTx(ctx context.Context, tx pgx.Tx, folder *models.MediaFolder, location storagesource.Location) (ScanResult, []string, error) {
 	if s == nil || s.libraryRepo == nil || s.fileRepo == nil || tx == nil || folder == nil ||
-		(!librarykind.IsEbook(folder.Type) && !librarykind.IsMovie(folder.Type) && !librarykind.IsTV(folder.Type) && !librarykind.Of(folder.Type).Audiobook) || folder.ID != location.FolderID {
+		(!librarykind.IsEbook(folder.Type) && !librarykind.IsManga(folder.Type) && !librarykind.IsMovie(folder.Type) && !librarykind.IsTV(folder.Type) && !librarykind.Of(folder.Type).Audiobook) || folder.ID != location.FolderID {
 		return ScanResult{}, nil, fmt.Errorf("storage sweep: scanner or library not configured")
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT mf.content_id FROM media_files mf JOIN bloem_storage_file_refs r ON r.media_file_id=mf.id WHERE r.location_id=$1 AND mf.media_folder_id=$2 AND mf.content_id IS NOT NULL ORDER BY mf.content_id`, location.ID, folder.ID)

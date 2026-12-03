@@ -15,6 +15,9 @@ type EbookRequestInstallation struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
 	CapabilityID string `json:"capability_id"`
+	// Bookwarehouse marks the Bookwarehouse requests plugin in the audiobook
+	// setup: its connection takes a URL and API key, and no download folders.
+	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
 }
 type EbookRequestSetup struct {
 	Available     bool                            `json:"available"`

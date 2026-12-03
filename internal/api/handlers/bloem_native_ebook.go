@@ -74,8 +74,9 @@ func (h *NativeEbookFileService) ServeReaderFile(w http.ResponseWriter, r *http.
 		return h.Local.ServeReaderFile(w, r, file)
 	}
 	format := ebookReaderFormat("", file.Container)
-	if format != "epub" && format != "pdf" {
-		return &APIError{Status: http.StatusUnsupportedMediaType, Code: "unsupported", Message: "Native reading supports EPUB and PDF"}
+	// CBZ is a manga library's chapter archive; the reader opens it itself.
+	if format != "epub" && format != "pdf" && format != "cbz" {
+		return &APIError{Status: http.StatusUnsupportedMediaType, Code: "unsupported", Message: "Native reading supports EPUB, PDF and CBZ"}
 	}
 	if h.Native == nil {
 		return nativeReaderUnavailable()

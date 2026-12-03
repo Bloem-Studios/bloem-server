@@ -240,6 +240,82 @@ it("requires explicit download roots instead of inferring a library path", async
     ),
   );
 });
+it("adds, binds and edits a Bookwarehouse connection with a URL and key and no download roots", async () => {
+  mocks.setup.mockResolvedValue({
+    ...setup,
+    installations: [
+      { id: 31, name: "Bookwarehouse", capability_id: "audiobooks", bookwarehouse: true },
+    ],
+    integrations: [
+      {
+        id: "connection-b",
+        name: "Bookwarehouse audio",
+        installation_id: 31,
+        capability_id: "audiobooks",
+        library_id: 0,
+        download_roots: [],
+        binding_revision: 1,
+        ready: false,
+        bookwarehouse: true,
+        plugin_config: { base_url: "https://books.example.test", allow_http: false },
+        stored_credentials: ["api_key"],
+      },
+    ],
+  });
+  mocks.createIntegration.mockResolvedValue({ id: "connection-c", name: "More audio" });
+  mocks.setLibrary.mockResolvedValue({});
+  mocks.updateIntegration.mockResolvedValue({});
+  open();
+  fireEvent.change(await screen.findByLabelText("Audiobook library"), { target: { value: "3" } });
+  expect(screen.queryByLabelText(/Download roots \(one per line\)/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save audiobook library and roots" }));
+  await waitFor(() =>
+    expect(mocks.setLibrary).toHaveBeenCalledWith(
+      "connection-b",
+      3,
+      [],
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+  expect(screen.queryByLabelText("qBittorrent password")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Connection name"), { target: { value: "More audio" } });
+  fireEvent.change(screen.getByLabelText("Base URL"), {
+    target: { value: " https://books.example.test " },
+  });
+  fireEvent.change(screen.getByLabelText("API key"), { target: { value: "synthetic-user-key" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add audiobook connection" }));
+  await waitFor(() =>
+    expect(mocks.createIntegration).toHaveBeenCalledWith(
+      {
+        name: "More audio",
+        installation_id: 31,
+        capability_id: "audiobooks",
+        plugin_config: { base_url: "https://books.example.test", allow_http: false },
+        credentials: { api_key: "synthetic-user-key" },
+      },
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+  await waitFor(() => expect(screen.getByLabelText("API key")).toHaveValue(""));
+
+  // Editing keeps the saved key unless a new one is entered.
+  fireEvent.click(await screen.findByRole("button", { name: "Edit connection" }));
+  const form = await screen.findByRole("form", { name: "Edit audiobook connection" });
+  expect(within(form).getByLabelText("Base URL")).toHaveValue("https://books.example.test");
+  fireEvent.click(within(form).getByLabelText("Allow HTTP for a trusted local server"));
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(mocks.updateIntegration).toHaveBeenCalledWith(
+      "connection-b",
+      {
+        name: "Bookwarehouse audio",
+        plugin_config: { base_url: "https://books.example.test", allow_http: true },
+        credentials: {},
+      },
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+});
 it("blocks an unknown action until a successful reload and uses the refreshed revision", async () => {
   mocks.approveCandidate
     .mockRejectedValueOnce(new TypeError("Unknown outcome"))

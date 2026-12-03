@@ -189,6 +189,8 @@ func nativeMediaKind(libraryType string) string {
 		return "audiobooks"
 	case librarykind.IsTV(libraryType):
 		return "series"
+	case librarykind.IsManga(libraryType):
+		return "manga"
 	}
 	return ""
 }
@@ -197,7 +199,7 @@ func (l *LibraryLocations) requireSelectionKind(libraryType string, p *PreparedS
 		return nil
 	}
 	kind := nativeMediaKind(libraryType)
-	admitted := kind == "ebooks" || kind == "movies" && l.nativeMovieReady || kind == "audiobooks" && l.nativeAudioReady || kind == "series" && l.nativeSeriesReady
+	admitted := kind == "ebooks" || kind == "manga" || kind == "movies" && l.nativeMovieReady || kind == "audiobooks" && l.nativeAudioReady || kind == "series" && l.nativeSeriesReady
 	if !admitted {
 		return nativeDomainError("native_storage_unavailable")
 	}
@@ -206,7 +208,9 @@ func (l *LibraryLocations) requireSelectionKind(libraryType string, p *PreparedS
 		if len(kinds) == 0 {
 			kinds = []string{"ebooks"}
 		} // Existing ebook protocol providers.
-		if !slices.Contains(kinds, kind) {
+		if !slices.Contains(kinds, kind) && (kind != "manga" || !slices.Contains(kinds, "comics")) {
+			// A manga library also reads comics: both are series of CBZ
+			// archives, and Bloem gives comics no library type of their own.
 			return nativeDomainError("invalid_request")
 		}
 	}

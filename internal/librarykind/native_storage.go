@@ -14,7 +14,8 @@ func SupportsNativeStorageKinds(libraryType string, movies, audiobooks bool) boo
 
 // SupportsNativeStorageLanes is SupportsNativeStorageKinds with the series
 // lane. A dedicated TV library is admitted only while series scanning and
-// native video playback are both composed; mixed libraries never are.
+// native video playback are both composed; mixed libraries never are. Manga
+// libraries, like ebook libraries, publish readable files and need no lane.
 func SupportsNativeStorageLanes(libraryType string, movies, audiobooks, series bool) bool {
-	return IsEbook(libraryType) || movies && IsMovie(libraryType) || audiobooks && IsAudiobook(libraryType) || series && IsTV(libraryType)
+	return IsEbook(libraryType) || IsManga(libraryType) || movies && IsMovie(libraryType) || audiobooks && IsAudiobook(libraryType) || series && IsTV(libraryType)
 }

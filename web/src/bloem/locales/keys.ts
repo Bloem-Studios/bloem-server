@@ -194,6 +194,8 @@ export type BloemMessageKey =
   | "bloem.admin.bookRequests.audiobookSetup.actionRefused"
   | "bloem.admin.bookRequests.audiobookSetup.add"
   | "bloem.admin.bookRequests.audiobookSetup.adding"
+  | "bloem.admin.bookRequests.audiobookSetup.bookwarehouse.apiKeyHelp"
+  | "bloem.admin.bookRequests.audiobookSetup.bookwarehouse.noDownloadFolders"
   | "bloem.admin.bookRequests.audiobookSetup.cancel"
   | "bloem.admin.bookRequests.audiobookSetup.connection"
   | "bloem.admin.bookRequests.audiobookSetup.createUnknown"

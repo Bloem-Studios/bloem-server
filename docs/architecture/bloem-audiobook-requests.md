@@ -43,12 +43,21 @@ yet.
 
 ![An approved request goes from Bloem to the audiobook service, which searches, chooses and downloads; Bloem checks on it, waits for the library and matches the book. Side notes show what can hold it up.](images/audiobook-requests/acquisition.svg)
 
-A platform administrator can connect an **audiobook service**: a plugin that
-searches for a release, can ask an AI model to choose and check one, and hands it
-to a download client such as qBittorrent or NZBGet. The connection is linked to
-one audiobook library and the **download folders** inside it. Without a
-connection, an approved request waits for an administrator to add the book by
-hand.
+A platform administrator can connect an **audiobook service**. There are two
+kinds:
+
+- **The audiobook requests plugin** searches for a release, can ask an AI model
+  to choose and check one, and hands it to a download client such as qBittorrent
+  or NZBGet. Its connection is linked to one audiobook library and the
+  **download folders** inside it.
+- **Bookwarehouse** takes the book's title and author and fetches it itself, the
+  same Bookwarehouse that serves ebook requests. Its connection is a
+  Bookwarehouse address and key, linked to an audiobook library that reads from
+  Bookwarehouse. It has no download folders: Bookwarehouse keeps the audiobook,
+  and the library shows it once Bookwarehouse has it.
+
+Without a connection, an approved request waits for an administrator to add the
+book by hand.
 
 1. **Approve.** Automatically, or by an organization administrator.
 2. **Hand over.** Bloem passes the request to the audiobook service. It records
@@ -92,6 +101,14 @@ organization owns, or one the platform granted it.
 After a download, Bloem can also accept the single audiobook that appeared in the
 download folders for that attempt. If two books appeared there, an administrator
 decides.
+
+Bookwarehouse's library often knows a book only by its ASIN while the request
+names an ISBN. So for a Bookwarehouse connection Bloem also accepts the
+audiobook Bookwarehouse says the request became, once the library has it, or
+else the one audiobook that appeared in the linked library after the request
+with the same title (ignoring case, accents, punctuation and subtitles) and one
+of the same authors. A copy the library already had does not count, and two new
+matches go to an administrator.
 
 An administrator can also mark a request fulfilled by hand. That records the
 decision; it doesn't claim the book is playable.
@@ -145,7 +162,8 @@ the download folder with Ana's ISBN, Bloem matches it, and Ana gets a notice.
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Connecting the audiobook service: creating, editing and testing a connection, and linking it to a library and its download folders. This is done from the organization's administrative context. |
+| Platform administrator | Connecting the audiobook service: creating, editing and testing a connection, and linking it to a library and its download folders (a Bookwarehouse connection has none). This is done from the organization's administrative context. |
+| Bookwarehouse's administrator | Issues the key a Bookwarehouse connection uses and switches Bookwarehouse's audiobook requests (abiplayer) on. A key with the User role is enough. |
 | Organization administrator | Their organization's audiobook queue: approve, decline, mark fulfilled, retry, approve a held candidate, accept a download. Reading the connection setup. |
 | A viewer's profile | Asking for books, following and withdrawing its own requests. |
 
@@ -154,7 +172,8 @@ the download folder with Ana's ISBN, Bloem matches it, and Ana gets a notice.
 | On this page | In the code and database |
 | --- | --- |
 | Audiobook request | a `bloem_book_requests` row with `media_type` `audiobook` (`internal/bookrequests`) |
-| Audiobook service | the `bloem.requests.audiobooks` plugin, a `request_router.v1` capability |
+| Audiobook service | the `bloem.requests.audiobooks` plugin, or the `audiobooks` capability of the `bloem.requests.bookwarehouse` plugin; both are `request_router.v1` |
+| Bookwarehouse connection | an integration with `Bookwarehouse` set (`bookwarehouse` on the wire) |
 | Connection | a `request_integrations` row, with its passwords in one encrypted `abk1.` bundle |
 | Linking to a library and download folders | the library binding with its dedicated download roots |
 | Hand over, attempt | a dispatch (`bloem_ebook_request_dispatches`) and an acquisition attempt (`bloem_audiobook_request_acquisitions`) |
@@ -352,6 +371,46 @@ an attempt-marker folder. Two matching items require review. The path lookup
 first materializes the library/path index range; it does not search the entire
 catalog. A completed download does not create a scanner schedule or guarantee
 filesystem liveness.
+
+### Bookwarehouse connections
+
+The Bookwarehouse requests plugin (`bloem.requests.bookwarehouse`, the ebook
+lane's plugin) also serves this lane with capability `audiobooks`
+(`AudiobookBookwarehouseCapabilityID`, media types exactly `["audiobook"]`).
+It orders through Bookwarehouse's abiplayer requests; the plugin repository's
+`docs/audiobooks.md` describes the calls. The identity query admits it only on
+that capability, with a non-empty `base_url` and `api_key_ref`, and marks the
+integration `Bookwarehouse`. The flag is part of the frozen descriptor and
+omitted when false, so earlier descriptors still match.
+
+- **Connection.** `base_url` and a plain key in `api_key_ref`, as on the ebook
+  lane, and `plugin_config` `{allow_http}`. The setup's wire shape carries them
+  as `plugin_config.base_url` and `credentials.api_key`; the saved key is kept
+  only while `base_url` is unchanged. The adapter skips the `abk1.` binding
+  check for it and refuses it without a `base_url`. The ebook setup lists only
+  the plugin's other capabilities, and the plugin's ebook capability counts only
+  siblings whose config carries `preferred_format` or `allow_pdf`.
+- **Binding.** No download roots. The library must read from an enabled
+  `bloem.storage.bookwarehouse` source (`bookwarehouseAudiobookLibrary`); this
+  is rechecked whenever the binding is loaded.
+- **Envelopes.** Only from a Bookwarehouse connection may an `abr1.` receipt of
+  kind `qbittorrent` carry `torrent_id` (the abiplayer request id) with
+  `norm_title` and `norm_author` (at most 200 bytes of lowercase letters and
+  digits in single-spaced words), all omitted when empty. An `abd1.` `verify`
+  decision may carry `audiobook_id`, and a Bookwarehouse connection's
+  `completed` answer must.
+- **Completion.** `audiobookCompletionMatches` first takes the items whose
+  current storage references are the tracks `audio/<audiobook_id>/...` named by
+  the attempt's latest verified decision, in a Bookwarehouse source of the bound
+  library, published at the entry's catalog location. Otherwise it takes items
+  created after the request whose title matches (case, accents, punctuation and
+  either subtitle folded, `audiobook_title_match.go`) and whose credited authors
+  include a requested author, with the same live-file rule; a candidate list cut
+  at 500 rows is no evidence. One item completes the request, two go to review
+  with `multiple_items`. For a Bookwarehouse connection this check runs on every
+  pass while the download runs or waits for the library, but not while the
+  plugin holds it for review. A plugin's `completed` answer alone never
+  completes a request.
 
 ### Connection edits and credential rotation
 

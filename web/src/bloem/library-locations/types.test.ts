@@ -31,7 +31,7 @@ it("does not assume an unknown plugin kind or offer disabled sources", () => {
 it("offers a Bookwarehouse source only to libraries of its own feed", () => {
   const ready = {
     supported_source_media: [
-      { source_kind: "bookwarehouse", media_kinds: ["ebooks", "audiobooks"] },
+      { source_kind: "bookwarehouse", media_kinds: ["ebooks", "audiobooks", "manga"] },
     ],
     native_audio_libraries: true,
     native_audio_playback: true,
@@ -42,4 +42,11 @@ it("offers a Bookwarehouse source only to libraries of its own feed", () => {
   expect(supportsSource(ready, ebooks, "audiobooks")).toBe(false);
   expect(supportsSource(ready, audio, "audiobooks")).toBe(true);
   expect(supportsSource(ready, audio, "ebooks")).toBe(false);
+  // Manga and comics feeds both fill manga libraries, and only those.
+  for (const root of ["manga-root", "comics-root"]) {
+    const feed = { ...ebooks, root_entry_id: root };
+    expect(supportsSource(ready, feed, "manga")).toBe(true);
+    expect(supportsSource(ready, feed, "ebooks")).toBe(false);
+  }
+  expect(supportsSource(ready, ebooks, "manga")).toBe(false);
 });

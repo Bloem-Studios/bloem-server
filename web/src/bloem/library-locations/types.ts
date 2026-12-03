@@ -47,6 +47,14 @@ export function sourceKind(source: StorageSource): string | null {
       ? "bookwarehouse"
       : null;
 }
+const bookwarehouseFeeds: Record<string, string> = {
+  "audio-root": "audiobooks",
+  "manga-root": "manga",
+  "comics-root": "manga",
+};
+function bookwarehouseFeed(source: StorageSource): string {
+  return bookwarehouseFeeds[source.root_entry_id] ?? "ebooks";
+}
 export function supportsSource(
   caps: LocationCapabilities,
   source: StorageSource,
@@ -62,13 +70,9 @@ export function supportsSource(
           : type;
   if (kind === "audiobooks" && !(caps.native_audio_libraries && caps.native_audio_playback))
     return false;
-  // A Bookwarehouse source serves one feed, chosen at installation: its
-  // audiobook feed is rooted at audio-root, its ebook feed at root.
-  if (
-    sourceKind(source) === "bookwarehouse" &&
-    (source.root_entry_id === "audio-root") !== (kind === "audiobooks")
-  )
-    return false;
+  // A Bookwarehouse source serves one feed, chosen at installation and told
+  // apart by its root. Its manga and comics feeds both fill manga libraries.
+  if (sourceKind(source) === "bookwarehouse" && bookwarehouseFeed(source) !== kind) return false;
   return (
     source.enabled &&
     source.configured &&
