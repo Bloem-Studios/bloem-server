@@ -190,7 +190,7 @@ func (e *searchMirrorTestEnv) NewMirror(t *testing.T, mutate ...func(*SearchMirr
 }
 
 // testMainSync is Silo's main sync (CatalogSearchIndexer.SyncOutbox) reduced to what the
-// mirror's tests need: one page of pending events, coalesced, documents from e.Docs, deletes
+// mirror's tests need: one page of pending events, its titles, documents from e.Docs, deletes
 // then adds on server's uid, each waited for, then the events marked processed. A Meilisearch
 // failure marks the events failed, as Silo does; it is not a test failure.
 type testMainSync struct {
@@ -222,8 +222,18 @@ func (s *testMainSync) Run(ctx context.Context) (n int) {
 	for _, event := range events {
 		ids = append(ids, event.ID)
 	}
-	upsertIDs, deleteIDs := coalesceSearchIndexEvents(events)
-	docs, err := e.Docs.LoadDocumentsByIDs(ctx, upsertIDs, settings.IndexTypes, settings.Embedder, settings.SemanticEnabled, settings.BinaryQuantized)
+	// The titles are the events' content IDs and each rename's previous one; the
+	// catalog, not the event's action, decides whether a title is upserted or
+	// deleted (CatalogSearchIndexer.mergePendingEvents and reconcileTitles).
+	titles := make([]string, 0, len(events))
+	for _, event := range events {
+		titles = append(titles, event.ContentID)
+		if event.Action == SearchIndexEventRename {
+			titles = append(titles, event.PreviousContentID)
+		}
+	}
+	titles = compactNonEmptyStrings(titles)
+	docs, err := e.Docs.LoadDocumentsByIDs(ctx, titles, settings.IndexTypes, settings.Embedder, settings.SemanticEnabled, settings.BinaryQuantized)
 	if err != nil {
 		s.markFailed(ctx, ids, err)
 		return 0
@@ -232,7 +242,8 @@ func (s *testMainSync) Run(ctx context.Context) (n int) {
 	for _, doc := range docs {
 		found[doc.ContentID] = true
 	}
-	for _, id := range upsertIDs {
+	var deleteIDs []string
+	for _, id := range titles {
 		if !found[id] {
 			deleteIDs = append(deleteIDs, id)
 		}
