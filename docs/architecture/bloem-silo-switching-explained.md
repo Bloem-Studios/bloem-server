@@ -85,8 +85,15 @@ logins paused for Silo.
   Silo would show every one as an ordinary version. So `prepare` also takes
   the fallback folders Bloem added out of their libraries, with their files.
   While Silo serves there is no fallback; when Bloem serves again it puts them
-  back and scans them. Watch progress belongs to the movie or episode, so
-  nothing is lost.
+  back and scans them. Downloads made of a fallback copy go with it. A movie or
+  episode that only has a fallback copy (one that arrived while the main storage
+  was down) has nothing left for Silo to play, and Silo's first scan removes it,
+  with its place in collections. Watch progress stays, and comes back with the
+  movie or episode when Bloem scans the copy again. `prepare` lists these titles
+  and asks you to confirm with `-accept-fallback-only-items`. Stop Bloem on every
+  node first: `prepare` refuses while one is running, because it would put the
+  folders back. Before starting Silo, `status` should show `0 library paths` for
+  the fallback roots.
 
 ## Two ways Silo is installed
 

@@ -277,7 +277,7 @@ func bloemWireCoreDependencies(ctx context.Context, deps *api.Dependencies, pool
 		// Bloem serves this database again: give back the household logins
 		// `silo silo-switching prepare` held while stock Silo served it, and
 		// the fallback roots it withdrew.
-		if released, err := tenancy.ResumeAfterSilo(ctx, pool, silohandover.New(pool, nil)); err != nil {
+		if released, err := tenancy.ResumeAfterSilo(ctx, pool, silohandover.New(pool, silohandover.Options{})); err != nil {
 			slog.WarnContext(ctx, "resume after Silo failed", "component", "silo_switching", "logins_released", released, "error", err)
 		} else if released > 0 {
 			slog.InfoContext(ctx, "released household logins held for Silo", "component", "silo_switching", "logins", released)

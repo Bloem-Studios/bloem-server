@@ -228,6 +228,30 @@ func TestPrepareForSiloNeedsSwitching(t *testing.T) {
 	}
 }
 
+// refusingHandover refuses every prepare in its preflight.
+type refusingHandover struct{ recordedHandover }
+
+func (h *refusingHandover) CheckPrepareForSilo(context.Context) error {
+	return errors.New("not now")
+}
+
+// A handover's preflight refusal stops prepare before it changes anything:
+// no login is held and no handover's prepare runs.
+func TestAHandoverPreflightRefusesPrepare(t *testing.T) {
+	ctx, f := newHouseholdsFixture(t)
+	ok, refusing := &recordedHandover{}, &refusingHandover{}
+	held, err := tenancy.PrepareForSilo(ctx, f.pool, ok, refusing)
+	if err == nil || held != 0 {
+		t.Fatalf("prepare = %d, %v; want the preflight's refusal", held, err)
+	}
+	if ok.prepared != 0 || refusing.prepared != 0 {
+		t.Fatal("a handover prepared after a preflight refused")
+	}
+	if s := readLogin(t, ctx, f.pool, f.pooledLogin); s.held || !s.enabled {
+		t.Fatalf("pooled login after a refused prepare: %+v; want untouched", s)
+	}
+}
+
 // recordedHandover counts its runs and fails when told to.
 type recordedHandover struct {
 	prepared, resumed int

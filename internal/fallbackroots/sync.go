@@ -11,13 +11,15 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Silo-Server/silo-server/internal/librarykind"
 	"github.com/Silo-Server/silo-server/internal/pathscope"
 )
 
 // ErrRootRejected marks a configured root Sync could not register: its
-// library does not exist or reads from a storage source, or its path is
-// another library's or overlaps a library path. Sync registers the other
-// roots, and registers a rejected one once the libraries allow it.
+// library does not exist, is not a movie, TV or mixed library, or reads from
+// a storage source, or its path is another library's or overlaps a library
+// path. Sync registers the other roots, and registers a rejected one once
+// the libraries allow it.
 var ErrRootRejected = errors.New("fallback root rejected")
 
 // errPathChanged means a library path row changed between Sync's read and
@@ -313,15 +315,24 @@ func forgetSettledRetired(ctx context.Context, tx pgx.Tx) error {
 // rejected, or added=false with no reason when the library already has the
 // path as an admin added it (then tracked as the admin's).
 func addRoot(ctx context.Context, tx pgx.Tx, root Root) (added bool, reason string, err error) {
-	var exists, sourced bool
+	var (
+		exists, sourced bool
+		libraryType     string
+	)
 	if err := tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM media_folders WHERE id = $1),
-		       EXISTS (SELECT 1 FROM library_storage_locations WHERE folder_id = $1)`,
-		root.LibraryID).Scan(&exists, &sourced); err != nil {
+		       EXISTS (SELECT 1 FROM library_storage_locations WHERE folder_id = $1),
+		       COALESCE((SELECT type FROM media_folders WHERE id = $1), '')`,
+		root.LibraryID).Scan(&exists, &sourced, &libraryType); err != nil {
 		return false, "", fmt.Errorf("read library %d: %w", root.LibraryID, err)
 	}
 	if !exists {
 		return false, "no such library", nil
+	}
+	if k := librarykind.Of(libraryType); !k.Movie && !k.TV && !k.Mixed {
+		// Fallback copies are second copies of episodes and movies; the
+		// hiding and the switch to stock Silo assume video items.
+		return false, "the library is not a movie, TV or mixed library", nil
 	}
 	if sourced {
 		return false, "the library reads from a storage source, not library paths", nil

@@ -31,6 +31,24 @@ import (
 // deleteBatch bounds one delete statement; each file row fires its triggers.
 const deleteBatch = 1000
 
+// listedItems bounds the fallback-only titles prepare prints.
+const listedItems = 50
+
+// Options are the operator's answers to what prepare would otherwise refuse.
+type Options struct {
+	// Logf reports what the handover did; nil logs through slog.
+	Logf func(format string, args ...any)
+	// AcceptFallbackOnlyItems lets prepare delete the last present file of
+	// movies and episodes that only have a fallback copy
+	// (fallbackroots.FallbackOnlyItems): stock Silo's first library scan then
+	// removes them.
+	AcceptFallbackOnlyItems bool
+	// AllowRunningNodes lets prepare run while a node has a recent heartbeat
+	// (fallbackroots.RunningNodesWindow). A running Bloem node adds the
+	// withdrawn roots back within seconds.
+	AllowRunningNodes bool
+}
+
 // Handover is the fallback roots' step in a switch to stock Silo and back.
 type Handover struct {
 	pool     *pgxpool.Pool
@@ -38,11 +56,12 @@ type Handover struct {
 	scans    *scanqueue.Repository
 	settings *serversettings.ServerSettingsRepo
 	logf     func(format string, args ...any)
+	opts     Options
 }
 
-// New returns the handover for pool. logf reports what it did; nil logs
-// through slog.
-func New(pool *pgxpool.Pool, logf func(format string, args ...any)) *Handover {
+// New returns the handover for pool.
+func New(pool *pgxpool.Pool, opts Options) *Handover {
+	logf := opts.Logf
 	if logf == nil {
 		logf = func(format string, args ...any) {
 			slog.Info("fallback roots handover for Silo", "component", "fallbackroots", "detail", fmt.Sprintf(format, args...))
@@ -54,7 +73,51 @@ func New(pool *pgxpool.Pool, logf func(format string, args ...any)) *Handover {
 		scans:    scanqueue.NewRepository(pool),
 		settings: serversettings.NewServerSettingsRepo(pool),
 		logf:     logf,
+		opts:     opts,
 	}
+}
+
+// CheckPrepareForSilo refuses a prepare that has fallback work to do while a
+// node is running (unless Options.AllowRunningNodes), or that would leave a
+// movie or episode with no present file (unless
+// Options.AcceptFallbackOnlyItems). It lists those items either way. With
+// no fallback work it allows everything.
+func (h *Handover) CheckPrepareForSilo(ctx context.Context) error {
+	status, err := fallbackroots.ReadSiloStatus(ctx, h.pool)
+	if err != nil {
+		return err
+	}
+	if !status.Pending() {
+		return nil
+	}
+	var refused []error
+	if status.RunningNodes > 0 && !h.opts.AllowRunningNodes {
+		refused = append(refused, fmt.Errorf(
+			"%d node(s) sent a heartbeat in the last %s: a running Bloem node adds the fallback roots back within seconds; "+
+				"stop every node first (one that crashed counts until its heartbeat is that old), or pass -allow-running-nodes",
+			status.RunningNodes, fallbackroots.RunningNodesWindow))
+	}
+	items, err := fallbackroots.FallbackOnlyItems(ctx, h.pool)
+	if err != nil {
+		return err
+	}
+	if len(items) > 0 {
+		h.logf("%d movies or episodes have only a fallback copy in their library:", len(items))
+		for i, it := range items {
+			if i == listedItems {
+				h.logf("  ... and %d more", len(items)-listedItems)
+				break
+			}
+			h.logf("  %s (library %d)", it.Title, it.LibraryID)
+		}
+		if !h.opts.AcceptFallbackOnlyItems {
+			refused = append(refused, fmt.Errorf(
+				"%d movies or episodes have only a fallback copy in their library: stock Silo's first library scan removes them, "+
+					"and deletes an item no library holds with its collection entries; pass -accept-fallback-only-items to go ahead",
+				len(items)))
+		}
+	}
+	return errors.Join(refused...)
 }
 
 // PrepareForSilo withdraws the fallback roots Sync added and drops the

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -617,4 +618,38 @@ func TestAdminHeldRootIsTrackedButNeverRemoved(t *testing.T) {
 	if _, err := pool.Exec(ctx, `DELETE FROM media_files WHERE media_folder_id = $1`, lib); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Fallback copies are second copies of movies and episodes: a root of any
+// other kind of library is rejected, and a movie, TV or mixed one is not.
+func TestSyncRejectsRootsOfNonVideoLibraries(t *testing.T) {
+	pool := syncTestPool(t)
+	ctx := context.Background()
+	base := "/fallback-roots-test/" + uuid.NewString()
+	var roots []fallbackroots.Root
+	want := map[string]bool{}
+	for _, kind := range []string{"movies", "tv", "mixed", "music", "audiobooks", "ebooks", "podcasts", "manga"} {
+		lib := seedLibrary(t, pool)
+		if _, err := pool.Exec(ctx, `UPDATE media_folders SET type = $2 WHERE id = $1`, lib, kind); err != nil {
+			t.Fatal(err)
+		}
+		root := fallbackroots.Root{LibraryID: lib, Path: base + "/" + kind}
+		roots = append(roots, root)
+		want[root.Path] = kind == "movies" || kind == "tv" || kind == "mixed"
+	}
+	result, err := fallbackroots.SyncResult(ctx, pool, roots)
+	if !errors.Is(err, fallbackroots.ErrRootRejected) {
+		t.Fatalf("Sync error = %v, want the non-video roots rejected", err)
+	}
+	for _, root := range roots {
+		if got := slices.Contains(result.Added, root); got != want[root.Path] {
+			t.Errorf("root of %s: added = %v, want %v (%v)", root.Path, got, want[root.Path], err)
+		}
+	}
+	if !strings.Contains(err.Error(), "not a movie, TV or mixed library") {
+		t.Fatalf("rejection = %v", err)
+	}
+	t.Cleanup(func() {
+		_ = fallbackroots.Sync(context.Background(), pool, nil)
+	})
 }

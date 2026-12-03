@@ -3,8 +3,10 @@ package silohandover_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -172,13 +174,13 @@ func count(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
 func TestPrepareForSiloRemovesFallbackPathsAndFiles(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	handover := silohandover.New(f.pool, nil)
+	handover := silohandover.New(f.pool, silohandover.Options{})
 
 	before, err := fallbackroots.ReadSiloStatus(ctx, f.pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (fallbackroots.SiloStatus{Registered: 1, Admin: 1, Files: 1}); before != want {
+	if want := (fallbackroots.SiloStatus{Registered: 1, Admin: 1, Files: 2}); before != want {
 		t.Fatalf("status before prepare = %+v, want %+v", before, want)
 	}
 
@@ -222,7 +224,7 @@ func TestPrepareForSiloRemovesFallbackPathsAndFiles(t *testing.T) {
 func TestResumeAfterSiloRestoresFallbackRoots(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	handover := silohandover.New(f.pool, nil)
+	handover := silohandover.New(f.pool, silohandover.Options{})
 
 	// Nothing withdrawn: resume leaves the roots and the scan queue alone.
 	if _, err := tenancy.ResumeAfterSilo(ctx, f.pool, handover); err != nil {
@@ -284,7 +286,7 @@ func TestResumeAfterSiloRestoresFallbackRoots(t *testing.T) {
 func TestResumeAfterSiloForgetsARootNoLongerConfigured(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	handover := silohandover.New(f.pool, nil)
+	handover := silohandover.New(f.pool, silohandover.Options{})
 	if _, err := tenancy.PrepareForSilo(ctx, f.pool, handover); err != nil {
 		t.Fatal(err)
 	}
@@ -298,4 +300,184 @@ func TestResumeAfterSiloForgetsARootNoLongerConfigured(t *testing.T) {
 	if n := count(t, f.pool, `SELECT count(*) FROM bloem_fallback_root_paths WHERE path = $1`, f.fallback); n != 0 {
 		t.Fatal("a root no longer configured is still tracked")
 	}
+}
+
+// addCopyOnlyMovie adds a movie whose only file is a fallback copy, as when
+// it arrived during an outage.
+func addCopyOnlyMovie(t *testing.T, f fixture) (content string, file int) {
+	t.Helper()
+	ctx := context.Background()
+	content = "silo-handover-copy-only-" + uuid.NewString()
+	if _, err := f.pool.Exec(ctx, `INSERT INTO media_items (content_id, type, title) VALUES ($1, 'movie', 'Collateral')`, content); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.Background(), `DELETE FROM media_items WHERE content_id = $1`, content)
+	})
+	if _, err := f.pool.Exec(ctx, `INSERT INTO media_item_libraries (content_id, media_folder_id) VALUES ($1, $2)`, content, f.lib); err != nil {
+		t.Fatal(err)
+	}
+	return content, seedFile(t, f.pool, f.lib, content, f.fallback+"/Collateral (2004)/Collateral.mkv")
+}
+
+// A movie whose only present file is a fallback copy would be removed by
+// stock Silo's first scan. prepare lists it and refuses, changing nothing,
+// until the operator accepts that; status counts it.
+func TestPrepareForSiloRefusesFallbackOnlyItems(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	content, copyOnly := addCopyOnlyMovie(t, f)
+
+	status, err := fallbackroots.ReadSiloStatus(ctx, f.pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.FallbackOnly != 1 || status.Files != 3 {
+		t.Fatalf("status = %+v; want one fallback-only item and three files to remove", status)
+	}
+	var printed []string
+	logf := func(format string, args ...any) { printed = append(printed, fmt.Sprintf(format, args...)) }
+	refusing := silohandover.New(f.pool, silohandover.Options{Logf: logf})
+	_, err = tenancy.PrepareForSilo(ctx, f.pool, refusing)
+	if err == nil || !strings.Contains(err.Error(), "-accept-fallback-only-items") {
+		t.Fatalf("prepare = %v; want a refusal naming -accept-fallback-only-items", err)
+	}
+	if !strings.Contains(strings.Join(printed, "\n"), "Collateral (library ") {
+		t.Fatalf("printed %q; want the item's title", printed)
+	}
+	if got := libraryPaths(t, f.pool, f.lib); !slices.Equal(got, []string{f.adminRoot, f.fallback, f.primary}) {
+		t.Fatalf("library paths after a refused prepare = %v", got)
+	}
+	if got := fileIDs(t, f.pool, f.lib); len(got) != 5 {
+		t.Fatalf("files after a refused prepare = %v", got)
+	}
+
+	accepting := silohandover.New(f.pool, silohandover.Options{AcceptFallbackOnlyItems: true})
+	if _, err := tenancy.PrepareForSilo(ctx, f.pool, accepting); err != nil {
+		t.Fatalf("prepare with the items accepted: %v", err)
+	}
+	if got := fileIDs(t, f.pool, f.lib); slices.Contains(got, copyOnly) || len(got) != 2 {
+		t.Fatalf("files after prepare = %v; want the copy-only movie's file gone", got)
+	}
+	if n := count(t, f.pool, `SELECT count(*) FROM media_items WHERE content_id = $1`, content); n != 1 {
+		t.Fatal("prepare deleted the item itself; stock Silo's scan decides that")
+	}
+}
+
+// A running node would add the withdrawn roots back within seconds: prepare
+// refuses while a heartbeat is recent, unless told to go ahead. A stale
+// heartbeat, or nothing left to withdraw, does not stop it.
+func TestPrepareForSiloRefusesWhileANodeRuns(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	node := "silo-handover-test-" + uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.Background(), `DELETE FROM node_heartbeats WHERE node_id = $1`, node)
+	})
+	beat := func(age string) {
+		t.Helper()
+		if _, err := f.pool.Exec(ctx, `
+			INSERT INTO node_heartbeats (node_id, node_type, updated_at) VALUES ($1, 'all', now() - $2::interval)
+			ON CONFLICT (node_id) DO UPDATE SET updated_at = EXCLUDED.updated_at`, node, age); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	beat("10 seconds")
+	_, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{}))
+	if err == nil || !strings.Contains(err.Error(), "-allow-running-nodes") {
+		t.Fatalf("prepare with a running node = %v; want a refusal naming -allow-running-nodes", err)
+	}
+	if got := libraryPaths(t, f.pool, f.lib); !slices.Equal(got, []string{f.adminRoot, f.fallback, f.primary}) {
+		t.Fatalf("library paths after a refused prepare = %v", got)
+	}
+
+	beat("5 minutes")
+	if _, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{})); err != nil {
+		t.Fatalf("prepare with a stale heartbeat: %v", err)
+	}
+	// Nothing is left to withdraw: a running node no longer matters.
+	beat("10 seconds")
+	if _, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{})); err != nil {
+		t.Fatalf("prepare again with a running node and nothing to withdraw: %v", err)
+	}
+}
+
+func TestPrepareForSiloWithARunningNodeAllowed(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	node := "silo-handover-test-" + uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = f.pool.Exec(context.Background(), `DELETE FROM node_heartbeats WHERE node_id = $1`, node)
+	})
+	if _, err := f.pool.Exec(ctx, `INSERT INTO node_heartbeats (node_id, node_type) VALUES ($1, 'all')`, node); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{AllowRunningNodes: true})); err != nil {
+		t.Fatalf("prepare with running nodes allowed: %v", err)
+	}
+	if got := libraryPaths(t, f.pool, f.lib); !slices.Equal(got, []string{f.adminRoot, f.primary}) {
+		t.Fatalf("library paths = %v", got)
+	}
+}
+
+// The files prepare removes are those outside every path of their own
+// library that stays: a library path that is an ancestor of a root keeps
+// its files (and status does not keep asking for prepare), and another
+// library's path equal to a retired root keeps none of this library's.
+func TestPrepareForSiloKeepsFilesALibraryPathCovers(t *testing.T) {
+	t.Run("ancestor path", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := context.Background()
+		ancestor := f.primary[:strings.LastIndex(f.primary, "/")]
+		if _, err := f.pool.Exec(ctx, `INSERT INTO media_folder_paths (media_folder_id, path) VALUES ($1, $2)`, f.lib, ancestor); err != nil {
+			t.Fatal(err)
+		}
+		status, err := fallbackroots.ReadSiloStatus(ctx, f.pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status.Files != 0 {
+			t.Fatalf("files to remove under a covering ancestor = %d, want 0", status.Files)
+		}
+		if _, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{})); err != nil {
+			t.Fatal(err)
+		}
+		if got := fileIDs(t, f.pool, f.lib); len(got) != 4 {
+			t.Fatalf("files after prepare = %v; want all four kept", got)
+		}
+		status, err = fallbackroots.ReadSiloStatus(ctx, f.pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status.Pending() {
+			t.Fatalf("status after prepare = %+v; want nothing pending", status)
+		}
+	})
+	t.Run("another library's path", func(t *testing.T) {
+		f := newFixture(t)
+		ctx := context.Background()
+		var other int
+		if err := f.pool.QueryRow(ctx, `INSERT INTO media_folders (type, name, enabled) VALUES ('movies', $1, true) RETURNING id`,
+			"Silo Handover Other "+uuid.NewString()).Scan(&other); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = f.pool.Exec(context.Background(), `DELETE FROM media_files WHERE media_folder_id = $1`, other)
+			_, _ = f.pool.Exec(context.Background(), `DELETE FROM media_folders WHERE id = $1`, other)
+		})
+		if _, err := f.pool.Exec(ctx, `INSERT INTO media_folder_paths (media_folder_id, path) VALUES ($1, $2)`, other, f.retired); err != nil {
+			t.Fatal(err)
+		}
+		otherFile := seedFile(t, f.pool, other, f.content, f.retired+"/Thief (1981)/Thief.mkv")
+		if _, err := tenancy.PrepareForSilo(ctx, f.pool, silohandover.New(f.pool, silohandover.Options{})); err != nil {
+			t.Fatal(err)
+		}
+		if got := fileIDs(t, f.pool, f.lib); slices.Contains(got, f.retiredFile) {
+			t.Fatalf("files after prepare = %v; the retired root's file survived another library's path", got)
+		}
+		if got := fileIDs(t, f.pool, other); !slices.Equal(got, []int{otherFile}) {
+			t.Fatalf("the other library's files = %v", got)
+		}
+	})
 }
