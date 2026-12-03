@@ -318,7 +318,7 @@ func TestWriterUnavailableIs503(t *testing.T) {
 	}
 
 	var op *PlaybackOperationError
-	if !errors.As(playbackPreflightOperationError(err), &op) {
+	if !errors.As(bloemPreflightOperationError(err), &op) {
 		t.Fatal("v2 error is not a PlaybackOperationError")
 	}
 	if op.Status != http.StatusServiceUnavailable || op.Code != "source_unavailable" ||

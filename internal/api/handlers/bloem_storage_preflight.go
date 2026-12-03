@@ -26,8 +26,13 @@ const playbackPreflightStatTimeout = 3 * time.Second
 // playbackSourceRetryAfterSeconds is the Retry-After of a source_unavailable answer.
 const playbackSourceRetryAfterSeconds = 5
 
+// PlaybackCodeSourceUnavailable is the code of the retryable 503 a playback
+// request answers while its source's storage is in trouble; v2 maps it to
+// its own problem type (apiv2.TypePlaybackSourceUnavailable).
+const PlaybackCodeSourceUnavailable = "source_unavailable"
+
 const (
-	playbackSourceUnavailableCode    = "source_unavailable"
+	playbackSourceUnavailableCode    = PlaybackCodeSourceUnavailable
 	playbackSourceUnavailableMessage = "Source media is temporarily unavailable"
 )
 

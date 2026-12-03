@@ -125,12 +125,23 @@
   "internal/api/handlers/playback_v3.go": {
    "kind": "lines",
    "lines": [
+    "\t\t\t\t\treturn playback.DecisionResponseV3{}, playbackPreflightOperationError(err)",
+    "\t\t\t\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
+    "\t\t\tcause:   err,",
+    "\t\t\tmessage: \"The effective media source is unavailable.\",",
+    "\t\t\treason:  \"source_unavailable\",",
     "\t\t\treturn playback.NewTerminalResponseV3(terminalSessionExpiredV3, \"The playback session for this attempt has ended.\", true), nil",
     "\t\tresponse := playback.NewTerminalResponseV3(replanErr.reason, replanErr.message, replanErr.retryable)",
     "\t\treturn nil",
     "\t\treturn normalizeDecisionResponseV3(record.StartResponse)",
+    "\t\treturn playback.DecisionResponseV3{}, *record, nil, &transportErrorV3{",
+    "\t\treturn playback.DecisionResponseV3{}, playbackPreflightOperationError(err)",
     "\t\treturn playback.NewTerminalResponseV3(result.Terminal.Reason, result.Terminal.Message, result.Terminal.Retryable), *record, nil, nil",
+    "\t\t}",
     "\th.maybeQueueLazyPlaybackMarkers(ctx, &task.session, &task.file)",
+    "\th.persistSeriesPlaybackPreference(ctx, task.userID, task.profileID, preferenceFile)",
+    "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
+    "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\tif h.ChapterThumbnailQueuer != nil {",
     "\tparts, err := h.FileVersionFetcher.GetByContentID(ctx, file.ContentID)",
     "\treturn normalizeDecisionResponseV3(playback.DecisionResponseV3{ProtocolVersion: playback.ProtocolV3, ServerFeatures: playback.ServerFeaturesV3(), Outcome: playback.OutcomePlayableV3, SessionID: record.SessionID, PlaybackPlan: &plan})",
@@ -156,6 +167,7 @@
   "internal/api/handlers/stream.go": {
    "kind": "lines",
    "lines": [
+    "\t\treturn nil, apiError(http.StatusInternalServerError, \"internal_error\", \"Failed to access source media file\")",
     "\tfile, err := h.fileResolver.GetByID(ctx, fileID)",
     "\tfile, err := h.fileResolver.GetByID(r.Context(), fileID)",
     "\tif err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub); err != nil {",
@@ -941,9 +953,6 @@
   "internal/api/handlers/playback_missing.go": {
    "func preflightPlaybackFile(": "d2548cd38d501975",
    "func writePlaybackFilePreflightError(w http.ResponseWriter, err error) {": "f31c88cfbd46dd9d"
-  },
-  "internal/api/handlers/playback_service.go": {
-   "func playbackPreflightOperationError(err error) error {": "18a9f76329a539db"
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",

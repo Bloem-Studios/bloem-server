@@ -2284,8 +2284,9 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 	effectiveFile := requestedFile
 	settings, settingsErr := h.plannerSettingsV3Result(r.Context())
 	timings.mark("planner_settings")
-	if err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {
-		return playback.DecisionResponseV3{}, playbackPreflightOperationError(err)
+	bloemFallback, err := h.bloemStartPreflightV3(r, effectiveFile) // Bloem: the fallback copy of an unplayable file (bloem_playback_fallback.go)
+	if err != nil {
+		return playback.DecisionResponseV3{}, err
 	}
 	timings.mark("file_preflight")
 	// preferredAudio is that choice before the refinement, which a later
@@ -2326,9 +2327,11 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 			} else if target != nil {
 				effectiveFile = h.ensurePlaybackProbe(r.Context(), target)
 				audioIndex = remapAudioIndexV3(requestedFile, effectiveFile, audioIndex)
-				if err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {
-					return playback.DecisionResponseV3{}, playbackPreflightOperationError(err)
+				partFallback, preflightErr := h.bloemStartPreflightV3(r, effectiveFile) // Bloem: the fallback copy of an unplayable part
+				if preflightErr != nil {
+					return playback.DecisionResponseV3{}, preflightErr
 				}
+				effectiveFile, audioIndex = partFallback.apply(r.Context(), h, requestedFile, effectiveFile, audioIndex, &req, &warnings)
 				req.StartPosition = &local
 			} else {
 				req.StartPosition = nil
@@ -2336,6 +2339,7 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 		}
 	}
 	timings.mark("resume")
+	effectiveFile, audioIndex = bloemFallback.apply(r.Context(), h, requestedFile, effectiveFile, audioIndex, &req, &warnings) // Bloem
 	// If resume selected a specific presentation part, alternate playback must
 	// stay on that same part. Sibling parts are not interchangeable versions.
 	alternateBase := requestedFile
@@ -2846,7 +2850,7 @@ func (h *PlaybackHandler) runPlaybackStartSideEffectsV3(task playbackStartSideEf
 	if preferenceFile == nil {
 		preferenceFile = &task.file
 	}
-	h.persistSeriesPlaybackPreference(ctx, task.userID, task.profileID, preferenceFile)
+	h.persistSeriesPlaybackPreference(ctx, task.userID, task.profileID, bloemPreferenceFile(preferenceFile)) // Bloem: never a fallback copy
 	h.syncSessionsNow(ctx, "v3_start")
 }
 
@@ -6397,12 +6401,10 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 		}
 	}
 	start.FileID = effectiveFile.ID
-	if err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {
-		return playback.DecisionResponseV3{}, *record, nil, &transportErrorV3{
-			reason:  "source_unavailable",
-			message: "The effective media source is unavailable.",
-			cause:   err,
-		}
+	// Bloem: a missing or unavailable file moves to its fallback copy, and an unavailable one decides no replan (bloem_playback_fallback.go).
+	effectiveFile, preflightErr := h.bloemReplanPreflightV3(r, effectiveFile, bloemReplanSourceV3{requested: requestedFile, requestedResolved: requestedEditionResolved, seek: seekScopedRecovery, desired: desired, start: &start, subtitleDegraded: &subtitleDegraded})
+	if preflightErr != nil {
+		return playback.DecisionResponseV3{}, *record, nil, preflightErr
 	}
 	seekDuration := float64(effectiveFile.Duration)
 	if seekReanchor && record.FrozenRecipe.ValidFor(record.CurrentPlan) {
