@@ -15,6 +15,8 @@ AGENTS.md
 Makefile  # one line: includes Makefile.bloem, which carries every Bloem target, prerequisite and variable
 assets/icon.png
 cmd/playbackfixtures/main.go  # added line only: golden decisions carry Bloem's negotiated_client_features
+cmd/silo/abs_accounts_db_test.go  # one line: the admin handler gets Bloem's tenant group store (access.NewTenantGroupStore), since Bloem's AccessGroupValidator checks groups within an organization and Silo's plain store no longer satisfies it (2026-12-03 Silo merge through fc871288e)
+cmd/silo/abs_admin_audit_db_test.go  # one line: the admin handler gets Bloem's tenant group store (access.NewTenantGroupStore), since Bloem's AccessGroupValidator checks groups within an organization and Silo's plain store no longer satisfies it (2026-12-03 Silo merge through fc871288e)
 cmd/silo/main.go  # Bloem service wiring, including the existing SECRET_KEY cipher for protected Xtream sources; one line after the download preparer's SetSourceGrants wraps its granter so native files get Bloem source grants for core-access transcode nodes (handlers.NativeNodeSources, 2026-11-16); one line starts the admin push workers (api.ConfigureBloemAdminPush); the attachment bitrate backfill is built with scanner.NewBloemAttachmentBitrateBackfiller, which leaves native storage and .strm files to their own scans; one line in startStandaloneServer wraps the handler with bloemStandaloneHandler, so a transcode node's segment response tells the relaying core its encoder stalled on its input (bloem_transcode_node_signals.go, 2026-12-03 storage fallback)
 contracts/api/v2/fixtures/admin_api_key_capabilities.json
 contracts/api/v2/fixtures/admin_policy_vendor.json

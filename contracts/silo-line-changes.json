@@ -4,6 +4,18 @@
    "kind": "binary",
    "silo_blob": "1d30a82024590538bce58c2a776a36c203f88d8b"
   },
+  "cmd/silo/abs_accounts_db_test.go": {
+   "kind": "lines",
+   "lines": [
+    "\taccounts.AccessGroups = access.NewGroupStore(pool)"
+   ]
+  },
+  "cmd/silo/abs_admin_audit_db_test.go": {
+   "kind": "lines",
+   "lines": [
+    "\taccounts.AccessGroups = access.NewGroupStore(pool)"
+   ]
+  },
   "cmd/silo/main.go": {
    "kind": "lines",
    "lines": [
@@ -125,13 +137,25 @@
   "internal/api/handlers/playback_v3.go": {
    "kind": "lines",
    "lines": [
+    "\t\t\t\t\treturn playback.DecisionResponseV3{}, playbackPreflightOperationError(err)",
+    "\t\t\t\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
+    "\t\t\tcause:   err,",
+    "\t\t\tmessage: \"The effective media source is unavailable.\",",
+    "\t\t\treason:  \"source_unavailable\",",
     "\t\t\treturn playback.NewTerminalResponseV3(terminalSessionExpiredV3, \"The playback session for this attempt has ended.\", true), nil",
     "\t\tresponse := playback.NewTerminalResponseV3(replanErr.reason, replanErr.message, replanErr.retryable)",
     "\t\treturn nil",
     "\t\treturn normalizeDecisionResponseV3(record.StartResponse)",
+    "\t\treturn playback.DecisionResponseV3{}, *record, nil, &transportErrorV3{",
+    "\t\treturn playback.DecisionResponseV3{}, playbackPreflightOperationError(err)",
+    "\t\t}",
     "\th.maybeQueueLazyPlaybackMarkers(ctx, &task.session, &task.file)",
+    "\th.persistSeriesPlaybackPreference(ctx, task.userID, task.profileID, preferenceFile)",
+    "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
+    "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\tif h.ChapterThumbnailQueuer != nil {",
     "\tparts, err := h.FileVersionFetcher.GetByContentID(ctx, file.ContentID)",
+    "\trequestedFile, err := h.loadAuthorizedFile(r, req.FileID)",
     "\treturn normalizeDecisionResponseV3(playback.DecisionResponseV3{ProtocolVersion: playback.ProtocolV3, ServerFeatures: playback.ServerFeaturesV3(), Outcome: playback.OutcomePlayableV3, SessionID: record.SessionID, PlaybackPlan: &plan})",
     "\ttimeline, timelineErr := h.prepareTransportTimelineV3(r.Context(), session, file, result)",
     "\tunlock := h.tm.LockSessionLifecycle(session.ID)"
@@ -155,6 +179,7 @@
   "internal/api/handlers/stream.go": {
    "kind": "lines",
    "lines": [
+    "\t\treturn nil, apiError(http.StatusInternalServerError, \"internal_error\", \"Failed to access source media file\")",
     "\tfile, err := h.fileResolver.GetByID(ctx, fileID)",
     "\tfile, err := h.fileResolver.GetByID(r.Context(), fileID)",
     "\tif err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub); err != nil {",
@@ -881,7 +906,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "7bdd7f79e63ddad8"
+   "func main() {": "1559d980baab7a09"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -938,10 +963,12 @@
    "func (h *PlaybackHandler) loadFileByPreferredID(": "7164adb9cb57ec2c"
   },
   "internal/api/handlers/playback_missing.go": {
-   "func preflightPlaybackFile(": "d2548cd38d501975"
+   "func preflightPlaybackFile(": "d2548cd38d501975",
+   "func writePlaybackFilePreflightError(w http.ResponseWriter, err error) {": "f31c88cfbd46dd9d"
   },
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
+   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "b2b6270157d7cee6",
    "func (h *PlaybackHandler) lazyDVRPUStrippableV3(ctx context.Context, file *model": "b086b31ad1c90d94",
    "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "e6a33750a9df21b3",
    "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "bc9d9be917377c19",
@@ -1004,8 +1031,7 @@
   },
   "internal/auth/repository.go": {
    "func (r *UserRepository) Create(ctx context.Context, input models.CreateUserInpu": "c1f6c882ba429626",
-   "func CreateRestoredAccountInTx(ctx context.Context, tx pgx.Tx, in RestoredAccoun": "ac22300246eed256",
-   "func createUser(ctx context.Context, db interface {": "b1ee07a82c976d92",
+   "func createUser(ctx context.Context, db interface {": "475c285496ac409b",
    "func updateUser(ctx context.Context, db interface {": "a6931a41c70876cf"
   },
   "internal/auth/service.go": {
@@ -1049,6 +1075,7 @@
   "internal/catalog/folder_repo.go": {
    "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
    "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
+   "func (r *FolderRepository) Update(ctx context.Context, id int, input UpdateFolde": "f1660a0504ea579e",
    "func (r *FolderRepository) loadPaths(ctx context.Context, folders []*models.Medi": "04f0dbb4239fc23d",
    "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "302b5d6f263bb340"
   },
@@ -1152,8 +1179,8 @@
    "func (s *TranscodeSession) buildPlaybackManifest(segPrefix, rawQuery string) ([]": "3d0de7ffd5fa107e",
    "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "93ddbd630ee68b06",
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
-   "func (s *TranscodeSession) restart(": "b983b8a74f4acaa5",
-   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "52bcf1313636b6a1",
+   "func (s *TranscodeSession) restart(": "c0044612efb78dba",
+   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "2e92935b94aa69f9",
    "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "5187f8d598ae053f",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "104f1c742baf9718",
    "func videoPreset(opts TranscodeOpts, hwAccel string) string {": "26de6afe1452a97b"
@@ -1296,5 +1323,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "3de6ccf2c274ea54c60264f3381ef328bd6c169a"
+ "silo": "fc871288ed490af9ce42efbd97ff81a3c6be8516"
 }

@@ -47,6 +47,14 @@ func (r *UserRepository) CreateInTransaction(ctx context.Context, tx pgx.Tx, inp
 	return createUser(ctx, tx, input)
 }
 
+// LinkRestoredAccountMembership gives an account a backup restore created
+// (CreateRestoredAccountInTx) its membership, in the restore's transaction:
+// in the organization the restore's context names, else the one owning the
+// account's access group, else the default organization.
+func LinkRestoredAccountMembership(ctx context.Context, tx pgx.Tx, account *models.User) error {
+	return linkAccountMembership(ctx, tx, account)
+}
+
 // linkAccountMembership gives a new account its membership: in the
 // organization the creating request names, else the one owning the account's
 // access group, else the default organization.

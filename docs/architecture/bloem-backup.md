@@ -129,7 +129,7 @@ compared for it.
   names the organization an account is restored into (by id, else the default) as
   the creation organization (`tenancy.WithCreationOrganization`), so
   `access.GroupPolicyByName` matches the group there (`bloem_group_by_name.go`) and
-  `auth.CreateRestoredAccountInTx` creates the membership there
+  `auth.LinkRestoredAccountMembership`, called right after Silo's `auth.CreateRestoredAccountInTx`, creates the membership there
   (`linkAccountMembership`). `pgstore.CreateRestoredProfileInTx` writes the profile
   with its account's organization and group (`bloem_restored_profiles.go`).
   `TestBloemRestoredAccountsJoinTheirOrganizationDB` runs a restore with the fixture

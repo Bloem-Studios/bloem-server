@@ -323,6 +323,9 @@ func (a *applier) createAccount(ctx context.Context, tx pgx.Tx, doc *UserDocumen
 	if err != nil {
 		return 0, err
 	}
+	if err := auth.LinkRestoredAccountMembership(ctx, tx, user); err != nil { // Bloem: the membership joins the organization bloemPlanContext named
+		return 0, err
+	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO backup_restored_accounts (source_server_id, source_account_id, user_id) VALUES ($1, $2, $3)
 		ON CONFLICT (source_server_id, source_account_id) DO UPDATE SET user_id = EXCLUDED.user_id, restored_at = now()`,
