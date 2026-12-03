@@ -2817,6 +2817,7 @@ func (h *PlaybackHandler) relayToTranscodeNode(w http.ResponseWriter, r *http.Re
 	}
 
 	generation := resp.Header.Get(transcodeproxy.GenerationHeader)
+	h.bloemRelayedSegmentStall(r.Context(), sessionID, isMediaSegment, resp.Header) // Bloem: a node's stalled input is a file failure signal (2026-12-02 storage fallback)
 	transcodeproxy.CopyResponseHeaders(w.Header(), resp.Header)
 	// Proxied transcode output can stream past the server's absolute
 	// WriteTimeout; roll the write deadline with progress instead.
@@ -2875,6 +2876,7 @@ func (h *PlaybackHandler) findAlternateFiles(ctx context.Context, source *models
 		return nil, err
 	}
 
+	files = catalog.HideFallbackVersionsFor(files, filter) // Bloem: a hidden fallback copy is no quality or bandwidth alternate (bloem_fallback_versions.go)
 	aliases := catalog.ResolveEditionAliases(files, filter)
 	sourceIndex := slices.IndexFunc(files, func(file *models.MediaFile) bool {
 		return file != nil && file.ID == source.ID && file.EditionKey == source.EditionKey &&

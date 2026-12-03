@@ -5103,6 +5103,7 @@ type standaloneServerHooks struct {
 // startStandaloneServer runs a standalone HTTP server for proxy/transcode modes.
 // It listens on the given address, handles graceful shutdown on SIGTERM/SIGINT.
 func startStandaloneServer(mode, addr string, handler http.Handler, appCancel context.CancelFunc, shutdownWork func(context.Context) error, hooks standaloneServerHooks, opts tcpcongestion.Options) {
+	handler = bloemStandaloneHandler(mode, handler) // Bloem: a transcode node's stalled input reaches the core on its segment response (2026-12-02 storage fallback)
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      handler,

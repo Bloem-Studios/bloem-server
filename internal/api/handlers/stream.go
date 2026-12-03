@@ -775,7 +775,7 @@ func (h *StreamHandler) SubtitleFonts(ctx context.Context, in SubtitleFontReques
 			h.abortPlaybackSession(ctx, session)
 			return nil, apiError(http.StatusNotFound, "not_found", "Source media file is missing")
 		}
-		return nil, apiError(http.StatusInternalServerError, "internal_error", "Failed to access source media file")
+		return nil, bloemSourceAccessAPIError(err) // Bloem: 503 for an unavailable source (bloem_playback_fallback.go)
 	}
 
 	trackIndex, _, err := playback.ParseSubtitleTrackParam(in.Track)

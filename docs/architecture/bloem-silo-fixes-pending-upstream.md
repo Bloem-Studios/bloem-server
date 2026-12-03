@@ -30,6 +30,19 @@ enough to offer back to Silo as its own pull request.
    minutes for images that still need a larger size. Some images can never be fetched again,
    so the check never ends. After a check that finds nothing it can queue, Bloem now waits 6
    hours before the next one.
+7. **A hung or failing mount no longer hangs playback.** Before starting to play a file, Silo
+   checks that the file is there. When the storage under it hung, that check waited as long as
+   the storage did, and the viewer's request waited with it. When the storage answered with an
+   input/output error, the viewer got a plain server error. Now the check gives up after 3
+   seconds, and an I/O-type error (`EIO`, `ENOTCONN`, `ESTALE`, `ETIMEDOUT`, `EHOSTDOWN`) counts
+   as storage trouble. Either way the viewer gets a "try again" answer (`503 source_unavailable`
+   with `Retry-After: 5`), the file is not marked missing, and the session stays open. The
+   server also remembers which library folder is in trouble, so the next request under it
+   answers at once without touching the storage (see `bloem-storage-fallback.md`). A file that
+   is really not there (`ENOENT`) behaves as before: Silo marks it missing and answers "not
+   found". After such an answer the server checks the folder once in the background, and only
+   marks it when the folder is unreachable or empty, which is how a lost mount looks. A
+   request that the viewer cancelled marks nothing.
 
 ## Example
 
@@ -76,3 +89,11 @@ access group says, so the download button shows at once instead of after the nex
 - **Not changed:** the audit's unused indexes stay. Every one has code paths that can use it
   (rare filters, the Postgres search fallback, admin lookups), so dropping them would trade disk
   for slow paths.
+- **Storage preflight:** `bloemStoragePreflight` (`internal/api/handlers/bloem_storage_preflight.go`)
+  is one hook in `preflightPlaybackFile` (`playback_missing.go`), after the native-storage hook.
+  With no `storagetrouble` tracker installed it does nothing and Silo's stat runs unchanged.
+  `playbackFilePreflightError` gains an `unavailable` flag that does not wrap `os.ErrNotExist`,
+  so the stream handler keeps the session. `writePlaybackFilePreflightError` answers it with
+  `writePlaybackSourceUnavailable`. Folder lookup for a failing file runs off the request path
+  (`StorageFolderResolver`, set in `cmd/silo/bloem_storage_trouble.go`). Tests:
+  `bloem_storage_preflight_test.go`.

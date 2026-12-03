@@ -95,3 +95,18 @@ func TestNormalizeAdminSettingValidatesUserDBKeysLikeSilo(t *testing.T) {
 		t.Errorf("s3.user_db_path_style TRUE = %q, %v", got, err)
 	}
 }
+
+func TestFallbackRootsSettingIsValidated(t *testing.T) {
+	if got := EffectiveAdminSettings(nil)[FallbackRootsSettingKey]; got != "[]" {
+		t.Fatalf("default = %q, want []", got)
+	}
+	got, err := NormalizeAdminSetting(FallbackRootsSettingKey, ` [{"path":"/fb/movies/","library_id":3}] `)
+	if err != nil || got != `[{"library_id":3,"path":"/fb/movies"}]` {
+		t.Fatalf("NormalizeAdminSetting = %q, %v", got, err)
+	}
+	for _, bad := range []string{`[{"library_id":3,"path":"fb"}]`, `[{"library_id":3}]`, `nope`} {
+		if _, err := NormalizeAdminSetting(FallbackRootsSettingKey, bad); err == nil {
+			t.Errorf("NormalizeAdminSetting accepted %s", bad)
+		}
+	}
+}

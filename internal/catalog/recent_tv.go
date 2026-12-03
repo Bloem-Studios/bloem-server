@@ -788,6 +788,7 @@ func buildRecentTVConditions(q RecentTVQuery) recentTVConditions {
 	// episode whose files all exceed it has not arrived for them yet.
 	if ceiling := MediaFileQualityCeilingSQL("mf_event", q.Access.MaxPlaybackQuality); ceiling != "" {
 		c.seriesHasEpisodeRows = recentTVSeriesEpisodeRowsProbe(c.episodeRows)
+		ceiling = andFallbackHiddenCondition(ceiling, "mf_event", access, &c.args, &c.argIdx) // Bloem: a hidden fallback copy under the ceiling brings no arrival (bloem_fallback_sql.go)
 		c.episodeRows = episodeRows("\n\t\t\t  AND " + ceiling)
 	}
 	// eventKeyFilter scopes the no-prefix event keys. Without series-level

@@ -7666,6 +7666,96 @@
         ],
         "type": "object"
       },
+      "BloemStorageFallbackRoot": {
+        "additionalProperties": false,
+        "properties": {
+          "library_id": {
+            "description": "The library the fallback root belongs to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "description": "The fallback root path.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "library_id",
+          "path"
+        ],
+        "type": "object"
+      },
+      "BloemStorageStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "fallback_roots": {
+            "description": "The configured fallback roots, sorted by path. Empty when none are configured.",
+            "items": {
+              "$ref": "#/components/schemas/BloemStorageFallbackRoot"
+            },
+            "type": "array"
+          },
+          "files_in_trouble": {
+            "description": "How many single files are in trouble because they repeatedly failed to read, each failure confirmed by a read check.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "folders_in_trouble": {
+            "description": "Every library root currently in trouble, sorted by path. Empty when nothing is wrong or no tracker is running.",
+            "items": {
+              "$ref": "#/components/schemas/BloemStorageTroubleFolder"
+            },
+            "type": "array"
+          },
+          "healthy": {
+            "description": "False when any library root is in trouble.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "healthy",
+          "folders_in_trouble",
+          "files_in_trouble",
+          "fallback_roots"
+        ],
+        "type": "object"
+      },
+      "BloemStorageTroubleFolder": {
+        "additionalProperties": false,
+        "properties": {
+          "last_check": {
+            "description": "When the root was last probed for recovery; the zero time before the first probe.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "library_id": {
+            "description": "The library the root belongs to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Short machine reason the root is in trouble.",
+            "type": "string"
+          },
+          "root": {
+            "description": "The library root path.",
+            "type": "string"
+          },
+          "since": {
+            "description": "When the root was first marked as in trouble.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "library_id",
+          "root",
+          "reason",
+          "since",
+          "last_check"
+        ],
+        "type": "object"
+      },
       "BloemStreamCloudflare": {
         "additionalProperties": false,
         "properties": {
@@ -38857,6 +38947,63 @@
         "summary": "Replace every editable field of a registry entry.",
         "tags": [
           "engagement"
+        ]
+      }
+    },
+    "/api/bloem/v2/admin/platform/storage/status": {
+      "get": {
+        "description": "Requires a current platform administrative context. Reports from memory, without touching the storage: healthy is false while any library root is in trouble (learned from real playback failures, then re-probed until it recovers). files_in_trouble counts single files that repeatedly failed to read, each confirmed by a read check. fallback_roots lists the configured hidden fallback copies. An alert can poll this route. Without a running tracker it returns healthy true and empty lists.",
+        "operationId": "getBloemStorageStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemStorageStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_unavailable: administrative authorization or the administration store is unavailable."
+          }
+        },
+        "security": [
+          {
+            "bloemPlatformContext": []
+          }
+        ],
+        "summary": "Read the storage trouble the server has learned and the fallback roots.",
+        "tags": [
+          "administration"
         ]
       }
     },

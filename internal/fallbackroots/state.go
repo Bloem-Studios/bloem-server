@@ -1,0 +1,133 @@
+package fallbackroots
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// State is what the database says about the fallback roots, read in one
+// query: which roots are fallback, and whether a Sync has work to do.
+type State struct {
+	// Fallback is what SyncReport.Fallback would be: the tracked roots
+	// (current, and retired ones no library path covers) and the
+	// configured roots that are library paths of their library.
+	Fallback []Root
+	// Dirty describes the work a Sync would do, the same text while the
+	// same work is outstanding; "" when there is none. Work is a retired
+	// root, a tracked root that is not configured, a configured root that
+	// is not a library path of its library (rejected, or removed by an
+	// admin), or one that is not tracked yet.
+	Dirty string
+}
+
+// CheckState reads the State for the configured roots. Every node calls it
+// on its timer so that its registry follows a Sync another node ran.
+func CheckState(ctx context.Context, pool *pgxpool.Pool, roots []Root) (State, error) {
+	libraries := make([]int64, len(roots))
+	paths := make([]string, len(roots))
+	for i, r := range roots {
+		libraries[i], paths[i] = int64(r.LibraryID), r.Path
+	}
+	rows, err := pool.Query(ctx, `
+		WITH c AS (SELECT * FROM unnest($1::bigint[], $2::text[]) AS c(library_id, path))
+		SELECT t.library_id, t.path, CASE
+			WHEN t.retired_at IS NOT NULL AND `+coveredSQL+` THEN 'covered'
+			WHEN t.retired_at IS NOT NULL THEN 'retired'
+			WHEN NOT EXISTS (SELECT 1 FROM c WHERE c.path = t.path AND c.library_id = t.library_id) THEN 'unconfigured'
+			ELSE 'tracked' END
+		FROM bloem_fallback_root_paths t
+		UNION ALL
+		SELECT c.library_id, c.path, CASE
+			WHEN NOT EXISTS (SELECT 1 FROM media_folder_paths p WHERE p.path = c.path AND p.media_folder_id = c.library_id) THEN 'unregistered'
+			WHEN NOT EXISTS (SELECT 1 FROM bloem_fallback_root_paths t
+				WHERE t.path = c.path AND t.library_id = c.library_id AND t.retired_at IS NULL) THEN 'untracked'
+			ELSE 'configured' END
+		FROM c`, libraries, paths)
+	if err != nil {
+		return State{}, fmt.Errorf("check fallback roots: %w", err)
+	}
+	defer rows.Close()
+	var (
+		fallback []Root
+		dirty    []string
+	)
+	for rows.Next() {
+		var (
+			r    Root
+			kind string
+		)
+		if err := rows.Scan(&r.LibraryID, &r.Path, &kind); err != nil {
+			return State{}, fmt.Errorf("check fallback roots: %w", err)
+		}
+		switch kind {
+		case "covered", "unregistered":
+			// Not fallback: a library path covers it, or it is no library
+			// path of its library.
+		default:
+			fallback = append(fallback, r)
+		}
+		switch kind {
+		case "tracked", "configured":
+		default:
+			dirty = append(dirty, fmt.Sprintf("%s %d %s", kind, r.LibraryID, r.Path))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return State{}, fmt.Errorf("check fallback roots: %w", err)
+	}
+	slices.Sort(dirty)
+	return State{Fallback: mergeRoots(fallback), Dirty: strings.Join(dirty, "; ")}, nil
+}
+
+// Tracked returns the tracked roots that are fallback whatever the setting
+// says: current ones and retired ones no library path covers. A node uses
+// them when the setting cannot be read or parsed.
+func Tracked(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
+	var roots []Root
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var err error
+		roots, _, err = readTrackedRoots(ctx, tx)
+		return err
+	})
+	return roots, err
+}
+
+// readTrackedRoots returns the tracking rows no library path covers again
+// (after Sync, none is), sorted by path, and the retired ones among them.
+func readTrackedRoots(ctx context.Context, tx pgx.Tx) ([]Root, []RetiredRoot, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT t.library_id, t.path, t.retired_at FROM bloem_fallback_root_paths t
+		WHERE t.retired_at IS NULL OR NOT `+coveredSQL+`
+		ORDER BY t.path`)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read fallback root paths: %w", err)
+	}
+	defer rows.Close()
+	var (
+		roots   []Root
+		retired []RetiredRoot
+	)
+	for rows.Next() {
+		var (
+			r     Root
+			since *time.Time
+		)
+		if err := rows.Scan(&r.LibraryID, &r.Path, &since); err != nil {
+			return nil, nil, fmt.Errorf("read fallback root paths: %w", err)
+		}
+		roots = append(roots, r)
+		if since != nil {
+			retired = append(retired, RetiredRoot{Root: r, Since: *since})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("read fallback root paths: %w", err)
+	}
+	return roots, retired, nil
+}

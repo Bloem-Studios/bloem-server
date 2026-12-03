@@ -26,6 +26,8 @@ type MissingFileMarker interface {
 type playbackFilePreflightError struct {
 	notFound bool
 	err      error
+
+	unavailable bool // storage trouble, not a missing file (bloem_storage_preflight.go)
 }
 
 func (e *playbackFilePreflightError) Error() string {
@@ -60,6 +62,9 @@ func isPlaybackFileLookupMissing(err error) bool {
 func writePlaybackFilePreflightError(w http.ResponseWriter, err error) {
 	if isPlaybackFileMissing(err) {
 		writeError(w, http.StatusNotFound, "not_found", "Source media file is missing")
+		return
+	}
+	if writePlaybackSourceUnavailable(w, err) {
 		return
 	}
 	writeError(w, http.StatusInternalServerError, "internal_error", "Failed to access source media file")
@@ -168,6 +173,9 @@ func preflightPlaybackFile(
 	}
 
 	if handled, err := bloemNativePreflight(ctx, file); handled {
+		return err
+	}
+	if handled, err := bloemStoragePreflight(ctx, file, marker, eventsHub); handled {
 		return err
 	}
 	if _, err := fspath.StatContext(ctx, file.FilePath); err != nil {

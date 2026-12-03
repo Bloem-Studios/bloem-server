@@ -2,10 +2,13 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 )
 
 // UpdateTx applies Update's field and path changes inside a caller-owned
@@ -21,6 +24,11 @@ func (r *FolderRepository) UpdateTx(ctx context.Context, tx pgx.Tx, id int, inpu
 	if input.Paths == nil {
 		return nil
 	}
+	paths, err := bloemLibraryPaths(ctx, tx, id, input.Paths)
+	if err != nil {
+		return err
+	}
+	input.Paths = paths
 	if _, err := tx.Exec(ctx, "DELETE FROM media_folder_paths WHERE media_folder_id = $1", id); err != nil {
 		return fmt.Errorf("deleting old paths: %w", err)
 	}
@@ -58,4 +66,23 @@ func updateFolderRowTx(ctx context.Context, tx pgx.Tx, id int, input UpdateFolde
 		return ErrFolderNotFound
 	}
 	return nil
+}
+
+// bloemLibraryPaths is the paths a library edit writes, with Bloem's
+// fallback roots applied (fallbackroots.PrepareLibraryPaths): a current
+// fallback root the edit leaves out is kept, and a removed fallback root
+// whose files are still in the catalog is refused, as a path in use. Both
+// Silo's Update and UpdateTx call it before replacing the path rows.
+func bloemLibraryPaths(ctx context.Context, tx pgx.Tx, id int, paths *[]string) (*[]string, error) {
+	if paths == nil {
+		return nil, nil
+	}
+	out, err := fallbackroots.PrepareLibraryPaths(ctx, tx, id, *paths)
+	if errors.Is(err, fallbackroots.ErrRetiredRootPath) {
+		return nil, fmt.Errorf("%w: %w", ErrDuplicatePath, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

@@ -648,6 +648,9 @@ func (r *FolderRepository) Update(ctx context.Context, id int, input UpdateFolde
 			}
 		}
 
+		if input.Paths, err = bloemLibraryPaths(ctx, tx, id, input.Paths); err != nil {
+			return false, err
+		}
 		_, err := tx.Exec(ctx, "DELETE FROM media_folder_paths WHERE media_folder_id = $1", id)
 		if err != nil {
 			return false, fmt.Errorf("deleting old paths: %w", err)

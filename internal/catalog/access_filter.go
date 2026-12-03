@@ -408,6 +408,7 @@ func intInSlice(value int, values []int) bool {
 // library scope is Go-only: MediaFileAccessSQL does not mirror it because no
 // SQL caller sets a presentation library.
 func FilterMediaFilesByAccess(files []*models.MediaFile, filter AccessFilter) []*models.MediaFile {
+	files = HideFallbackVersionsFor(files, filter) // Bloem: fallback copies stay hidden beside a playable primary (bloem_fallback_versions.go)
 	scopeLibrary := filter.ScopeFilesToLibrary && filter.PresentationLibraryID != nil
 	unrestricted := filter.AllowedLibraryIDs == nil &&
 		!scopeLibrary &&
@@ -505,6 +506,7 @@ func mediaFileAccessConditions(alias string, filter AccessFilter, bind func(any)
 	if ceiling := MediaFileQualityCeilingSQL(alias, filter.MaxPlaybackQuality); ceiling != "" {
 		conditions = append(conditions, ceiling)
 	}
+	conditions = appendFallbackHiddenCondition(conditions, alias, filter, bind) // Bloem: hidden fallback copies stay out of SQL counts and badges (bloem_fallback_sql.go)
 	return conditions
 }
 

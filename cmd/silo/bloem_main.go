@@ -30,6 +30,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/config"
 	"github.com/Silo-Server/silo-server/internal/directconn"
+	"github.com/Silo-Server/silo-server/internal/fallbackroots/silohandover"
 	"github.com/Silo-Server/silo-server/internal/imagecache"
 	"github.com/Silo-Server/silo-server/internal/lanadvert"
 	"github.com/Silo-Server/silo-server/internal/livetv"
@@ -274,9 +275,10 @@ func bloemWireCoreDependencies(ctx context.Context, deps *api.Dependencies, pool
 		// wired.
 		deps.OwnershipBootstrapper = tenancyOwnershipBootstrapper{store: tenancy.NewStore(pool)}
 		// Bloem serves this database again: give back the household logins
-		// `silo silo-switching prepare` held while stock Silo served it.
-		if released, err := tenancy.ResumeAfterSilo(ctx, pool); err != nil {
-			slog.WarnContext(ctx, "release household logins held for Silo failed", "component", "silo_switching", "error", err)
+		// `silo silo-switching prepare` held while stock Silo served it, and
+		// the fallback roots it withdrew.
+		if released, err := tenancy.ResumeAfterSilo(ctx, pool, silohandover.New(pool, silohandover.Options{})); err != nil {
+			slog.WarnContext(ctx, "resume after Silo failed", "component", "silo_switching", "logins_released", released, "error", err)
 		} else if released > 0 {
 			slog.InfoContext(ctx, "released household logins held for Silo", "component", "silo_switching", "logins", released)
 		}
@@ -349,6 +351,11 @@ func bloemWireServices(
 		deps.Ambience = ambience.NewService(pool, recipes.RealClock{}, ambienceStore)
 		// S-2 promotion cards: dismissals ride on the per-profile user store.
 		deps.Promotions = promotions.NewService(pool, recipes.RealClock{}, deps.UserStoreProvider)
+		// Storage trouble learned from playback failures: a failing library
+		// root answers 503 until it recovers, then gets a rescan.
+		startBloemStorageTrouble(ctx, deps)
+		// Fallback roots: hidden second copies under extra library roots.
+		startBloemFallbackRoots(ctx, deps, pool)
 	}
 
 	// Live TV is a single shared service used by the native API, guide sync,

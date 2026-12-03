@@ -99,7 +99,8 @@ compared for it.
   `TestOtherConnectionsCountsOnlyOtherClientsDB` cover it.
 - Whole-server classification, for a backup taken with the switch off. Every table
   belongs to one group: data, restored as the backup has it (organizations,
-  memberships, plans, branding, promotions, book requests, the Live TV setup); server
+  memberships, plans, branding, promotions, book requests, the Live TV setup, and
+  which library paths fallback roots added, `bloem_fallback_root_paths`); server
   state, restored and rebuilt (the storage scan index, the Live TV guide, job and lease
   state, the admin app push log and its retry queue, whose unfinished sends a restore
   ends as failed); logs and queues, left out (remote commands); short-lived sign-ins, left out
@@ -117,6 +118,8 @@ compared for it.
   settings tests until it is added there.
 - Settings: `livetv.dvr_path`, `livetv.hw_accel` and `livetv.hw_decode` describe this
   server; the other `livetv.` settings are restored, on a "Live TV" settings page.
+  `bloem.fallback_roots` names folders on this server's storage and is server-specific,
+  as Silo's `storage.` settings are.
   `lan.advertisement_enabled` and `bloem.requests.ebooks_enabled` keep their stricter
   value, as `server.lan_discovery` and Silo's request switches do. The Silo user-DB S3
   keys are not Bloem settings and are dropped from the restored secrets.

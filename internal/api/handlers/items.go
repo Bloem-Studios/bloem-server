@@ -1077,6 +1077,7 @@ func (h *ItemsHandler) buildEpisodeResponses(ctx context.Context, v ItemViewer, 
 	kept := resp[:0]
 	for i := range resp {
 		served := filesByEpisode[resp[i].ContentID]
+		served = catalog.HideFallbackVersionsFor(served, filter) // Bloem: a hidden fallback copy does not make an episode playable (bloem_fallback_versions.go)
 		if hasCeiling && len(served) > 0 && !anyFileAllowed(served, filter) {
 			// Every version exceeds the viewer's quality ceiling, so there is
 			// nothing to play: leave the episode out until one fits.
