@@ -169,6 +169,36 @@ A copy is never saved as the viewer's preferred version.
 With no copy, a start answers `503 source_unavailable` and a replan answers
 `dependency_unavailable`, so the client tries again.
 
+## Background jobs
+
+A fallback root's files can sit on storage where every read costs, such as a copy streamed from a
+remote provider. The server reads each new copy once, when the scan probes its header. After
+that it reads a copy only when someone plays it. The background jobs that read a file ahead of
+any viewer leave copies alone. Each job checks `fallbackroots.SkipsBackgroundReads(path)`, or its
+SQL form when the job is queued by one SQL statement:
+
+- **Seek previews** (trickplay). The reconcile's add step queues no `media_file_trickplay` row
+  for a copy. A row that exists anyway (it predates the root, or an administrator regenerated
+  the item) is released unread when a worker claims it, and is claimed again after an hour.
+- **Chapter and marker images.** A request for a copy, from the backfill, a detail page or a
+  playback, is dropped before the file is read. The copy is deferred for 30 days with no failure
+  counted, so the backfill list moves on to other files.
+- **Intro and credits detection.** No candidate list holds a copy: the nightly pass, a season
+  group, the lazy analysis a playback starts, the silence refinement and the movie credits pages.
+  A movie page that copies thinned out is filled from the pages after it, so the pass still
+  reaches every primary.
+- **Subtitle prefetch.** A playback start prefetches no embedded subtitle track of a copy,
+  whether the copy is playing or is the next episode's file.
+- **The duration packet scan.** When a header gives no duration, the probe of a primary file
+  scans every video packet to measure it. A copy's probe skips that scan and keeps the duration
+  unknown.
+
+The scan's probe still runs on a copy: the header, the first video frame's side data, and the
+Matroska track list. Some jobs are not gated: those that read a single frame (an extra's card
+image, a movie's generated poster), and those that follow a person's request or a playback of
+the copy itself (an AI subtitle, an offline download, the automatic sync of a subtitle played on
+the copy). With no fallback root, every job runs as Silo runs it.
+
 ## Seeing it
 
 `GET /api/bloem/v2/admin/platform/storage/status` is open to platform administrators only. It
@@ -295,4 +325,9 @@ A root that was already the administrator's own library path stays one, with its
   `contracts/seams.txt`.
 - **Play-time fallback:** `internal/api/handlers/bloem_playback_fallback.go`, called from the
   hooks in `playback_v3.go`.
+- **Background jobs:** `fallbackroots.SkipsBackgroundReads` and `SkipsBackgroundReadsSQL`
+  (`internal/fallbackroots/background.go`), called from hooks in `internal/trickplay`,
+  `internal/chapterthumbs`, `internal/keptsub/prefetch.go` and `internal/scanner/probe.go`.
+  The marker analyzer lists its candidates through `intromarkers.SkipFallbackCopies`, which
+  `cmd/silo/main.go` applies when it builds the analyzer.
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`.

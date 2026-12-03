@@ -413,6 +413,9 @@ func (s *Service) heartbeat(ctx context.Context, job *Job, cancel context.Cancel
 
 // generate makes, uploads, and publishes job's sheets.
 func (s *Service) generate(ctx context.Context, job *Job) (Published, error) {
+	if err := bloemSkipFallbackJob(job); err != nil {
+		return Published{}, err
+	}
 	recipe, err := s.Recipe(ctx)
 	if err != nil {
 		return Published{}, err

@@ -477,6 +477,9 @@ func (s *Service) processRequest(ctx context.Context, req ChapterThumbnailReques
 		)
 		return false, nil
 	}
+	if s.bloemSkipFallbackFile(ctx, file, now) {
+		return false, nil
+	}
 
 	width, err := s.previewImageWidth(ctx)
 	if err != nil {

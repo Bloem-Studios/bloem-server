@@ -1733,6 +1733,7 @@ func main() {
 		introConfig := intromarkers.DefaultConfig(cfg.Playback.FFmpegPath)
 		introConfig.HWAccel, introConfig.HWDevice = cfg.Playback.HWAccel, cfg.Playback.HWDevice
 		deps.IntroAnalyzer = intromarkers.NewAnalyzer(deps.IntroRepository, introConfig, slog.Default())
+		intromarkers.SkipFallbackCopies(deps.IntroAnalyzer)
 		// markers.detection_workers, and the playback hardware settings that
 		// credits tail passes decode on, apply without a restart.
 		introAnalyzer := deps.IntroAnalyzer

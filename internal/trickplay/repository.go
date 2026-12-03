@@ -491,6 +491,7 @@ func (r *Repository) reconcile(ctx context.Context, conn reconcileConn, recipe R
 		{&stats.Removed, removeSQL, []any{batch, videoLibraryTypes}},
 		{&stats.Stale, staleSQL, []any{AlgorithmVersion, recipe.String(), storeIdentity, batch, videoLibraryTypes}},
 	}
+	steps[1].sql, steps[1].args = bloemSkipFallbackAdd(steps[1].sql, steps[1].args)
 	for _, step := range steps {
 		tag, err := conn.Exec(ctx, step.sql, step.args...)
 		if err != nil {

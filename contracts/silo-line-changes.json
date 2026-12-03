@@ -1088,6 +1088,9 @@
   "internal/catalogseed/service.go": {
    "func (s *Service) ImportReader(ctx context.Context, r io.Reader, opts ImportOpti": "8e3ec088080f045c"
   },
+  "internal/chapterthumbs/service.go": {
+   "func (s *Service) processRequest(ctx context.Context, req ChapterThumbnailReques": "ce920b5316026075"
+  },
   "internal/config/admin_settings.go": {
    "func NormalizeAdminSetting(key, raw string) (string, error) {": "3eba6b87f22420d3"
   },
@@ -1116,6 +1119,9 @@
   },
   "internal/jellycompat/handlers_playback.go": {
    "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "ade765e07f3ead5b"
+  },
+  "internal/keptsub/prefetch.go": {
+   "func (p *Prefetcher) targets(ctx context.Context, req PrefetchRequest) []prefetc": "01b90646a2734bd2"
   },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
@@ -1239,6 +1245,9 @@
   "internal/scanner/ebook_scan.go": {
    "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "962f506afac7bab8"
   },
+  "internal/scanner/probe.go": {
+   "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "ee3d3dc558712d6e"
+  },
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
    "func (s *Scanner) probeFile(ctx context.Context, filePath string) (probe *ProbeD": "0d5f1da48392314e",
@@ -1255,6 +1264,9 @@
   },
   "internal/taskmanager/tasks/cache_metadata_images.go": {
    "func (t *CacheMetadataImagesTask) pendingLadderBackfill(ctx context.Context, pro": "9b942d2e60ce1773"
+  },
+  "internal/trickplay/service.go": {
+   "func (s *Service) generate(ctx context.Context, job *Job) (Published, error) {": "d37109320f94dbd0"
   },
   "internal/userdb/migrate.go": {
    "WHERE key = 'ui.card_presentation'": "a23d0c4161035f9a"
