@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -28,25 +29,52 @@ import (
 // near where playback failed, runs off the request path, and only a read that
 // errors with a storage error or hangs records one failure. The tracker puts a
 // file in trouble at its second failure, and one session reports a file once,
-// so it takes two sessions. A file in trouble makes the preflight answer
-// unavailable and the fallback copy plays (2026-12-02 storage fallback).
+// so it takes two sessions. The exception is a read that returned a storage
+// error, which is proof rather than a guess: the same session's next failed
+// replan of that file then counts too, once, so a lone viewer reaches the copy
+// without starting again. A hang still takes two sessions. A file in trouble
+// makes the preflight answer unavailable and the fallback copy plays
+// (2026-12-02 storage fallback).
+//
+// A transcode node keeps no trouble state. Its segment response carries
+// playback.StalledInputHeader when the wait saw its encoder stall, and the core
+// that relays it reports the session's file here (bloemRelayedSegmentStall).
 
 func init() {
 	playback.SegmentWaitTimeoutHook = bloemSegmentWaitTimeout
 }
 
 // replanReadStallClassifications are the replan failure classifications that
-// say the stream stopped arriving, which is what unreadable storage looks
-// like. The web player sends them from web/src/player/engine/protocol.ts
-// (ENGINE_READ_FAILED, ENGINE_STARTUP_TIMEOUT) and VideoPlayer.tsx (a stream
-// that never started). Codec, transport and plan classifications (decoder_error,
-// unsupported_transport, player_initialization_error, progressive_drop_repeated,
-// plan_invalidated reasons) are routine fallback on healthy files and are never
-// signals.
+// say the stream stopped arriving or the server could not deliver it, which is
+// what unreadable storage looks like:
+//
+//   - web: browser_engine_read_failed and browser_engine_startup_timeout
+//     (web/src/player/engine/protocol.ts) and startup_timeout (VideoPlayer.tsx,
+//     a stream that never started);
+//   - Android and Android TV (engine/.../feature/player/PlaybackFailures.kt):
+//     transport_stall (bytes stopped arriving, or never started),
+//     http_failure (the server answered an error) and source_unavailable (the
+//     stream is not where the plan said);
+//   - Apple (BloemPlayback SessionVocabulary.swift): playback_error (the
+//     engine starved of data, or could not deliver the profile) and
+//     network_degraded.
+//
+// Some of these also follow a network or codec failure on a healthy file; the
+// corroborating read of the file is what keeps those from counting. Pure codec,
+// render, transport-choice and plan classifications (decoder_error,
+// decoder_failure, decoder_no_output, render_startup_failure, player_failure,
+// unsupported_* and the Dolby Vision transforms, unsupported_transport,
+// player_initialization_error, progressive_drop_repeated, plan_invalidated)
+// are routine fallback and are never signals.
 var replanReadStallClassifications = map[string]bool{
 	"browser_engine_read_failed":     true,
 	"browser_engine_startup_timeout": true,
 	"startup_timeout":                true,
+	"transport_stall":                true,
+	"http_failure":                   true,
+	"source_unavailable":             true,
+	"playback_error":                 true,
+	"network_degraded":               true,
 }
 
 const (
@@ -136,6 +164,15 @@ type signalLedger struct {
 
 var bloemSignalLedger = &signalLedger{}
 
+// spent reports whether key was counted within signalMemory, remembering
+// nothing.
+func (l *signalLedger) spent(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	at, ok := l.seen[key]
+	return ok && time.Since(at) < signalMemory
+}
+
 // first reports whether key is new, remembering it.
 func (l *signalLedger) first(key string) bool {
 	now := time.Now()
@@ -160,6 +197,57 @@ func (l *signalLedger) first(key string) bool {
 	}
 	l.seen[key] = now
 	return true
+}
+
+// confirmedErrors remembers, by file id, the path of each file whose latest
+// corroborating read returned a storage error, and when. A read that returns
+// the data forgets it; a hang leaves it as it was.
+var confirmedErrors struct {
+	mu    sync.Mutex
+	files map[int]confirmedError
+}
+
+type confirmedError struct {
+	path string
+	at   time.Time
+}
+
+// noteReadVerdict records how a corroborating read of file ended: erred is a
+// storage error, healthy a read that returned the data.
+func noteReadVerdict(file *models.MediaFile, erred, healthy bool) {
+	if !erred && !healthy {
+		return
+	}
+	now := time.Now()
+	confirmedErrors.mu.Lock()
+	defer confirmedErrors.mu.Unlock()
+	if healthy {
+		delete(confirmedErrors.files, file.ID)
+		return
+	}
+	if confirmedErrors.files == nil {
+		confirmedErrors.files = make(map[int]confirmedError)
+	}
+	if len(confirmedErrors.files) >= maxSignalMemory {
+		for id, e := range confirmedErrors.files {
+			if now.Sub(e.at) >= signalMemory {
+				delete(confirmedErrors.files, id)
+			}
+		}
+		if len(confirmedErrors.files) >= maxSignalMemory {
+			return
+		}
+	}
+	confirmedErrors.files[file.ID] = confirmedError{path: file.FilePath, at: now}
+}
+
+// errorConfirmed reports whether a read of file, at its current path,
+// returned a storage error within signalMemory.
+func errorConfirmed(file *models.MediaFile) bool {
+	confirmedErrors.mu.Lock()
+	defer confirmedErrors.mu.Unlock()
+	e, ok := confirmedErrors.files[file.ID]
+	return ok && e.path == file.FilePath && time.Since(e.at) < signalMemory
 }
 
 var segmentTimeoutFiles struct {
@@ -196,7 +284,8 @@ var corroboration struct {
 // bloemRecordReplanFailureV3 turns a replan's report of a stalled stream into a
 // corroborated file failure. The file is the one the session stored and the
 // handler loaded, never an id from the request. It runs once per replan
-// request and once per session and file, however often a client retries.
+// request, however often a client retries, and once per session and file, or
+// twice when a read has confirmed a storage error.
 func bloemRecordReplanFailureV3(ctx context.Context, req playback.ReplanRequestV3, record *playback.AttemptRecordV3, file *models.MediaFile) {
 	if storagetrouble.Default() == nil || record == nil || file == nil || file.ID <= 0 || file.ID != record.EffectiveMediaFileID {
 		return
@@ -220,7 +309,7 @@ func bloemRecordReplanFailureV3(ctx context.Context, req playback.ReplanRequestV
 	if file.Duration > 0 && req.PositionSeconds > 0 && req.PositionSeconds < float64(file.Duration) {
 		fraction = req.PositionSeconds / float64(file.Duration)
 	}
-	bloemCorroborateFailure(ctx, record.SessionID, file, fraction)
+	bloemCorroborateFailure(ctx, record.SessionID, file, fraction, true)
 }
 
 // bloemSegmentWaitTimeout is playback.SegmentWaitTimeoutHook: a stalled
@@ -229,11 +318,42 @@ func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID 
 	if storagetrouble.Default() == nil || mediaFileID <= 0 || inputPath == "" {
 		return
 	}
-	bloemCorroborateFailure(ctx, sessionID, &models.MediaFile{ID: mediaFileID, FilePath: inputPath}, 0)
+	bloemCorroborateFailure(ctx, sessionID, &models.MediaFile{ID: mediaFileID, FilePath: inputPath}, 0, false)
+}
+
+// bloemRelayedSegmentStall takes a relayed transcode node's segment response
+// headers. It removes playback.StalledInputHeader, which is never the
+// client's, and when it was set on a media segment, corroborates the stall
+// against the file the playback session plays, as bloemSegmentWaitTimeout does
+// for a local transcode. The session and file are looked up off the request
+// path.
+func (h *PlaybackHandler) bloemRelayedSegmentStall(ctx context.Context, sessionID string, mediaSegment bool, header http.Header) {
+	stalled := header.Get(playback.StalledInputHeader) == "1"
+	header.Del(playback.StalledInputHeader)
+	if !stalled || !mediaSegment || sessionID == "" || storagetrouble.Default() == nil || h.sessionMgr == nil {
+		return
+	}
+	corroboration.wg.Add(1)
+	go func(ctx context.Context) {
+		defer corroboration.wg.Done()
+		session, err := h.sessionMgr.GetSession(sessionID)
+		if err != nil || session == nil || session.MediaFileID <= 0 {
+			return
+		}
+		file := bloemLoadSignalFile(ctx, session.MediaFileID)
+		if file == nil || file.FilePath == "" {
+			bloemSignalWarn(ctx, "relayed_stall_unresolved", "a transcode node's stalled input was not heard: its file could not be loaded",
+				"file_id", session.MediaFileID)
+			return
+		}
+		bloemCorroborateFailure(ctx, sessionID, file, 0, false)
+	}(context.WithoutCancel(ctx))
 }
 
 // bloemCorroborateFailure corroborates one session's signal about a file and
-// notes one failure of it, at most once per session and file.
+// notes one failure of it, at most once per session and file. A replan signal
+// (replan) whose session already reported the file counts once more when a
+// read has confirmed a storage error of it, with no new read.
 //
 //   - The file has a read in flight that is still blocked past the hang
 //     threshold: that is the corroboration, so the failure is noted at once.
@@ -248,8 +368,14 @@ func bloemSegmentWaitTimeout(ctx context.Context, sessionID string, mediaFileID 
 //     then.
 //
 // A session's report is spent only when it is counted or a read starts for it.
-func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models.MediaFile, fraction float64) {
+func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models.MediaFile, fraction float64, replan bool) {
 	key := "file\x00" + sessionID + "\x00" + file.FilePath
+	if replan && bloemSignalLedger.spent(key) {
+		if errorConfirmed(file) && bloemSignalLedger.first("again\x00"+key) {
+			bloemNoteCorroboratedFailure(ctx, file)
+		}
+		return
+	}
 	now := time.Now()
 	hangAfter, maxReads, verdict, readFile := corroborationHangAfter, maxCorroborationReads, corroborationVerdict, corroborationRead
 
@@ -306,14 +432,19 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
 		defer timer.Stop()
-		var failed bool
+		var failed, healthy bool
+		verdictOf := func(err error) {
+			_, failed = storageErrnoReason(err)
+			healthy = err == nil
+			noteReadVerdict(file, failed, healthy)
+		}
 		select {
 		case err := <-read:
-			_, failed = storageErrnoReason(err)
+			verdictOf(err)
 		case <-timer.C:
 			select {
 			case err := <-read: // returned as the threshold passed: no hang
-				_, failed = storageErrnoReason(err)
+				verdictOf(err)
 			default:
 				failed = true
 				bloemSignalWarn(ctx, "read_hung", "a corroborating read of a media file is blocked: its storage lists files but does not return their data",
@@ -393,22 +524,32 @@ func bloemEnrichFile(ctx context.Context, file *models.MediaFile) *models.MediaF
 	if file.MediaFolderID > 0 {
 		return file
 	}
-	segmentTimeoutFiles.mu.RLock()
-	lookup := segmentTimeoutFiles.lookup
-	segmentTimeoutFiles.mu.RUnlock()
-	if lookup == nil {
-		return file
-	}
-	loadCtx, cancel := context.WithTimeout(ctx, storageTroubleJobTimeout)
-	defer cancel()
-	loaded, err := lookup.GetByID(loadCtx, file.ID)
-	if err != nil || loaded == nil {
+	loaded := bloemLoadSignalFile(ctx, file.ID)
+	if loaded == nil {
 		return file
 	}
 	if loaded.FilePath != file.FilePath {
 		slog.DebugContext(ctx, "not using the catalog file: its path changed since the signal",
 			"component", "storagetrouble", "file_id", file.ID)
 		return file
+	}
+	return loaded
+}
+
+// bloemLoadSignalFile loads catalog file id through the installed lookup,
+// bounded by storageTroubleJobTimeout; nil when there is none or it fails.
+func bloemLoadSignalFile(ctx context.Context, id int) *models.MediaFile {
+	segmentTimeoutFiles.mu.RLock()
+	lookup := segmentTimeoutFiles.lookup
+	segmentTimeoutFiles.mu.RUnlock()
+	if lookup == nil {
+		return nil
+	}
+	loadCtx, cancel := context.WithTimeout(ctx, storageTroubleJobTimeout)
+	defer cancel()
+	loaded, err := lookup.GetByID(loadCtx, id)
+	if err != nil || loaded == nil {
+		return nil
 	}
 	return loaded
 }

@@ -15,7 +15,7 @@ AGENTS.md
 Makefile  # one line: includes Makefile.bloem, which carries every Bloem target, prerequisite and variable
 assets/icon.png
 cmd/playbackfixtures/main.go  # added line only: golden decisions carry Bloem's negotiated_client_features
-cmd/silo/main.go  # Bloem service wiring, including the existing SECRET_KEY cipher for protected Xtream sources; one line after the download preparer's SetSourceGrants wraps its granter so native files get Bloem source grants for core-access transcode nodes (handlers.NativeNodeSources, 2026-11-16); one line starts the admin push workers (api.ConfigureBloemAdminPush); the attachment bitrate backfill is built with scanner.NewBloemAttachmentBitrateBackfiller, which leaves native storage and .strm files to their own scans
+cmd/silo/main.go  # Bloem service wiring, including the existing SECRET_KEY cipher for protected Xtream sources; one line after the download preparer's SetSourceGrants wraps its granter so native files get Bloem source grants for core-access transcode nodes (handlers.NativeNodeSources, 2026-11-16); one line starts the admin push workers (api.ConfigureBloemAdminPush); the attachment bitrate backfill is built with scanner.NewBloemAttachmentBitrateBackfiller, which leaves native storage and .strm files to their own scans; one line in startStandaloneServer wraps the handler with bloemStandaloneHandler, so a transcode node's segment response tells the relaying core its encoder stalled on its input (bloem_transcode_node_signals.go, 2026-12-03 storage fallback)
 contracts/api/v2/fixtures/admin_api_key_capabilities.json
 contracts/api/v2/fixtures/admin_policy_vendor.json
 contracts/api/v2/fixtures/get_device_login_bound.json  # upstream device approval now includes the Bloem server brand
@@ -58,7 +58,7 @@ internal/api/handlers/items.go  # one hook line in buildEpisodeResponses: the qu
 internal/api/handlers/libraries.go  # native selected-target authorization boundary
 internal/api/handlers/libraries_service.go  # native selected-target authorization boundary
 internal/api/handlers/notifications.go
-internal/api/handlers/playback.go  # one hook line in findAlternateFiles: a hidden fallback-root copy is no quality, bandwidth or refusal alternate beside a present, healthy primary (catalog.HideFallbackVersionsFor, 2026-12-02 storage fallback)
+internal/api/handlers/playback.go  # one hook line in findAlternateFiles: a hidden fallback-root copy is no quality, bandwidth or refusal alternate beside a present, healthy primary (catalog.HideFallbackVersionsFor, 2026-12-02 storage fallback); one hook line in relayToTranscodeNode hands the node's response headers to bloemRelayedSegmentStall, which strips the node's stalled-input header and reports the session's file as a failure signal (bloem_playback_failure_signals.go, 2026-12-03)
 internal/api/handlers/playback_connection.go  # added line only: the buffered version switch gives Silo's preflight the playback handler, so it checks a native-storage file through it (bloem_native_video.go)
 internal/api/handlers/playback_direct_review_test.go  # two Silo test lines read the fixture's file map through Bloem's native storage guard (bloemTestPlaybackFiles)
 internal/api/handlers/playback_hung_node_test.go  # the router fixture sets the viewer scope Bloem's per-segment library recheck requires

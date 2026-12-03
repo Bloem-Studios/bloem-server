@@ -3,6 +3,8 @@ package playback
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -137,6 +139,61 @@ func TestOpenSegmentWithRecovery_CurrentGenerationStallNotesTimeout(t *testing.T
 		}
 		if got.calls != 1 {
 			t.Fatalf("a current-generation stall reported %d timeouts, want 1", got.calls)
+		}
+	})
+}
+
+// nodeSegmentRequest serves one segment request through ReportStalledInput,
+// as a transcode node does, waiting on session, and returns the response.
+func nodeSegmentRequest(t *testing.T, session *TranscodeSession, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	ReportStalledInput(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := OpenSegmentWithRecovery(r.Context(), session, "seg_00002.ts", SegmentRecoveryOptions{SessionID: "x", Component: "transcodenode"}); err != nil {
+			http.Error(w, "segment not found", http.StatusNotFound)
+		}
+	})).ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+	return rr
+}
+
+// A transcode node installs no hook and keeps no trouble state: its stalled
+// segment wait reaches the core on the response instead. A node's fresh start
+// carries no catalog file id; the core knows the session's file.
+func TestReportStalledInput_NodeStallAnswersWithHeader(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session, _ := stalledTimeoutSession(t)
+		session.opts.MediaFileID = 0
+		rr := nodeSegmentRequest(t, session, "/transcode/tr/segment/seg_00002.ts")
+		if rr.Code != http.StatusNotFound || rr.Header().Get(StalledInputHeader) != "1" {
+			t.Fatalf("status %d, %s = %q; want 404 with the stall header", rr.Code, StalledInputHeader, rr.Header().Get(StalledInputHeader))
+		}
+	})
+}
+
+// A slow encode, and a request that is not a segment, never carry it.
+func TestReportStalledInput_SlowEncodeAndOtherRoutesAnswerWithout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session, dir := stalledTimeoutSession(t)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			time.Sleep(activeSegmentWait / 2) //nolint:forbidigo // synctest advances virtual time to model an encode that produces mid-wait
+			now := time.Now()
+			if err := os.Chtimes(filepath.Join(dir, "seg_00001.ts"), now, now); err != nil {
+				t.Error(err)
+			}
+		}()
+		rr := nodeSegmentRequest(t, session, "/transcode/tr/segment/seg_00002.ts")
+		<-done
+		if rr.Header().Get(StalledInputHeader) != "" {
+			t.Fatal("a slow encode that kept producing answered with the stall header")
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		session, _ := stalledTimeoutSession(t)
+		rr := nodeSegmentRequest(t, session, "/transcode/tr/master.m3u8")
+		if rr.Header().Get(StalledInputHeader) != "" {
+			t.Fatal("a request that is not a segment carries no stall report")
 		}
 	})
 }

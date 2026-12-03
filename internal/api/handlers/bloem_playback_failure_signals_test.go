@@ -80,6 +80,9 @@ func newSignalFixture(t *testing.T) *signalFixture {
 		corroboration.mu.Lock()
 		corroboration.inFlight = nil
 		corroboration.mu.Unlock()
+		confirmedErrors.mu.Lock()
+		confirmedErrors.files = nil
+		confirmedErrors.mu.Unlock()
 		SetPlaybackFileLookup(nil)
 	})
 	return fx
@@ -396,21 +399,151 @@ func TestHungReadVerdictAtThresholdDespiteSlowRootLookup(t *testing.T) {
 	})
 }
 
-func TestOneSessionAndOneRequestCountOnce(t *testing.T) {
+func TestOneRequestCountsOnce(t *testing.T) {
 	fx := newSignalFixture(t)
 	fx.readErr = syscall.EIO
 	ctx := context.Background()
 	record := signalRecord("s1", fx.file)
-	// A client retry of one replan request, then its next fallback rung.
-	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
-	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
-	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), record, fx.file)
-	fx.settle()
+	// Client retries of one replan request are one report.
+	for range 3 {
+		bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
+		fx.settle()
+	}
 	if fx.tracker.FileInTrouble(fx.file.ID) {
-		t.Fatal("one session must never put a file in trouble by itself")
+		t.Fatal("one replan request must count once, however often it is retried")
 	}
 	if fx.reads.Load() != 1 {
 		t.Fatalf("reads = %d, want 1", fx.reads.Load())
+	}
+}
+
+// Once a read has confirmed a storage error, the same session's next failed
+// replan of the file counts as its second failure: a lone viewer is not left
+// to start again before the copy plays. It needs no second read.
+func TestConfirmedStorageErrorLetsSameSessionCountAgain(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readErr = syscall.EIO
+	ctx := context.Background()
+	record := signalRecord("s1", fx.file)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
+	fx.settle()
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("one report is one failure")
+	}
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), record, fx.file)
+	fx.settle()
+	if !fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("a second failed replan of a file whose read returned a storage error must put it in trouble")
+	}
+	if fx.reads.Load() != 1 {
+		t.Fatalf("reads = %d, want 1", fx.reads.Load())
+	}
+}
+
+// A confirmed error lets one session count twice, never more: once the file's
+// first trouble has passed, the same session's further reports add nothing.
+func TestConfirmedStorageErrorCountsSameSessionOnlyTwice(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readErr = syscall.EIO
+	ctx := context.Background()
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	tracker := storagetrouble.New(storagetrouble.Options{
+		Probe: func(context.Context, string) rootcheck.Result { return rootcheck.Result{Reachable: true} },
+		Now:   func() time.Time { return time.Unix(0, clock.Load()) },
+	})
+	storagetrouble.SetDefault(tracker)
+	record := signalRecord("s1", fx.file)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
+	fx.settle()
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), record, fx.file)
+	fx.settle()
+	if !tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("the session's two reports of a confirmed error must put the file in trouble")
+	}
+	clock.Add(int64(time.Hour)) // the trouble and its failures have expired
+	if tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("the trouble must have expired")
+	}
+	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), record, fx.file)
+	fx.settle()
+	bloemRecordReplanFailureV3(ctx, stallReplan("r4"), record, fx.file)
+	fx.settle()
+	if tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("one session counted more than twice")
+	}
+}
+
+// A hang is not an error: the same session's next report still waits for
+// another session.
+func TestHungReadKeepsDistinctSessions(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readHang = make(chan struct{})
+	verdicts := fx.verdicts()
+	ctx := context.Background()
+	record := signalRecord("s1", fx.file)
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), record, fx.file)
+	if failed := <-verdicts; !failed {
+		t.Fatal("a read still blocked at the threshold must count as a failure")
+	}
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), record, fx.file)
+	fx.settle()
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("one session's reports of a hung file must not put it in trouble")
+	}
+}
+
+// A read that returns the data clears an earlier error: the same session's
+// next report is not a second failure.
+func TestHealthyReadClearsConfirmedError(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readErr = syscall.EIO
+	ctx := context.Background()
+	bloemRecordReplanFailureV3(ctx, stallReplan("r1"), signalRecord("s1", fx.file), fx.file)
+	fx.settle()
+	fx.readErr = nil
+	bloemRecordReplanFailureV3(ctx, stallReplan("r2"), signalRecord("s2", fx.file), fx.file)
+	fx.settle()
+	bloemRecordReplanFailureV3(ctx, stallReplan("r3"), signalRecord("s1", fx.file), fx.file)
+	fx.settle()
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("a file whose latest read returned its data must not take a second failure from the same session")
+	}
+}
+
+// Segment timeouts keep one report per session and file, error or not.
+func TestConfirmedStorageErrorDoesNotRepeatSegmentSignals(t *testing.T) {
+	fx := newSignalFixture(t)
+	fx.readErr = syscall.EIO
+	ctx := context.Background()
+	for range 3 {
+		bloemSegmentWaitTimeout(ctx, "t1", fx.file.ID, fx.file.FilePath)
+		fx.settle()
+	}
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("one transcode session's timeouts must count once")
+	}
+}
+
+// The native players' read-stall classifications are signals; each still
+// needs the corroborating read.
+func TestNativeReadStallClassificationsAreSignals(t *testing.T) {
+	fx := newSignalFixture(t)
+	ctx := context.Background()
+	classes := []string{
+		"transport_stall", "http_failure", "source_unavailable", // Android and Android TV
+		"playback_error", "network_degraded", // Apple
+	}
+	for i, class := range classes {
+		req := playback.ReplanRequestV3{ReplanRequestID: "r", Failure: playback.FailureV3{Classification: class}}
+		bloemRecordReplanFailureV3(ctx, req, signalRecord("s"+strconv.Itoa(i), fx.file), fx.file)
+		fx.settle()
+	}
+	if fx.reads.Load() != int32(len(classes)) {
+		t.Fatalf("reads = %d, want %d", fx.reads.Load(), len(classes))
+	}
+	if fx.tracker.FileInTrouble(fx.file.ID) {
+		t.Fatal("a file whose data reads fine must not be put in trouble")
 	}
 }
 
@@ -419,7 +552,10 @@ func TestRoutineFallbackClassificationsRecordNothing(t *testing.T) {
 	fx.readErr = syscall.EIO
 	ctx := context.Background()
 	i := 0
-	for _, class := range []string{"", "decoder_error", "unsupported_transport", "player_initialization_error", "progressive_drop_repeated", "plan_invalidated", "audio_track_changed", "quality_changed"} {
+	for _, class := range []string{"", "decoder_error", "unsupported_transport", "player_initialization_error", "progressive_drop_repeated", "plan_invalidated", "audio_track_changed", "quality_changed",
+		// Android's codec, render and generic failures.
+		"decoder_failure", "player_failure", "decoder_no_output", "render_startup_failure", "dv7_transform_stall",
+		"unsupported_dolby_vision_profile", "unsupported_audio_encoding", "unsupported_audio_layout", "none"} {
 		i++
 		req := playback.ReplanRequestV3{ReplanRequestID: class + "r", Failure: playback.FailureV3{Classification: class}}
 		bloemRecordReplanFailureV3(ctx, req, signalRecord("s"+class, fx.file), fx.file)
