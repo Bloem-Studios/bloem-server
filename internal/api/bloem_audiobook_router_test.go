@@ -166,3 +166,53 @@ func TestAudiobookRouterMapsPluginStatusVocabulary(t *testing.T) {
 		}
 	}
 }
+
+// A Bookwarehouse connection sends its URL and plain key, its abiplayer
+// receipt (kind qbittorrent with norm_title and norm_author) passes, and a
+// verified completion must name the Bookwarehouse audiobook. An audiobook
+// plugin connection refuses the receipt outright.
+func TestAudiobookRouterBookwarehouseConnection(t *testing.T) {
+	a, in, fulfill := audiobookAdapterFixture()
+	in.Integration.Bookwarehouse = true
+	bookwarehouse := *a.integrations.(ebookConnectionFixture).integration
+	bookwarehouse.BaseURL, bookwarehouse.APIKeyRef, bookwarehouse.PluginConfig = "https://books.example.test", "synthetic-user-key", map[string]any{"allow_http": false}
+	a.integrations = ebookConnectionFixture{&bookwarehouse}
+	raw, _ := json.Marshal(bookrequests.AudiobookReceipt{Kind: "qbittorrent", ID: "cccccccccccccccccccccccccccccccccccccccc", RequestID: in.SubmissionID, Attempt: in.Attempt, Client: "0123456789abcdef", Confirmed: true, Sel: "Synthetic Saga by Test Author", TorrentID: "4711", NormTitle: "synthetic saga", NormAuthor: "test author"})
+	abiplayer := "abr1." + base64.RawURLEncoding.EncodeToString(raw)
+	fulfill.response.Targets[0].ExternalId = abiplayer
+	out, err := a.Fulfill(t.Context(), in)
+	if err != nil || out.Kind != bookrequests.AudiobookHandedOff || out.Receipt.ExternalID != abiplayer {
+		t.Fatalf("abiplayer hand-off: %+v %v", out, err)
+	}
+	if c := fulfill.input.Connections[0]; c.BaseUrl != "https://books.example.test" || c.ApiKey != "synthetic-user-key" {
+		t.Fatalf("connection sent %+v", c)
+	}
+	status := func(decision bookrequests.AcquisitionDecision) *audiobookStatusClientFixture {
+		encoded, _ := json.Marshal(decision)
+		return &audiobookStatusClientFixture{status: &pluginv1.TargetStatus{Quality: "audiobook", ConnectionId: "connection", Status: "completed", ExternalStatus: "verified", Message: "abd1." + base64.RawURLEncoding.EncodeToString(encoded)}}
+	}
+	a.resolver = ebookResolverFixture{status(bookrequests.AcquisitionDecision{V: 1, Phase: "verify", Outcome: "verified", AudiobookID: "bw-42"})}
+	if out, err = a.CheckStatus(t.Context(), in, bookrequests.Receipt{ExternalID: abiplayer, Status: "downloading"}); err != nil || out.ProviderStatus != "completed" || out.Decision.AudiobookID != "bw-42" {
+		t.Fatalf("abiplayer completion: %+v %v", out, err)
+	}
+	a.resolver = ebookResolverFixture{status(bookrequests.AcquisitionDecision{V: 1, Phase: "verify", Outcome: "verified"})}
+	if _, err = a.CheckStatus(t.Context(), in, bookrequests.Receipt{ExternalID: abiplayer, Status: "downloading"}); !errors.Is(err, bookrequests.ErrInvalid) {
+		t.Fatalf("completion without an audiobook id: %v", err)
+	}
+	// Without its URL the connection is refused before any plugin call.
+	bookwarehouse.BaseURL = ""
+	if _, err = a.CheckStatus(t.Context(), in, bookrequests.Receipt{ExternalID: abiplayer, Status: "downloading"}); !errors.Is(err, bookrequests.ErrConflict) {
+		t.Fatalf("connection without URL: %v", err)
+	}
+
+	// An audiobook plugin connection refuses the abiplayer receipt.
+	a, in, fulfill = audiobookAdapterFixture()
+	fulfill.response.Targets[0].ExternalId = abiplayer
+	if _, err = a.Fulfill(t.Context(), in); !errors.Is(err, bookrequests.ErrInvalid) {
+		t.Fatalf("audiobook plugin abiplayer hand-off accepted: %v", err)
+	}
+	a.resolver = ebookResolverFixture{status(bookrequests.AcquisitionDecision{V: 1, Phase: "verify", Outcome: "verified"})}
+	if _, err = a.CheckStatus(t.Context(), in, bookrequests.Receipt{ExternalID: abiplayer, Status: "downloading"}); !errors.Is(err, bookrequests.ErrInvalid) {
+		t.Fatalf("audiobook plugin abiplayer status accepted: %v", err)
+	}
+}

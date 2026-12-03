@@ -30,6 +30,13 @@ type AudiobookIntegration struct {
 	LibraryID      int       `json:"library_id"`
 	DownloadRoots  []string  `json:"download_roots"`
 	Language       string    `json:"language"`
+	// Bookwarehouse marks a connection of the Bookwarehouse requests plugin
+	// (EbookRequestPluginID, capability AudiobookBookwarehouseCapabilityID):
+	// Bookwarehouse stores the download, so the binding has no download
+	// folders, and the request completes from the Bookwarehouse audiobook
+	// library by the audiobook the plugin names, or by title and author.
+	// Omitted when false, so descriptors frozen before it existed still match.
+	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
 }
 
 // sameAudiobookIdentity replaces == (the struct holds a slice) and keeps the

@@ -1421,6 +1421,18 @@
       "value": "‏‮Adding connection…‬"
     }
   ],
+  "bloem.admin.bookRequests.audiobookSetup.bookwarehouse.apiKeyHelp": [
+    {
+      "type": 0,
+      "value": "‏‮A key with Bookwarehouse’s User role is enough. Change the base URL and you must enter the key again.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.audiobookSetup.bookwarehouse.noDownloadFolders": [
+    {
+      "type": 0,
+      "value": "‏‮Bookwarehouse stores the audiobook, so this connection has no download folders. Choose an audiobook library that reads from Bookwarehouse.‬"
+    }
+  ],
   "bloem.admin.bookRequests.audiobookSetup.cancel": [
     {
       "type": 0,

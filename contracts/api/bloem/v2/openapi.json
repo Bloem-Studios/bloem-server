@@ -94,6 +94,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "audiobook_id": {
+            "type": "string"
+          },
           "candidates": {
             "items": {
               "$ref": "#/components/schemas/DecisionCandidate"
@@ -1337,6 +1340,9 @@
           "binding_revision": {
             "format": "int64",
             "type": "integer"
+          },
+          "bookwarehouse": {
+            "type": "boolean"
           },
           "capability_id": {
             "type": "string"
@@ -9745,6 +9751,9 @@
       "EbookRequestInstallation": {
         "additionalProperties": false,
         "properties": {
+          "bookwarehouse": {
+            "type": "boolean"
+          },
           "capability_id": {
             "type": "string"
           },

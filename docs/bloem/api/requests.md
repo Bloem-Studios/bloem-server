@@ -876,6 +876,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `admin_approved` | boolean | yes |  |
 | `ai` | [`DecisionAI`](#decisionai) |  |  |
 | `ai_calls` | integer (int64) | yes |  |
+| `audiobook_id` | string |  |  |
 | `candidates` | array of [`DecisionCandidate`](#decisioncandidate) |  |  |
 | `chosen` | [`DecisionCandidate`](#decisioncandidate) |  |  |
 | `detail` | string |  |  |
@@ -950,6 +951,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `binding_revision` | integer (int64) | yes |  |
+| `bookwarehouse` | boolean |  |  |
 | `capability_id` | string | yes |  |
 | `download_roots` | array of string | yes |  |
 | `id` | string | yes |  |
@@ -1121,6 +1123,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `bookwarehouse` | boolean |  |  |
 | `capability_id` | string | yes |  |
 | `id` | integer (int64) | yes |  |
 | `name` | string | yes |  |

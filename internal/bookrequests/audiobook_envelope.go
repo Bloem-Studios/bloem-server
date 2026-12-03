@@ -68,20 +68,46 @@ type AudiobookReceipt struct {
 	Sel       string `json:"sel"`
 	ExpMB     int64  `json:"exp_mb"`
 	ExpDurS   int64  `json:"exp_dur_s"`
+	// TorrentID, NormTitle and NormAuthor come only from a Bookwarehouse
+	// connection, on a qbittorrent receipt: TorrentID is the id of the
+	// abiplayer request the plugin placed or adopted, NormTitle and
+	// NormAuthor the normalized title and author it was placed for. They are
+	// informational: completion matches the request's own title and author.
+	// Omitted when empty, so other receipts are unchanged.
+	TorrentID  string `json:"torrent_id,omitempty"`
+	NormTitle  string `json:"norm_title,omitempty"`
+	NormAuthor string `json:"norm_author,omitempty"`
 }
 
 var (
 	audiobookTorrentHash = regexp.MustCompile(`^[a-f0-9]{40}$`)
 	audiobookNZBID       = regexp.MustCompile(`^[1-9][0-9]{0,9}$`)
 	audiobookFingerprint = regexp.MustCompile(`^[a-f0-9]{16}$`)
+	// audiobookBookwarehouseID is an abiplayer request id or a Bookwarehouse
+	// audiobook id.
+	audiobookBookwarehouseID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 )
 
-// ParseAudiobookReceipt validates a receipt against the submission and attempt
-// it must belong to.
+// ParseAudiobookReceipt validates a request plugin's receipt against the
+// submission and attempt it must belong to.
 func ParseAudiobookReceipt(raw, submission string, attempt int) (AudiobookReceipt, error) {
+	return parseAudiobookReceipt(raw, submission, attempt, false)
+}
+
+// ParseAudiobookReceiptFor parses a receipt for the integration it came from:
+// a Bookwarehouse connection may also set torrent_id, norm_title and
+// norm_author.
+func ParseAudiobookReceiptFor(in AudiobookIntegration, raw, submission string, attempt int) (AudiobookReceipt, error) {
+	return parseAudiobookReceipt(raw, submission, attempt, in.Bookwarehouse)
+}
+
+func parseAudiobookReceipt(raw, submission string, attempt int, bookwarehouse bool) (AudiobookReceipt, error) {
 	var r AudiobookReceipt
 	if err := decodeStrict(audiobookReceiptPrefix, raw, audiobookReceiptMax, &r); err != nil {
 		return r, err
+	}
+	if !validBookwarehouseReceiptFields(r, bookwarehouse) {
+		return r, errAudiobookEnvelope
 	}
 	if r.RequestID != submission || r.Attempt != attempt || attempt < 1 || r.ExpMB < 0 || r.ExpMB > 10_000_000 || r.ExpDurS < 0 || r.ExpDurS > 10_000_000 || utf8.RuneCountInString(r.Sel) > 200 || sanitizeEnvelopeText(r.Sel) != r.Sel {
 		return r, errAudiobookEnvelope
@@ -103,6 +129,31 @@ func ParseAudiobookReceipt(raw, submission string, attempt int) (AudiobookReceip
 		return r, errAudiobookEnvelope
 	}
 	return r, nil
+}
+
+// validBookwarehouseReceiptFields allows torrent_id, norm_title and
+// norm_author only from a Bookwarehouse connection, on a qbittorrent receipt
+// naming its abiplayer request in torrent_id.
+func validBookwarehouseReceiptFields(r AudiobookReceipt, bookwarehouse bool) bool {
+	if r.TorrentID == "" && r.NormTitle == "" && r.NormAuthor == "" {
+		return true
+	}
+	return bookwarehouse && r.Kind == "qbittorrent" && audiobookBookwarehouseID.MatchString(r.TorrentID) && normalizedReceiptText(r.NormTitle) && normalizedReceiptText(r.NormAuthor)
+}
+
+// normalizedReceiptText reports whether s is at most 200 bytes of lowercase
+// letters and digits separated by single spaces, as the Bookwarehouse plugin
+// normalizes a title or author. The empty string qualifies.
+func normalizedReceiptText(s string) bool {
+	if len(s) > 200 || strings.HasPrefix(s, " ") || strings.HasSuffix(s, " ") || strings.Contains(s, "  ") || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if r != ' ' && !unicode.IsDigit(r) && (!unicode.IsLetter(r) || unicode.ToLower(r) != r) {
+			return false
+		}
+	}
+	return true
 }
 
 // RecoveryReceipt builds the unknown receipt the host stores after a lost
@@ -158,6 +209,11 @@ type AcquisitionDecision struct {
 	Sources       []DecisionSource    `json:"sources,omitempty"`
 	AICalls       int                 `json:"ai_calls"`
 	AdminApproved bool                `json:"admin_approved"`
+	// AudiobookID names the Bookwarehouse audiobook a verified download
+	// became. Only the Bookwarehouse requests plugin sets it, on a verify
+	// decision; the host completes the request from the library item with
+	// that audiobook's tracks.
+	AudiobookID string `json:"audiobook_id,omitempty"`
 }
 
 var (
@@ -217,6 +273,9 @@ func (d *AcquisitionDecision) Validate() error {
 			return errAudiobookEnvelope
 		}
 	default:
+		return errAudiobookEnvelope
+	}
+	if d.AudiobookID != "" && (d.Phase != "verify" || !audiobookBookwarehouseID.MatchString(d.AudiobookID)) {
 		return errAudiobookEnvelope
 	}
 	if !audiobookDetail.MatchString(d.Detail) || d.AICalls < 0 || d.AICalls > 20 || len(d.Candidates) > 5 || len(d.Issues) > 10 || len(d.Queries) > 4 || len(d.Sources) > 3 {

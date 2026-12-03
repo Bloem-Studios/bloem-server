@@ -32,11 +32,11 @@ type bloemEbookSetup struct {
 func (s bloemEbookSetup) installations(ctx context.Context, v bookrequests.Viewer) ([]handlers.EbookRequestInstallation, error) {
 	rows, err := s.pool.Query(ctx, `
  SELECT i.id,c.capability_id FROM plugin_installations i
- JOIN plugin_capabilities c ON c.plugin_installation_id=i.id AND c.capability_type='request_router.v1'
+ JOIN plugin_capabilities c ON c.plugin_installation_id=i.id AND c.capability_type='request_router.v1' AND c.capability_id<>$2
  JOIN resource_owners ro ON ro.id=i.owner_id
  WHERE i.enabled AND i.kind='plugin' AND i.plugin_id='bloem.requests.bookwarehouse'
  AND (ro.kind='platform' OR (ro.kind='organization' AND ro.organization_id=$1))
- ORDER BY i.id,c.capability_id`, v.OrganizationID)
+ ORDER BY i.id,c.capability_id`, v.OrganizationID, bookrequests.AudiobookBookwarehouseCapabilityID)
 	if err != nil {
 		return nil, err
 	}

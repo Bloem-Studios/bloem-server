@@ -14,6 +14,12 @@ import { Input } from "@/components/ui/input";
 import { useAudiobookAdminScope } from "./useAudiobookAdminScope";
 import { AudiobookRequestConfigForm } from "./AudiobookRequestConfigForm";
 import { audiobookConfigDefaults } from "./audiobookRequestFields";
+import { BookwarehouseAudiobookFields } from "./BookwarehouseAudiobookFields";
+import {
+  bookwarehouseAudiobookInput,
+  bookwarehouseAudiobookValues,
+  type BookwarehouseAudiobookValues,
+} from "./bookwarehouseAudiobookValues";
 // Credential keys are sent to the server; their labels are catalog keys.
 const credentialFields: [string, BloemMessageKey][] = [
   [
@@ -30,6 +36,8 @@ interface ConnectionEditor {
   name: string;
   values: AudiobookConnectionInput["plugin_config"];
   credentials: Record<string, string>;
+  /** Set for a Bookwarehouse connection, whose settings are its own. */
+  bookwarehouse?: BookwarehouseAudiobookValues;
 }
 function editorFor(integration: AudiobookIntegration): ConnectionEditor {
   return {
@@ -37,6 +45,9 @@ function editorFor(integration: AudiobookIntegration): ConnectionEditor {
     name: integration.name,
     values: { ...audiobookConfigDefaults(), ...integration.plugin_config },
     credentials: {},
+    bookwarehouse: integration.bookwarehouse
+      ? bookwarehouseAudiobookValues(integration.plugin_config)
+      : undefined,
   };
 }
 function enteredCredentials(credentials: Record<string, string>) {
@@ -77,6 +88,7 @@ export function AudiobookRequestIntegrationPanel() {
   const [values, setValues] =
     useState<AudiobookConnectionInput["plugin_config"]>(audiobookConfigDefaults);
   const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [bookwarehouseValues, setBookwarehouseValues] = useState(bookwarehouseAudiobookValues);
   const [blocked, setBlocked] = useState(false);
   const [unknownCreate, setUnknownCreate] = useState(false);
   const [message, setMessage] = useState("");
@@ -91,6 +103,10 @@ export function AudiobookRequestIntegrationPanel() {
   const plugin =
     list.data?.installations.find((row) => `${row.id}:${row.capability_id}` === installation) ??
     list.data?.installations[0];
+  // A Bookwarehouse connection takes a URL and key, and no download folders:
+  // Bookwarehouse stores the audiobook.
+  const bookwarehousePlugin = plugin?.bookwarehouse === true;
+  const bookwarehouseIntegration = integration?.bookwarehouse === true;
   const library = libraryDraft ?? String(integration?.library_id || "");
   const roots = rootsDraft ?? integration?.download_roots?.join("\n") ?? "";
   const selectedLibrary = list.data?.libraries.find((row) => String(row.id) === library);
@@ -118,8 +134,9 @@ export function AudiobookRequestIntegrationPanel() {
           name,
           installation_id: plugin.id,
           capability_id: plugin.capability_id,
-          plugin_config: values,
-          credentials,
+          ...(bookwarehousePlugin
+            ? bookwarehouseAudiobookInput(bookwarehouseValues)
+            : { plugin_config: values, credentials }),
         },
         scope.context,
       );
@@ -131,12 +148,15 @@ export function AudiobookRequestIntegrationPanel() {
       setRootsDraft(null);
       setName("");
       setValues(audiobookConfigDefaults());
+      setBookwarehouseValues(bookwarehouseAudiobookValues());
       setMessage(bt("bloem.admin.bookRequests.audiobookSetup.created"));
       void qc.invalidateQueries({ queryKey });
     },
     onError: (error) => onError(error, true),
     onSettled: () => {
-      if (scope.current()) setCredentials({});
+      if (!scope.current()) return;
+      setCredentials({});
+      setBookwarehouseValues((current) => ({ ...current, apiKey: "" }));
     },
   });
   const binding = useMutation({
@@ -147,10 +167,12 @@ export function AudiobookRequestIntegrationPanel() {
       return audiobookAcquisitionsApi.setLibrary(
         integration.id,
         selectedLibrary.id,
-        roots
-          .split("\n")
-          .map((root) => root.trim())
-          .filter(Boolean),
+        bookwarehouseIntegration
+          ? []
+          : roots
+              .split("\n")
+              .map((root) => root.trim())
+              .filter(Boolean),
         scope.context,
       );
     },
@@ -173,8 +195,12 @@ export function AudiobookRequestIntegrationPanel() {
         editor.id,
         {
           name: editor.name,
-          plugin_config: editor.values,
-          credentials: enteredCredentials(editor.credentials),
+          ...(editor.bookwarehouse
+            ? bookwarehouseAudiobookInput(editor.bookwarehouse)
+            : {
+                plugin_config: editor.values,
+                credentials: enteredCredentials(editor.credentials),
+              }),
         },
         scope.context,
       );
@@ -196,7 +222,15 @@ export function AudiobookRequestIntegrationPanel() {
     },
     onSettled: () => {
       if (scope.current())
-        setEditor((current) => (current ? { ...current, credentials: {} } : current));
+        setEditor((current) =>
+          current
+            ? {
+                ...current,
+                credentials: {},
+                bookwarehouse: current.bookwarehouse && { ...current.bookwarehouse, apiKey: "" },
+              }
+            : current,
+        );
     },
   });
   const test = useMutation({
@@ -232,7 +266,8 @@ export function AudiobookRequestIntegrationPanel() {
     setRootsDraft(null);
     if (!unknownCreate) setMessage("");
   };
-  const moved = editor && integration ? movedDownloadClients(editor, integration) : [];
+  const moved =
+    editor && integration && !editor.bookwarehouse ? movedDownloadClients(editor, integration) : [];
   return (
     <section
       className="space-y-4 rounded-xl border p-4 sm:p-5"
@@ -375,31 +410,42 @@ export function AudiobookRequestIntegrationPanel() {
                     ))}
                   </select>
                 </label>
-                <label className="grid gap-2 text-sm font-medium">
-                  {bt("bloem.admin.bookRequests.audiobookSetup.downloadRoots")}
-                  <textarea
-                    className="border-input focus-visible:ring-ring min-h-20 w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                    value={roots}
-                    required
-                    disabled={busy}
-                    onChange={(event) => setRootsDraft(event.target.value)}
-                  />
-                  <span className="text-muted-foreground text-xs">
-                    {bt("bloem.admin.bookRequests.audiobookSetup.downloadRootsHelp")}
-                  </span>
-                </label>
-                {selectedLibrary && (
+                {bookwarehouseIntegration ? (
+                  <p className="text-muted-foreground self-end text-sm">
+                    {bt("bloem.admin.bookRequests.audiobookSetup.bookwarehouse.noDownloadFolders")}
+                  </p>
+                ) : (
+                  <label className="grid gap-2 text-sm font-medium">
+                    {bt("bloem.admin.bookRequests.audiobookSetup.downloadRoots")}
+                    <textarea
+                      className="border-input focus-visible:ring-ring min-h-20 w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                      value={roots}
+                      required
+                      disabled={busy}
+                      onChange={(event) => setRootsDraft(event.target.value)}
+                    />
+                    <span className="text-muted-foreground text-xs">
+                      {bt("bloem.admin.bookRequests.audiobookSetup.downloadRootsHelp")}
+                    </span>
+                  </label>
+                )}
+                {selectedLibrary && !bookwarehouseIntegration && (
                   <p className="text-muted-foreground text-sm break-all sm:col-span-2">
                     {bt("bloem.admin.bookRequests.audiobookSetup.libraryPaths", {
                       paths: selectedLibrary.paths.join(DIVIDER),
                     })}
                   </p>
                 )}
-                <Button type="submit" disabled={busy || !selectedLibrary || !roots.trim()}>
+                <Button
+                  type="submit"
+                  disabled={
+                    busy || !selectedLibrary || (!bookwarehouseIntegration && !roots.trim())
+                  }
+                >
                   {bt("bloem.admin.bookRequests.audiobookSetup.saveLibrary")}
                 </Button>
               </>
-            ) : (
+            ) : bookwarehouseIntegration ? null : (
               <p className="text-muted-foreground text-sm break-all sm:col-span-2">
                 {bt("bloem.admin.bookRequests.audiobookSetup.downloadRootsSummary", {
                   roots:
@@ -452,42 +498,53 @@ export function AudiobookRequestIntegrationPanel() {
               onChange={(event) => setEditor({ ...editor, name: event.target.value })}
             />
           </label>
-          <AudiobookRequestConfigForm
-            values={editor.values}
-            setValues={(values) => setEditor({ ...editor, values })}
-            disabled={busy}
-          />
-          <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-            <legend className="px-2 font-medium">
-              {bt("bloem.admin.bookRequests.audiobookSetup.credentials")}
-            </legend>
-            {credentialFields.map(([key, label]) => (
-              <label key={key} className="grid gap-2 text-sm font-medium">
-                {bt(label)}
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  placeholder={
-                    integration.stored_credentials?.includes(key)
-                      ? bt("bloem.admin.bookRequests.audiobookSetup.credentialSaved")
-                      : bt("bloem.admin.bookRequests.audiobookSetup.credentialNotSet")
-                  }
-                  value={editor.credentials[key] ?? ""}
-                  maxLength={1024}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setEditor({
-                      ...editor,
-                      credentials: { ...editor.credentials, [key]: event.target.value },
-                    })
-                  }
-                />
-              </label>
-            ))}
-            <p className="text-muted-foreground text-xs sm:col-span-2">
-              {bt("bloem.admin.bookRequests.audiobookSetup.savedCredentialsHelp")}
-            </p>
-          </fieldset>
+          {editor.bookwarehouse ? (
+            <BookwarehouseAudiobookFields
+              values={editor.bookwarehouse}
+              setValues={(bookwarehouse) => setEditor({ ...editor, bookwarehouse })}
+              disabled={busy}
+              keySaved={integration.stored_credentials?.includes("api_key") === true}
+            />
+          ) : (
+            <>
+              <AudiobookRequestConfigForm
+                values={editor.values}
+                setValues={(values) => setEditor({ ...editor, values })}
+                disabled={busy}
+              />
+              <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                <legend className="px-2 font-medium">
+                  {bt("bloem.admin.bookRequests.audiobookSetup.credentials")}
+                </legend>
+                {credentialFields.map(([key, label]) => (
+                  <label key={key} className="grid gap-2 text-sm font-medium">
+                    {bt(label)}
+                    <Input
+                      type="password"
+                      autoComplete="off"
+                      placeholder={
+                        integration.stored_credentials?.includes(key)
+                          ? bt("bloem.admin.bookRequests.audiobookSetup.credentialSaved")
+                          : bt("bloem.admin.bookRequests.audiobookSetup.credentialNotSet")
+                      }
+                      value={editor.credentials[key] ?? ""}
+                      maxLength={1024}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setEditor({
+                          ...editor,
+                          credentials: { ...editor.credentials, [key]: event.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <p className="text-muted-foreground text-xs sm:col-span-2">
+                  {bt("bloem.admin.bookRequests.audiobookSetup.savedCredentialsHelp")}
+                </p>
+              </fieldset>
+            </>
+          )}
           {editMessage && <p role="alert">{editMessage}</p>}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={busy || !editor.name.trim()}>
@@ -551,34 +608,44 @@ export function AudiobookRequestIntegrationPanel() {
                 />
               </label>
             </div>
-            <AudiobookRequestConfigForm
-              values={values}
-              setValues={setValues}
-              disabled={createBusy}
-            />
-            <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-              <legend className="px-2 font-medium">
-                {bt("bloem.admin.bookRequests.audiobookSetup.credentials")}
-              </legend>
-              {credentialFields.map(([key, label]) => (
-                <label key={key} className="grid gap-2 text-sm font-medium">
-                  {bt(label)}
-                  <Input
-                    type="password"
-                    autoComplete="off"
-                    value={credentials[key] ?? ""}
-                    maxLength={1024}
-                    disabled={createBusy}
-                    onChange={(event) =>
-                      setCredentials({ ...credentials, [key]: event.target.value })
-                    }
-                  />
-                </label>
-              ))}
-              <p className="text-muted-foreground text-xs sm:col-span-2">
-                {bt("bloem.admin.bookRequests.audiobookSetup.newCredentialsHelp")}
-              </p>
-            </fieldset>
+            {bookwarehousePlugin ? (
+              <BookwarehouseAudiobookFields
+                values={bookwarehouseValues}
+                setValues={setBookwarehouseValues}
+                disabled={createBusy}
+              />
+            ) : (
+              <>
+                <AudiobookRequestConfigForm
+                  values={values}
+                  setValues={setValues}
+                  disabled={createBusy}
+                />
+                <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                  <legend className="px-2 font-medium">
+                    {bt("bloem.admin.bookRequests.audiobookSetup.credentials")}
+                  </legend>
+                  {credentialFields.map(([key, label]) => (
+                    <label key={key} className="grid gap-2 text-sm font-medium">
+                      {bt(label)}
+                      <Input
+                        type="password"
+                        autoComplete="off"
+                        value={credentials[key] ?? ""}
+                        maxLength={1024}
+                        disabled={createBusy}
+                        onChange={(event) =>
+                          setCredentials({ ...credentials, [key]: event.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <p className="text-muted-foreground text-xs sm:col-span-2">
+                    {bt("bloem.admin.bookRequests.audiobookSetup.newCredentialsHelp")}
+                  </p>
+                </fieldset>
+              </>
+            )}
             <Button type="submit" disabled={createBusy}>
               {create.isPending
                 ? bt("bloem.admin.bookRequests.audiobookSetup.adding")

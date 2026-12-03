@@ -236,3 +236,12 @@
 
 # Offline conversion of native videos reads for a waiting download.
 ./internal/downloads TestNativePreparationReadsForWaitingDownloadsDB
+
+# Bookwarehouse audiobook requests complete from a Bookwarehouse library by the
+# named audiobook, else by title and author.
+./internal/bookrequests TestAudiobookBookwarehouseBindingDatabase
+./internal/bookrequests TestAudiobookBookwarehouseCompletionByTitleDatabase
+./internal/bookrequests TestAudiobookBookwarehouseCompletionByAudiobookIDDatabase
+./internal/bookrequests TestAudiobookBookwarehouseTitleMatchWhileDownloadingDatabase
+./internal/bookrequests TestAudiobookBookwarehouseTitleMatchesGoToReviewDatabase
+./internal/bookrequests TestAudiobookBookwarehouseTitleMatchRespectsPluginReviewDatabase
