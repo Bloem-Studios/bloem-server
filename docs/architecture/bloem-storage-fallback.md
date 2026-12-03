@@ -264,6 +264,17 @@ A root that was already the administrator's own library path stays one, with its
   (`REMASTERED`, `IMAX`, `EXTENDED`). Such a labelled copy of a single-edition item whose primary
   carries no edition key does not match that primary, so a start that names the copy plays the
   copy while the primary is healthy.
+- A copy hands back only to a primary covering exactly the same episodes. A single-episode
+  copy beside a double-episode primary (or the reverse) keeps playing from fallback storage
+  after recovery, and if that copy fails while the primary is healthy, the replan answers
+  `dependency_unavailable` instead of moving to the primary.
+- The editions a copy is checked against come from the item's present files. A primary already
+  marked missing is not among them, so with the theatrical primary missing and the extended
+  primary healthy, an unlabelled theatrical copy matches the extended cut as the only edition.
+  Movie coverage is off at launch.
+- Multipart copies (not produced by Sonarr or Radarr): editions are counted after the part
+  filter, and a part-to-part return ignores the position, so a resume on part 2 or later can
+  land off by the difference in where two releases split.
 
 ## For developers
 
