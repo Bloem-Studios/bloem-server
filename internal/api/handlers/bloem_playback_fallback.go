@@ -20,77 +20,160 @@ import (
 // (bloem_storage_preflight.go), the v3 start and replan play the copy in its
 // place. The hooks in playback_v3.go call the functions below.
 
-// bloemFallbackFor finds the copy to play when requested cannot be played:
-// requested's siblings under a fallback root that are present and that the
-// viewer may play (filter, the same per-file checks findAlternateFiles
-// applies), preflighted in order. It returns the first that passes. When none
-// does, it returns nil and the preflight error of a copy that failed, one
-// whose storage is unavailable first, or nil when there is no copy at all.
-//
-// It cannot use findAlternateFiles: that hides the copies while requested
-// still reads as a present, healthy primary, which it does until the failure
-// that brought the caller here is recorded and read back. The edition and
-// presentation-group match of findAlternateFiles is left out on purpose, as a
-// copy may be filed under another edition or group; for a multipart item
-// only the copy of the same part is taken.
-func (h *PlaybackHandler) bloemFallbackFor(ctx context.Context, requested *models.MediaFile, filter catalog.AccessFilter) (*models.MediaFile, error) {
-	candidates := h.bloemFallbackCandidates(ctx, requested, filter)
+// bloemFallbackFor finds the file to play when failed cannot be played: one
+// of its copies, and for a failed copy also its primaries, first
+// (bloemFallbackCandidates). It returns the first that passes its preflight;
+// when none does, nil and the error bloemFirstPlayableV3 reports.
+func (h *PlaybackHandler) bloemFallbackFor(ctx context.Context, failed *models.MediaFile, filter catalog.AccessFilter) (*models.MediaFile, error) {
+	return h.bloemFirstPlayableV3(ctx, h.bloemFallbackCandidates(ctx, failed, filter), filter, nil)
+}
+
+// bloemFirstPlayableV3 preflights candidates in order and returns the first
+// that the viewer may play and that passes, and that accept, when set, takes.
+// When none does, it returns nil and the preflight error of a candidate that
+// failed, one whose storage is unavailable first, or nil when none failed.
+func (h *PlaybackHandler) bloemFirstPlayableV3(ctx context.Context, candidates []*models.MediaFile, filter catalog.AccessFilter, accept func(*models.MediaFile) bool) (*models.MediaFile, error) {
 	var candidateErr error
 	for _, candidate := range candidates {
 		file := h.ensurePlaybackProbe(ctx, candidate)
-		// The copy was authorized on its stored resolution, which its first
-		// probe can fill in above the viewer's ceiling.
+		// The candidate was authorized on its stored resolution, which its
+		// first probe can fill in above the viewer's ceiling.
 		if !catalog.FileAllowedByAccess(file, filter) {
 			continue
 		}
 		if err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub); err != nil {
-			if candidateErr == nil || isPlaybackFileUnavailable(err) {
-				candidateErr = err
-			}
+			candidateErr = bloemCandidateError(candidateErr, err)
 			continue
 		}
-		return file, nil
+		if accept == nil || accept(file) {
+			return file, nil
+		}
 	}
 	return nil, candidateErr
 }
 
-// bloemFallbackCandidates lists requested's copies bloemFallbackFor tries,
-// in its order: siblings under a fallback root that are present and that the
-// viewer may play, of the same part, a copy of the same edition first. It
-// reads the catalog only and never touches the storage.
+// bloemCandidateError keeps, of two candidates' preflight errors, the one
+// whose storage is unavailable, else the first.
+func bloemCandidateError(kept, err error) error {
+	if kept == nil || (err != nil && isPlaybackFileUnavailable(err)) {
+		return err
+	}
+	return kept
+}
+
+// bloemIsFallbackCopy reports whether file lies under a fallback root. It
+// reads the in-memory registry only.
+func bloemIsFallbackCopy(file *models.MediaFile) bool {
+	roots := fallbackroots.Default()
+	return roots != nil && file != nil && roots.IsFallback(file.FilePath)
+}
+
+// bloemFallbackCandidates lists what bloemFallbackFor tries in requested's
+// place, in its order: for a copy, its primaries first, then the other
+// copies; for a primary, its copies only, as no other version is ever tried
+// here. See bloemSiblingsV3.
 func (h *PlaybackHandler) bloemFallbackCandidates(ctx context.Context, requested *models.MediaFile, filter catalog.AccessFilter) []*models.MediaFile {
+	primaries, copies := h.bloemSiblingsV3(ctx, requested, filter)
+	if bloemIsFallbackCopy(requested) {
+		return append(primaries, copies...)
+	}
+	return copies
+}
+
+// bloemSiblingsV3 lists file's siblings that are present and that the viewer
+// may play (filter, the same per-file checks findAlternateFiles applies),
+// split into primaries and copies under a fallback root, each a file of the
+// same edition first. It reads the catalog only and never touches the
+// storage; with no fallback root it lists nothing.
+//
+// It cannot use findAlternateFiles: that hides the copies while a primary
+// still reads as present and healthy, which it does until the failure that
+// brought the caller here is recorded and read back. The edition and
+// presentation-group match of findAlternateFiles is left out on purpose, as a
+// copy may be filed under another edition or group; for a multipart item
+// only the files of the same part are taken.
+func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.MediaFile, filter catalog.AccessFilter) (primaries, copies []*models.MediaFile) {
 	roots := fallbackroots.Default()
 	versions := h.playbackVersionFiles()
-	if roots == nil || requested == nil || versions == nil {
-		return nil
+	if roots == nil || file == nil || versions == nil {
+		return nil, nil
 	}
 	var files []*models.MediaFile
 	var err error
-	if requested.EpisodeID != "" {
-		files, err = versions.GetByEpisodeID(ctx, requested.EpisodeID)
+	if file.EpisodeID != "" {
+		files, err = versions.GetByEpisodeID(ctx, file.EpisodeID)
 	} else {
-		files, err = versions.GetByContentID(ctx, requested.ContentID)
+		files, err = versions.GetByContentID(ctx, file.ContentID)
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "could not list the fallback copies of an unplayable file", logComponentKey, playbackLogValueV3, "file_id", requested.ID, "error", err)
-		return nil
+		slog.WarnContext(ctx, "could not list the other files of a fallback file or its primary", logComponentKey, playbackLogValueV3, "file_id", file.ID, "error", err)
+		return nil, nil
 	}
-	candidates := make([]*models.MediaFile, 0, len(files))
 	for _, f := range files {
-		if f == nil || f.ID == requested.ID || f.MissingSince != nil || !roots.IsFallback(f.FilePath) ||
-			!catalog.FileAllowedByAccess(f, filter) {
+		if f == nil || f.ID == file.ID || f.MissingSince != nil || !catalog.FileAllowedByAccess(f, filter) {
 			continue
 		}
-		if requested.PresentationPartTotal > 1 && f.PresentationPartIndex != requested.PresentationPartIndex {
+		if file.PresentationPartTotal > 1 && f.PresentationPartIndex != file.PresentationPartIndex {
 			continue
 		}
-		candidates = append(candidates, f)
+		if roots.IsFallback(f.FilePath) {
+			copies = append(copies, f)
+		} else {
+			primaries = append(primaries, f)
+		}
 	}
-	// A copy of the same edition first.
-	slices.SortStableFunc(candidates, func(a, b *models.MediaFile) int {
-		return bloemBoolRank(a.EditionKey != requested.EditionKey) - bloemBoolRank(b.EditionKey != requested.EditionKey)
-	})
-	return candidates
+	sameEditionFirst := func(a, b *models.MediaFile) int {
+		return bloemBoolRank(a.EditionKey != file.EditionKey) - bloemBoolRank(b.EditionKey != file.EditionKey)
+	}
+	slices.SortStableFunc(primaries, sameEditionFirst)
+	slices.SortStableFunc(copies, sameEditionFirst)
+	return primaries, copies
+}
+
+// bloemPreflightV3 is the preflight a start or replan runs on file, and
+// returns the file to play. A fallback copy gives way to a primary the
+// viewer may play that passes (first, when set, before the others), so a
+// request naming the copy reaches no fallback storage while the primary
+// plays. Otherwise a file that passes plays itself, and a missing or
+// unavailable one a copy that passes (for a copy, another copy). accept,
+// when set, may turn down a file that passed, and the next is tried. When
+// nothing plays, it returns file's error: Silo's, or unavailable when a
+// missing file's stand-in may play once its storage is back.
+func (h *PlaybackHandler) bloemPreflightV3(ctx context.Context, file, first *models.MediaFile, filter catalog.AccessFilter, accept func(*models.MediaFile) bool) (*models.MediaFile, error) {
+	var copies []*models.MediaFile
+	listed := false
+	var primaryErr error
+	if bloemIsFallbackCopy(file) {
+		var primaries []*models.MediaFile
+		primaries, copies = h.bloemSiblingsV3(ctx, file, filter)
+		listed = true
+		if first != nil && first.ID != file.ID && first.MissingSince == nil && !bloemIsFallbackCopy(first) {
+			primaries = append([]*models.MediaFile{first}, slices.DeleteFunc(primaries, func(f *models.MediaFile) bool { return f.ID == first.ID })...)
+		}
+		var primary *models.MediaFile
+		if primary, primaryErr = h.bloemFirstPlayableV3(ctx, primaries, filter, accept); primary != nil {
+			slog.InfoContext(ctx, "playing the primary of a requested fallback copy", logComponentKey, playbackLogValueV3,
+				"file_id", file.ID, "primary_file_id", primary.ID)
+			return primary, nil
+		}
+	}
+	err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub)
+	if err == nil && (accept == nil || accept(file)) {
+		return file, nil
+	}
+	if err == nil || !bloemFallbackApplies(err) {
+		return nil, err
+	}
+	if !listed {
+		_, copies = h.bloemSiblingsV3(ctx, file, filter)
+	}
+	fallback, candidateErr := h.bloemFirstPlayableV3(ctx, copies, filter, accept)
+	if fallback == nil {
+		return nil, bloemUnplayableError(err, bloemCandidateError(primaryErr, candidateErr))
+	}
+	slog.InfoContext(ctx, "playing the fallback copy of an unplayable file", logComponentKey, playbackLogValueV3,
+		"file_id", file.ID, "fallback_file_id", fallback.ID, "missing", isPlaybackFileMissing(err))
+	return fallback, nil
 }
 
 // bloemLoadAuthorizedStartFileV3 is loadAuthorizedFile for the file a start
@@ -176,40 +259,35 @@ func bloemSourceAccessAPIError(err error) *APIError {
 	return apiError(http.StatusInternalServerError, "internal_error", "Failed to access source media file")
 }
 
-// bloemStartFallbackV3 is the copy a start plays in place of failed.
+// bloemStartFallbackV3 is the file a start plays in place of from: a copy in
+// place of a primary that cannot play, or a primary in place of a copy.
 type bloemStartFallbackV3 struct {
-	failed, file *models.MediaFile
+	from, file *models.MediaFile
 }
 
-// bloemStartPreflightV3 is the start's preflight of file. A file that passes
-// returns nil. A missing or unavailable file with a copy that passes returns
-// the copy, which apply switches the start to. Otherwise it returns the
-// start's error: Silo's, or the 503 for an unavailable source.
+// bloemStartPreflightV3 is the start's preflight of file (bloemPreflightV3).
+// When file itself plays it returns nil; when another file plays in its
+// place, that file, which apply switches the start to. Otherwise it returns
+// the start's error: Silo's, or the 503 for an unavailable source.
 func (h *PlaybackHandler) bloemStartPreflightV3(r *http.Request, file *models.MediaFile) (*bloemStartFallbackV3, error) {
-	err := preflightPlaybackFile(r.Context(), file, h.MissingMarker, h.EventsHub)
-	if err == nil {
-		return nil, nil
-	}
-	if !bloemFallbackApplies(err) {
+	played, err := h.bloemPreflightV3(r.Context(), file, nil, requestAccessFilter(r), nil)
+	if err != nil {
 		return nil, bloemPreflightOperationError(err)
 	}
-	fallback, candidateErr := h.bloemFallbackFor(r.Context(), file, requestAccessFilter(r))
-	if fallback == nil {
-		return nil, bloemPreflightOperationError(bloemUnplayableError(err, candidateErr))
+	if played.ID == file.ID {
+		return nil, nil
 	}
-	slog.InfoContext(r.Context(), "playing the fallback copy of an unplayable file", logComponentKey, playbackLogValueV3,
-		"file_id", file.ID, "fallback_file_id", fallback.ID, "missing", isPlaybackFileMissing(err))
-	return &bloemStartFallbackV3{failed: file, file: fallback}, nil
+	return &bloemStartFallbackV3{from: file, file: played}, nil
 }
 
-// apply switches the start from effectiveFile to the copy when the copy
-// stands in for it, and moves the audio track and the request's subtitle
-// onto the copy: the audio from effectiveFile, the subtitle, which the
-// request names on requestedFile, from there. A subtitle the copy lacks is
-// dropped with a warning; subtitles never refuse the start. A nil fallback,
-// or one for another file, leaves everything as it is.
+// apply switches the start from effectiveFile to the file that stands in
+// for it, and moves the audio track and the request's subtitle onto that
+// file: the audio from effectiveFile, the subtitle, which the request names
+// on requestedFile, from there. A subtitle the file lacks is dropped with a
+// warning; subtitles never refuse the start. A nil fallback, or one for
+// another file, leaves everything as it is.
 func (f *bloemStartFallbackV3) apply(ctx context.Context, h *PlaybackHandler, requestedFile, effectiveFile *models.MediaFile, audioIndex int, req *playback.StartRequestV3, warnings *[]playback.DegradationWarningV3) (*models.MediaFile, int) {
-	if f == nil || effectiveFile == nil || effectiveFile.ID != f.failed.ID {
+	if f == nil || effectiveFile == nil || effectiveFile.ID != f.from.ID {
 		return effectiveFile, audioIndex
 	}
 	audioIndex = remapAudioIndexV3(effectiveFile, f.file, audioIndex)
@@ -238,51 +316,35 @@ type bloemReplanSourceV3 struct {
 	subtitleDegraded *bool
 }
 
-// bloemReplanPreflightV3 is the replan's preflight of the effective file. A
-// file that passes is returned as it is. A missing or unavailable file moves
-// the replan: from a fallback copy back to the requested primary when that
-// plays again, else to a copy of the file that passes, with the tracks moved
-// as an intent change moves them. A seek-scoped replan moves too: Silo keeps
-// a seek on the version it plays, and the copy and its primary are the same
-// content, so the seek position stays valid; a seek reanchor that moved then
-// plans afresh (the hook in executeReplanV3), as its frozen recipe names the
-// failed file. No other version is ever tried here. When nothing plays, an
-// unavailable source is a dependency that is down, which decides no replan
-// and is retried; anything else is Silo's terminal.
+// bloemReplanPreflightV3 is the replan's preflight of the effective file
+// (bloemPreflightV3). A fallback copy gives way to a primary that plays, the
+// requested one first, so a session that plays the copy returns to the
+// primary on its next replan once that plays again. A file that passes is
+// otherwise returned as it is, and a missing or unavailable one moves to a
+// copy that passes. Any move takes the tracks as an intent change moves them;
+// a file the audio cannot move to is passed over. A seek-scoped replan moves
+// too: Silo keeps a seek on the version it plays, and the copy and its
+// primary are the same content, so the seek position stays valid; a seek
+// reanchor that moved then plans afresh (the hook in executeReplanV3), as its
+// frozen recipe names the file it left. No other version is ever tried here.
+// When nothing plays, an unavailable source is a dependency that is down,
+// which decides no replan and is retried; anything else is Silo's terminal.
 func (h *PlaybackHandler) bloemReplanPreflightV3(r *http.Request, file *models.MediaFile, in bloemReplanSourceV3) (*models.MediaFile, *transportErrorV3) {
 	ctx := r.Context()
-	err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub)
-	if err == nil {
-		return file, nil
+	var first *models.MediaFile
+	if in.requestedResolved {
+		first = in.requested
 	}
-	if bloemFallbackApplies(err) {
-		if h.bloemReturnsToRequestedV3(ctx, file, in) && h.bloemMoveReplanTracksV3(ctx, file, in.requested, in) {
-			return in.requested, nil
-		}
-		fallback, candidateErr := h.bloemFallbackFor(ctx, file, requestAccessFilter(r))
-		if fallback != nil && h.bloemMoveReplanTracksV3(ctx, file, fallback, in) {
-			slog.InfoContext(ctx, "replanning onto the fallback copy of an unplayable file", logComponentKey, playbackLogValueV3,
-				"file_id", file.ID, "fallback_file_id", fallback.ID, "missing", isPlaybackFileMissing(err))
-			return fallback, nil
-		}
-		err = bloemUnplayableError(err, candidateErr)
+	played, err := h.bloemPreflightV3(ctx, file, first, requestAccessFilter(r), func(to *models.MediaFile) bool {
+		return to.ID == file.ID || h.bloemMoveReplanTracksV3(ctx, file, to, in)
+	})
+	if err == nil {
+		return played, nil
 	}
 	if !isPlaybackFileMissing(err) && isPlaybackFileUnavailable(err) {
 		return file, &transportErrorV3{reason: playbackSourceUnavailableCode, message: playbackSourceUnavailableMessage, retryable: true, dependencyUnavailable: true, cause: err}
 	}
 	return file, &transportErrorV3{reason: "source_unavailable", message: "The effective media source is unavailable.", cause: err}
-}
-
-// bloemReturnsToRequestedV3 reports whether a replan whose fallback copy
-// failed may go back to the requested primary: it loaded as itself, is no
-// copy, and passes its preflight.
-func (h *PlaybackHandler) bloemReturnsToRequestedV3(ctx context.Context, failed *models.MediaFile, in bloemReplanSourceV3) bool {
-	roots := fallbackroots.Default()
-	if roots == nil || !in.requestedResolved || in.requested == nil || in.requested.ID == failed.ID ||
-		!roots.IsFallback(failed.FilePath) || roots.IsFallback(in.requested.FilePath) {
-		return false
-	}
-	return preflightPlaybackFile(ctx, in.requested, h.MissingMarker, h.EventsHub) == nil
 }
 
 // bloemMoveReplanTracksV3 moves the replan's request from one file to

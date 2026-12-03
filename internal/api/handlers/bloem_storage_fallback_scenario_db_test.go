@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -85,6 +86,7 @@ func TestStorageTroubleFallsBackAndRecoversDB(t *testing.T) {
 		{"scan: one version per episode", sc.stepScanned},
 		{"folder trouble: the copy plays", sc.stepFolderTrouble},
 		{"recovery: the primary plays again", sc.stepRecovery},
+		{"copy session: back to the primary", sc.stepCopySession},
 		{"missing: the copy is the version", sc.stepMissing},
 		{"no fallback: 503 source_unavailable", sc.stepNoFallback},
 	}
@@ -682,6 +684,23 @@ func (sc *storageScenario) start(fileID int) (playback.DecisionResponseV3, error
 	return response, err
 }
 
+// replanAfterFailure is the client's failure replan of the session started
+// as started by the scenario's attempt-th start.
+func (sc *storageScenario) replanAfterFailure(t *testing.T, started playback.DecisionResponseV3, attempt int) playback.DecisionResponseV3 {
+	t.Helper()
+	replan := failureReplanV3(started, fmt.Sprintf("storage-scenario-replan-%04d", attempt))
+	replan.PlaybackAttemptID = fmt.Sprintf("storage-scenario-%04d", attempt)
+	body, err := json.Marshal(replan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := sc.handler.ReplanPlaybackV2(sc.requestContext(), sc.caller, started.SessionID, PlaybackReplanCommand{Request: replan, Digest: ReplanDigestV3(body)})
+	if err != nil {
+		t.Fatalf("replan: %v", err)
+	}
+	return response
+}
+
 // requireStartPlays starts fileID and checks the decision plays want.
 func (sc *storageScenario) requireStartPlays(t *testing.T, fileID, want int) playback.DecisionResponseV3 {
 	t.Helper()
@@ -788,9 +807,11 @@ func (sc *storageScenario) stepFolderTrouble(t *testing.T) {
 }
 
 // Step 3: the folder answers again. The tracker clears it and queues its
-// rescan, and the next start plays the primary.
+// rescan, and the next start plays the primary, also when it names the copy
+// (a page loaded during the trouble, a cached ID): the copy is no version
+// while the primary plays, and its storage is never read.
 func (sc *storageScenario) stepRecovery(t *testing.T) {
-	primary := sc.fileID(t, sc.primaryRoot, 1)
+	primary, copyID := sc.fileID(t, sc.primaryRoot, 1), sc.fileID(t, sc.fallbackRoot, 1)
 	sc.stat.heal()
 	sc.probe.heal()
 	sc.awaitRecovery(t, sc.primaryRoot)
@@ -802,9 +823,48 @@ func (sc *storageScenario) stepRecovery(t *testing.T) {
 	if pref := sc.preference(t); pref == nil {
 		t.Fatal("the primary's start after the recovery saved no preference")
 	}
+
+	sc.stat.hang(sc.fallbackRoot)
+	stats := sc.stat.callCount()
+	sc.requireStartPlays(t, copyID, primary)
+	if got := sc.stat.callCount(); got != stats {
+		t.Fatalf("a start of the copy with the primary healthy ran %d stats on the copy, want none", got-stats)
+	}
+	sc.stat.heal()
+	sc.requireOneVersion(t, 1, primary)
 }
 
-// Step 4: the primary root is emptied, as a lost mount leaves it. The
+// Step 4: a session that started the copy itself, the one version while the
+// primary's folder was in trouble, returns to the primary once that plays
+// again: here when the copy's storage fails while the primary is healthy.
+func (sc *storageScenario) stepCopySession(t *testing.T) {
+	primary, copyID := sc.fileID(t, sc.primaryRoot, 1), sc.fileID(t, sc.fallbackRoot, 1)
+	sc.stat.hang(sc.primaryRoot)
+	sc.probe.hang(sc.primaryRoot)
+	started := sc.requireStartPlays(t, copyID, copyID)
+	attempt := sc.attempts
+	sc.requireFolderInTrouble(t, "stat_timeout")
+
+	sc.stat.heal()
+	sc.probe.heal()
+	sc.awaitRecovery(t, sc.primaryRoot)
+	sc.runQueuedScans(t)
+
+	// The copy's storage fails, and stays failed while the session replans.
+	sc.probe.hang(sc.fallbackRoot)
+	sc.tracker.MarkFolder(storagetrouble.Folder{LibraryID: sc.library, Root: sc.fallbackRoot}, "eio")
+	replanned := sc.replanAfterFailure(t, started, attempt)
+	requireEffectiveFile(t, replanned, primary)
+	if replanned.PlaybackPlan.RequestedMediaFileID != copyID {
+		t.Fatalf("requested file = %d, want the copy %d the session asked for", replanned.PlaybackPlan.RequestedMediaFileID, copyID)
+	}
+	sc.probe.heal()
+	sc.awaitRecovery(t, sc.fallbackRoot)
+	sc.runQueuedScans(t)
+	sc.requireOneVersion(t, 1, primary)
+}
+
+// Step 5: the primary root is emptied, as a lost mount leaves it. The
 // preflight marks the primary missing, as Silo does; the episode stays in
 // its library with the copy as its version, and plays it. Once the files are
 // back, the recovery rescan restores the primary as the default and hides
@@ -845,7 +905,7 @@ func (sc *storageScenario) stepMissing(t *testing.T) {
 	sc.requireStartPlays(t, primary, primary)
 }
 
-// Step 5: an episode whose only file is under a folder in trouble answers
+// Step 6: an episode whose only file is under a folder in trouble answers
 // the retryable 503, and once the folder is in trouble, the next start does
 // not touch the storage.
 func (sc *storageScenario) stepNoFallback(t *testing.T) {

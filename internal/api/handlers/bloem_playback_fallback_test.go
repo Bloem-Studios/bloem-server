@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -106,8 +107,14 @@ func (fx *playbackFallbackFixture) primaryFolderInTrouble() {
 
 func (fx *playbackFallbackFixture) start(t *testing.T, attemptID string) (playback.DecisionResponseV3, error) {
 	t.Helper()
+	return fx.startFile(t, fx.primary.ID, attemptID)
+}
+
+// startFile is the viewer's start naming fileID.
+func (fx *playbackFallbackFixture) startFile(t *testing.T, fileID int, attemptID string) (playback.DecisionResponseV3, error) {
+	t.Helper()
 	request := v3HandlerStartRequest()
-	request.FileID = fx.primary.ID
+	request.FileID = fileID
 	request.PlaybackAttemptID = attemptID
 	response, err := fx.handler.StartPlaybackV2(newAuthorizedPlaybackContext(), PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation}, request)
 	if err == nil && response.SessionID != "" {
@@ -568,6 +575,17 @@ func TestStartByMarkedMissingPrimaryPlaysFallback(t *testing.T) {
 			t.Fatalf("start = %#v, want Silo's 404", err)
 		}
 	})
+	t.Run("primary the viewer may not reach", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		markMissing(t, fx)
+		fx.primary.MediaFolderID = 2
+		ctx := access.SetScope(newAuthorizedPlaybackContext(), access.Scope{UserID: 1, DisabledLibraryIDs: []int{2}})
+		request := v3HandlerStartRequest()
+		request.PlaybackAttemptID = "attempt-marked-missing-primary-unreachable"
+		if _, err := fx.handler.StartPlaybackV2(ctx, PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation}, request); !errors.As(err, &op) || op.Status != http.StatusNotFound {
+			t.Fatalf("start = %#v, want Silo's 404", err)
+		}
+	})
 	t.Run("no registry", func(t *testing.T) {
 		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
 		markMissing(t, fx)
@@ -590,4 +608,92 @@ func TestReplanFromMarkedMissingPrimaryUsesFallback(t *testing.T) {
 	fx.primary.MissingSince = new(time.Now())
 	replanned := replanPlaybackDecisionV2(t, fx.handler, started.SessionID, failureReplanV3(started, "marked-missing-replan-0001"))
 	requireEffectiveFile(t, replanned, fx.fallback.ID)
+}
+
+// A start that names the copy (a stale page, a session resumed across the
+// recovery, a Watch Party room, a cached ID) plays the primary while the
+// primary plays, with the copy kept as the requested file, and saves no
+// copy as the preference. The copy plays only when no primary the viewer may
+// reach can.
+func TestStartOfCopyPlaysHealthyPrimary(t *testing.T) {
+	ctx := context.Background()
+	t.Run("primary healthy", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		response, err := fx.startFile(t, fx.fallback.ID, "attempt-copy-primary-healthy")
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireEffectiveFile(t, response, fx.primary.ID)
+		if response.PlaybackPlan.RequestedMediaFileID != fx.fallback.ID {
+			t.Fatalf("requested file = %d, want the copy %d as sent", response.PlaybackPlan.RequestedMediaFileID, fx.fallback.ID)
+		}
+		if pref, err := fx.store.GetSeriesPlaybackPreference(ctx, "profile-1", "movie-1"); err != nil || (pref != nil && pref.FileID == fx.fallback.ID) {
+			t.Fatalf("preference = %+v (%v), want no copy", pref, err)
+		}
+	})
+	t.Run("copy gone, primary healthy", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		if err := os.Remove(fx.fallback.FilePath); err != nil {
+			t.Fatal(err)
+		}
+		response, err := fx.startFile(t, fx.fallback.ID, "attempt-copy-gone")
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireEffectiveFile(t, response, fx.primary.ID)
+	})
+	t.Run("primary in trouble", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		fx.primaryFolderInTrouble()
+		response, err := fx.startFile(t, fx.fallback.ID, "attempt-copy-primary-trouble")
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireEffectiveFile(t, response, fx.fallback.ID)
+	})
+	t.Run("primary the viewer may not reach", func(t *testing.T) {
+		fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+		fx.primary.MediaFolderID = 2
+		request := v3HandlerStartRequest()
+		request.FileID = fx.fallback.ID
+		request.PlaybackAttemptID = "attempt-copy-primary-unreachable"
+		ctx := access.SetScope(newAuthorizedPlaybackContext(), access.Scope{UserID: 1, DisabledLibraryIDs: []int{2}})
+		response, err := fx.handler.StartPlaybackV2(ctx, PlaybackCaller{UserID: 1, ProfileID: "profile-1", InstallationID: serviceInstallation}, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireEffectiveFile(t, response, fx.fallback.ID)
+	})
+}
+
+// A session that asked for the copy, because the primary could not play
+// when it started, replans onto the primary once that plays again: when the
+// copy fails, and on a failure the copy's storage did not cause.
+func TestReplanOfRequestedCopyReturnsToPrimary(t *testing.T) {
+	for _, copyFails := range []bool{true, false} {
+		t.Run(fmt.Sprintf("copy fails %v", copyFails), func(t *testing.T) {
+			fx := newPlaybackFallbackFixture(t, playbackFallbackOptions{tracker: true})
+			fx.primaryFolderInTrouble()
+			started, err := fx.startFile(t, fx.fallback.ID, v3HandlerStartRequest().PlaybackAttemptID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			requireEffectiveFile(t, started, fx.fallback.ID)
+
+			fx.tracker = storagetrouble.New(storagetrouble.Options{})
+			storagetrouble.SetDefault(fx.tracker)
+			if copyFails {
+				fx.tracker.MarkFolder(storagetrouble.Folder{LibraryID: 1, Root: filepath.Dir(fx.fallback.FilePath)}, "enotconn")
+			}
+			replanned := replanPlaybackDecisionV2(t, fx.handler, started.SessionID, failureReplanV3(started, "copy-replan-0001"))
+			requireEffectiveFile(t, replanned, fx.primary.ID)
+			record, err := fx.handler.PlanStoreV3.GetAttempt(context.Background(), started.SessionID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if record.RequestedMediaFileID != fx.fallback.ID || record.EffectiveMediaFileID != fx.primary.ID {
+				t.Fatalf("stored attempt requested %d effective %d, want %d and %d", record.RequestedMediaFileID, record.EffectiveMediaFileID, fx.fallback.ID, fx.primary.ID)
+			}
+		})
+	}
 }
