@@ -78,11 +78,11 @@ func TestBloemStorageTroubleRecoveryEnqueuesSubtreeScanWithoutBlocking(t *testin
 	defer cancel()
 	scans := &blockingStorageScans{calls: make(chan scanCall, 1), release: make(chan struct{})}
 	defer close(scans.release)
-	opts := bloemStorageTroubleOptions(ctx, scans)
+	opts := bloemStorageTroubleOptions(ctx, scans, nil)
 
 	returned := make(chan struct{})
 	go func() {
-		opts.OnRecovered(storagetrouble.Folder{LibraryID: 7, Root: "/media/films"})
+		opts.OnRecovered(storagetrouble.Entry{LibraryID: 7, Root: "/media/films", Reason: "eio"})
 		close(returned)
 	}()
 	select {
@@ -102,8 +102,62 @@ func TestBloemStorageTroubleRecoveryEnqueuesSubtreeScanWithoutBlocking(t *testin
 }
 
 func TestBloemStorageTroubleWithoutScanQueueDoesNotPanic(t *testing.T) {
-	opts := bloemStorageTroubleOptions(context.Background(), nil)
-	opts.OnRecovered(storagetrouble.Folder{LibraryID: 7, Root: "/media"})
+	opts := bloemStorageTroubleOptions(context.Background(), nil, nil)
+	opts.OnRecovered(storagetrouble.Entry{LibraryID: 7, Root: "/media"})
 	opts.OnChange(storagetrouble.Entry{Root: "/media", LibraryID: 7, Reason: "eio"}, true)
 	opts.OnChange(storagetrouble.Entry{Root: "/media", LibraryID: 7}, false)
+}
+
+type recordingStorageScans struct{ calls chan scanCall }
+
+func (s recordingStorageScans) EnqueueScan(_ context.Context, folderID int, mode, path, trigger string) (bool, error) {
+	s.calls <- scanCall{folderID, mode, path, trigger}
+	return true, nil
+}
+
+func TestBloemStorageRecoveryRescansOnlyWhenFilesMayBeLost(t *testing.T) {
+	since := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name    string
+		reason  string
+		missing func(context.Context, int, string, time.Time) (bool, error)
+		rescan  bool
+	}{
+		{"blip marked nothing", "stat_timeout", func(context.Context, int, string, time.Time) (bool, error) { return false, nil }, false},
+		{"files marked missing", "eio", func(context.Context, int, string, time.Time) (bool, error) { return true, nil }, true},
+		{"empty root", "empty_root", func(context.Context, int, string, time.Time) (bool, error) { return false, nil }, true},
+		{"root not found", "not_found", func(context.Context, int, string, time.Time) (bool, error) { return false, nil }, true},
+		{"cannot tell", "eio", func(context.Context, int, string, time.Time) (bool, error) { return false, errors.New("db down") }, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			scans := recordingStorageScans{calls: make(chan scanCall, 1)}
+			done := make(chan struct{})
+			opts := bloemStorageTroubleOptions(t.Context(), scans, func(ctx context.Context, id int, root string, s time.Time) (bool, error) {
+				defer close(done)
+				if id != 7 || root != "/media/films" || !s.Equal(since) {
+					t.Errorf("asked about %d %s %v", id, root, s)
+				}
+				return tc.missing(ctx, id, root, s)
+			})
+			opts.OnRecovered(storagetrouble.Entry{LibraryID: 7, Root: "/media/films", Reason: tc.reason, Since: since})
+			if tc.reason == "stat_timeout" || tc.reason == "eio" {
+				<-done // the decision is made after the database answered
+			}
+			if tc.rescan {
+				select {
+				case <-scans.calls:
+				case <-time.After(5 * time.Second):
+					t.Fatal("no rescan was queued")
+				}
+				return
+			}
+			// The decision goroutine has finished once done closed; a rescan would already be queued.
+			select {
+			case c := <-scans.calls:
+				t.Fatalf("rescanned healthy storage: %+v", c)
+			default:
+			}
+		})
+	}
 }

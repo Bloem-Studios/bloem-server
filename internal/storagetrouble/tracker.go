@@ -47,8 +47,9 @@ type Options struct {
 	// Probe checks one root. Default rootcheck.ProbeWithTimeout with
 	// rootcheck.DefaultProbeTimeout.
 	Probe func(ctx context.Context, root string) rootcheck.Result
-	// OnRecovered is called (outside locks) after a folder recovers, to queue a scan.
-	OnRecovered func(f Folder)
+	// OnRecovered is called (outside locks) after a folder recovers, with
+	// the entry it had (its Reason and Since), to decide on a scan.
+	OnRecovered func(e Entry)
 	// OnChange is called (outside locks) when a folder enters or leaves trouble.
 	OnChange func(e Entry, inTrouble bool)
 	// Now returns the current time. Default time.Now.
@@ -161,7 +162,7 @@ func (t *Tracker) probeFolder(ctx context.Context, f Folder) {
 		t.opts.OnChange(entry, false)
 	}
 	if t.opts.OnRecovered != nil {
-		t.opts.OnRecovered(f)
+		t.opts.OnRecovered(entry)
 	}
 }
 

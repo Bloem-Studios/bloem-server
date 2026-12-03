@@ -359,3 +359,56 @@ func TestWatchBacksOffWhileTheSameWorkStays(t *testing.T) {
 		t.Fatalf("adopted %d times: %v", len(f.adopted), f.adopted)
 	}
 }
+
+func TestWatchSkipsCheckWhileNothingIsConfiguredOrTracked(t *testing.T) {
+	value := ""
+	checks := 0
+	f := newFakeWatch("")
+	f.w = NewWatcher(WatchOptions{
+		Read:  func(context.Context) (string, error) { return value, nil },
+		Apply: func(context.Context, []Root) error { f.applies++; return nil },
+		Check: func(context.Context, []Root) (State, error) { checks++; return f.state, nil },
+		Adopt: func(fallback []Root) { f.adopted = append(f.adopted, fallback) },
+		Now:   func() time.Time { return f.now },
+	})
+	start := f.now
+	f.at(start, 0) // applies the empty setting
+	f.at(start, 15*time.Second)
+	if checks != 1 {
+		t.Fatalf("the first idle refresh checks once, checks = %d", checks)
+	}
+	for _, o := range []time.Duration{30 * time.Second, 45 * time.Second, 60 * time.Second} {
+		f.at(start, o)
+	}
+	if checks != 1 {
+		t.Fatalf("idle refreshes checked again, checks = %d", checks)
+	}
+
+	// A root configured later (another node's save) is still adopted.
+	value = `[{"library_id":1,"path":"/fb/a"}]`
+	f.at(start, 75*time.Second)
+	if f.applies != 2 {
+		t.Fatalf("applies = %d, want the new setting applied", f.applies)
+	}
+	f.state = State{Fallback: []Root{{LibraryID: 1, Path: "/fb/a"}}}
+	f.at(start, 90*time.Second)
+	if checks != 2 || len(f.adopted) != 2 {
+		t.Fatalf("a configured root is checked: checks = %d adopted = %d", checks, len(f.adopted))
+	}
+
+	// Emptied again: tracked roots remain, so it keeps checking until none are left.
+	value = ""
+	f.at(start, 105*time.Second)
+	f.state = State{Fallback: []Root{{LibraryID: 1, Path: "/fb/a"}}}
+	f.at(start, 120*time.Second)
+	f.at(start, 135*time.Second)
+	if checks != 4 {
+		t.Fatalf("tracked roots stay checked, checks = %d", checks)
+	}
+	f.state = State{}
+	f.at(start, 150*time.Second)
+	f.at(start, 165*time.Second)
+	if checks != 5 {
+		t.Fatalf("checks = %d, want idle after the last tracked root went", checks)
+	}
+}

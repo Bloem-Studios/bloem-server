@@ -50,6 +50,7 @@ type Watcher struct {
 	applied string
 	ok      bool
 
+	idle     bool          // the last Check found no roots and no work, with none configured
 	dirty    string        // the outstanding work last seen
 	backoff  time.Duration // the wait after the last Sync for it
 	nextSync time.Time
@@ -63,7 +64,8 @@ func NewWatcher(opts WatchOptions) *Watcher {
 // Refresh reads the setting and applies it when it differs from the last
 // value applied. Otherwise it checks the database's State, adopts its
 // fallback roots, and applies the value again when there is work and the
-// back-off allows. A read or parse failure keeps what was applied.
+// back-off allows. With nothing configured and nothing tracked, it only reads
+// the setting. A read or parse failure keeps what was applied.
 func (w *Watcher) Refresh(ctx context.Context) {
 	raw, err := w.opts.Read(ctx)
 	if err != nil {
@@ -77,7 +79,7 @@ func (w *Watcher) Refresh(ctx context.Context) {
 	}
 	canonical := encode(roots)
 	if !w.ok || canonical != w.applied {
-		w.dirty = ""
+		w.dirty, w.idle = "", false
 		if err := w.opts.Apply(ctx, roots); err != nil {
 			w.ok = false
 			w.logf("apply %s: %v", SettingKey, err)
@@ -86,7 +88,9 @@ func (w *Watcher) Refresh(ctx context.Context) {
 		w.applied, w.ok = canonical, true
 		return
 	}
-	if w.opts.Check == nil {
+	if w.opts.Check == nil || (w.idle && len(roots) == 0) {
+		// Nothing is configured, and the last Check found nothing tracked:
+		// only a change of the setting (read above) can bring work.
 		return
 	}
 	state, err := w.opts.Check(ctx, roots)
@@ -97,6 +101,7 @@ func (w *Watcher) Refresh(ctx context.Context) {
 	if w.opts.Adopt != nil {
 		w.opts.Adopt(state.Fallback)
 	}
+	w.idle = len(roots) == 0 && len(state.Fallback) == 0 && state.Dirty == ""
 	if state.Dirty == "" {
 		w.dirty = ""
 		return

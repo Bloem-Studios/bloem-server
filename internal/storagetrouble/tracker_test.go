@@ -67,8 +67,12 @@ func TestMarkedFolderProbedUntilHealthy(t *testing.T) {
 				}
 				return rootcheck.Result{Reachable: true}
 			},
-			OnRecovered: func(f Folder) { mu.Lock(); recovered = append(recovered, f); mu.Unlock() },
-			OnChange:    func(_ Entry, in bool) { mu.Lock(); changes = append(changes, in); mu.Unlock() },
+			OnRecovered: func(e Entry) {
+				mu.Lock()
+				recovered = append(recovered, Folder{LibraryID: e.LibraryID, Root: e.Root})
+				mu.Unlock()
+			},
+			OnChange: func(_ Entry, in bool) { mu.Lock(); changes = append(changes, in); mu.Unlock() },
 		})
 		f := Folder{LibraryID: 7, Root: "/m/tv"}
 		tr.MarkFolder(f, "playback")
@@ -117,7 +121,7 @@ func TestEmptyRootStaysInTrouble(t *testing.T) {
 				probes.Add(1)
 				return rootcheck.Result{Reachable: true, Empty: true}
 			},
-			OnRecovered: func(Folder) { recovered.Add(1) },
+			OnRecovered: func(Entry) { recovered.Add(1) },
 		})
 		tr.MarkFolder(Folder{LibraryID: 1, Root: "/m/tv"}, "playback")
 		ctx, cancel := context.WithCancel(t.Context())

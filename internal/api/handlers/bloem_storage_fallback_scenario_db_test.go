@@ -389,7 +389,8 @@ func (sc *storageScenario) installStorageTrouble(t *testing.T) {
 	sc.tracker = storagetrouble.New(storagetrouble.Options{
 		Interval: scenarioTrackerInterval,
 		Probe:    sc.probe.probe,
-		OnRecovered: func(f storagetrouble.Folder) {
+		OnRecovered: func(e storagetrouble.Entry) {
+			f := storagetrouble.Folder{LibraryID: e.LibraryID, Root: e.Root}
 			go func() {
 				_, err := sc.scans.EnqueueScan(context.Background(), f.LibraryID, scanqueue.ModeSubtree, f.Root, scenarioRecoveredScan)
 				sc.recovered <- scenarioRecovery{folder: f, err: err}
