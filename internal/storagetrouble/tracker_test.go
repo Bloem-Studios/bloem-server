@@ -236,3 +236,34 @@ func TestTroubledFilesListsFilesInTrouble(t *testing.T) {
 		t.Fatalf("TroubledFiles after expiry = %v, want none", got)
 	}
 }
+
+// The filesystem root, an empty root and a relative one would put every
+// path in trouble: they are never marked.
+func TestMarkFolderRefusesRootsCoveringEverything(t *testing.T) {
+	tr := New(Options{})
+	for _, root := range []string{"/", "//", "", "media/tv"} {
+		tr.MarkFolder(Folder{LibraryID: 1, Root: root}, "x")
+	}
+	if got := tr.Snapshot(); len(got) != 0 {
+		t.Fatalf("Snapshot = %+v, want nothing marked", got)
+	}
+	if _, ok := tr.FolderInTrouble("/m/tv/a.mkv"); ok {
+		t.Fatal("a refused root put a path in trouble")
+	}
+}
+
+func TestFolderInTroubleAmongFiltersLibraries(t *testing.T) {
+	tr := New(Options{})
+	tr.MarkFolder(Folder{LibraryID: 3, Root: "/m"}, "x")
+	tr.MarkFolder(Folder{LibraryID: 1, Root: "/m/tv"}, "x")
+	only := func(id int) func(int) bool { return func(l int) bool { return l == id } }
+	if !tr.FolderInTroubleAmong("/m/tv/a.mkv", only(1)) || !tr.FolderInTroubleAmong("/m/tv/a.mkv", only(3)) {
+		t.Fatal("both libraries' folders cover /m/tv/a.mkv")
+	}
+	if tr.FolderInTroubleAmong("/m/films/a.mkv", only(1)) {
+		t.Fatal("library 1's folder does not cover /m/films/a.mkv")
+	}
+	if !tr.FolderInTroubleAmong("/m/films/a.mkv", only(3)) {
+		t.Fatal("library 3's folder covers /m/films/a.mkv")
+	}
+}

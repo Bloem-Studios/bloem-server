@@ -7,6 +7,7 @@ package storagetrouble
 
 import (
 	"context"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -165,8 +166,12 @@ func (t *Tracker) probeFolder(ctx context.Context, f Folder) {
 }
 
 // MarkFolder records f as in trouble. It is idempotent: marking a folder that
-// is already troubled changes nothing.
+// is already troubled changes nothing. A root that is empty, relative or the
+// filesystem root is refused, as it would put every path in trouble.
 func (t *Tracker) MarkFolder(f Folder, reason string) {
+	if !Markable(f.Root) {
+		return
+	}
 	now := t.opts.Now()
 	t.mu.Lock()
 	if _, ok := t.folders[f]; ok {
@@ -186,9 +191,26 @@ func (t *Tracker) MarkFolder(f Folder, reason string) {
 	}
 }
 
+// Markable reports whether root may be marked: an absolute path other than
+// the filesystem root.
+func Markable(root string) bool {
+	return filepath.IsAbs(root) && strings.TrimRight(root, "/") != ""
+}
+
 // FolderInTrouble reports whether path is a troubled root or lies beneath one.
 // It only consults in-memory state and is O(number of troubled folders).
 func (t *Tracker) FolderInTrouble(path string) (Entry, bool) {
+	return t.folderInTrouble(path, nil)
+}
+
+// FolderInTroubleAmong is FolderInTrouble over the troubled folders of the
+// libraries keep accepts only.
+func (t *Tracker) FolderInTroubleAmong(path string, keep func(libraryID int) bool) bool {
+	_, ok := t.folderInTrouble(path, keep)
+	return ok
+}
+
+func (t *Tracker) folderInTrouble(path string, keep func(libraryID int) bool) (Entry, bool) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if len(t.folders) == 0 {
@@ -196,7 +218,7 @@ func (t *Tracker) FolderInTrouble(path string) (Entry, bool) {
 	}
 	var best *folderState
 	for _, st := range t.folders {
-		if !under(path, st.match) {
+		if !under(path, st.match) || (keep != nil && !keep(st.entry.LibraryID)) {
 			continue
 		}
 		// Prefer the most specific (longest) root, then lowest library ID,

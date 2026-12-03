@@ -333,3 +333,16 @@ func TestWriterUnavailableIs503(t *testing.T) {
 		t.Fatalf("other failure = %d (Retry-After %q), want 500 without Retry-After", rec.Code, rec.Header().Get("Retry-After"))
 	}
 }
+
+// A library whose root is the filesystem root resolves every failing file to
+// "/": the preflight never marks it, which would put every path in trouble.
+func TestPreflightNeverMarksFilesystemRoot(t *testing.T) {
+	if markableStorageFolder(storagetrouble.Folder{LibraryID: 7, Root: "/"}) {
+		t.Fatal(`markableStorageFolder accepts "/"`)
+	}
+	for _, root := range []string{"/media", "/media/tv"} {
+		if !markableStorageFolder(storagetrouble.Folder{LibraryID: 7, Root: root}) {
+			t.Fatalf("markableStorageFolder refuses %q", root)
+		}
+	}
+}

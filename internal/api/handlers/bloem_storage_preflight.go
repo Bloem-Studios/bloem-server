@@ -304,10 +304,11 @@ func (r *storageTroubleReporter) process(ctx context.Context, resolver StorageFo
 	}
 }
 
-// markableStorageFolder refuses a folder the tracker must never hold: an empty
-// or relative root would put every path in trouble.
+// markableStorageFolder refuses a folder the tracker must never hold: an
+// empty or relative root, or the filesystem root, would put every path in
+// trouble (storagetrouble.Markable).
 func markableStorageFolder(f storagetrouble.Folder) bool {
-	return f.LibraryID > 0 && f.Root != "" && filepath.IsAbs(f.Root) && filepath.Clean(f.Root) == f.Root
+	return f.LibraryID > 0 && storagetrouble.Markable(f.Root) && filepath.Clean(f.Root) == f.Root
 }
 
 // wait blocks until every running job has finished; tests use it.
