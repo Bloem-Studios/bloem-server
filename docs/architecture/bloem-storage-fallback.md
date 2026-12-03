@@ -131,12 +131,32 @@ from a remembered file (continue watching, a link) plays the copy. Audio and sub
 move with it, and the viewer's access checks still apply. A seek during an outage moves to the
 copy at the same position.
 
-It works the other way too. When a start or replan names the fallback copy (a stale page, a
-session that began during the outage, a cached id), and the item has a primary that is present,
-the viewer may play, and passes its check, the primary plays. On a replan, the file the
-session first asked for is tried first. The requested id stays as the client sent it; only the
-file that plays changes. When the copy fails and the primary is healthy, the primary plays as
-well.
+It works the other way too, within limits. When a start or replan names the fallback copy (a
+stale page, a session that began during the outage, a cached id), the copy gives way to a
+primary only when that primary may stand in for it:
+
+- on a replan, the file the session first asked for, tried first;
+- otherwise a primary of the copy's own edition (`theatrical_cut` counts as `theatrical`) and,
+  where both name one, its presentation group. A copy that names no edition matches only when
+  the item has a single edition; with two or more it cannot tell which cut it holds, and it
+  stays;
+- for a whole-file copy of a multipart item, part 1 only. A start returns to part 1. A replan
+  returns only while the position lies inside part 1, where the copy's clock and part 1's
+  agree; past it the session stays on the copy.
+
+That primary must also be present, open to the viewer, pass its check, and read: before the
+copy is left, the server reads 64 KiB of the primary, near the session's position, and waits
+at most 3 seconds. A read that errors or does not answer in time keeps the copy. On a replan,
+a read that fails by the per-file signal rules (a storage error at once, or still blocked after
+15 seconds) also counts as that session's confirmed failure of the primary. Storage that lists
+its files but won't read them thus does not pull a working session back to a dead primary once
+the primary's trouble has expired. A primary already in trouble is passed over before anything
+touches it, so a probe never waits on hung storage.
+
+When no primary qualifies, the copy plays, so another edition is never played or saved in its
+place. The requested id stays as the client sent it; only the file that plays changes. When the
+copy fails and a qualifying primary reads, that primary plays as well; with none, and no other
+copy, the replan answers `dependency_unavailable` as below.
 
 A copy is never saved as the viewer's preferred version.
 
@@ -220,6 +240,11 @@ A root that was already the administrator's own library path stays one, with its
 - A second report from the same session counts only once a read has already returned a
   storage error. If the session's second replan arrives while that read is still running, it
   is dropped and does not count.
+- A start that names the copy also reads the primary before leaving the copy. On healthy
+  storage that is one 64 KiB read; on a disk that is spun down, the read can miss its 3 seconds
+  and that one start plays the copy.
+- A session on a whole-file copy of a multipart item stays on the copy once it is past part 1,
+  even after the parts recover, until a new start.
 
 ## For developers
 

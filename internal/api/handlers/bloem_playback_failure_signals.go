@@ -377,7 +377,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 		return
 	}
 	now := time.Now()
-	hangAfter, maxReads, verdict, readFile := corroborationHangAfter, maxCorroborationReads, corroborationVerdict, corroborationRead
+	hangAfter, maxReads := corroborationHangAfter, maxCorroborationReads
 
 	corroboration.mu.Lock()
 	if corroboration.inFlight == nil {
@@ -410,8 +410,19 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	}
 	corroboration.inFlight[file.ID] = corroborationFlight{started: now}
 	corroboration.mu.Unlock()
+	bloemCorroboratingRead(ctx, file, fraction, now, func() { bloemNoteCorroboratedFailure(ctx, file) })
+}
 
+// bloemCorroboratingRead runs the bounded read of file that the caller has
+// put in flight at started, and reaches its verdict off the request path: a
+// storage error fails at once, a read still blocked at the hang threshold
+// fails then, and a read that returns the data is healthy (noteReadVerdict).
+// failed runs on a failure. The returned channel receives the read's error
+// when it returns, for a caller that waits on the outcome itself.
+func bloemCorroboratingRead(ctx context.Context, file *models.MediaFile, fraction float64, started time.Time, failed func()) <-chan error {
+	hangAfter, verdict, readFile := corroborationHangAfter, corroborationVerdict, corroborationRead
 	read := make(chan error, 1)
+	outcome := make(chan error, 1)
 	corroboration.reads.Add(1)
 	go func() {
 		defer corroboration.reads.Done()
@@ -420,6 +431,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 		delete(corroboration.inFlight, file.ID)
 		corroboration.mu.Unlock()
 		read <- err
+		outcome <- err
 	}()
 	// The hang clock starts with the read. The root is resolved beside it, so a
 	// slow database can neither delay a hang verdict nor fake one.
@@ -427,16 +439,16 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	corroboration.wg.Add(2)
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
-		bloemResolveFlightRoot(ctx, file, now)
+		bloemResolveFlightRoot(ctx, file, started)
 	}(context.WithoutCancel(ctx))
 	go func(ctx context.Context) {
 		defer corroboration.wg.Done()
 		defer timer.Stop()
-		var failed, healthy bool
+		var hasFailed, healthy bool
 		verdictOf := func(err error) {
-			_, failed = storageErrnoReason(err)
+			_, hasFailed = storageErrnoReason(err)
 			healthy = err == nil
-			noteReadVerdict(file, failed, healthy)
+			noteReadVerdict(file, hasFailed, healthy)
 		}
 		select {
 		case err := <-read:
@@ -446,18 +458,71 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 			case err := <-read: // returned as the threshold passed: no hang
 				verdictOf(err)
 			default:
-				failed = true
+				hasFailed = true
 				bloemSignalWarn(ctx, "read_hung", "a corroborating read of a media file is blocked: its storage lists files but does not return their data",
 					"file_id", file.ID)
 			}
 		}
 		if verdict != nil {
-			defer verdict(file.ID, failed)
+			defer verdict(file.ID, hasFailed)
 		}
-		if failed {
-			bloemNoteCorroboratedFailure(ctx, file)
+		if hasFailed {
+			failed()
 		}
 	}(context.WithoutCancel(ctx))
+	return outcome
+}
+
+// bloemPrimaryReads reports whether a bounded read of file, a primary that a
+// fallback copy would give way to, returns its data within
+// bloemReturnReadWait. A primary that passes its stat may still not read:
+// storage that lists its files but not their data passes the stat once the
+// file's trouble has expired. The read is the corroborating read the
+// per-file signals use, near position when it is known. A read already in
+// flight for the file, or a full cap of reads, is no proof of health, so the
+// copy stays. A read that fails by the signals' rules (a storage error, or
+// still blocked at the hang threshold) counts as one corroborated failure of
+// session's, once per session and file, as its failure report would; without
+// a session (a start) it counts nothing.
+func bloemPrimaryReads(ctx context.Context, sessionID string, file *models.MediaFile, position *float64) bool {
+	var fraction float64
+	if position != nil && file.Duration > 0 && *position > 0 && *position < float64(file.Duration) {
+		fraction = *position / float64(file.Duration)
+	}
+	now := time.Now()
+	corroboration.mu.Lock()
+	if corroboration.inFlight == nil {
+		corroboration.inFlight = make(map[int]corroborationFlight)
+	}
+	if _, running := corroboration.inFlight[file.ID]; running || len(corroboration.inFlight) >= maxCorroborationReads {
+		corroboration.mu.Unlock()
+		slog.InfoContext(ctx, "not leaving a fallback copy for a primary that cannot be read now", logComponentKey, playbackLogValueV3,
+			"primary_file_id", file.ID, "read_in_flight", running)
+		return false
+	}
+	corroboration.inFlight[file.ID] = corroborationFlight{started: now}
+	corroboration.mu.Unlock()
+	outcome := bloemCorroboratingRead(ctx, file, fraction, now, func() {
+		if sessionID != "" && storagetrouble.Default() != nil && bloemSignalLedger.first("file\x00"+sessionID+"\x00"+file.FilePath) {
+			bloemNoteCorroboratedFailure(ctx, file)
+		}
+	})
+	wait := time.NewTimer(bloemReturnReadWait)
+	defer wait.Stop()
+	select {
+	case err := <-outcome:
+		if err != nil {
+			slog.InfoContext(ctx, "not leaving a fallback copy for a primary whose data does not read", logComponentKey, playbackLogValueV3,
+				"primary_file_id", file.ID, "error", err)
+		}
+		return err == nil
+	case <-wait.C:
+		slog.InfoContext(ctx, "not leaving a fallback copy for a primary whose data does not read in time", logComponentKey, playbackLogValueV3,
+			"primary_file_id", file.ID, "waited", bloemReturnReadWait)
+		return false
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // bloemResolveFlightRoot finds the library root of the file whose read started

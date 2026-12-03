@@ -38,6 +38,10 @@ type playbackFallbackFixture struct {
 	store    userstore.UserStore
 	primary  *models.MediaFile
 	fallback *models.MediaFile
+	// files is what the handler loads by id, versions the item's file list.
+	files    map[int]*models.MediaFile
+	versions []*models.MediaFile
+	episode  bool
 }
 
 type playbackFallbackOptions struct {
@@ -75,6 +79,8 @@ func newPlaybackFallbackFixture(t *testing.T, opts playbackFallbackOptions) *pla
 	SetStorageFolderResolver(nil)
 	t.Cleanup(func() {
 		bloemStorageTrouble.wait()
+		corroboration.wg.Wait()
+		corroboration.reads.Wait()
 		fallbackroots.SetDefault(prevRoots)
 		storagetrouble.SetDefault(prevTrouble)
 	})
@@ -84,19 +90,44 @@ func newPlaybackFallbackFixture(t *testing.T, opts playbackFallbackOptions) *pla
 		versions = append(versions, fallback)
 	}
 	sessions := playback.NewSessionManager(0, 0)
-	handler := newKeyedPlaybackHandler(sessions, mapPlaybackFileResolver{files: map[int]*models.MediaFile{primary.ID: primary, fallback.ID: fallback}})
+	files := map[int]*models.MediaFile{primary.ID: primary, fallback.ID: fallback}
+	handler := newKeyedPlaybackHandler(sessions, mapPlaybackFileResolver{files: files})
 	handler.ItemAccess = allowAllPlaybackItemAccess{}
 	handler.SettingsRepo = &mutablePlaybackSettingsV3{values: map[string]string{}}
 	handler.InstallationID = serviceInstallation
 	if opts.episode {
-		handler.FileVersionFetcher = testPlaybackFileVersionFetcher{byEpisode: map[string][]*models.MediaFile{"ep-1": versions}}
 		handler.EpisodeLookup = testEpisodeLookup{episode: &models.Episode{ContentID: "ep-1", SeriesID: "series-1"}}
-	} else {
-		handler.FileVersionFetcher = testPlaybackFileVersionFetcher{byContent: map[string][]*models.MediaFile{"movie-1": versions}}
 	}
 	store := newPlaybackTestStore(t)
 	handler.StoreProvider = testUserStoreProvider{store: store}
-	return &playbackFallbackFixture{handler: handler, sessions: sessions, tracker: tracker, store: store, primary: primary, fallback: fallback}
+	fx := &playbackFallbackFixture{handler: handler, sessions: sessions, tracker: tracker, store: store, primary: primary, fallback: fallback, files: files, episode: opts.episode}
+	fx.setVersions(versions)
+	return fx
+}
+
+// setVersions makes versions the item's file list.
+func (fx *playbackFallbackFixture) setVersions(versions []*models.MediaFile) {
+	fx.versions = versions
+	if fx.episode {
+		fx.handler.FileVersionFetcher = testPlaybackFileVersionFetcher{byEpisode: map[string][]*models.MediaFile{"ep-1": versions}}
+	} else {
+		fx.handler.FileVersionFetcher = testPlaybackFileVersionFetcher{byContent: map[string][]*models.MediaFile{"movie-1": versions}}
+	}
+}
+
+// addPrimary adds another primary of the item, a copy of the first with its
+// own id, edition and folder, listed before every other file so that list
+// order never picks it out.
+func (fx *playbackFallbackFixture) addPrimary(t *testing.T, id int, edition string) *models.MediaFile {
+	t.Helper()
+	value := *fx.primary
+	file := &value
+	file.ID = id
+	file.EditionKey = edition
+	file.FilePath = writePlaybackTestMediaFile(t, "movie.mp4")
+	fx.files[id] = file
+	fx.setVersions(append([]*models.MediaFile{file}, fx.versions...))
+	return file
 }
 
 // primaryFolderInTrouble marks the primary's folder in trouble, as the
