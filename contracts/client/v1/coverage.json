@@ -1754,6 +1754,10 @@
       "reason": "Reusable background-job row for admin workflows; it reaches non-admin surfaces only as an opaque payload inside events-bus data."
     },
     {
+      "type": "internal/models.AudioFileDetails",
+      "reason": "Audio-only probe details stored in media_files.audio_details for the Audiobookshelf-compatible API, which reports them in its own wire shape; no native handler returns this struct."
+    },
+    {
       "type": "internal/models.ExternalSubtitle",
       "reason": "Catalog storage model for an external subtitle file; clients receive handler projections such as the registered playback subtitle inventory, never the storage row."
     },
@@ -1824,6 +1828,10 @@
     {
       "type": "internal/notifications.WebhookTestResult",
       "reason": "Result of an admin webhook test run in the bundled web UI."
+    },
+    {
+      "type": "internal/playback.AudiobookFile",
+      "reason": "One file of an Audiobookshelf-compatible audio HLS transcode, carried in TranscodeOpts and the transcode node recipe card between server and node; no client decodes it."
     },
     {
       "type": "internal/playback.ConformanceMatrixV3",

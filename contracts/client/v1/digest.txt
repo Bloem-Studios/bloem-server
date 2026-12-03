@@ -7,5 +7,5 @@
 # the contract digest; before re-pinning, record removals/retypes in that
 # table so the client migration can track them. The test in
 # cmd/clientdtogen/internal/digestfile fails while these pins lag the tree.
-contract: sha256:567c82030ea427cc68c897927c0c262e7d54bcc162a614a4590759222a371fbe
+contract: sha256:7fd8b20be00c1f81d9c494c65b26d13607031dd1f9456ce8a56408d94c93120e
 removals-table: sha256:6d04fd50f791f8f646f1da6969826531dfe2d2bed0d50d4d53243e8f733fc8f5
