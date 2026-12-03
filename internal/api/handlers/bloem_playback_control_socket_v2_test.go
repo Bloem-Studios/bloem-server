@@ -28,14 +28,13 @@ func newBloemControlSocketFixture(t *testing.T) *bloemControlSocketFixture {
 	a.ctx = apimw.SetProfileID(a.ctx, f.session.ProfileID)
 	a.sessions.session.DeviceID = "shield-device"
 	socket := NewBloemPlaybackControlSocketV2(f.pb, nil, a.sessions, a.users, a.viewer,
-		apimw.NewActingAdminDecider(func(context.Context, int, string) (bool, bool, error) { return true, true, nil }, nil), a.tenants, a.tenants, "")
+		apimw.NewActingAdminDecider(func(context.Context, int, string) (bool, bool, error) { return true, true, nil }, nil), a.tenants, a.tenants)
 	f.handler = socket.PlaybackControlSocketV2
 	f.server.Close()
 	router := chi.NewRouter()
 	router.Get("/api/v2/playback/sessions/{session_id}/control/ws", socket.ServeHTTP)
 	f.server = httptest.NewServer(router)
 	t.Cleanup(f.server.Close)
-	socket.PublicOrigin = f.server.URL
 	return &bloemControlSocketFixture{controlSocketFixture: f, authority: a, socket: socket}
 }
 

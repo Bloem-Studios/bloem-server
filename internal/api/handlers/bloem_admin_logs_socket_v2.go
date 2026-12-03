@@ -8,8 +8,8 @@ import (
 	evt "github.com/Silo-Server/silo-server/internal/events"
 )
 
-// BloemAdminLogsSocketV2 keeps Silo's administrator log stream socket (ticket,
-// origin and subprotocol checks, administrator check, recheck loop) and
+// BloemAdminLogsSocketV2 keeps Silo's administrator log stream socket (ticket
+// and subprotocol checks, administrator check, recheck loop) and
 // carries the minting request's tenant authority into the public upgrade, as
 // the other v2 sockets do. Without it the upgrade, which has no request
 // tenant, cannot read the viewer's scope and every log stream is refused as
@@ -20,8 +20,7 @@ type BloemAdminLogsSocketV2 struct {
 }
 
 // WrapBloemAdminLogsSocketV2 adds Bloem's tenant authority to a socket Silo's
-// constructor built, so the router keeps Silo's construction line. The
-// socket's own setters (SetPublicOrigin, SetOverlayOrigins) still apply.
+// constructor built, so the router keeps Silo's construction line.
 func WrapBloemAdminLogsSocketV2(socket *AdminLogsSocketV2, sessions bloemSocketSessions, users access.UserRepository, tenants apimw.TenantResolver, profiles bloemSocketProfiles) *BloemAdminLogsSocketV2 {
 	authority := &bloemSocketAuthority{sessions: sessions, users: users, tenants: tenants, profiles: profiles}
 	if socket != nil && socket.Validate != nil {

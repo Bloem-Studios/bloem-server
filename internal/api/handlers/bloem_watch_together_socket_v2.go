@@ -11,7 +11,7 @@ import (
 )
 
 // BloemWatchTogetherSocketV2 keeps Silo's room socket (room proof, single-use
-// ticket, origin and subprotocol checks, room admission and the recheck loop)
+// ticket, subprotocol checks, room admission and the recheck loop)
 // and carries the minting request's tenant authority into the public upgrade,
 // as the events and playback control sockets do. Without it the upgrade, which
 // has no request tenant, cannot read the viewer's scope and every room
@@ -22,8 +22,7 @@ type BloemWatchTogetherSocketV2 struct {
 }
 
 // WrapBloemWatchTogetherSocketV2 adds Bloem's tenant authority to a socket
-// Silo's constructor built, so the router keeps Silo's construction line. The
-// socket's own setters (SetPublicOrigin, SetOverlayOrigins) still apply.
+// Silo's constructor built, so the router keeps Silo's construction line.
 func WrapBloemWatchTogetherSocketV2(socket *WatchTogetherSocketV2, sessions bloemSocketSessions, users access.UserRepository, tenants apimw.TenantResolver, profiles bloemSocketProfiles) *BloemWatchTogetherSocketV2 {
 	authority := &bloemSocketAuthority{sessions: sessions, users: users, tenants: tenants, profiles: profiles}
 	if socket != nil && socket.Validate != nil {

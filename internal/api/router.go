@@ -259,8 +259,8 @@ type Dependencies struct {
 	ClientIPResolver *clientip.Resolver
 	// NetworkAccess is the ingress-token registry and provider status cache
 	// for network access provider plugins on this host. The token middleware
-	// runs on every native request and connected overlay origins are accepted
-	// by WebSocket handshakes. Nil disables both (tests, worker modes).
+	// runs on every native request and connected overlay origins are known
+	// OAuth start origins. Nil disables both (tests, worker modes).
 	NetworkAccess             *netaccess.Broker
 	NodeID                    string
 	LogStreamHub              *logstream.Hub
@@ -541,9 +541,6 @@ func newChiRouter(deps Dependencies) chi.Router {
 	}
 
 	useBaseMiddleware(r, deps)
-	if overlay := deps.overlayOrigins(); overlay != nil {
-		handlers.SetWebSocketOverlayOrigins(overlay)
-	}
 
 	// Build the readiness handler with optional S3 check.
 	var s3Checker handlers.S3HealthChecker
@@ -2869,17 +2866,11 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.ScanControls = libraryHandler
 	}
 	if deps.OpsLogRepo != nil && deps.ActivityLogRepo != nil && deps.LogStreamHub != nil && sessionRepo != nil && userRepo != nil {
-		socket := handlers.NewAdminLogsSocketV2(handlers.NewAdminLogsHandler(deps.OpsLogRepo, deps.ActivityLogRepo, deps.LogStreamHub), evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceAdminLogs), sessionRepo, userRepo, viewerResolver, actingAdmin, deps.PublicURL)
+		socket := handlers.NewAdminLogsSocketV2(handlers.NewAdminLogsHandler(deps.OpsLogRepo, deps.ActivityLogRepo, deps.LogStreamHub), evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceAdminLogs), sessionRepo, userRepo, viewerResolver, actingAdmin)
 		v2deps.AdminLogsSocket = socket
 		// Bloem: the socket carries the tenant authority (replaces the line above).
 		tenantStore := tenancy.NewStore(deps.DB)
 		v2deps.AdminLogsSocket = handlers.WrapBloemAdminLogsSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
-		if deps.OnConfigChange != nil {
-			deps.OnConfigChange(func(_, updated *config.Config) { socket.SetPublicOrigin(updated.Server.PublicURL) })
-		}
-		if overlay := deps.overlayOrigins(); overlay != nil {
-			socket.SetOverlayOrigins(overlay)
-		}
 	}
 	if autoscanHandler != nil {
 		v2deps.AutoscanDelivery = autoscanHandler
@@ -3028,17 +3019,11 @@ func newChiRouter(deps Dependencies) chi.Router {
 	if playbackHandler != nil {
 		v2deps.Playback = playbackHandler
 		if sessionRepo != nil && userRepo != nil {
-			socket := handlers.NewPlaybackControlSocketV2(playbackHandler, deps.RedisClient, sessionRepo, userRepo, viewerResolver, actingAdmin, deps.PublicURL)
+			socket := handlers.NewPlaybackControlSocketV2(playbackHandler, deps.RedisClient, sessionRepo, userRepo, viewerResolver, actingAdmin)
 			v2deps.PlaybackControlSocket = socket
 			// Bloem: the socket carries the tenant authority (replaces the line above).
 			tenantStore := tenancy.NewStore(deps.DB)
 			v2deps.PlaybackControlSocket = handlers.WrapBloemPlaybackControlSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
-			if deps.OnConfigChange != nil {
-				deps.OnConfigChange(func(_, updated *config.Config) { socket.SetPublicOrigin(updated.Server.PublicURL) })
-			}
-			if overlay := deps.overlayOrigins(); overlay != nil {
-				socket.SetOverlayOrigins(overlay)
-			}
 		}
 		// Raw v2 delivery shares the byte-protocol handlers; fonts use the typed
 		// service. Both retain token-carried reconstruction and deny markers.
@@ -3166,18 +3151,12 @@ func newChiRouter(deps Dependencies) chi.Router {
 		v2deps.WatchTogetherCapability = watchTogetherHandler
 		v2deps.WatchTogetherCreate = watchTogetherHandler
 		if deps.RedisClient != nil && sessionRepo != nil && userRepo != nil {
-			socket := handlers.NewWatchTogetherSocketV2(watchTogetherHandler, watchtogether.NewRoomSocketCredentialStore(deps.RedisClient), sessionRepo, userRepo, viewerResolver, actingAdmin, deps.PublicURL)
+			socket := handlers.NewWatchTogetherSocketV2(watchTogetherHandler, watchtogether.NewRoomSocketCredentialStore(deps.RedisClient), sessionRepo, userRepo, viewerResolver, actingAdmin)
 			v2deps.WatchTogetherSocket = socket
 			// Bloem: the socket carries the tenant authority (replaces the line above).
 			tenantStore := tenancy.NewStore(deps.DB)
 			v2deps.WatchTogetherSocket = handlers.WrapBloemWatchTogetherSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
 			playbackHandler.WatchTogetherAvailable = true
-			if deps.OnConfigChange != nil {
-				deps.OnConfigChange(func(_, updated *config.Config) { socket.SetPublicOrigin(updated.Server.PublicURL) })
-			}
-			if overlay := deps.overlayOrigins(); overlay != nil {
-				socket.SetOverlayOrigins(overlay)
-			}
 		}
 	}
 	if deps.EventsHub != nil {
@@ -3189,17 +3168,11 @@ func newChiRouter(deps Dependencies) chi.Router {
 			if apiKeyRepo != nil {
 				socketKeys = apiKeyRepo
 			}
-			socket := handlers.NewEventsSocketV2(events, evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceEvents), sessionRepo, userRepo, viewerResolver, actingAdmin, socketKeys, deps.PublicURL)
+			socket := handlers.NewEventsSocketV2(events, evt.NewSocketTicketStore(deps.RedisClient, evt.SocketAudienceEvents), sessionRepo, userRepo, viewerResolver, actingAdmin, socketKeys)
 			v2deps.EventsSocket = socket
 			// Bloem: the socket carries the tenant authority (replaces the line above).
 			tenantStore := tenancy.NewStore(deps.DB)
 			v2deps.EventsSocket = handlers.WrapBloemEventsSocketV2(socket, sessionRepo, userRepo, tenancy.NewResolver(tenantStore), tenantStore)
-			if deps.OnConfigChange != nil {
-				deps.OnConfigChange(func(_, updated *config.Config) { socket.SetPublicOrigin(updated.Server.PublicURL) })
-			}
-			if overlay := deps.overlayOrigins(); overlay != nil {
-				socket.SetOverlayOrigins(overlay)
-			}
 		}
 	}
 	if issueSvc != nil {
@@ -3776,9 +3749,9 @@ func (d Dependencies) wireNodeSources(opts *nodecontrol.Options) {
 	}
 }
 
-// overlayOrigins returns the source of connected overlay origins the
-// WebSocket handshakes accept, or nil when network access is not wired.
-func (d Dependencies) overlayOrigins() handlers.OverlayOriginSource {
+// overlayOrigins returns the source of connected overlay origins an OAuth
+// start may come from, or nil when network access is not wired.
+func (d Dependencies) overlayOrigins() func() []string {
 	if d.NetworkAccess == nil || d.NetworkAccess.Status == nil {
 		return nil
 	}

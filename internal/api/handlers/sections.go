@@ -434,6 +434,9 @@ type resolvedSectionResponse struct {
 	// HasMore reports that a capped Home row read (SectionViewer.ItemLimitCap)
 	// answered fewer cards than the row holds. Only the v2 API carries it.
 	HasMore bool `json:"-"`
+	// LibraryID is the one library the row's config filters to; see
+	// sections.ResolvedSection.SingleLibraryID. Only the v2 API carries it.
+	LibraryID *int `json:"-"`
 }
 
 type homeSectionsResponse struct {
@@ -1265,6 +1268,7 @@ func (h *SectionHandler) buildSectionsWithUserStates(ctx context.Context, withIt
 			Collections: s.Collections,
 			TitleKey:    s.TitleKey,
 			TitleArgs:   s.TitleArgs,
+			LibraryID:   s.SingleLibraryID(viewerAccess),
 		})
 	}
 	availability.attach(ctx, resp.Sections)

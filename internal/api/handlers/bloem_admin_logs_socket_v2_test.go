@@ -39,7 +39,6 @@ func newBloemAdminLogsFixture(t *testing.T, wrap bool) *bloemAdminLogsFixture {
 	}
 	server := httptest.NewServer(inner)
 	t.Cleanup(server.Close)
-	inner.PublicOrigin = server.URL
 	f.origin = server.URL
 	f.endpoint = "ws" + strings.TrimPrefix(server.URL, "http") + "?stream=app"
 	return f

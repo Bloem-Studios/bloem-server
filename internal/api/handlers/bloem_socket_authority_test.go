@@ -194,7 +194,7 @@ func TestBloemSocketKeyCheckTellsFailedReadFromGoneCredential(t *testing.T) {
 			}
 			sessions := &bloemSocketSessionFixture{socketSessionFixture: socketSessionFixture{valid: true, account: users}}
 			viewer := &socketViewerFixture{scope: access.Scope{UserID: 7, ProfileID: "kid", ProfileVerified: true, PolicyRevision: 1}}
-			h := NewBloemEventsSocketV2(NewEventsHandler(evt.NewHub("bloem-key-check-test", nil), nil, nil, nil, nil, nil), evt.NewSocketTicketStore(nil, evt.SocketAudienceEvents), sessions, users, viewer, func(context.Context, apimw.ActingAdminRequest) (bool, error) { return true, nil }, keys, tenants, tenants, "")
+			h := NewBloemEventsSocketV2(NewEventsHandler(evt.NewHub("bloem-key-check-test", nil), nil, nil, nil, nil, nil), evt.NewSocketTicketStore(nil, evt.SocketAudienceEvents), sessions, users, viewer, func(context.Context, apimw.ActingAdminRequest) (bool, error) { return true, nil }, keys, tenants, tenants)
 			identity := evt.SocketIdentity{UserID: 7, Role: "user", APIKeyID: 3, ProfileID: "kid", AccessExpiresAt: time.Now().Add(evt.APIKeySocketMaxLifetime)}
 			ticket, err := h.Mint(t.Context(), identity)
 			if err != nil {
