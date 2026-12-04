@@ -150,7 +150,7 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 		keep := configured[t.root.Path] == t.root.LibraryID
 		switch {
 		case t.current != nil && keep:
-			owned[t.root] = true
+			owned[t.root.key()] = true
 			if *t.current != t.id {
 				// A library edit re-created the row: it is still tracked.
 				if _, err := tx.Exec(ctx, `UPDATE bloem_fallback_root_paths SET media_folder_path_id = $2 WHERE media_folder_path_id = $1`, t.id, *t.current); err != nil {
@@ -187,7 +187,7 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 	}
 	var rejected []error
 	for _, root := range roots {
-		if owned[root] {
+		if owned[root.key()] {
 			report.Accepted = append(report.Accepted, root)
 			continue
 		}

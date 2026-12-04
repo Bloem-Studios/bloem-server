@@ -653,3 +653,46 @@ func TestSyncRejectsRootsOfNonVideoLibraries(t *testing.T) {
 		_ = fallbackroots.Sync(context.Background(), pool, nil)
 	})
 }
+
+// A root's mirrors_prefix lives only in the setting. A node keeps it when it
+// follows the database (State.Fallback), as when it applies the setting.
+func TestNodesKeepTheMirrorsPrefix(t *testing.T) {
+	pool := syncTestPool(t)
+	base := "/fallback-roots-test/" + uuid.NewString()
+	lib := seedLibrary(t, pool, base+"/ceph")
+	fb := base + "/fb/harvest"
+	value := fmt.Sprintf(`[{"library_id":%d,"path":%q,"mirrors_prefix":%q}]`, lib, fb, base+"/ceph")
+	a, b := newNode(pool, &value), newNode(pool, &value)
+
+	// A second Sync of the same setting owns the root it added: it neither
+	// adds it again nor takes it for an admin's own path.
+	roots, err := fallbackroots.Parse(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		report, err := fallbackroots.SyncResult(context.Background(), pool, roots)
+		if err != nil {
+			t.Fatalf("sync %d: %v", i, err)
+		}
+		if len(report.Added) != 1-i || len(report.Accepted) != 1 || report.Accepted[0].MirrorsPrefix != base+"/ceph" {
+			t.Fatalf("sync %d: added %v, accepted %v", i, report.Added, report.Accepted)
+		}
+		var origin string
+		if err := pool.QueryRow(context.Background(), `SELECT origin FROM bloem_fallback_root_paths WHERE path = $1`, fb).Scan(&origin); err != nil {
+			t.Fatal(err)
+		}
+		if origin != "added" {
+			t.Fatalf("sync %d: the root's origin is %q, want added", i, origin)
+		}
+	}
+	for i := range 3 {
+		a.tick()
+		b.tick()
+		for name, n := range map[string]*node{"A": a, "B": b} {
+			if got, ok := n.registry.MirrorOf(fb + "/Show/a.mkv"); !ok || got != base+"/ceph/Show/a.mkv" {
+				t.Fatalf("tick %d: node %s MirrorOf = %q, %v; roots %v", i, name, got, ok, n.registry.Roots())
+			}
+		}
+	}
+}

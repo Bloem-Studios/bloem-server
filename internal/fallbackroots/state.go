@@ -82,6 +82,17 @@ func CheckState(ctx context.Context, pool *pgxpool.Pool, roots []Root) (State, e
 		return State{}, fmt.Errorf("check fallback roots: %w", err)
 	}
 	slices.Sort(dirty)
+	// The database tracks a root by library and path; its mirrors_prefix
+	// comes from the setting, as in SyncReport.Accepted.
+	configured := make(map[Root]Root, len(roots))
+	for _, r := range roots {
+		configured[r.key()] = r
+	}
+	for i, r := range fallback {
+		if c, ok := configured[r]; ok {
+			fallback[i] = c
+		}
+	}
 	return State{Fallback: mergeRoots(fallback), Dirty: strings.Join(dirty, "; ")}, nil
 }
 

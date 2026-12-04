@@ -20,9 +20,10 @@ const (
 	AdminLiveActivitiesSettingKey = "bloem.notifications.admin_live_activities_enabled"
 
 	// FallbackRootsSettingKey lists the libraries' fallback roots, a JSON array
-	// of {"library_id": int, "path": string}: folders whose files are hidden
-	// second copies, played only when the primary copy cannot play. Empty by
-	// default; internal/fallbackroots reads it and registers the roots.
+	// of {"library_id": int, "path": string} with an optional
+	// "mirrors_prefix": folders whose files are hidden second copies, played
+	// only when the primary copy cannot play. Empty by default;
+	// internal/fallbackroots reads it and registers the roots.
 	FallbackRootsSettingKey = fallbackroots.SettingKey
 )
 

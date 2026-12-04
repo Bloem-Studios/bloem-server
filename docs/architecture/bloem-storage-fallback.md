@@ -98,10 +98,43 @@ library path, and stock Silo lists its files as ordinary versions.
 The server registers each root as a path of its library, so the scanner catalogs the files,
 and it removes only the paths it added. A root taken out of the setting is retired: it stays hidden
 until the library has no files under it. Every node follows the database, so all nodes agree.
-A fallback copy has to be matched to the same episode or movie by the normal scan.
+A fallback copy has to be matched to the same episode or movie by the normal scan, unless its
+root mirrors a library folder (see [Mirrored copies](#mirrored-copies)).
 
 Where the copies come from is up to the operator. They can be links into another storage
 system, or a plain copy. The server only needs the files.
+
+## Mirrored copies
+
+A root can name the folder it mirrors:
+
+```json
+[{"library_id": 2, "path": "/mnt/copies/harvest-tv", "mirrors_prefix": "/mnt/media"}]
+```
+
+Then the copy at `/mnt/copies/harvest-tv/<rel>` stands in for the primary at
+`/mnt/media/<rel>`. `mirrors_prefix` is optional; it must be an absolute path that is not a
+fallback root and does not lie inside one. An entry without it is stored and treated exactly as
+before.
+
+When a scan finds a new file under such a root, it looks up the primary's row by that path. If
+the primary is a file of the same library, is not an extra, and has a complete probe, the copy
+is cataloged from the primary's row and is never read:
+
+- It joins the primary's item and episodes, with the primary's season and episode, its
+  multi-episode range, its edition and its parts. Hiding and hand-back pair the two as they pair
+  a normally matched copy. The copy's root and group identity come from its own path, as for any
+  file.
+- It takes the primary's media info: streams, duration, chapters and container. Its
+  `probe_source` is `mirror`.
+- Its size and modification time are its own, from a `stat` of the link target, which on a
+  FUSE mount is a `getattr`, not a read. When its size differs from the primary's, its bit rate
+  is worked out from its own size and the primary's duration.
+- It gets no OSHash, so no S3 markers are looked up for it.
+
+A later scan finds the row complete and leaves the copy alone. Any other new file is probed and
+matched as usual: one under a root without `mirrors_prefix`, or one whose primary has no row
+(yet: a primary new in the same scan may not), is in another library, or is not fully probed.
 
 ## Hiding
 
@@ -357,6 +390,12 @@ A root that was already the administrator's own library path stays one, with its
   marked missing is not among them, so with the theatrical primary missing and the extended
   primary healthy, an unlabelled theatrical copy matches the extended cut as the only edition.
   Movie coverage is off at launch.
+- A mirrored copy takes its media info from its primary. A copy that is a different release (a
+  substitute) is cataloged with the primary's streams, resolution and languages until a probe
+  replaces them, and playback plans with them while the copy stands in.
+- Only a new file is cataloged from its primary. A mirrored copy whose row already exists (one
+  marked missing that comes back, or one whose size or modification time changed) is probed as
+  usual.
 - Multipart copies (not produced by Sonarr or Radarr): editions are counted after the part
   filter, and a part-to-part return ignores the position, so a resume on part 2 or later can
   land off by the difference in where two releases split.
@@ -388,6 +427,8 @@ A root that was already the administrator's own library path stays one, with its
   `cmd/silo/main.go` applies when it builds the analyzer.
 - **Scans:** `fallbackroots.Reachable` and `Lookup` (`internal/fallbackroots/availability.go`),
   called from hooks in the scanner's root probes, walk and file `stat`
-  (`internal/scanner/bloem_fallback_scan.go`).
+  (`internal/scanner/bloem_fallback_scan.go`). A mirrored copy: `fallbackroots.MirrorOf`
+  (`internal/fallbackroots/mirror.go`), called from the hook in `processFile`'s new-file branch
+  (`internal/scanner/bloem_fallback_mirror.go`).
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
   gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).

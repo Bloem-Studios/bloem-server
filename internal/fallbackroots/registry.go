@@ -2,7 +2,8 @@
 // (for example a folder of links into another storage system) whose files are
 // hidden second copies of the library's episodes and movies, used only when
 // the primary copy cannot play. The roots come from the server setting
-// bloem.fallback_roots, a JSON array of {"library_id": int, "path": string}.
+// bloem.fallback_roots, a JSON array of {"library_id": int, "path": string},
+// each with an optional "mirrors_prefix" (mirror.go).
 //
 // The Registry answers "is this path under a fallback root?" from memory, so
 // hot paths never touch the database or the filesystem. Sync keeps the
@@ -35,17 +36,28 @@ const maxRoots = 256
 type Root struct {
 	LibraryID int    `json:"library_id"`
 	Path      string `json:"path"`
+	// MirrorsPrefix, when set, is an absolute, cleaned folder the root
+	// mirrors: the file at Path/rel is a copy of the file at
+	// MirrorsPrefix/rel (MirrorOf). It lives only in the setting; the
+	// database tracks a root by library and path (key).
+	MirrorsPrefix string `json:"mirrors_prefix,omitempty"`
 }
 
+// key is the root as the database tracks it: its library and path.
+func (r Root) key() Root { return Root{LibraryID: r.LibraryID, Path: r.Path} }
+
 type rootJSON struct {
-	LibraryID *int    `json:"library_id"`
-	Path      *string `json:"path"`
+	LibraryID     *int    `json:"library_id"`
+	Path          *string `json:"path"`
+	MirrorsPrefix *string `json:"mirrors_prefix"`
 }
 
 // Parse validates the setting's value. Empty, whitespace and JSON null mean
 // no roots. Every root needs a positive library_id and an absolute path other
 // than the filesystem root; paths are cleaned, and no root may equal or
-// contain another. Whether the library exists is checked by Sync.
+// contain another. A mirrors_prefix, when given (JSON null is none), must be
+// an absolute path outside every root, and is cleaned. Whether the library
+// exists is checked by Sync.
 func Parse(raw string) ([]Root, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || raw == "null" {
@@ -55,7 +67,7 @@ func Parse(raw string) ([]Root, error) {
 	dec.DisallowUnknownFields()
 	var entries []*rootJSON
 	if err := dec.Decode(&entries); err != nil {
-		return nil, fmt.Errorf("%s must be a JSON array of {\"library_id\": number, \"path\": string}: %w", SettingKey, err)
+		return nil, fmt.Errorf("%s must be a JSON array of {\"library_id\": number, \"path\": string, \"mirrors_prefix\": optional string}: %w", SettingKey, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s must hold a single JSON array", SettingKey)
@@ -87,7 +99,25 @@ func Parse(raw string) ([]Root, error) {
 				return nil, fmt.Errorf("%s roots %s and %s overlap", SettingKey, other.Path, p)
 			}
 		}
-		roots = append(roots, Root{LibraryID: *e.LibraryID, Path: p})
+		root := Root{LibraryID: *e.LibraryID, Path: p}
+		if e.MirrorsPrefix != nil {
+			m := strings.TrimSpace(*e.MirrorsPrefix)
+			if m == "" || !filepath.IsAbs(m) || strings.ContainsRune(m, 0) {
+				return nil, fmt.Errorf("%s entry %d: mirrors_prefix must be an absolute path", SettingKey, i)
+			}
+			root.MirrorsPrefix = filepath.Clean(m)
+		}
+		roots = append(roots, root)
+	}
+	for _, root := range roots {
+		if root.MirrorsPrefix == "" {
+			continue
+		}
+		for _, other := range roots {
+			if root.MirrorsPrefix == other.Path || under(root.MirrorsPrefix, other.Path) {
+				return nil, fmt.Errorf("%s: mirrors_prefix %s of root %s lies in fallback root %s", SettingKey, root.MirrorsPrefix, root.Path, other.Path)
+			}
+		}
 	}
 	return roots, nil
 }
@@ -106,7 +136,7 @@ func encode(roots []Root) string {
 	if len(roots) == 0 {
 		return "[]"
 	}
-	b, _ := json.Marshal(roots) // Root holds an int and a string: it cannot fail.
+	b, _ := json.Marshal(roots) // Root holds an int and strings: it cannot fail.
 	return string(b)
 }
 
@@ -156,20 +186,26 @@ func (r *Registry) IsFallback(path string) bool {
 // RootOf returns the fallback root path is or lies under, matched as
 // IsFallback matches it.
 func (r *Registry) RootOf(path string) (string, bool) {
+	root, _, ok := r.lookup(path)
+	return root.Path, ok
+}
+
+// lookup returns the root path is or lies under, and path cleaned.
+func (r *Registry) lookup(path string) (Root, string, bool) {
 	if r == nil || path == "" {
-		return "", false
+		return Root{}, "", false
 	}
 	s := r.state.Load()
 	if s == nil || len(s.roots) == 0 || !filepath.IsAbs(path) {
-		return "", false
+		return Root{}, "", false
 	}
 	path = filepath.Clean(path)
 	for _, root := range s.roots {
 		if path == root.Path || under(path, root.Path) {
-			return root.Path, true
+			return root, path, true
 		}
 	}
-	return "", false
+	return Root{}, "", false
 }
 
 // Roots returns a copy of the roots, sorted by path.

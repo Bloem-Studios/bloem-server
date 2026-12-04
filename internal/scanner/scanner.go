@@ -3346,6 +3346,9 @@ func (s *Scanner) processFile(
 	}
 
 	action := actionNew
+	if mirrored, err := s.bloemScanMirroredCopy(ctx, folder, filePath, fileSize, fileModifiedAt, assignment, groupAssignment, loadExternalSubs); mirrored {
+		return action, nil, err
+	}
 
 	// Gather hints (OSHash only).
 	hints := s.gatherHints(filePath)

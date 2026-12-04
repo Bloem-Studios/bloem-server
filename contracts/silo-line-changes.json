@@ -1258,6 +1258,7 @@
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
    "func (s *Scanner) probeFile(ctx context.Context, filePath string) (probe *ProbeD": "0d5f1da48392314e",
+   "func (s *Scanner) processFile(": "6c526835b3b2ae90",
    "func (s *Scanner) reconcileLibraryMemberships(ctx context.Context, folderID int,": "5d83a70ed126a22b",
    "func (s *Scanner) reconcileScopedLibraryMemberships(ctx context.Context, folderI": "0bde8f10d4f52e8b",
    "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5",
