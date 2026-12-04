@@ -23,6 +23,16 @@ organizations.
 - **A sign-in its organization revoked ends.** When an organization revokes an
   account, a sign-in that started before that is ended, and the app asks the
   person to sign in again.
+- **Provider group rules stay inside one organization.** Silo's group mapping
+  (`getAdminPluginGroupMapping` and its siblings) is a platform administrator's
+  setting, and it names access groups by ID. In Bloem every access group belongs
+  to an organization, and the database refuses to put an account in another
+  organization's group. A rule that names such a group leaves the account where it
+  is: the sign-in still succeeds, and the account is marked pending and retried by
+  the hourly pass. An account the provider creates while the rules are on joins
+  the organization of their fallback group, unless the sign-in names an
+  organization. Leave the mapping off unless one organization owns every account
+  the provider signs in.
 - **Bloem's own password work waits its turn.** When the server is too busy to
   check or store a password, Bloem's own account routes answer "try again
   shortly", as Silo's do.
@@ -35,6 +45,7 @@ organizations.
 | A provider sign-in staying on its domain | `orgdomains.Directory.OAuthBaseURL`, `auth.OAuthHandler.SetRequestBaseURL` |
 | A sign-in its organization revoked | `apimw.ErrSessionRevokedByOrganization`, answered `401 session_invalid` (`session_expired` on `/api/v2`) |
 | Waiting their turn | Silo's admission limit, `internal/auth/passwordhash` |
+| A rule naming another organization's group | trigger `users_access_group_organization`, `users.access_group_assignment_pending` |
 
 ## For developers
 

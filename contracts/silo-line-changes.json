@@ -906,7 +906,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "1559d980baab7a09"
+   "func main() {": "32909b811fb5b94a"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1032,7 +1032,7 @@
   "internal/auth/repository.go": {
    "func (r *UserRepository) Create(ctx context.Context, input models.CreateUserInpu": "c1f6c882ba429626",
    "func createUser(ctx context.Context, db interface {": "475c285496ac409b",
-   "func updateUser(ctx context.Context, db interface {": "a6931a41c70876cf"
+   "func updateUser(ctx context.Context, db interface {": "9a4210c22a85276c"
   },
   "internal/auth/service.go": {
    "func (s *Service) Refresh(ctx context.Context, refreshToken string) (*TokenPair,": "d8ba03c6308017f6",
@@ -1333,5 +1333,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "fc871288ed490af9ce42efbd97ff81a3c6be8516"
+ "silo": "a55887d319d5c4b4dbe60ef228cc435ab18deeaa"
 }
