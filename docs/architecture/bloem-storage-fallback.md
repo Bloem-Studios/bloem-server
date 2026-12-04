@@ -439,7 +439,11 @@ A root that was already the administrator's own library path stays one, with its
 - **Scans:** `fallbackroots.Reachable` and `Lookup` (`internal/fallbackroots/availability.go`),
   called from hooks in the scanner's root probes, walk and file `stat`
   (`internal/scanner/bloem_fallback_scan.go`). A mirrored copy: `fallbackroots.MirrorOf`
-  (`internal/fallbackroots/mirror.go`), called from the hook in `processFile`'s new-file branch
-  (`internal/scanner/bloem_fallback_mirror.go`).
+  (`internal/fallbackroots/mirror.go`), called from two hooks in `processFile`
+  (`internal/scanner/bloem_fallback_mirror.go`): `bloemScanMirroredCopy` in the new-file branch,
+  and `bloemRescanMirroredCopy` in the existing-row branch, after the stand-in reclaim, for a row
+  marked missing that comes back (a copy reactivated after a rollback). Both share
+  `catalogMirroredCopy` and its guards: same library, not an extra, a complete probe, and a size
+  within 1%.
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
   gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).

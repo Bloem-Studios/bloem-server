@@ -205,7 +205,9 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 		}
 	}
 	for _, root := range gone {
-		if !slices.Contains(report.Added, root) {
+		// gone holds tracked rows (library and path); Added holds configured
+		// roots, which may carry a mirrors_prefix.
+		if !slices.ContainsFunc(report.Added, func(added Root) bool { return added.key() == root.key() }) {
 			report.Removed = append(report.Removed, root)
 		}
 	}

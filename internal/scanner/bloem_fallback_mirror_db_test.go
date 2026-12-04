@@ -176,11 +176,19 @@ func (l *mirrorLayout) file(t *testing.T, path string) *models.MediaFile {
 // Ceph root never scans empty. It returns the primary's row.
 func (l *mirrorLayout) scanPrimary(t *testing.T, s *Scanner, probe mirrorTestProbe) *models.MediaFile {
 	t.Helper()
+	return l.scanPrimaryIn(t, s, probe, l.folder)
+}
+
+// scanPrimaryIn is scanPrimary with the Ceph root a path of library folder.
+// The primary also gets audio details, as an audio probe would record them,
+// so that copying them is checked against a real value.
+func (l *mirrorLayout) scanPrimaryIn(t *testing.T, s *Scanner, probe mirrorTestProbe, folder *models.MediaFolder) *models.MediaFile {
+	t.Helper()
 	ctx := t.Context()
 	primaryPath := filepath.Join(l.ceph, l.rel)
 	writeRelinkTestMedia(t, primaryPath, 1)
 	writeRelinkTestMedia(t, filepath.Join(l.ceph, l.keep), 2)
-	if _, err := s.ScanFolder(ctx, l.folder); err != nil {
+	if _, err := s.ScanFolder(ctx, folder); err != nil {
 		t.Fatalf("scan of the primary: %v", err)
 	}
 	if probe.runsUnder(t, l.ceph) == 0 {
@@ -189,11 +197,15 @@ func (l *mirrorLayout) scanPrimary(t *testing.T, s *Scanner, probe mirrorTestPro
 	l.seedSeries(t)
 	if _, err := l.pool.Exec(ctx, `
 		UPDATE media_files SET content_id = $1, episode_id = $2,
-			edition_raw = 'Extended', edition_key = 'extended', edition_source = 'import', edition_confidence = 1
+			edition_raw = 'Extended', edition_key = 'extended', edition_source = 'import', edition_confidence = 1,
+			audio_details = '{"version":1,"format":"Matroska / WebM","bit_rate":640000,"time_base":"1/48000","channel_layout":"5.1"}'
 		WHERE file_path = $3`, l.series, l.e1, primaryPath); err != nil {
 		t.Fatal(err)
 	}
 	primary := l.file(t, primaryPath)
+	if primary.AudioDetails == nil || primary.AudioDetails.BitRate != 640000 {
+		t.Fatalf("primary audio_details = %+v, want the seeded details", primary.AudioDetails)
+	}
 	if primary.MultiEpisodeStart != 1 || primary.MultiEpisodeEnd != 2 || len(primary.Chapters) != 2 || len(primary.AudioTracks) != 2 {
 		t.Fatalf("primary = episodes %d-%d, %d chapters, %d audio tracks; the test needs a probed two-episode file",
 			primary.MultiEpisodeStart, primary.MultiEpisodeEnd, len(primary.Chapters), len(primary.AudioTracks))
@@ -295,6 +307,9 @@ func checkMirroredMediaInfo(t *testing.T, l *mirrorLayout, cp, primary *models.M
 			t.Errorf("copy %s = %v, want the primary's %v", name, pair[0], pair[1])
 		}
 	}
+	if cp.AudioDetails == nil || cp.AudioDetails.BitRate != 640000 || cp.AudioDetails.ChannelLayout != "5.1" {
+		t.Errorf("copy audio_details = %+v, want the primary's (640000 bit/s, 5.1)", cp.AudioDetails)
+	}
 	target, err := os.Stat(copyPath)
 	if err != nil {
 		t.Fatal(err)
@@ -350,31 +365,153 @@ func TestMirroredCopyWithoutPrimaryIsProbedNormallyDB(t *testing.T) {
 	}
 }
 
-// A copy under a mirroring root that differs in size from its primary by
-// more than the tolerance is another release: it is probed and left for the
-// matcher, never given the primary's media info.
-func TestMirroredCopyOfAnotherSizeIsProbedNormallyDB(t *testing.T) {
+// A copy under a mirroring root is the primary's release only within 1% of
+// its size. Against a 262144-byte primary, a copy 2600 bytes larger (0.99%)
+// joins, and one 2700 bytes larger (1.03%) is another release: it is probed
+// and left for the matcher, never given the primary's media info. The sizes
+// are literal, so a different tolerance fails the test.
+func TestMirroredCopySizeToleranceIsOnePercentDB(t *testing.T) {
 	pool := newScannerTestPool(t)
 	ctx := t.Context()
 	probe := writeMirrorTestProbe(t)
 	l := newMirrorLayout(t, pool)
 	s := NewScanner(NewFileRepository(pool), probe.path, nil, 2, false, time.Hour)
 	primary := l.scanPrimary(t, s, probe)
+	if keep := l.file(t, filepath.Join(l.ceph, l.keep)); primary.FileSize != 262144 || keep.FileSize != 262144 {
+		t.Fatalf("primaries are %d and %d bytes; the test's sizes assume 262144", primary.FileSize, keep.FileSize)
+	}
 
-	tolerance := int(float64(primary.FileSize) * mirrorSizeTolerance)
-	copyPath := l.link(t, l.rel, int(primary.FileSize)+tolerance+1)
+	within := l.link(t, l.rel, 262144+2600)
+	beyond := l.link(t, l.keep, 262144+2700)
 	installMirrorRoot(t, l.folder.ID, l.harvest, l.ceph)
 	l.folder.Paths = []string{l.ceph, l.harvest}
 	if _, err := s.ScanFolder(ctx, l.folder); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
-	if n := probe.runsUnder(t, filepath.Dir(copyPath)); n == 0 {
-		t.Error("a copy of another size was not probed")
+
+	if n := probe.runsUnder(t, filepath.Dir(within)); n != 0 {
+		t.Errorf("the copy within 1%% was probed %d times, want 0", n)
+	}
+	if cp := l.file(t, within); cp.ProbeSource != probeSourceMirror || cp.ContentID != l.series || cp.EpisodeID != l.e1 {
+		t.Errorf("copy within 1%% = probe_source %q, content %q, episode %q; want mirror, joined to %q %q",
+			cp.ProbeSource, cp.ContentID, cp.EpisodeID, l.series, l.e1)
+	}
+	if n := probe.runsUnder(t, filepath.Dir(beyond)); n == 0 {
+		t.Error("the copy beyond 1% was not probed")
+	}
+	if cp := l.file(t, beyond); cp.ProbeSource != probeSourceLocal || cp.FileHash == "" {
+		t.Errorf("copy beyond 1%% = probe_source %q, file_hash %q; want a local probe and an OSHash", cp.ProbeSource, cp.FileHash)
+	}
+}
+
+// expectProbedUnmatched checks that the copy at path went through Silo's own
+// path: probed, hashed, and not joined to any item by the mirror path.
+func expectProbedUnmatched(t *testing.T, l *mirrorLayout, probe mirrorTestProbe, path string) {
+	t.Helper()
+	if n := probe.runsUnder(t, filepath.Dir(path)); n == 0 {
+		t.Errorf("%s was not probed", path)
+	}
+	cp := l.file(t, path)
+	if cp.ProbeSource != probeSourceLocal || cp.ContentID != "" || cp.EpisodeID != "" || cp.ExtraID != "" || cp.FileHash == "" {
+		t.Errorf("%s = probe_source %q, content %q, episode %q, extra %q, file_hash %q; want a local probe, unmatched, an OSHash",
+			path, cp.ProbeSource, cp.ContentID, cp.EpisodeID, cp.ExtraID, cp.FileHash)
+	}
+}
+
+// One mirrors_prefix (the Ceph mount) serves every library's harvest root,
+// so a copy filed under the wrong library's root maps to a primary of
+// another library. It is never joined to that library's item: it is probed
+// and left for the matcher.
+func TestMirroredCopyOfAnotherLibrarysPrimaryIsProbedNormallyDB(t *testing.T) {
+	pool := newScannerTestPool(t)
+	ctx := t.Context()
+	probe := writeMirrorTestProbe(t)
+	l := newMirrorLayout(t, pool)
+	s := NewScanner(NewFileRepository(pool), probe.path, nil, 2, false, time.Hour)
+	otherID := seedDeadRootTestFolder(t, pool, "series", fmt.Sprintf("fallback-mirror-other-%d", time.Now().UnixNano()))
+	other := &models.MediaFolder{ID: otherID, Type: "series", Paths: []string{l.ceph}}
+	primary := l.scanPrimaryIn(t, s, probe, other)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM media_files WHERE media_folder_id = $1`, otherID)
+	})
+	if primary.MediaFolderID != otherID || primary.ContentID != l.series {
+		t.Fatalf("primary is in library %d with content %q; want library %d, %q", primary.MediaFolderID, primary.ContentID, otherID, l.series)
+	}
+
+	copyPath := l.link(t, l.rel, int(primary.FileSize))
+	installMirrorRoot(t, l.folder.ID, l.harvest, l.ceph)
+	l.folder.Paths = []string{l.harvest}
+	if _, err := s.ScanFolder(ctx, l.folder); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	expectProbedUnmatched(t, l, probe, copyPath)
+}
+
+// A copy whose primary is an extra (a trailer or featurette of the item) is
+// never made a version of the item by the mirror path: it is probed and left
+// for the matcher.
+func TestMirroredCopyOfAnExtraIsProbedNormallyDB(t *testing.T) {
+	pool := newScannerTestPool(t)
+	ctx := t.Context()
+	probe := writeMirrorTestProbe(t)
+	l := newMirrorLayout(t, pool)
+	s := NewScanner(NewFileRepository(pool), probe.path, nil, 2, false, time.Hour)
+	primary := l.scanPrimary(t, s, probe)
+	extra := l.series + "-extra"
+	if _, err := pool.Exec(ctx, `INSERT INTO media_extras (content_id, parent_id, kind, title) VALUES ($1, $2, 'featurette', 'Behind the Scenes')`,
+		extra, l.series); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE media_files SET extra_id = $1, content_id = NULL, episode_id = NULL WHERE id = $2`, extra, primary.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	copyPath := l.link(t, l.rel, int(primary.FileSize))
+	installMirrorRoot(t, l.folder.ID, l.harvest, l.ceph)
+	l.folder.Paths = []string{l.ceph, l.harvest}
+	// The scan a new root gets (fallback_root_added): its subtree only, so
+	// the library scan's extras pass does not touch the primary.
+	if _, err := s.ScanSubtree(ctx, l.folder, l.harvest); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if p := l.file(t, primary.FilePath); p.ExtraID != extra {
+		t.Fatalf("the scan changed the primary's extra_id to %q; the test needs it to stay an extra", p.ExtraID)
+	}
+	expectProbedUnmatched(t, l, probe, copyPath)
+}
+
+// A primary marked missing still describes the release its copy is: a new
+// copy joins it and takes its media info without a probe.
+func TestMirroredCopyJoinsAPrimaryMarkedMissingDB(t *testing.T) {
+	pool := newScannerTestPool(t)
+	ctx := t.Context()
+	probe := writeMirrorTestProbe(t)
+	l := newMirrorLayout(t, pool)
+	s := NewScanner(NewFileRepository(pool), probe.path, nil, 2, false, time.Hour)
+	primary := l.scanPrimary(t, s, probe)
+	if err := os.Remove(primary.FilePath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ScanFolder(ctx, l.folder); err != nil {
+		t.Fatalf("scan after the primary left: %v", err)
+	}
+	if p := l.file(t, primary.FilePath); p.MissingSince == nil {
+		t.Fatal("the primary is not marked missing")
+	}
+
+	copyPath := l.link(t, l.rel, int(primary.FileSize))
+	installMirrorRoot(t, l.folder.ID, l.harvest, l.ceph)
+	l.folder.Paths = []string{l.ceph, l.harvest}
+	if _, err := s.ScanFolder(ctx, l.folder); err != nil {
+		t.Fatalf("scan of the copy: %v", err)
+	}
+	if n := probe.runsUnder(t, filepath.Dir(copyPath)); n != 0 {
+		t.Errorf("the copy was probed %d times, want 0", n)
 	}
 	cp := l.file(t, copyPath)
-	if cp.ProbeSource != probeSourceLocal || cp.ContentID != "" || cp.EpisodeID != "" || cp.FileHash == "" {
-		t.Errorf("copy = probe_source %q, content %q, episode %q, file_hash %q; want a local probe, no match yet, an OSHash",
-			cp.ProbeSource, cp.ContentID, cp.EpisodeID, cp.FileHash)
+	if cp.ProbeSource != probeSourceMirror || cp.ContentID != l.series || cp.EpisodeID != l.e1 || cp.Duration != primary.Duration {
+		t.Errorf("copy = probe_source %q, content %q, episode %q, duration %d; want mirror, joined to %q %q, duration %d",
+			cp.ProbeSource, cp.ContentID, cp.EpisodeID, cp.Duration, l.series, l.e1, primary.Duration)
 	}
 }
 

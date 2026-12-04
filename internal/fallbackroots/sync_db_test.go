@@ -696,3 +696,27 @@ func TestNodesKeepTheMirrorsPrefix(t *testing.T) {
 		}
 	}
 }
+
+// A mirrored root whose library path disappears (an admin removes it in a
+// library edit) is added back by the next Sync, and reported added only, not
+// removed too: removed would queue a library scan for a root that stayed.
+func TestSyncRestoresAMissingMirroredRootAsAddedOnly(t *testing.T) {
+	pool := syncTestPool(t)
+	ctx := context.Background()
+	base := "/fallback-roots-test/" + uuid.NewString()
+	lib := seedLibrary(t, pool, base+"/ceph")
+	roots := []fallbackroots.Root{{LibraryID: lib, Path: base + "/fb/harvest", MirrorsPrefix: base + "/ceph"}}
+	if err := fallbackroots.Sync(ctx, pool, roots); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM media_folder_paths WHERE path = $1`, base+"/fb/harvest"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := fallbackroots.SyncResult(ctx, pool, roots)
+	if err != nil || !slices.Equal(result.Added, roots) || len(result.Removed) != 0 {
+		t.Fatalf("restore = added %v, removed %v, %v; want the root added and nothing removed", result.Added, result.Removed, err)
+	}
+	if err := fallbackroots.Sync(ctx, pool, nil); err != nil {
+		t.Fatal(err)
+	}
+}
