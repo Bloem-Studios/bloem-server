@@ -3191,6 +3191,9 @@ func (s *Scanner) processFile(
 				return actionUpdated, []string{"moved"}, nil
 			}
 		}
+		if mirrored, err := s.bloemRescanMirroredCopy(ctx, folder, filePath, existing, fileSize, fileModifiedAt, assignment, groupAssignment, externalSubsToStore); mirrored {
+			return actionUpdated, []string{"was_missing"}, err
+		}
 		currentExternalSubtitlePaths := externalSubtitleInfoPaths(loadExternalSubs())
 		updateReasons := scanStateUpdateReasons(existing, fileSize, fileModifiedAt, currentExternalSubtitlePaths, externalSubsChecked, assignment, groupAssignment, folder.Type, s.ffprobePath != "")
 		if shouldSkipStableConfirmedScanState(existing, existingContentStatuses[existing.ContentID], fileSize, fileModifiedAt, updateReasons, s.ffprobePath != "") {

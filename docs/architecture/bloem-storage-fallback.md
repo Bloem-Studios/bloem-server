@@ -117,9 +117,18 @@ Then the copy at `/mnt/copies/harvest-tv/<rel>` stands in for the primary at
 fallback root and does not lie inside one. An entry without it is stored and treated exactly as
 before.
 
-When a scan finds a new file under such a root, it looks up the primary's row by that path. If
-the primary is a file of the same library, is not an extra, and has a complete probe, the copy
-is cataloged from the primary's row and is never read:
+**A root with `mirrors_prefix` must hold only exact releases of its primaries: byte for byte
+the primary's file.** The copy's media info is copied from the primary, not read from the copy,
+so a different release there would be described as the primary. Put other releases (substitutes)
+under a separate root without `mirrors_prefix`; their files are probed and matched as usual. As
+a guard, a copy whose size differs from its primary's by more than 1% is treated as not mirrored
+and probed (an exact release has the primary's size exactly).
+
+When a scan finds a new file under such a root, or a file whose row was marked missing and has
+come back (a copy loaded again after a rollback), it looks up the primary's row by that path. If
+the primary is a file of the same library, is not an extra, has a complete probe, and has the
+copy's size within 1%, the copy is cataloged from the primary's row and is never read. A copy
+that comes back keeps its row:
 
 - It joins the primary's item and episodes, with the primary's season and episode, its
   multi-episode range, its edition and its parts. Hiding and hand-back pair the two as they pair
@@ -128,13 +137,14 @@ is cataloged from the primary's row and is never read:
 - It takes the primary's media info: streams, duration, chapters and container. Its
   `probe_source` is `mirror`.
 - Its size and modification time are its own, from a `stat` of the link target, which on a
-  FUSE mount is a `getattr`, not a read. When its size differs from the primary's, its bit rate
-  is worked out from its own size and the primary's duration.
+  FUSE mount is a `getattr`, not a read. When its size differs slightly from the primary's, its
+  bit rate is the primary's scaled to its own size.
 - It gets no OSHash, so no S3 markers are looked up for it.
 
 A later scan finds the row complete and leaves the copy alone. Any other new file is probed and
 matched as usual: one under a root without `mirrors_prefix`, or one whose primary has no row
-(yet: a primary new in the same scan may not), is in another library, or is not fully probed.
+(yet: a primary new in the same scan may not), is in another library, is not fully probed, or
+differs in size by more than 1%.
 
 ## Hiding
 
@@ -390,12 +400,13 @@ A root that was already the administrator's own library path stays one, with its
   marked missing is not among them, so with the theatrical primary missing and the extended
   primary healthy, an unlabelled theatrical copy matches the extended cut as the only edition.
   Movie coverage is off at launch.
-- A mirrored copy takes its media info from its primary. A copy that is a different release (a
-  substitute) is cataloged with the primary's streams, resolution and languages until a probe
-  replaces them, and playback plans with them while the copy stands in.
-- Only a new file is cataloged from its primary. A mirrored copy whose row already exists (one
-  marked missing that comes back, or one whose size or modification time changed) is probed as
-  usual.
+- A mirrored copy takes its media info from its primary. A different release of about the
+  same size (within 1%) misplaced under a `mirrors_prefix` root would be cataloged with the
+  primary's streams, resolution and languages, and playback would plan with them while the copy
+  stands in. Keeping such roots to exact releases is the operator's job.
+- A mirrored copy whose row is present but whose size or modification time changed (its link
+  replaced) is probed as usual; only a new file and a row marked missing that comes back are
+  cataloged from the primary.
 - Multipart copies (not produced by Sonarr or Radarr): editions are counted after the part
   filter, and a part-to-part return ignores the position, so a resume on part 2 or later can
   land off by the difference in where two releases split.

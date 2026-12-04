@@ -17,26 +17,35 @@ import (
 const probeSourceMirror = "mirror"
 
 // A fallback root with a mirrors_prefix holds copies at the same relative
-// paths as their primaries (fallbackroots.MirrorOf). Probing such a copy, and
-// hashing it, reads it from storage where every read costs, and a normal
-// match finds it only by its folder or name. So the scan catalogs a new copy
-// whose primary is a cataloged, fully probed file of the same library from
-// the primary's row instead: the copy joins the primary's item and episodes
-// with the primary's season, episode, multi-episode range, edition and parts,
-// so the hiding and hand-back rules pair them as they pair a normally matched
-// copy, and takes the primary's media info (streams, duration, chapters,
-// container), marked probe_source "mirror". Its size and modification time
-// are its own (the stat of its link target), and its bit rate follows its own
-// size. Nothing reads the copy: no probe, no OSHash. Any other file, and a
-// copy whose primary is missing, elsewhere or not fully probed, is scanned as
+// paths as their primaries (fallbackroots.MirrorOf), and only exact releases
+// of them: byte for byte the primary's file. Probing such a copy, and hashing
+// it, reads it from storage where every read costs, and a normal match finds
+// it only by its folder or name. So the scan catalogs a copy whose primary is
+// a cataloged, fully probed file of the same library, of the same size within
+// mirrorSizeTolerance, from the primary's row instead: the copy joins the
+// primary's item and episodes with the primary's season, episode,
+// multi-episode range, edition and parts, so the hiding and hand-back rules
+// pair them as they pair a normally matched copy, and takes the primary's
+// media info (streams, duration, chapters, container), marked probe_source
+// "mirror". Its size and modification time are its own (the stat of its link
+// target), and its bit rate follows its own size. Nothing reads the copy: no
+// probe, no OSHash. That holds for a new copy and for one whose row is marked
+// missing and comes back (a copy loaded again after a rollback). Any other
+// file, and a copy whose primary is gone, elsewhere, not fully probed or of
+// another size (a different release misplaced under the root), is scanned as
 // Silo scans it. Without a root with a mirrors_prefix every call returns at
 // the first check.
 
+// mirrorSizeTolerance is how far, as a fraction of the primary's size, a
+// copy's size may be from it and still count as the primary's release. An
+// exact release has the primary's size; a substitute is probed instead of
+// taking media info that describes another file.
+const mirrorSizeTolerance = 0.01
+
 // bloemScanMirroredCopy catalogs a new file (processFile's branch for a path
 // with no row) that is a mirrored fallback copy of a cataloged primary, as
-// above, and reports whether it did. A database error reading the primary is
-// returned with true, so the file is retried by a later scan rather than
-// probed now.
+// above, and reports whether it did. A database error is returned with true,
+// so the file is retried by a later scan rather than probed now.
 func (s *Scanner) bloemScanMirroredCopy(
 	ctx context.Context,
 	folder *models.MediaFolder,
@@ -46,6 +55,42 @@ func (s *Scanner) bloemScanMirroredCopy(
 	assignment fileRootAssignment,
 	groupAssignment fileGroupAssignment,
 	externalSubs func() []ExternalSubtitleInfo,
+) (bool, error) {
+	return s.catalogMirroredCopy(ctx, folder, filePath, nil, fileSize, fileModifiedAt, assignment, groupAssignment,
+		func() ([]models.ExternalSubtitle, error) { return externalSubtitleModels(externalSubs()), nil })
+}
+
+// bloemRescanMirroredCopy is bloemScanMirroredCopy for a file whose row is
+// marked missing and has come back (processFile's branch for a path with a
+// row, after a retitle's stand-in had its chance to take the path back). The
+// row keeps its id. A present row is left to Silo's update path.
+func (s *Scanner) bloemRescanMirroredCopy(
+	ctx context.Context,
+	folder *models.MediaFolder,
+	filePath string,
+	existing *scanStateFile,
+	fileSize int64,
+	fileModifiedAt time.Time,
+	assignment fileRootAssignment,
+	groupAssignment fileGroupAssignment,
+	externalSubs func() ([]models.ExternalSubtitle, error),
+) (bool, error) {
+	if existing == nil || existing.MissingSince == nil {
+		return false, nil
+	}
+	return s.catalogMirroredCopy(ctx, folder, filePath, existing, fileSize, fileModifiedAt, assignment, groupAssignment, externalSubs)
+}
+
+func (s *Scanner) catalogMirroredCopy(
+	ctx context.Context,
+	folder *models.MediaFolder,
+	filePath string,
+	existing *scanStateFile,
+	fileSize int64,
+	fileModifiedAt time.Time,
+	assignment fileRootAssignment,
+	groupAssignment fileGroupAssignment,
+	externalSubs func() ([]models.ExternalSubtitle, error),
 ) (bool, error) {
 	primaryPath, ok := fallbackroots.MirrorOf(filePath)
 	if !ok || folder == nil {
@@ -61,6 +106,11 @@ func (s *Scanner) bloemScanMirroredCopy(
 	if primary.MediaFolderID != folder.ID || primary.ExtraID != "" || NeedsCriticalProbeRepair(primary) {
 		return false, nil
 	}
+	if !sameMirroredSize(fileSize, primary.FileSize) {
+		slog.InfoContext(ctx, "scanner: fallback copy under a mirroring root differs in size from its primary; probing it", "component", "scanner",
+			"path", filePath, "size", fileSize, "primary", primaryPath, "primary_size", primary.FileSize)
+		return false, nil
+	}
 
 	mf := models.MediaFile{
 		MediaFolderID:  folder.ID,
@@ -68,14 +118,17 @@ func (s *Scanner) bloemScanMirroredCopy(
 		FileSize:       fileSize,
 		FileModifiedAt: &fileModifiedAt,
 	}
-	populateScanIdentity(&mf, filePath, folder.Type, assignment, groupAssignment, nil)
+	populateScanIdentity(&mf, filePath, folder.Type, assignment, groupAssignment, existing)
 	joinMirroredPrimary(&mf, primary)
 	copyMirroredMediaInfo(&mf, primary)
 	if needsCriticalProbeRepairScanState(scanStateFromMediaFile(&mf)) {
 		// The next scan would probe the copy to repair the row.
 		return false, nil
 	}
-	mf.ExternalSubtitles = externalSubtitleModels(externalSubs())
+	mf.ExternalSubtitles, err = externalSubs()
+	if err != nil {
+		return true, err
+	}
 
 	upserted, err := s.fileRepo.Upsert(ctx, mf)
 	if err != nil {
@@ -85,8 +138,21 @@ func (s *Scanner) bloemScanMirroredCopy(
 		return true, fmt.Errorf("enqueueing metadata work for mirrored copy %s: %w", filePath, err)
 	}
 	slog.DebugContext(ctx, "scanner: mirrored fallback copy joined its primary without a probe", "component", "scanner",
-		"path", filePath, "primary", primaryPath, "primary_file_id", primary.ID)
+		"path", filePath, "primary", primaryPath, "primary_file_id", primary.ID, "returned", existing != nil)
 	return true, nil
+}
+
+// sameMirroredSize reports whether a copy of size bytes can be the release
+// of a primary of primarySize bytes (mirrorSizeTolerance).
+func sameMirroredSize(size, primarySize int64) bool {
+	if size <= 0 || primarySize <= 0 {
+		return false
+	}
+	diff := size - primarySize
+	if diff < 0 {
+		diff = -diff
+	}
+	return float64(diff) <= mirrorSizeTolerance*float64(primarySize)
 }
 
 // joinMirroredPrimary gives the copy the primary's item and episodes, and the
@@ -144,15 +210,11 @@ func copyMirroredMediaInfo(mf, primary *models.MediaFile) {
 	mf.ProbeFailedAt = nil
 }
 
-// mirroredBitrate is the primary's bit rate (kbps) for a copy of the same
-// size, and otherwise the copy's size over the primary's duration.
+// mirroredBitrate is the primary's bit rate (kbps), scaled to the copy's
+// size when that differs from the primary's.
 func mirroredBitrate(size int64, primary *models.MediaFile) int {
-	seconds := primary.PreciseDuration
-	if seconds <= 0 {
-		seconds = float64(primary.Duration)
-	}
-	if size == primary.FileSize || primary.Bitrate <= 0 || seconds <= 0 || size <= 0 {
+	if size == primary.FileSize || primary.Bitrate <= 0 || primary.FileSize <= 0 || size <= 0 {
 		return primary.Bitrate
 	}
-	return int(float64(size) * 8 / 1000 / seconds)
+	return int(float64(primary.Bitrate) * float64(size) / float64(primary.FileSize))
 }
