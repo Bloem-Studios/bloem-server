@@ -81,6 +81,34 @@ func (s *Scanner) bloemRescanMirroredCopy(
 	return s.catalogMirroredCopy(ctx, folder, filePath, existing, fileSize, fileModifiedAt, assignment, groupAssignment, externalSubs)
 }
 
+// bloemRescanPresentMirroredCopy re-mirrors an already-present mirrored copy
+// when an update reason fired (size/mtime upgrade, sidecar subtitles, or
+// identity/grouping reassignment), avoiding OSHash and ffprobe reads on
+// fallback storage.
+func (s *Scanner) bloemRescanPresentMirroredCopy(
+	ctx context.Context,
+	folder *models.MediaFolder,
+	filePath string,
+	existing *scanStateFile,
+	fileSize int64,
+	fileModifiedAt time.Time,
+	assignment fileRootAssignment,
+	groupAssignment fileGroupAssignment,
+	externalSubs func() ([]models.ExternalSubtitle, error),
+) (bool, error) {
+	if existing == nil || existing.MissingSince != nil {
+		return false, nil
+	}
+	return s.catalogMirroredCopy(ctx, folder, filePath, existing, fileSize, fileModifiedAt, assignment, groupAssignment, externalSubs)
+}
+
+// bloemIdentityOnlyFastPathAllowed permits the metadata-only identity update
+// fast path for mirrored fallback copies, which deliberately skip OSHash
+// (leaving FileHash empty).
+func bloemIdentityOnlyFastPathAllowed(existing *scanStateFile) bool {
+	return existing != nil && existing.ProbeSource == probeSourceMirror
+}
+
 func (s *Scanner) catalogMirroredCopy(
 	ctx context.Context,
 	folder *models.MediaFolder,
@@ -103,7 +131,7 @@ func (s *Scanner) catalogMirroredCopy(
 	if err != nil {
 		return true, fmt.Errorf("reading primary %s of mirrored copy %s: %w", primaryPath, filePath, err)
 	}
-	if primary.MediaFolderID != folder.ID || primary.ExtraID != "" || NeedsCriticalProbeRepair(primary) {
+	if primary.MediaFolderID != folder.ID || primary.ExtraID != "" || primary.ContentID == "" || NeedsCriticalProbeRepair(primary) {
 		return false, nil
 	}
 	if !sameMirroredSize(fileSize, primary.FileSize) {
@@ -134,8 +162,13 @@ func (s *Scanner) catalogMirroredCopy(
 	if err != nil {
 		return true, fmt.Errorf("upserting mirrored copy %s: %w", filePath, err)
 	}
-	if err := s.enqueueMetadataWork(ctx, folder, upserted); err != nil {
-		return true, fmt.Errorf("enqueueing metadata work for mirrored copy %s: %w", filePath, err)
+	// The copy already joined its matched primary's ContentID (and EpisodeID
+	// for TV); enqueue metadata work only if matching is still incomplete, so
+	// mirrored TV scans never stall on series_root_match_queue drain.
+	if upserted.ContentID == "" || (folder.Type == "series" && upserted.EpisodeID == "") {
+		if err := s.enqueueMetadataWork(ctx, folder, upserted); err != nil {
+			return true, fmt.Errorf("enqueueing metadata work for mirrored copy %s: %w", filePath, err)
+		}
 	}
 	slog.DebugContext(ctx, "scanner: mirrored fallback copy joined its primary without a probe", "component", "scanner",
 		"path", filePath, "primary", primaryPath, "primary_file_id", primary.ID, "returned", existing != nil)
@@ -200,14 +233,32 @@ func copyMirroredMediaInfo(mf, primary *models.MediaFile) {
 	if mf.SubtitleTracks == nil {
 		mf.SubtitleTracks = []models.SubtitleTrack{}
 	}
-	mf.Chapters = slices.Clone(primary.Chapters)
-	if primary.Chapters != nil && mf.Chapters == nil {
-		mf.Chapters = []models.MediaChapter{}
-	}
+	mf.Chapters = cloneMirroredChapters(primary.Chapters)
 	mf.ProbeSource = probeSourceMirror
 	now := time.Now().UTC()
 	mf.ProbeUpdatedAt = &now
 	mf.ProbeFailedAt = nil
+}
+
+// cloneMirroredChapters copies only pure chapter timing/title metadata from the
+// primary, stripping per-file chapter thumbnail S3 paths, thumbhashes, and
+// failure/retry state so a mirrored copy can never alias or trigger GC of the
+// primary's stored thumbnails.
+func cloneMirroredChapters(src []models.MediaChapter) []models.MediaChapter {
+	if src == nil {
+		return nil
+	}
+	out := make([]models.MediaChapter, len(src))
+	for i, ch := range src {
+		out[i] = models.MediaChapter{
+			Index:        ch.Index,
+			Title:        ch.Title,
+			StartSeconds: ch.StartSeconds,
+			EndSeconds:   ch.EndSeconds,
+			Source:       ch.Source,
+		}
+	}
+	return out
 }
 
 // mirroredBitrate is the primary's bit rate (kbps), scaled to the copy's

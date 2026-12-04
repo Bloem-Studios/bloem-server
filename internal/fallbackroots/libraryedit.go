@@ -55,6 +55,11 @@ func PrepareLibraryPaths(ctx context.Context, tx pgx.Tx, libraryID int, paths []
 		case retired && submitted[r.Path]:
 			return nil, fmt.Errorf("%w: %s", ErrRetiredRootPath, r.Path)
 		case !retired && origin == originAdded && r.LibraryID == libraryID && !submitted[r.Path]:
+			for _, c := range cleaned {
+				if under(c, r.Path) || under(r.Path, c) {
+					return nil, fmt.Errorf("library path %s overlaps active fallback root %s", c, r.Path)
+				}
+			}
 			out = append(out, r.Path)
 		}
 	}

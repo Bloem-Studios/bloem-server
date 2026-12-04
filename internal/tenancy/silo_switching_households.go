@@ -31,6 +31,9 @@ type SiloHouseholds struct {
 	Pooled, PooledLogins int
 	// Held are logins held for stock Silo right now.
 	Held int
+	// PendingHolds are pooled logins that PrepareForSilo would still hold
+	// (enabled or household-disabled and not already held).
+	PendingHolds int
 }
 
 // SiloSwitchingHouseholds counts the database's households.
@@ -43,12 +46,14 @@ func SiloSwitchingHouseholds(ctx context.Context, pool *pgxpool.Pool) (SiloHouse
 		SELECT count(DISTINCT login.household_main_user_id), count(*),
 		       count(DISTINCT login.household_main_user_id) FILTER (WHERE pooled.main_user_id IS NOT NULL),
 		       count(*) FILTER (WHERE pooled.main_user_id IS NOT NULL),
-		       (SELECT count(*) FROM bloem_household_silo_holds)
+		       (SELECT count(*) FROM bloem_household_silo_holds),
+		       count(*) FILTER (WHERE pooled.main_user_id IS NOT NULL AND (login.enabled OR login.household_disabled)
+		           AND NOT EXISTS (SELECT 1 FROM bloem_household_silo_holds h WHERE h.user_id = login.id))
 		FROM users AS login
 		LEFT JOIN bloem_household_pools AS pooled ON pooled.main_user_id = login.household_main_user_id
 		    AND (pooled.max_streams > 0 OR pooled.max_transcodes > 0)
 		WHERE login.household_main_user_id IS NOT NULL`).
-		Scan(&h.Households, &h.Logins, &h.Pooled, &h.PooledLogins, &h.Held)
+		Scan(&h.Households, &h.Logins, &h.Pooled, &h.PooledLogins, &h.Held, &h.PendingHolds)
 	if err != nil {
 		return h, fmt.Errorf("tenancy: count households: %w", err)
 	}

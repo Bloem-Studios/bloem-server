@@ -274,6 +274,10 @@ func bloemWireCoreDependencies(ctx context.Context, deps *api.Dependencies, pool
 		// adapter is nil and the surface stays unmounted rather than half
 		// wired.
 		deps.OwnershipBootstrapper = tenancyOwnershipBootstrapper{store: tenancy.NewStore(pool)}
+		// Populate the process-wide fallback root registry before
+		// ResumeAfterSilo, chapter thumbs, scan queue, or library monitor can
+		// run, so early workers honor fallback hiding, mirroring, and skip rules.
+		seedBloemFallbackRoots(ctx, pool)
 		// Bloem serves this database again: give back the household logins
 		// `silo silo-switching prepare` held while stock Silo served it, and
 		// the fallback roots it withdrew.

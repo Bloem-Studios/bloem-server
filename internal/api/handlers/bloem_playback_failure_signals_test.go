@@ -54,8 +54,9 @@ func newSignalFixture(t *testing.T) *signalFixture {
 	base := newStoragePreflightFixture(t)
 	fx := &signalFixture{storagePreflightFixture: base, file: base.playableFile(t)}
 	SetPlaybackFileLookup(failureSignalFiles{file: fx.file})
-	previousLedger, previousRead, previousHang, previousProbe, previousCap := bloemSignalLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads
+	previousLedger, previousReplanLedger, previousRead, previousHang, previousProbe, previousCap := bloemSignalLedger, bloemReplanLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads
 	bloemSignalLedger = &signalLedger{}
+	bloemReplanLedger = &signalLedger{}
 	corroborationHangAfter = 20 * time.Millisecond
 	playbackStorageProbe = func(context.Context, string) rootcheck.Result { return rootcheck.Result{Reachable: true} }
 	corroborationRead = func(string, float64) error {
@@ -75,7 +76,7 @@ func newSignalFixture(t *testing.T) *signalFixture {
 		}
 		corroboration.wg.Wait()
 		corroboration.reads.Wait()
-		bloemSignalLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads = previousLedger, previousRead, previousHang, previousProbe, previousCap
+		bloemSignalLedger, bloemReplanLedger, corroborationRead, corroborationHangAfter, playbackStorageProbe, maxCorroborationReads = previousLedger, previousReplanLedger, previousRead, previousHang, previousProbe, previousCap
 		corroborationVerdict = nil
 		corroboration.mu.Lock()
 		corroboration.inFlight = nil

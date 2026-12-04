@@ -309,9 +309,12 @@ func MoveProfileInTx(ctx context.Context, tx pgx.Tx, from, to int, profileID str
 // and points its webhook sync away from the profile.
 func endOldSignIns(ctx context.Context, tx pgx.Tx, from int, profileID string) error {
 	if _, err := tx.Exec(ctx, `
-		UPDATE webhook_sync_connections SET default_profile_id = primary_profile.id
-		FROM (SELECT id FROM user_profiles WHERE user_id = $1 AND is_primary AND id <> $2) AS primary_profile
-		WHERE webhook_sync_connections.user_id = $1 AND webhook_sync_connections.default_profile_id = $2`, from, profileID); err != nil {
+		UPDATE webhook_sync_connections
+		SET default_profile_id = COALESCE(
+			(SELECT id FROM user_profiles WHERE user_id = $1 AND id <> $2 ORDER BY is_primary DESC, id LIMIT 1),
+			''
+		)
+		WHERE user_id = $1 AND default_profile_id = $2`, from, profileID); err != nil {
 		return fmt.Errorf("profile move: webhook sync default: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `

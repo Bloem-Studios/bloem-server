@@ -549,7 +549,7 @@ func (h *PlaybackHandler) ensurePlaybackProbe(ctx context.Context, file *models.
 	if h == nil || h.ProbeEnsurer == nil || file == nil {
 		return file
 	}
-	if NativeVideoSupported(file) { // Bloem: a native-storage file is probed through its provider
+	if NativeVideoSupported(file) || bloemSkipStartProbeV3(file) { // Bloem: native-storage or missing/troubled files skip local probe
 		return file
 	}
 	repaired, err := h.ProbeEnsurer.EnsureCopySafetyCached(ctx, file)

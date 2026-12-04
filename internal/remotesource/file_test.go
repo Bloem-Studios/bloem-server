@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/netip"
@@ -167,5 +168,42 @@ func TestFileCloseCancelsReads(t *testing.T) {
 	_ = f.Close()
 	if _, err := f.ReadAt(make([]byte, 10), BlockBytes+1); err == nil {
 		t.Fatal("ReadAt after Close must fail")
+	}
+}
+
+func TestFileAcceptsShortPartialContentResponses(t *testing.T) {
+	data := blob(2*BlockBytes + 500)
+	const maxChunk = 64 * 1024
+	srv := serverOn(t, "127.0.0.1", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var start, end int64
+		if _, err := fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &start, &end); err != nil {
+			http.Error(w, "bad range", http.StatusBadRequest)
+			return
+		}
+		if end >= int64(len(data)) {
+			end = int64(len(data)) - 1
+		}
+		if end-start+1 > maxChunk {
+			end = start + maxChunk - 1
+		}
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, len(data)))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(data[start : end+1])
+	}))
+	g := testGuard(&fakeResolver{}, nil)
+	f, err := Open(context.Background(), g.Client(), "http://127.0.0.1:"+port(t, srv)+"/movie.mkv", "movie.mkv")
+	if err != nil {
+		t.Fatalf("Open = %v", err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+
+	buf := make([]byte, 3*maxChunk+123)
+	off := int64(BlockBytes + 17)
+	n, err := f.ReadAt(buf, off)
+	if err != nil || n != len(buf) {
+		t.Fatalf("ReadAt = (%d, %v), want (%d, nil)", n, err, len(buf))
+	}
+	if !bytes.Equal(buf, data[off:off+int64(len(buf))]) {
+		t.Fatal("ReadAt returned mismatched bytes across capped 206 chunks")
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -44,11 +44,18 @@ var errBloemStorageStatusBusy = errors.New("the previous storage status computat
 // read a missing trouble series as "unknown". A computation still stuck
 // from an earlier scrape fails the next one at once rather than starting
 // another.
+type bloemStorageCall struct {
+	done  chan struct{}
+	res   bloemStorageResult
+	stuck bool // true once a caller timed out waiting on this computation
+}
+
 type BloemStorageCollector struct {
-	status  func(context.Context) (BloemStorageStatus, error)
-	timeout time.Duration
-	now     func() time.Time
-	running atomic.Bool
+	status   func(context.Context) (BloemStorageStatus, error)
+	timeout  time.Duration
+	now      func() time.Time
+	mu       sync.Mutex
+	inflight *bloemStorageCall
 }
 
 // NewBloemStorageCollector returns the collector over the process-wide
@@ -95,28 +102,62 @@ type bloemStorageResult struct {
 }
 
 // compute runs the status under the timeout, off the scrape's goroutine so
-// a status that blocks cannot hold the scrape past it.
+// a status that blocks cannot hold the scrape past it. Benign concurrent
+// scrapes coalesce onto the live in-flight call instead of emitting false
+// up=0 errors; once an in-flight call has timed out (stuck), subsequent
+// scrapes fail immediately with errBloemStorageStatusBusy.
 func (c *BloemStorageCollector) compute() (BloemStorageStatus, error) {
-	if !c.running.CompareAndSwap(false, true) {
-		return BloemStorageStatus{}, errBloemStorageStatusBusy
+	c.mu.Lock()
+	if call := c.inflight; call != nil {
+		if call.stuck {
+			c.mu.Unlock()
+			return BloemStorageStatus{}, errBloemStorageStatusBusy
+		}
+		c.mu.Unlock()
+		timer := time.NewTimer(c.timeout)
+		defer timer.Stop()
+		select {
+		case <-call.done:
+			return call.res.report, call.res.err
+		case <-timer.C:
+			c.mu.Lock()
+			call.stuck = true
+			c.mu.Unlock()
+			return BloemStorageStatus{}, fmt.Errorf("storage status: %w", context.DeadlineExceeded)
+		}
 	}
+	call := &bloemStorageCall{done: make(chan struct{})}
+	c.inflight = call
+	c.mu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
-	done := make(chan bloemStorageResult, 1)
 	go func() {
-		defer c.running.Store(false)
+		defer func() {
+			c.mu.Lock()
+			if c.inflight == call {
+				c.inflight = nil
+			}
+			c.mu.Unlock()
+			close(call.done)
+		}()
 		defer func() {
 			if p := recover(); p != nil {
-				done <- bloemStorageResult{err: fmt.Errorf("storage status panicked: %v", p)}
+				call.res = bloemStorageResult{err: fmt.Errorf("storage status panicked: %v", p)}
 			}
 		}()
 		report, err := c.status(ctx)
-		done <- bloemStorageResult{report: report, err: err}
+		call.res = bloemStorageResult{report: report, err: err}
 	}()
+	timer := time.NewTimer(c.timeout)
+	defer timer.Stop()
 	select {
-	case r := <-done:
-		return r.report, r.err
-	case <-ctx.Done():
-		return BloemStorageStatus{}, fmt.Errorf("storage status: %w", ctx.Err())
+	case <-call.done:
+		return call.res.report, call.res.err
+	case <-timer.C:
+		c.mu.Lock()
+		call.stuck = true
+		c.mu.Unlock()
+		return BloemStorageStatus{}, fmt.Errorf("storage status: %w", context.DeadlineExceeded)
 	}
 }

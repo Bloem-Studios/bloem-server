@@ -2301,7 +2301,7 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 	// preferredAudio is that choice before the refinement, which a later
 	// switch to another version refines again on that version.
 	preferredAudio := audioIndex
-	if serverAudio && settingsErr == nil {
+	if serverAudio && settingsErr == nil && bloemFallback == nil {
 		audioIndex = h.playableStartAudioV3(r.Context(), req, requestedFile, requestedFile, audioIndex, settings)
 		timings.mark("audio_capabilities")
 	}
@@ -2334,13 +2334,15 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 				// A fixed-file attempt cannot resume into a different part.
 				req.StartPosition = new(float64(0))
 			} else if target != nil {
-				effectiveFile = h.ensurePlaybackProbe(r.Context(), target)
-				audioIndex = remapAudioIndexV3(requestedFile, effectiveFile, audioIndex)
-				partFallback, preflightErr := h.bloemStartPreflightV3(r, effectiveFile) // Bloem: the fallback copy of an unplayable part
-				if preflightErr != nil {
-					return playback.DecisionResponseV3{}, preflightErr
+				if target.ID != requestedFile.ID {
+					effectiveFile = h.ensurePlaybackProbe(r.Context(), target)
+					audioIndex = remapAudioIndexV3(requestedFile, effectiveFile, audioIndex)
+					partFallback, preflightErr := h.bloemStartPreflightV3(r, effectiveFile) // Bloem: the fallback copy of an unplayable part
+					if preflightErr != nil {
+						return playback.DecisionResponseV3{}, preflightErr
+					}
+					effectiveFile, audioIndex = partFallback.apply(r.Context(), h, requestedFile, effectiveFile, audioIndex, &req, &warnings)
 				}
-				effectiveFile, audioIndex = partFallback.apply(r.Context(), h, requestedFile, effectiveFile, audioIndex, &req, &warnings)
 				req.StartPosition = &local
 			} else {
 				req.StartPosition = nil
@@ -2348,7 +2350,11 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 		}
 	}
 	timings.mark("resume")
+	beforeFallback := effectiveFile
 	effectiveFile, audioIndex = bloemFallback.apply(r.Context(), h, requestedFile, effectiveFile, audioIndex, &req, &warnings) // Bloem
+	if serverAudio && settingsErr == nil && effectiveFile != beforeFallback {
+		audioIndex = h.playableStartAudioV3(r.Context(), req, requestedFile, effectiveFile, audioIndex, settings)
+	}
 	// If resume selected a specific presentation part, alternate playback must
 	// stay on that same part. Sibling parts are not interchangeable versions.
 	alternateBase := requestedFile
@@ -5745,6 +5751,9 @@ func (h *PlaybackHandler) replanPlaybackApplicationV3(r *http.Request, sessionID
 		if replanErr.dependencyUnavailable {
 			// A dependency that is down decides no replan: nothing is stored, the
 			// lease is released, and the same request runs again once it answers.
+			if replanErr.reason == playbackSourceUnavailableCode {
+				return playback.DecisionResponseV3{}, playbackSourceUnavailableOperationError()
+			}
 			return playback.DecisionResponseV3{}, dependencyUnavailableErrorV3(replanErr.message)
 		}
 		response := decisionResponseForFeaturesV3(
@@ -6386,7 +6395,7 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 		// change must not abandon a healthy active alternate merely because the
 		// inactive original has gone missing since playback started. A reported
 		// subtitle switch stays on the version playing.
-		if !pinnedTrackChange && requestedEditionResolved && preflightPlaybackFile(r.Context(), requestedFile, h.MissingMarker, h.EventsHub) == nil {
+		if !pinnedTrackChange && requestedEditionResolved && !bloemIsFallbackCopy(currentEffectiveFile) && preflightPlaybackFile(r.Context(), requestedFile, h.MissingMarker, h.EventsHub) == nil {
 			effectiveFile = requestedFile
 		}
 		// Track identities only need remapping when the effective edition
@@ -6438,6 +6447,7 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 		return playback.DecisionResponseV3{}, *record, nil, preflightErr
 	}
 	seekReanchor = seekReanchor && effectiveFile.ID == currentEffectiveFile.ID // Bloem: a seek moved onto the fallback copy plans afresh
+	bloemSwitchedFile := effectiveFile.ID != currentEffectiveFile.ID
 	seekDuration := float64(effectiveFile.Duration)
 	if seekReanchor && record.FrozenRecipe.ValidFor(record.CurrentPlan) {
 		seekDuration = record.FrozenRecipe.SourceDurationSeconds
@@ -6496,6 +6506,10 @@ func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte
 				attemptedKeys = append(attemptedKeys, unmutatedKey)
 			}
 		}
+	}
+	if bloemSwitchedFile {
+		// Bloem: a file switch to/from a fallback copy gets a fresh recipe set on the new file.
+		attemptedKeys = nil
 	}
 	// A quality change, and an output change that went back to the requested
 	// edition, choose a version again. Under a buffering budget that must not

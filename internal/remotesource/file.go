@@ -248,7 +248,7 @@ func (f *File) ReadAt(p []byte, offset int64) (int, error) {
 	if header.total != f.info.Size || (f.etag != "" && header.etag != "" && header.etag != f.etag) {
 		return 0, f.fail(ErrChanged)
 	}
-	if int64(len(data)) < length {
+	if len(data) == 0 {
 		return 0, f.fail(io.ErrUnexpectedEOF)
 	}
 	f.mu.Lock()
@@ -259,7 +259,11 @@ func (f *File) ReadAt(p []byte, offset int64) (int, error) {
 	f.block, f.blockOff = data, offset
 	f.mu.Unlock()
 	n := copy(p, data)
-	return n, eofAt(offset+int64(n), f.info.Size, n, len(p))
+	if n == len(p) || offset+int64(n) >= f.info.Size {
+		return n, eofAt(offset+int64(n), f.info.Size, n, len(p))
+	}
+	m, err := f.ReadAt(p[n:], offset+int64(n))
+	return n + m, err
 }
 
 func eofAt(next, size int64, n, want int) error {

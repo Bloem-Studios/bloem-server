@@ -100,11 +100,15 @@ func (r FallbackCandidates) ListMovieCandidatesForFile(ctx context.Context, file
 func (r FallbackCandidates) ListMovieCandidates(ctx context.Context, node string, after *movieCandidateCursor, limit int) ([]Candidate, *movieCandidateCursor, error) {
 	var kept []Candidate
 	for {
-		page, next, err := r.introRepository.ListMovieCandidates(ctx, node, after, limit)
+		need := limit - len(kept)
+		if need <= 0 {
+			return kept, after, nil
+		}
+		page, next, err := r.introRepository.ListMovieCandidates(ctx, node, after, need)
 		if err != nil {
 			return nil, nil, err
 		}
-		full := len(page) >= limit
+		full := len(page) >= need
 		if kept == nil && !slices.ContainsFunc(page, skipsCandidate) {
 			return page, next, nil
 		}

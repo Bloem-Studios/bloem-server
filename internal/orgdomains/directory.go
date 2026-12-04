@@ -21,6 +21,10 @@ const DirectoryTTL = 30 * time.Second
 // triggered it.
 const loadTimeout = 5 * time.Second
 
+// errorRetryBackoff bounds how long a previously loaded map is served after a
+// failed reload before another background refresh is attempted.
+const errorRetryBackoff = 2 * time.Second
+
 // Directory is the in-memory map of registered domains and organization
 // branding values. A nil *Directory maps nothing.
 type Directory struct {
@@ -82,7 +86,8 @@ func (d *Directory) snapshot(ctx context.Context) snapshot {
 	return d.reload(ctx, cur)
 }
 
-// reload reads the map and stores it; on failure it stores cur's map again.
+// reload reads the map and stores it; on failure it keeps serving cur's map
+// briefly instead of caching an empty or stale map for a full TTL.
 // The caller holds d.mu.
 func (d *Directory) reload(ctx context.Context, cur *loadedSnapshot) snapshot {
 	d.stale.Store(false)
@@ -91,9 +96,13 @@ func (d *Directory) reload(ctx context.Context, cur *loadedSnapshot) snapshot {
 	snap, err := d.load(loadCtx)
 	if err != nil {
 		slog.WarnContext(ctx, "organization domains: read failed, serving the previous map", "error", err)
-		if cur != nil {
-			snap = cur.snap
+		if cur == nil {
+			// Do not cache an empty snapshot as fresh on a cold-start DB blip.
+			return snapshot{}
 		}
+		retryAfter := min(d.ttl, errorRetryBackoff)
+		d.cur.Store(&loadedSnapshot{snap: cur.snap, at: d.now().Add(-d.ttl + retryAfter)})
+		return cur.snap
 	}
 	d.cur.Store(&loadedSnapshot{snap: snap, at: d.now()})
 	return snap

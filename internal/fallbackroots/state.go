@@ -54,8 +54,9 @@ func CheckState(ctx context.Context, pool *pgxpool.Pool, roots []Root) (State, e
 	}
 	defer rows.Close()
 	var (
-		fallback []Root
-		dirty    []string
+		trackedFallback    []Root
+		configuredFallback []Root
+		dirty              []string
 	)
 	for rows.Next() {
 		var (
@@ -69,8 +70,10 @@ func CheckState(ctx context.Context, pool *pgxpool.Pool, roots []Root) (State, e
 		case "covered", "unregistered":
 			// Not fallback: a library path covers it, or it is no library
 			// path of its library.
+		case "configured", "untracked":
+			configuredFallback = append(configuredFallback, r)
 		default:
-			fallback = append(fallback, r)
+			trackedFallback = append(trackedFallback, r)
 		}
 		switch kind {
 		case "tracked", "configured":
@@ -83,17 +86,24 @@ func CheckState(ctx context.Context, pool *pgxpool.Pool, roots []Root) (State, e
 	}
 	slices.Sort(dirty)
 	// The database tracks a root by library and path; its mirrors_prefix
-	// comes from the setting, as in SyncReport.Accepted.
+	// comes from the setting, as in SyncReport.Accepted. Configured roots take
+	// precedence over tracked/retired rows for the same path, matching
+	// SyncReport.Fallback() = mergeRoots(Accepted, Tracked).
 	configured := make(map[Root]Root, len(roots))
 	for _, r := range roots {
 		configured[r.key()] = r
 	}
-	for i, r := range fallback {
+	for i, r := range configuredFallback {
 		if c, ok := configured[r]; ok {
-			fallback[i] = c
+			configuredFallback[i] = c
 		}
 	}
-	return State{Fallback: mergeRoots(fallback), Dirty: strings.Join(dirty, "; ")}, nil
+	for i, r := range trackedFallback {
+		if c, ok := configured[r]; ok {
+			trackedFallback[i] = c
+		}
+	}
+	return State{Fallback: mergeRoots(configuredFallback, trackedFallback), Dirty: strings.Join(dirty, "; ")}, nil
 }
 
 // Tracked returns the tracked roots that are fallback whatever the setting

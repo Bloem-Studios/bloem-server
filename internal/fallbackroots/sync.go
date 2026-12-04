@@ -109,12 +109,17 @@ func SyncResult(ctx context.Context, pool *pgxpool.Pool, roots []Root) (SyncRepo
 		report   SyncReport
 		rejected []error
 	)
-	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		report, rejected = SyncReport{}, nil
-		var err error
-		rejected, err = syncTx(ctx, tx, roots, &report)
-		return err
-	})
+	for attempt := range 3 {
+		err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			report, rejected = SyncReport{}, nil
+			var err error
+			rejected, err = syncTx(ctx, tx, roots, &report)
+			return err
+		})
+		if !errors.Is(err, errPathChanged) || attempt == 2 {
+			break
+		}
+	}
 	if err != nil {
 		return SyncReport{}, fmt.Errorf("sync fallback roots: %w", err)
 	}
@@ -259,11 +264,15 @@ func retire(ctx context.Context, tx pgx.Tx, id int) error {
 	return nil
 }
 
-// coveredSQL is true for a tracking row t whose path is a library path, or
-// has a library path under it: a library holds that folder now, so what is
-// under it is not hidden as a fallback copy.
+// coveredSQL is true for a tracking row t whose own library holds that path, a
+// descendant path, or an ancestor path: the library covers those files now, so
+// what is under t is not hidden as a fallback copy and scans will not remove
+// them. Scoped to t.library_id so another library cannot un-hide t's files.
 const coveredSQL = `EXISTS (SELECT 1 FROM media_folder_paths cp
-	WHERE cp.path = t.path OR (cp.path ~>=~ (t.path || '/') AND cp.path ~<~ (t.path || '0')))`
+	WHERE cp.media_folder_id = t.library_id
+	  AND (cp.path = t.path
+	       OR (cp.path ~>=~ (t.path || '/') AND cp.path ~<~ (t.path || '0'))
+	       OR (t.path ~>=~ (cp.path || '/') AND t.path ~<~ (cp.path || '0'))))`
 
 // forgetSettledRetired deletes the retired roots whose library has no files
 // under them any more, and those a library path covers again (an admin

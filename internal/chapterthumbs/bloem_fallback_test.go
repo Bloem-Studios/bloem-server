@@ -43,12 +43,14 @@ func TestProcessRequestSkipsAFallbackCopy(t *testing.T) {
 	if *reads != 0 || repo.updateCalls != 0 {
 		t.Fatalf("the copy was read (%d frames, %d updates)", *reads, repo.updateCalls)
 	}
-	if len(repo.failureUpdates) != 1 {
-		t.Fatalf("deferrals = %+v, want one", repo.failureUpdates)
+	if len(repo.failureUpdates) != 0 {
+		t.Fatalf("deferrals = %+v, want none (SQL filters fallback roots directly without sticky retry penalties)", repo.failureUpdates)
 	}
-	deferral := repo.failureUpdates[0]
-	if !deferral.retryAfter.Equal(now.Add(fallbackDeferral)) || deferral.failureCount != 0 {
-		t.Fatalf("deferral = %+v, want retry after %s with no failure counted", deferral, fallbackDeferral)
+	if _, err := service.ExtractStill(context.Background(), repo.file, 5); err == nil {
+		t.Fatal("ExtractStill should skip fallback copies")
+	}
+	if *reads != 0 {
+		t.Fatalf("ExtractStill read fallback copy (%d frames)", *reads)
 	}
 
 	service, _, reads = newService("/media/tv/Show/Season 01/Show - S01E01.mkv")

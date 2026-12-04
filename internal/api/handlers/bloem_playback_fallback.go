@@ -144,7 +144,10 @@ func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.Medi
 		if f == nil || f.ID == file.ID || !catalog.FileAllowedByAccess(f, libraries) {
 			continue
 		}
-		if file.PresentationPartTotal > 1 && f.PresentationPartIndex != file.PresentationPartIndex {
+		if file.PresentationPartTotal > 1 && f.PresentationPartTotal > 1 && f.PresentationPartIndex != file.PresentationPartIndex {
+			continue
+		}
+		if file.PresentationPartTotal <= 1 && f.PresentationPartTotal > 1 && f.PresentationPartIndex > 1 {
 			continue
 		}
 		fallback := roots.IsFallback(f.FilePath)
@@ -161,7 +164,8 @@ func (h *PlaybackHandler) bloemSiblingsV3(ctx context.Context, file *models.Medi
 		}
 	}
 	sameEditionFirst := func(a, b *models.MediaFile) int {
-		return bloemBoolRank(a.EditionKey != file.EditionKey) - bloemBoolRank(b.EditionKey != file.EditionKey)
+		wantEdition := bloemEditionOf(file)
+		return bloemBoolRank(bloemEditionOf(a) != wantEdition) - bloemBoolRank(bloemEditionOf(b) != wantEdition)
 	}
 	slices.SortStableFunc(out.primaries, sameEditionFirst)
 	slices.SortStableFunc(out.copies, sameEditionFirst)
@@ -292,10 +296,13 @@ func (h *PlaybackHandler) bloemPreflightV3(ctx context.Context, file *models.Med
 		}
 	}
 	err := preflightPlaybackFile(ctx, file, h.MissingMarker, h.EventsHub)
-	if err == nil && (accept == nil || accept(file)) {
-		return file, nil
+	if err == nil {
+		if accept == nil || accept(file) {
+			return file, nil
+		}
+		return nil, errors.New("playback preflight candidate rejected")
 	}
-	if err == nil || !bloemFallbackApplies(err) {
+	if !bloemFallbackApplies(err) {
 		return nil, err
 	}
 	if !listed {
@@ -399,6 +406,13 @@ type bloemStartFallbackV3 struct {
 	from, file *models.MediaFile
 }
 
+// bloemSkipStartProbeV3 reports whether a start should skip probing file before
+// preflight because the file is already known missing or its storage is in
+// trouble; probing hung storage would stall the start before fallback applies.
+func bloemSkipStartProbeV3(file *models.MediaFile) bool {
+	return file != nil && (file.MissingSince != nil || storagetrouble.InTrouble(file.ID, file.FilePath))
+}
+
 // bloemStartPreflightV3 is the start's preflight of file (bloemPreflightV3).
 // When file itself plays it returns nil; when another file plays in its
 // place, that file, which apply switches the start to. Otherwise it returns
@@ -500,6 +514,10 @@ func (h *PlaybackHandler) bloemMoveReplanTracksV3(ctx context.Context, from, to 
 		}
 	}
 	if err != nil {
+		if errors.Is(err, errSubtitleStoreUnavailableV3) {
+			// Do not silently wipe active subtitles on a transient subtitle-store failure.
+			return false
+		}
 		candidate = *in.start
 		if remapAudioSelectionV3(from, to, &candidate) != nil {
 			return false

@@ -125,7 +125,17 @@ func bloemWalkRoot(
 	readDir := func(path string) ([]os.DirEntry, error) {
 		return fallbackWalkLookup(walkCtx, func() ([]os.DirEntry, error) { return readDirFn(path) })
 	}
-	err := walkLogicalTree(walkCtx, walkRoot, walkRoot, mode, visitedPhysicalDirs, rules, filePaths, walkFailures, sidecars, readDir)
+	// Isolate visitedPhysicalDirs and sidecars for the fallback walk so an
+	// ErrUnreachable abort leaves neither polluted with partial walk state.
+	rootVisited := make(map[string]struct{}, len(visitedPhysicalDirs))
+	for k := range visitedPhysicalDirs {
+		rootVisited[k] = struct{}{}
+	}
+	var rootSidecars SidecarListing
+	if sidecars != nil {
+		rootSidecars = make(SidecarListing)
+	}
+	err := walkLogicalTree(walkCtx, walkRoot, walkRoot, mode, rootVisited, rules, filePaths, walkFailures, rootSidecars, readDir)
 	if cause := context.Cause(walkCtx); ctx.Err() == nil && errors.Is(cause, fallbackroots.ErrUnreachable) {
 		slog.WarnContext(ctx, "scanner: fallback root storage stopped answering; skipping it for this scan", "component", "scanner",
 			"root", root, "scope", walkRoot, "error", cause)
@@ -134,7 +144,39 @@ func bloemWalkRoot(
 		recordWalkFailure(walkFailures, walkRoot)
 		return nil
 	}
+	for k := range rootVisited {
+		visitedPhysicalDirs[k] = struct{}{}
+	}
+	for k, v := range rootSidecars {
+		sidecars[k] = v
+	}
 	return err
+}
+
+// bloemFallbackScopeUnreachable reports whether path lies under a fallback root
+// whose storage is not answering, before unguarded ignore-file or stat checks
+// touch it.
+func bloemFallbackScopeUnreachable(ctx context.Context, path string) bool {
+	root, ok := fallbackRootOf(path)
+	if !ok {
+		return false
+	}
+	return !fallbackroots.Reachable(ctx, root)
+}
+
+// bloemWalkCanonicalPath is canonicalWalkPath with symlink evaluation bounded
+// inside a fallback root's walk.
+func bloemWalkCanonicalPath(ctx context.Context, path string) (string, error) {
+	if ctx != nil {
+		if _, ok := ctx.Value(fallbackWalkKey{}).(*fallbackWalk); ok {
+			resolved, err := bloemWalkEvalSymlinks(ctx, path)
+			if err != nil {
+				return "", err
+			}
+			return resolved, nil
+		}
+	}
+	return canonicalWalkPath(path)
 }
 
 // fallbackWalkLookup runs lookup bounded when ctx is a fallback root's walk,

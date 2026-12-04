@@ -64,6 +64,12 @@ type PlaybackBridgeStopper interface {
 	StopLiveStream(ctx context.Context, playbackSessionID string) error
 }
 
+// PlaybackBridgeCloser is an optional extension for tearing down all
+// bridge-owned remux processes on service shutdown.
+type PlaybackBridgeCloser interface {
+	Close(ctx context.Context) error
+}
+
 // SessionHistoryEntry is one finished Live TV view, for admin playback history.
 type SessionHistoryEntry struct {
 	SessionID      string
@@ -190,10 +196,21 @@ func (s *Service) SetRecorder(recorder *Recorder) {
 
 // Close stops service-owned background work and waits for it to exit.
 func (s *Service) Close(ctx context.Context) error {
-	if s == nil || s.recorder == nil {
+	if s == nil {
 		return nil
 	}
-	return s.recorder.Close(ctx)
+	var errs []error
+	if s.recorder != nil {
+		if err := s.recorder.Close(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if closer, ok := s.playbackBridge.(PlaybackBridgeCloser); ok {
+		if err := closer.Close(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // SetArtworkCache attaches the lazy Live TV WebP/AVIF artwork cache.

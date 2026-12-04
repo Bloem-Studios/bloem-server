@@ -132,6 +132,7 @@ func (w *Watcher) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-w.opts.Changed:
+			w.idle = false
 		case <-w.opts.Tick:
 		}
 		if ctx.Err() != nil {

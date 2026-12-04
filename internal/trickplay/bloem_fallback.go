@@ -35,6 +35,22 @@ func bloemSkipFallbackAdd(query string, args []any) (string, []any) {
 	return head + "\n\t  AND NOT " + condition + addOrderClause + tail, append(append([]any(nil), args...), values...)
 }
 
+// bloemSkipFallbackFilter injects AND NOT SkipsBackgroundReadsSQL(col, ...)
+// before anchor in query, returning query/args unchanged when no fallback root
+// is registered. Used for claim, stale, and tone-map sweeps so pre-existing or
+// regenerated fallback rows never loop hourly.
+func bloemSkipFallbackFilter(query, col, anchor string, args []any) (string, []any) {
+	condition, values := fallbackroots.SkipsBackgroundReadsSQL(col, len(args)+1)
+	if condition == "" {
+		return query, args
+	}
+	head, tail, found := strings.Cut(query, anchor)
+	if !found {
+		return query, args
+	}
+	return head + "\n\t  AND NOT " + condition + anchor + tail, append(append([]any(nil), args...), values...)
+}
+
 // errFallbackCopy is a claimed job whose file lies under a fallback root.
 var errFallbackCopy = errors.New("file is a fallback copy; seek previews are not made from it")
 

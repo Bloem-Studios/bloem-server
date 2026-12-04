@@ -112,12 +112,18 @@ func (t *Tracker) Run(ctx context.Context) {
 }
 
 func (t *Tracker) probeRound(ctx context.Context) {
-	t.mu.RLock()
+	now := t.opts.Now()
+	t.mu.Lock()
+	for id, st := range t.files {
+		if t.fileExpired(st, now) {
+			delete(t.files, id)
+		}
+	}
 	folders := make([]Folder, 0, len(t.folders))
 	for f := range t.folders {
 		folders = append(folders, f)
 	}
-	t.mu.RUnlock()
+	t.mu.Unlock()
 	if len(folders) == 0 {
 		return
 	}
@@ -146,10 +152,13 @@ func (t *Tracker) probeFolder(ctx context.Context, f Folder) {
 	}
 	st.entry.LastCheck = now
 	if !healthy {
-		if res.ErrorCode != "" && res.ErrorCode != rootcheck.ErrCodeTimeout {
-			st.entry.Reason = res.ErrorCode
-		} else if res.Empty {
+		if res.Empty {
 			st.entry.Reason = "empty_root"
+		} else if res.ErrorCode != "" && res.ErrorCode != rootcheck.ErrCodeTimeout &&
+			st.entry.Reason != "empty_root" && st.entry.Reason != "not_found" {
+			// Never downgrade a missing/empty-root reason to a generic errno
+			// so recovery still knows a rescan is needed.
+			st.entry.Reason = res.ErrorCode
 		}
 		t.mu.Unlock()
 		return

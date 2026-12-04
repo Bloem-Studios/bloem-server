@@ -155,3 +155,24 @@ func TestDirectoryKeepsLastSnapshotOnLoadError(t *testing.T) {
 		t.Fatalf("loads = %d, want 2", calls)
 	}
 }
+
+func TestDirectoryDoesNotCacheColdStartLoadFailure(t *testing.T) {
+	calls := 0
+	d := newDirectory(func(context.Context) (snapshot, error) {
+		calls++
+		if calls == 1 {
+			return snapshot{}, errors.New("database unavailable")
+		}
+		return testSnapshot(), nil
+	}, time.Minute)
+	ctx := context.Background()
+	if _, ok := d.Lookup(ctx, "main.domain.com"); ok {
+		t.Fatal("cold-start failure returned a match")
+	}
+	if org, ok := d.Lookup(ctx, "main.domain.com"); !ok || org != testOrg2 {
+		t.Fatalf("second lookup after cold-start failure = %v, %v; want immediate retry to succeed", org, ok)
+	}
+	if calls != 2 {
+		t.Fatalf("loads = %d, want 2", calls)
+	}
+}

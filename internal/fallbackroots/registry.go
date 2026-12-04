@@ -105,7 +105,11 @@ func Parse(raw string) ([]Root, error) {
 			if m == "" || !filepath.IsAbs(m) || strings.ContainsRune(m, 0) {
 				return nil, fmt.Errorf("%s entry %d: mirrors_prefix must be an absolute path", SettingKey, i)
 			}
-			root.MirrorsPrefix = filepath.Clean(m)
+			m = filepath.Clean(m)
+			if m == string(filepath.Separator) {
+				return nil, fmt.Errorf("%s entry %d: mirrors_prefix must not be the filesystem root", SettingKey, i)
+			}
+			root.MirrorsPrefix = m
 		}
 		roots = append(roots, root)
 	}

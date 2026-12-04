@@ -665,6 +665,14 @@ func (s *NativeNodeSources) serveBytes(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.streams.release(nodeID)
 	claims, status := s.open(cfg, nodeID, r.Header.Get(nodesource.HeaderSourceGrant))
+	if status == 0 {
+		if err := s.requireCoreAccess(r.Context(), cfg, nodeID); err != nil {
+			status = http.StatusForbidden
+			if !errors.Is(err, errNativeNodeLocalAccess) && !errors.Is(err, nodepool.ErrNodeNotFound) {
+				status = http.StatusServiceUnavailable
+			}
+		}
+	}
 	var opened NativeVideoFile
 	if status == 0 {
 		opened, status = s.openGranted(r.Context(), cfg, claims)

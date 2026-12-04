@@ -102,6 +102,24 @@ func (b *HLSBridge) superviseSession(id string, sess *bridgeSession) {
 	}
 }
 
+// Close stops every active remux managed by the bridge and frees its slots.
+func (b *HLSBridge) Close(_ context.Context) error {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	sessions := make([]*bridgeSession, 0, len(b.sessions))
+	for id, sess := range b.sessions {
+		sessions = append(sessions, sess)
+		delete(b.sessions, id)
+	}
+	b.mu.Unlock()
+	for _, sess := range sessions {
+		b.releaseSession(sess)
+	}
+	return nil
+}
+
 // forgetSession removes id from the bridge if it still maps to sess. It reports
 // whether this caller removed it, so exactly one path tears a session down.
 func (b *HLSBridge) forgetSession(id string, sess *bridgeSession) bool {

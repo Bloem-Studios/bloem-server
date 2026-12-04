@@ -24,8 +24,9 @@ func bloemScanSkipsDurationRepair(existing *scanStateFile) bool {
 		return false
 	}
 	// A probe newer than the legacy duration fix never needs that repair, so
-	// any positive duration stands in for the unknown one.
+	// a plausible positive duration stands in for the unknown one (using a
+	// file-size-scaled floor avoids VideoDurationImplausible on legacy probes).
 	probed := *existing
-	probed.Duration = 1
+	probed.Duration = max(3600, int(existing.FileSize/(250*1024)))
 	return !needsCriticalProbeRepairScanState(&probed)
 }

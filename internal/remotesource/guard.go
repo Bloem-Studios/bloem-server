@@ -75,8 +75,28 @@ func NewGuard(opts Options) *Guard {
 		IdleConnTimeout:       60 * time.Second,
 		DisableCompression:    true,
 	}
-	g.client = &http.Client{Transport: g.transport, CheckRedirect: checkRedirect}
+	g.client = &http.Client{Transport: guardedRoundTripper{g: g}, CheckRedirect: checkRedirect}
 	return g
+}
+
+// guardedRoundTripper re-checks the private-address policy on every HTTP
+// request so disabling AllowPrivate takes effect immediately even when
+// http.Transport has an idle keep-alive or active HTTP/2 connection to the
+// same host.
+type guardedRoundTripper struct {
+	g *Guard
+}
+
+func (rt guardedRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req == nil || req.URL == nil {
+		return nil, ErrInvalidStrm
+	}
+	if !rt.g.allowed(req.Context()) {
+		if _, err := rt.g.resolveAllowed(req.Context(), req.URL.Hostname()); err != nil {
+			return nil, err
+		}
+	}
+	return rt.g.transport.RoundTrip(req)
 }
 
 func orDefault(d, fallback time.Duration) time.Duration {

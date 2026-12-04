@@ -22,6 +22,8 @@
     "\t\t\tapiv2.NewArtworkHandler(deps.Blobs.Assets, deps.ArtworkSigner, deps.ArtworkRepair), ipResolver, networkAccess.Registry)",
     "\t\t\tdefer heartbeatWriter.Stop()",
     "\t\t\ttaskMgr.Register(tasks.NewBackfillAttachmentBitrateTask(deps.DB, scanner.NewAttachmentBitrateBackfiller(deps.FileRepo, scanner.FFprobePathFromFFmpeg(cfg.Playback.FFmpegPath))))",
+    "\t\t\ttaskMgr.Register(tasks.NewBackfillHDR10PlusTask(deps.DB, scanner.NewHDR10PlusBackfiller(deps.FileRepo, scanner.FFprobePathFromFFmpeg(cfg.Playback.FFmpegPath))))",
+    "\t\t\ttaskMgr.Register(tasks.NewBackfillMatroskaTrackNumbersTask(deps.DB, scanner.NewMatroskaTrackBackfiller(deps.FileRepo)))",
     "\t\tdefer reconciler.Stop()",
     "\t\tresolver.ReplaceSources(nil)",
     "\taccessGroupStore := access.NewGroupStore(pool)",
@@ -138,11 +140,14 @@
    "kind": "lines",
    "lines": [
     "\t\t\t\t\treturn playback.DecisionResponseV3{}, playbackPreflightOperationError(err)",
+    "\t\t\t\taudioIndex = remapAudioIndexV3(requestedFile, effectiveFile, audioIndex)",
+    "\t\t\t\teffectiveFile = h.ensurePlaybackProbe(r.Context(), target)",
     "\t\t\t\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\t\t\tcause:   err,",
     "\t\t\tmessage: \"The effective media source is unavailable.\",",
     "\t\t\treason:  \"source_unavailable\",",
     "\t\t\treturn playback.NewTerminalResponseV3(terminalSessionExpiredV3, \"The playback session for this attempt has ended.\", true), nil",
+    "\t\tif !pinnedTrackChange && requestedEditionResolved && preflightPlaybackFile(r.Context(), requestedFile, h.MissingMarker, h.EventsHub) == nil {",
     "\t\tresponse := playback.NewTerminalResponseV3(replanErr.reason, replanErr.message, replanErr.retryable)",
     "\t\treturn nil",
     "\t\treturn normalizeDecisionResponseV3(record.StartResponse)",
@@ -154,6 +159,7 @@
     "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\tif err := preflightPlaybackFile(r.Context(), effectiveFile, h.MissingMarker, h.EventsHub); err != nil {",
     "\tif h.ChapterThumbnailQueuer != nil {",
+    "\tif serverAudio && settingsErr == nil {",
     "\tparts, err := h.FileVersionFetcher.GetByContentID(ctx, file.ContentID)",
     "\trequestedFile, err := h.loadAuthorizedFile(r, req.FileID)",
     "\treturn normalizeDecisionResponseV3(playback.DecisionResponseV3{ProtocolVersion: playback.ProtocolV3, ServerFeatures: playback.ServerFeaturesV3(), Outcome: playback.OutcomePlayableV3, SessionID: record.SessionID, PlaybackPlan: &plan})",
@@ -723,27 +729,51 @@
    "lines": [
     "\t\t  )`",
     "\t\t  AND NOT EXISTS (",
+    "\t\t  AND folders.chapter_thumbnails_enabled = true",
+    "\t\t  AND folders.chapter_thumbnails_enabled = true",
+    "\t\t  AND folders.chapter_thumbnails_enabled = true",
+    "\t\t  AND right(COALESCE(chapter->>'thumbnail_path', ''), length($1)) <> $1`, currentSuffix, skipHDR).Scan(&nextRetry)",
     "\t\t\"UPDATE media_files SET missing_since = $1, updated_at = NOW() WHERE id = $2 AND file_path = $3\",",
     "\t\tDELETE FROM media_files WHERE id = ANY($1) RETURNING id, extra_id",
+    "\t\tLIMIT $1`, limit, currentSuffix, afterID, skipHDR)",
+    "\t\treturn []any{&f.ID, &f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt}",
     "\t\trows, err := r.pool.Query(ctx, `SELECT id FROM media_files WHERE media_folder_id = $1`, folderID)",
-    "\tquery := `SELECT id FROM media_files WHERE media_folder_id = $1 AND NOT (` + strings.Join(coveredClauses, \" OR \") + `)`"
+    "\t\tvar audioChannels *int",
+    "\tmf.id, mf.file_size, mf.probe_updated_at, mf.probe_failed_at`",
+    "\tmf.video_tracks, mf.audio_tracks, mf.subtitle_tracks, mf.external_subtitles, mf.edition_key`",
+    "\tquery := `SELECT id FROM media_files WHERE media_folder_id = $1 AND NOT (` + strings.Join(coveredClauses, \" OR \") + `)`",
+    "\trows, err := r.pool.Query(ctx, query, limit, currentSuffix)",
+    "\tvideo_tracks, audio_tracks, subtitle_tracks, external_subtitles, edition_key`",
+    "// timestamps MediaFile.ProbeRejected reads.",
+    "// version beyond its overlay badges: the file ID, the size, and the probe",
+    "const mfOverlayFileColumns = `mf.content_id, mf.episode_id, mf.media_folder_id, mf.file_path,",
+    "const overlayFileColumns = `content_id, episode_id, media_folder_id, file_path,"
    ]
   },
   "internal/scanner/scanner.go": {
    "kind": "lines",
    "lines": [
+    "\t\t\tcontinue",
     "\t\t\tresolved, err := fspath.EvalSymlinks(physicalChild)",
     "\t\t\ttargetInfo, err := fspath.Stat(resolved)",
+    "\t\texisting.FileHash != \"\"",
     "\t\tif err := walkLogicalTree(ctx, cleanRoot, cleanRoot, mode, visitedPhysicalDirs, rules, &filePaths, &walkFailures, sidecars, fspath.ReadDir); err != nil {",
+    "\t\tif unreachableSet[root] {",
     "\t\tprobe := rootcheck.ProbeWithTimeout(ctx, root, rootcheck.DefaultProbeTimeout)",
     "\t\tresolved, err := fspath.EvalSymlinks(physicalPath)",
     "\t\ttargetInfo, err := fspath.Stat(resolved)",
+    "\t_, err := fspath.Stat(filePath)",
+    "\t_, err := fspath.Stat(path)",
+    "\tcanonicalDir, err := canonicalWalkPath(physicalPath)",
     "\tconfiguredProbes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)",
     "\tcontentIDs, episodeIDs, err := s.fileRepo.ListMembershipTargets(ctx, folderID, pathPrefix, trashFollows)",
     "\texistingFiles, err := s.fileRepo.GetScanStateByFolderAndPathPrefix(ctx, folder.ID, reconcileRoots[0])",
+    "\tfor i, root := range configuredRoots {",
     "\tif _, err := s.fileRepo.Pool().Exec(ctx, `",
     "\tinfo, err := fspath.Lstat(physicalPath)",
     "\tinfo, err := fspath.Stat(filePath)",
+    "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)",
+    "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, nested, rootcheck.DefaultProbeTimeout)",
     "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, roots, rootcheck.DefaultProbeTimeout)",
     "\ttx, err := s.fileRepo.Pool().Begin(ctx)"
    ]
@@ -752,6 +782,16 @@
    "kind": "lines",
    "lines": [
     "\t\"form-action 'self'\""
+   ]
+  },
+  "internal/trickplay/repository.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\t          COALESCE(mf.video_tracks, '[]'::jsonb), t.failure_count, t.lease_owner`,",
+    "\t\tleaseToken, lease.Seconds(), AlgorithmVersion, among, videoLibraryTypes,",
+    "\t).Scan(&job.FileID, &job.FilePath, &container, &codec, &duration, &hdr, &videoTracks, &job.Failures, &job.LeaseToken)",
+    "\terr := db.QueryRow(ctx, `",
+    "\trows, err := conn.Query(ctx, toneMapCandidatesSQL, after, AlgorithmVersion, batch, videoLibraryTypes)"
    ]
   },
   "internal/worker/reconciler.go": {
@@ -985,6 +1025,7 @@
    "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "377b676835cda871",
    "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "a06e77bd9a794067",
    "func (h *PlaybackHandler) raceCopySafetyV3(fileID int, plan *playback.PlanV3) {": "e66f2ec5673ea8fd",
+   "func (h *PlaybackHandler) replanPlaybackApplicationV3(r *http.Request, sessionID": "4f588e773ed3de15",
    "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "0f2f84cc189eb370",
    "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "4a68d2cd14159a07",
    "func decisionResponseFromAttemptV3(record *playback.AttemptRecordV3) playback.De": "439556aa51960eac",
@@ -1099,6 +1140,7 @@
    "func (s *Service) ImportReader(ctx context.Context, r io.Reader, opts ImportOpti": "8e3ec088080f045c"
   },
   "internal/chapterthumbs/service.go": {
+   "func (s *Service) ExtractStill(ctx context.Context, file *models.MediaFile, seek": "db74f50c02a52f03",
    "func (s *Service) processRequest(ctx context.Context, req ChapterThumbnailReques": "ce920b5316026075"
   },
   "internal/config/admin_settings.go": {
@@ -1252,16 +1294,21 @@
   "internal/scanner/ebook_scan.go": {
    "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "962f506afac7bab8"
   },
+  "internal/scanner/file_repo.go": {
+   "func scanEpisodeListMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {": "8b4c52fae43cdc6b"
+  },
   "internal/scanner/probe.go": {
    "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "ee3d3dc558712d6e"
   },
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
+   "func (s *Scanner) ScanSubtree(ctx context.Context, folder *models.MediaFolder, s": "4ece922239ee2a59",
    "func (s *Scanner) probeFile(ctx context.Context, filePath string) (probe *ProbeD": "0d5f1da48392314e",
    "func (s *Scanner) processFile(": "6c526835b3b2ae90",
    "func (s *Scanner) reconcileLibraryMemberships(ctx context.Context, folderID int,": "5d83a70ed126a22b",
    "func (s *Scanner) reconcileScopedLibraryMemberships(ctx context.Context, folderI": "0bde8f10d4f52e8b",
    "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5",
+   "func collectLogicalFilePathsAndSidecars(ctx context.Context, walkRoots []string,": "5f1f2c93f3b5f8c4",
    "func scanStateNeedsProbeRepair(existing *scanStateFile, fileSize int64, fileModi": "aa8c8b5b8ca4c373"
   },
   "internal/sections/fetcher.go": {

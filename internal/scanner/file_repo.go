@@ -13,6 +13,7 @@ import (
 
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/database/readtx"
+	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/markers"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/pathscope"
@@ -92,20 +93,22 @@ const fileColumns = `id, content_id, episode_id, extra_id, season_number, episod
 	probe_source, probe_updated_at, probe_failed_at, match_attempted_at, missing_since,
 	first_seen_scan_run_id, created_at, updated_at`
 
-const overlayFileColumns = `content_id, episode_id, media_folder_id, file_path,
+const overlayFileColumns = `id, content_id, episode_id, media_folder_id, file_path,
 	codec_video, codec_audio, resolution, audio_channels, hdr, container,
-	video_tracks, audio_tracks, subtitle_tracks, external_subtitles, edition_key`
+	video_tracks, audio_tracks, subtitle_tracks, external_subtitles, edition_key,
+	presentation_part_index, presentation_part_total`
 
 // mfOverlayFileColumns is overlayFileColumns qualified with the "mf" alias.
-const mfOverlayFileColumns = `mf.content_id, mf.episode_id, mf.media_folder_id, mf.file_path,
+const mfOverlayFileColumns = `mf.id, mf.content_id, mf.episode_id, mf.media_folder_id, mf.file_path,
 	mf.codec_video, mf.codec_audio, mf.resolution, mf.audio_channels, mf.hdr, mf.container,
-	mf.video_tracks, mf.audio_tracks, mf.subtitle_tracks, mf.external_subtitles, mf.edition_key`
+	mf.video_tracks, mf.audio_tracks, mf.subtitle_tracks, mf.external_subtitles, mf.edition_key,
+	mf.presentation_part_index, mf.presentation_part_total`
 
 // mfEpisodeListFileColumns adds what a season's episode list shows for each
-// version beyond its overlay badges: the file ID, the size, and the probe
-// timestamps MediaFile.ProbeRejected reads.
+// version beyond its overlay badges: the size, and the probe timestamps
+// MediaFile.ProbeRejected reads.
 const mfEpisodeListFileColumns = mfOverlayFileColumns + `,
-	mf.id, mf.file_size, mf.probe_updated_at, mf.probe_failed_at`
+	mf.file_size, mf.probe_updated_at, mf.probe_failed_at`
 
 // mfFileColumns qualifies every column with the "mf" alias for use in JOIN queries
 // where unqualified "id" would be ambiguous.
@@ -329,7 +332,7 @@ func scanOverlayMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {
 // scanEpisodeListMediaFiles scans rows selected with mfEpisodeListFileColumns.
 func scanEpisodeListMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {
 	return scanOverlayMediaFilesWith(rows, func(f *models.MediaFile) []any {
-		return []any{&f.ID, &f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt}
+		return []any{&f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt}
 	})
 }
 
@@ -340,11 +343,12 @@ func scanOverlayMediaFilesWith(rows pgx.Rows, extra func(*models.MediaFile) []an
 	for rows.Next() {
 		var f models.MediaFile
 		var contentID, episodeID, filePath, codecVideo, codecAudio, resolution, container, editionKey *string
-		var audioChannels *int
+		var audioChannels, partIndex, partTotal *int
 		var hdr *bool
 		var videoTracksJSON, audioTracksJSON, subtitleTracksJSON, externalSubtitlesJSON []byte
 
 		dest := []any{
+			&f.ID,
 			&contentID,
 			&episodeID,
 			&f.MediaFolderID,
@@ -360,6 +364,8 @@ func scanOverlayMediaFilesWith(rows pgx.Rows, extra func(*models.MediaFile) []an
 			&subtitleTracksJSON,
 			&externalSubtitlesJSON,
 			&editionKey,
+			&partIndex,
+			&partTotal,
 		}
 		if extra != nil {
 			dest = append(dest, extra(&f)...)
@@ -378,6 +384,12 @@ func scanOverlayMediaFilesWith(rows pgx.Rows, extra func(*models.MediaFile) []an
 		f.EditionKey = stringPtrValue(editionKey)
 		if audioChannels != nil {
 			f.AudioChannels = *audioChannels
+		}
+		if partIndex != nil {
+			f.PresentationPartIndex = *partIndex
+		}
+		if partTotal != nil {
+			f.PresentationPartTotal = *partTotal
 		}
 		if hdr != nil {
 			f.HDR = *hdr
@@ -4160,11 +4172,17 @@ func (r *FileRepository) FirstDurationsByEpisodeIDs(ctx context.Context, episode
 // chapters missing thumbnail assets. A thumbnail whose path does not end in
 // currentSuffix was made at another width and counts as missing.
 func (r *FileRepository) ListMissingChapterThumbnails(ctx context.Context, limit int, currentSuffix string) ([]*models.MediaFile, error) {
+	args := []any{limit, currentSuffix}
+	fallbackFilter := ""
+	if cond, vals := fallbackroots.SkipsBackgroundReadsSQL("mf.file_path", len(args)+1); cond != "" {
+		fallbackFilter = "\n\t\t  AND NOT " + cond
+		args = append(args, vals...)
+	}
 	query := `SELECT ` + mfFileColumns + ` FROM media_files mf
 		JOIN media_folders folders ON folders.id = mf.media_folder_id
 		WHERE mf.missing_since IS NULL
 		  AND folders.enabled = true
-		  AND folders.chapter_thumbnails_enabled = true
+		  AND folders.chapter_thumbnails_enabled = true` + fallbackFilter + `
 		  AND (
 			mf.chapter_thumbnail_retry_after IS NULL
 			OR mf.chapter_thumbnail_retry_after <= NOW()
@@ -4208,7 +4226,7 @@ func (r *FileRepository) ListMissingChapterThumbnails(ctx context.Context, limit
 		  )
 		ORDER BY mf.probe_updated_at ASC NULLS FIRST, mf.id ASC
 		LIMIT $1`
-	rows, err := r.pool.Query(ctx, query, limit, currentSuffix)
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("querying files missing chapter thumbnails: %w", err)
 	}
@@ -4233,12 +4251,18 @@ const chapterHDRFileSQL = `(mf.hdr OR EXISTS (
 // skipHDR leaves out files that need tone mapping, which chapter extraction
 // skips while the HDR policy is disabled.
 func (r *FileRepository) ListChapterThumbnailsAtOtherWidths(ctx context.Context, limit int, currentSuffix string, afterID int, skipHDR bool) ([]*models.MediaFile, time.Time, error) {
+	pageArgs := []any{limit, currentSuffix, afterID, skipHDR}
+	pageFallback := ""
+	if cond, vals := fallbackroots.SkipsBackgroundReadsSQL("mf.file_path", len(pageArgs)+1); cond != "" {
+		pageFallback = "\n\t\t  AND NOT " + cond
+		pageArgs = append(pageArgs, vals...)
+	}
 	rows, err := r.pool.Query(ctx, `SELECT `+mfFileColumns+` FROM media_files mf
 		JOIN media_folders folders ON folders.id = mf.media_folder_id
 		WHERE mf.id > $3
 		  AND mf.missing_since IS NULL
 		  AND folders.enabled = true
-		  AND folders.chapter_thumbnails_enabled = true
+		  AND folders.chapter_thumbnails_enabled = true`+pageFallback+`
 		  AND (mf.chapter_thumbnail_retry_after IS NULL OR mf.chapter_thumbnail_retry_after <= NOW())
 		  AND NOT ($4::boolean AND `+chapterHDRFileSQL+`)
 		  AND EXISTS (
@@ -4250,7 +4274,7 @@ func (r *FileRepository) ListChapterThumbnailsAtOtherWidths(ctx context.Context,
 			       OR (chapter->>'thumbnail_retry_after')::timestamptz <= NOW())
 		  )
 		ORDER BY mf.id
-		LIMIT $1`, limit, currentSuffix, afterID, skipHDR)
+		LIMIT $1`, pageArgs...)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("querying chapter thumbnails at other widths: %w", err)
 	}
@@ -4268,6 +4292,12 @@ func (r *FileRepository) ListChapterThumbnailsAtOtherWidths(ctx context.Context,
 	// eligible at their later deadline. The earliest such deadline schedules
 	// the next scan without repeatedly expanding JSON during the cooldown.
 	var nextRetry *time.Time
+	retryArgs := []any{currentSuffix, skipHDR}
+	retryFallback := ""
+	if cond, vals := fallbackroots.SkipsBackgroundReadsSQL("mf.file_path", len(retryArgs)+1); cond != "" {
+		retryFallback = "\n\t\t  AND NOT " + cond
+		retryArgs = append(retryArgs, vals...)
+	}
 	err = r.pool.QueryRow(ctx, `SELECT min(GREATEST(
 		COALESCE(mf.chapter_thumbnail_retry_after, NOW()),
 		COALESCE(NULLIF(chapter->>'thumbnail_retry_after', '')::timestamptz, NOW())
@@ -4279,9 +4309,9 @@ func (r *FileRepository) ListChapterThumbnailsAtOtherWidths(ctx context.Context,
 		) AS chapter
 		WHERE mf.missing_since IS NULL
 		  AND folders.enabled = true
-		  AND folders.chapter_thumbnails_enabled = true
+		  AND folders.chapter_thumbnails_enabled = true`+retryFallback+`
 		  AND NOT ($2::boolean AND `+chapterHDRFileSQL+`)
-		  AND right(COALESCE(chapter->>'thumbnail_path', ''), length($1)) <> $1`, currentSuffix, skipHDR).Scan(&nextRetry)
+		  AND right(COALESCE(chapter->>'thumbnail_path', ''), length($1)) <> $1`, retryArgs...).Scan(&nextRetry)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("checking remaining chapter thumbnail widths: %w", err)
 	}

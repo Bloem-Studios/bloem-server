@@ -163,6 +163,15 @@ type signalLedger struct {
 }
 
 var bloemSignalLedger = &signalLedger{}
+var bloemReplanLedger = &signalLedger{}
+
+// unspend removes key from the ledger (used when a corroborating read proves
+// storage healthy so the session is not blinded to real failures for 10 min).
+func (l *signalLedger) unspend(key string) {
+	l.mu.Lock()
+	delete(l.seen, key)
+	l.mu.Unlock()
+}
 
 // spent reports whether key was counted within signalMemory, remembering
 // nothing.
@@ -191,8 +200,19 @@ func (l *signalLedger) first(key string) bool {
 			}
 		}
 		if len(l.seen) >= maxSignalMemory {
-			bloemSignalWarn(context.Background(), "ledger_full", "storage failure signals are being dropped: too many sessions reported within the last minutes")
-			return false
+			// Evict the oldest entry instead of failing closed server-wide
+			// when one looping client floods the ledger.
+			var oldestKey string
+			var oldestAt time.Time
+			for k, at := range l.seen {
+				if oldestKey == "" || at.Before(oldestAt) {
+					oldestKey, oldestAt = k, at
+				}
+			}
+			if oldestKey != "" {
+				delete(l.seen, oldestKey)
+			}
+			bloemSignalWarn(context.Background(), "ledger_full", "storage failure signal ledger reached capacity; evicting oldest entry")
 		}
 	}
 	l.seen[key] = now
@@ -270,6 +290,7 @@ func SetPlaybackFileLookup(l FilePathResolver) {
 type corroborationFlight struct {
 	started time.Time
 	root    string
+	waiters []string // distinct session keys waiting on this in-flight read
 }
 
 // corroboration tracks the reads in flight, by file id. A read blocked in the
@@ -302,7 +323,11 @@ func bloemRecordReplanFailureV3(ctx context.Context, req playback.ReplanRequestV
 	if !replanReadStallClassifications[req.Failure.Classification] {
 		return
 	}
-	if !bloemSignalLedger.first("replan\x00" + record.SessionID + "\x00" + req.ReplanRequestID) {
+	fileKey := "file\x00" + record.SessionID + "\x00" + file.FilePath
+	if bloemSignalLedger.spent(fileKey) && bloemSignalLedger.spent("again\x00"+fileKey) {
+		return
+	}
+	if !bloemReplanLedger.first("replan\x00" + record.SessionID + "\x00" + req.ReplanRequestID) {
 		return
 	}
 	var fraction float64
@@ -385,13 +410,27 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	}
 	if flight, running := corroboration.inFlight[file.ID]; running {
 		hung := now.Sub(flight.started) >= hangAfter
+		if !hung && len(flight.waiters) < 4 {
+			already := false
+			for _, w := range flight.waiters {
+				if w == key {
+					already = true
+					break
+				}
+			}
+			if !already {
+				flight.waiters = append(flight.waiters, key)
+				corroboration.inFlight[file.ID] = flight
+			}
+		}
 		corroboration.mu.Unlock()
 		if hung && bloemSignalLedger.first(key) {
 			bloemNoteCorroboratedFailure(ctx, file)
 		}
 		return
 	}
-	if len(corroboration.inFlight) >= maxReads {
+	perRootCap := max(1, maxReads/4)
+	if len(corroboration.inFlight) >= maxReads || rootInFlightCount(file.FilePath) >= perRootCap {
 		hung := hungUnderRoot(file.FilePath, now, hangAfter)
 		corroboration.mu.Unlock()
 		if hung {
@@ -401,7 +440,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 			return
 		}
 		bloemSignalWarn(ctx, "reads_capped", "storage failure signals are being dropped: the corroborating reads are at their cap, so storage reads are hanging",
-			"in_flight", maxReads)
+			"in_flight", len(corroboration.inFlight))
 		return
 	}
 	if !bloemSignalLedger.first(key) {
@@ -410,7 +449,47 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 	}
 	corroboration.inFlight[file.ID] = corroborationFlight{started: now}
 	corroboration.mu.Unlock()
-	bloemCorroboratingRead(ctx, file, fraction, now, func() { bloemNoteCorroboratedFailure(ctx, file) })
+	bloemCorroboratingRead(ctx, file, fraction, now, func(healthy bool) {
+		if healthy {
+			bloemSignalLedger.unspend(key)
+			return
+		}
+		bloemNoteCorroboratedFailure(ctx, file)
+		corroboration.mu.Lock()
+		fl := corroboration.inFlight[file.ID]
+		waiters := fl.waiters
+		fl.waiters = nil
+		if _, ok := corroboration.inFlight[file.ID]; ok {
+			corroboration.inFlight[file.ID] = fl
+		}
+		corroboration.mu.Unlock()
+		for _, wk := range waiters {
+			if bloemSignalLedger.first(wk) {
+				bloemNoteCorroboratedFailure(ctx, file)
+			}
+		}
+	})
+}
+
+// rootInFlightCount counts active flights whose resolved root covers filePath.
+// Caller holds corroboration.mu.
+func rootInFlightCount(filePath string) int {
+	n := 0
+	for _, fl := range corroboration.inFlight {
+		if fl.root != "" && pathUnderRoot(filePath, fl.root) {
+			n++
+		}
+	}
+	return n
+}
+
+func pathUnderRoot(filePath, root string) bool {
+	root = strings.TrimRight(filepath.Clean(root), "/")
+	if root == "" {
+		return strings.HasPrefix(filePath, "/")
+	}
+	clean := filepath.Clean(filePath)
+	return clean == root || strings.HasPrefix(clean, root+"/")
 }
 
 // bloemCorroboratingRead runs the bounded read of file that the caller has
@@ -419,7 +498,7 @@ func bloemCorroborateFailure(ctx context.Context, sessionID string, file *models
 // fails then, and a read that returns the data is healthy (noteReadVerdict).
 // failed runs on a failure. The returned channel receives the read's error
 // when it returns, for a caller that waits on the outcome itself.
-func bloemCorroboratingRead(ctx context.Context, file *models.MediaFile, fraction float64, started time.Time, failed func()) <-chan error {
+func bloemCorroboratingRead(ctx context.Context, file *models.MediaFile, fraction float64, started time.Time, onOutcome func(healthy bool)) <-chan error {
 	hangAfter, verdict, readFile := corroborationHangAfter, corroborationVerdict, corroborationRead
 	read := make(chan error, 1)
 	outcome := make(chan error, 1)
@@ -427,11 +506,13 @@ func bloemCorroboratingRead(ctx context.Context, file *models.MediaFile, fractio
 	go func() {
 		defer corroboration.reads.Done()
 		err := readFile(file.FilePath, fraction)
-		corroboration.mu.Lock()
-		delete(corroboration.inFlight, file.ID)
-		corroboration.mu.Unlock()
 		read <- err
 		outcome <- err
+		corroboration.mu.Lock()
+		if fl, ok := corroboration.inFlight[file.ID]; ok && fl.started.Equal(started) {
+			delete(corroboration.inFlight, file.ID)
+		}
+		corroboration.mu.Unlock()
 	}()
 	// The hang clock starts with the read. The root is resolved beside it, so a
 	// slow database can neither delay a hang verdict nor fake one.
@@ -467,7 +548,9 @@ func bloemCorroboratingRead(ctx context.Context, file *models.MediaFile, fractio
 			defer verdict(file.ID, hasFailed)
 		}
 		if hasFailed {
-			failed()
+			onOutcome(false)
+		} else if healthy {
+			onOutcome(true)
 		}
 	}(context.WithoutCancel(ctx))
 	return outcome
@@ -502,8 +585,8 @@ func bloemPrimaryReads(ctx context.Context, sessionID string, file *models.Media
 	}
 	corroboration.inFlight[file.ID] = corroborationFlight{started: now}
 	corroboration.mu.Unlock()
-	outcome := bloemCorroboratingRead(ctx, file, fraction, now, func() {
-		if sessionID != "" && storagetrouble.Default() != nil && bloemSignalLedger.first("file\x00"+sessionID+"\x00"+file.FilePath) {
+	outcome := bloemCorroboratingRead(ctx, file, fraction, now, func(healthy bool) {
+		if !healthy && sessionID != "" && storagetrouble.Default() != nil && bloemSignalLedger.first("file\x00"+sessionID+"\x00"+file.FilePath) {
 			bloemNoteCorroboratedFailure(ctx, file)
 		}
 	})

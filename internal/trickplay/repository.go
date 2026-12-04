@@ -108,7 +108,7 @@ func (r *Repository) claim(ctx context.Context, db reconcileConn, owner string, 
 	var container, codec *string
 	var hdr *bool
 	var duration *int
-	err := db.QueryRow(ctx, `
+	claimSQL := `
 		WITH next AS (
 			SELECT t.media_file_id FROM public.media_file_trickplay t
 			JOIN public.media_files mf ON mf.id = t.media_file_id
@@ -138,9 +138,10 @@ func (r *Repository) claim(ctx context.Context, db reconcileConn, owner string, 
 		  AND mf.missing_since IS NULL AND mf.probe_updated_at IS NOT NULL AND mf.duration > 0
 		  AND jsonb_typeof(mf.video_tracks) = 'array' AND jsonb_array_length(mf.video_tracks) > 0
 		RETURNING t.media_file_id, mf.file_path, mf.container, mf.codec_video, mf.duration, mf.hdr,
-		          COALESCE(mf.video_tracks, '[]'::jsonb), t.failure_count, t.lease_owner`,
-		leaseToken, lease.Seconds(), AlgorithmVersion, among, videoLibraryTypes,
-	).Scan(&job.FileID, &job.FilePath, &container, &codec, &duration, &hdr, &videoTracks, &job.Failures, &job.LeaseToken)
+		          COALESCE(mf.video_tracks, '[]'::jsonb), t.failure_count, t.lease_owner`
+	claimArgs := []any{leaseToken, lease.Seconds(), AlgorithmVersion, among, videoLibraryTypes}
+	claimSQL, claimArgs = bloemSkipFallbackFilter(claimSQL, "mf.file_path", "\n\t\t\tORDER BY (t.available_at = '-infinity'::timestamptz) DESC, t.media_file_id DESC", claimArgs)
+	err := db.QueryRow(ctx, claimSQL, claimArgs...).Scan(&job.FileID, &job.FilePath, &container, &codec, &duration, &hdr, &videoTracks, &job.Failures, &job.LeaseToken)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -492,6 +493,7 @@ func (r *Repository) reconcile(ctx context.Context, conn reconcileConn, recipe R
 		{&stats.Stale, staleSQL, []any{AlgorithmVersion, recipe.String(), storeIdentity, batch, videoLibraryTypes}},
 	}
 	steps[1].sql, steps[1].args = bloemSkipFallbackAdd(steps[1].sql, steps[1].args)
+	steps[3].sql, steps[3].args = bloemSkipFallbackFilter(steps[3].sql, "mf.file_path", "\n\t  AND t.media_file_id IN (", steps[3].args)
 	for _, step := range steps {
 		tag, err := conn.Exec(ctx, step.sql, step.args...)
 		if err != nil {
@@ -523,7 +525,8 @@ func (r *Repository) sweepToneMaps(ctx context.Context, conn reconcileConn, batc
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return 0, err
 	}
-	rows, err := conn.Query(ctx, toneMapCandidatesSQL, after, AlgorithmVersion, batch, videoLibraryTypes)
+	tmSQL, tmArgs := bloemSkipFallbackFilter(toneMapCandidatesSQL, "mf.file_path", ", false),", []any{after, AlgorithmVersion, batch, videoLibraryTypes})
+	rows, err := conn.Query(ctx, tmSQL, tmArgs...)
 	if err != nil {
 		return 0, err
 	}

@@ -290,7 +290,7 @@ func (r *storageTroubleReporter) process(ctx context.Context, resolver StorageFo
 		case storageTroubleMark:
 			tracker.MarkFolder(f, pending[paths[i]])
 		case storageTroubleCheck:
-			if _, troubled := tracker.FolderInTrouble(f.Root); troubled {
+			if tracker.FolderInTroubleAmong(f.Root, func(libID int) bool { return libID == f.LibraryID }) {
 				continue
 			}
 			res := playbackStorageProbe(ctx, f.Root)

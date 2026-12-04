@@ -327,7 +327,7 @@ func (s *AdminPushService) FlushLive(ctx context.Context) int {
 
 // deliverLive sends one claimed state and acts on the relay's answer.
 func (s *AdminPushService) deliverLive(ctx context.Context, c liveClaim, now time.Time) {
-	device, live, err := s.store.deviceByID(ctx, c.DeviceID)
+	device, standing, err := s.store.deviceByID(ctx, c.DeviceID)
 	if err != nil {
 		s.store.requeueLive(ctx, c, now.Add(adminLiveRetry))
 		return
@@ -335,7 +335,7 @@ func (s *AdminPushService) deliverLive(ctx context.Context, c liveClaim, now tim
 	if device == nil {
 		return
 	}
-	if !device.Enabled || !live {
+	if !device.Enabled || !standing.platform || !standing.loginLive {
 		// The login that registered the device ended, or the account is no longer an
 		// admin: its activities go.
 		s.store.deleteLive(ctx, c.ActivityID)

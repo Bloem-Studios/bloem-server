@@ -104,7 +104,7 @@ func runSiloSwitchingCommand(ctx context.Context, args []string) error {
 	if fallback.Admin > 0 {
 		fmt.Println("an administrator's own fallback root stays a library path: Silo lists its files as ordinary versions")
 	}
-	if enabled && (households.PooledLogins > households.Held || fallback.Pending()) {
+	if enabled && (households.PendingHolds > 0 || fallback.Pending()) {
 		fmt.Println("before Silo serves this database, run: silo silo-switching prepare")
 	}
 	return nil

@@ -374,6 +374,9 @@ func (s *Scanner) ScanSubtree(ctx context.Context, folder *models.MediaFolder, s
 		if !pathWithinAnyRoot(cleanSubtree, []string{root}) {
 			continue
 		}
+		if bloemFallbackScopeUnreachable(ctx, root) {
+			continue
+		}
 		skipped, err := libraryRootSkipped(root)
 		if err != nil {
 			// Without the root's rules the scope cannot tell what it excludes.
@@ -630,7 +633,7 @@ func walkLogicalTree(
 		return nil
 	}
 
-	canonicalDir, err := canonicalWalkPath(physicalPath)
+	canonicalDir, err := bloemWalkCanonicalPath(ctx, physicalPath)
 	if err != nil {
 		slog.WarnContext(ctx, "scanner: canonical path resolution failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
 		recordWalkFailure(walkFailures, logicalPath)
@@ -770,6 +773,10 @@ func collectLogicalFilePathsAndSidecars(ctx context.Context, walkRoots []string,
 		}
 		cleanRoot := filepath.Clean(rootPath)
 		if cleanRoot == "" || cleanRoot == "." {
+			continue
+		}
+		if bloemFallbackScopeUnreachable(ctx, cleanRoot) {
+			recordWalkFailure(&walkFailures, cleanRoot)
 			continue
 		}
 		if scopeRootVanished(cleanRoot, libraryRoots) {
@@ -1677,11 +1684,14 @@ func (s *Scanner) suspectEmptyRoots(ctx context.Context, folderID int, configure
 		unreachableSet[root] = true
 	}
 	emptyRoots := make([]string, 0, len(configuredRoots))
-	probes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)
-	for i, root := range configuredRoots {
-		if unreachableSet[root] {
-			continue
+	toProbe := make([]string, 0, len(configuredRoots))
+	for _, root := range configuredRoots {
+		if !unreachableSet[root] {
+			toProbe = append(toProbe, root)
 		}
+	}
+	probes := bloemProbeRoots(ctx, toProbe, rootcheck.DefaultProbeTimeout)
+	for i, root := range toProbe {
 		if probe := probes[i]; probe.Reachable && probe.Empty {
 			emptyRoots = append(emptyRoots, root)
 		}
@@ -2019,7 +2029,7 @@ func (s *Scanner) reprobeNestedRoots(
 		return nil, nil, nil
 	}
 
-	probes := rootcheck.ProbeManyWithTimeout(ctx, nested, rootcheck.DefaultProbeTimeout)
+	probes := bloemProbeRoots(ctx, nested, rootcheck.DefaultProbeTimeout)
 	unreachable = make([]string, 0)
 	emptyRoots := make([]string, 0)
 	for i, root := range nested {
@@ -2930,7 +2940,7 @@ func (s *Scanner) reconcileVanishedFileIfNeeded(ctx context.Context, folder *mod
 
 // mediaFileGone reports whether no file exists at filePath.
 func mediaFileGone(filePath string) (bool, error) {
-	_, err := fspath.Stat(filePath)
+	_, err := bloemScanStat(context.Background(), filePath)
 	switch {
 	case err == nil:
 		return false, nil
@@ -3201,6 +3211,9 @@ func (s *Scanner) processFile(
 		}
 		if len(updateReasons) == 0 {
 			return actionUnchanged, nil, nil
+		}
+		if mirrored, err := s.bloemRescanPresentMirroredCopy(ctx, folder, filePath, existing, fileSize, fileModifiedAt, assignment, groupAssignment, externalSubsToStore); mirrored {
+			return actionUpdated, updateReasons, err
 		}
 
 		// Metadata-only fast path: when the only thing that changed is the
@@ -3528,7 +3541,7 @@ func identityOnlyUpdateReasons(reasons []string) bool {
 func identityOnlyFastPathEligible(existing *scanStateFile, reasons []string) bool {
 	return identityOnlyUpdateReasons(reasons) &&
 		existing.ExtraID == "" &&
-		existing.FileHash != ""
+		(existing.FileHash != "" || bloemIdentityOnlyFastPathAllowed(existing))
 }
 
 // scanStateUpdateReasons lists why a scan must write an existing file's row.
@@ -3640,7 +3653,7 @@ func hasMissingExternalSubtitlePath(paths []string) bool {
 // sidecarConfirmedGone reports that a stored sidecar no longer exists. Any
 // other stat failure leaves it unconfirmed.
 func sidecarConfirmedGone(path string) bool {
-	_, err := fspath.Stat(path)
+	_, err := bloemScanStat(context.Background(), path)
 	return errors.Is(err, os.ErrNotExist)
 }
 

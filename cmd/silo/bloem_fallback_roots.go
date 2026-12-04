@@ -49,17 +49,62 @@ func bloemFallbackRootsPoolStore(pool *pgxpool.Pool) bloemFallbackRootsStore {
 	}
 }
 
-// startBloemFallbackRoots installs the process-wide fallback root registry
-// and, before it returns, fills it and registers the configured roots as
-// library paths (queueing a scan of each newly added one). Then it follows
-// bloem.fallback_roots on a settings-changed event for it, and every
+// seedBloemFallbackRoots installs and populates the process-wide fallback root
+// registry early at startup — before ResumeAfterSilo, chapter thumbnails,
+// scan queue, or library monitor start — so no early worker ever sees a nil
+// registry. startBloemFallbackRoots later reuses this registry and starts the
+// background watcher.
+func seedBloemFallbackRoots(ctx context.Context, pool *pgxpool.Pool) *fallbackroots.Registry {
+	registry := fallbackroots.NewRegistry(nil)
+	fallbackroots.SetDefault(registry)
+	if pool == nil {
+		return registry
+	}
+	store := bloemFallbackRootsPoolStore(pool)
+	bounded := func() (context.Context, context.CancelFunc) {
+		return context.WithTimeout(ctx, bloemFallbackRootsTimeout)
+	}
+	trackedCtx, cancel := bounded()
+	tracked, err := store.tracked(trackedCtx)
+	cancel()
+	if err != nil {
+		slog.WarnContext(ctx, "fallback roots: could not seed tracked roots at startup", "component", "fallbackroots", "error", err)
+	} else if len(tracked) > 0 {
+		registry.Set(tracked)
+	}
+	readCtx, cancel := bounded()
+	raw, err := store.read(readCtx)
+	cancel()
+	if err != nil {
+		return registry
+	}
+	configured, err := fallbackroots.Parse(raw)
+	if err != nil {
+		return registry
+	}
+	checkCtx, cancel := bounded()
+	state, err := store.check(checkCtx, configured)
+	cancel()
+	if err == nil {
+		registry.Set(state.Fallback)
+	}
+	return registry
+}
+
+// startBloemFallbackRoots installs (or reuses the seeded) process-wide fallback
+// root registry and, before it returns, fills it and registers the configured
+// roots as library paths (queueing a scan of each newly added one). Then it
+// follows bloem.fallback_roots on a settings-changed event for it, and every
 // fallbackroots.RefreshInterval it reads the database's State: its registry
 // follows another node's Sync, and outstanding work (a rejected root, a
 // library path that went missing, a retired root whose files may be gone)
 // is synced again, backing off while it stays. It runs until ctx ends.
 func startBloemFallbackRoots(ctx context.Context, deps *api.Dependencies, pool *pgxpool.Pool) *fallbackroots.Registry {
-	registry := fallbackroots.NewRegistry(nil)
-	fallbackroots.SetDefault(registry)
+	registry := fallbackroots.Default()
+	if registry == nil {
+		registry = fallbackroots.NewRegistry(nil)
+		fallbackroots.SetDefault(registry)
+	}
 
 	// Keep a nil queue out of the interface (the nil-interface rule).
 	var scans bloemStorageScans

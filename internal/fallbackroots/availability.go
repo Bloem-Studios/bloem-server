@@ -23,6 +23,9 @@ const (
 	ReachableTTL = 30 * time.Second
 	// LookupTimeout bounds Reachable's probe and every Lookup.
 	LookupTimeout = 2 * time.Second
+	// maxInFlightLookupsPerRoot caps concurrent LookupWith syscalls per root so
+	// a hung FUSE/WebDAV mount cannot leak unbounded D-state goroutines.
+	maxInFlightLookupsPerRoot = 4
 )
 
 // ErrUnreachable is the error of a Lookup under a root whose storage does
@@ -44,6 +47,7 @@ type rootAvailability struct {
 	reachable bool
 	until     time.Time // zero: no answer yet
 	probe     *availabilityProbe
+	inFlight  int // concurrent LookupWith calls currently blocked under this root
 }
 
 type availabilityProbe struct {
@@ -52,12 +56,18 @@ type availabilityProbe struct {
 }
 
 // NewAvailability returns an empty cache whose probe calls stat on a root;
-// nil stat stats the (encoded) path.
+// nil stat stats the (encoded) path and verifies it is a directory.
 func NewAvailability(stat func(path string) error) *Availability {
 	if stat == nil {
 		stat = func(path string) error {
-			_, err := fspath.Stat(path)
-			return err
+			info, err := fspath.Stat(path)
+			if err != nil {
+				return err
+			}
+			if !info.IsDir() {
+				return syscall.ENOTDIR
+			}
+			return nil
 		}
 	}
 	return &Availability{stat: stat, now: time.Now, timeout: LookupTimeout, roots: map[string]*rootAvailability{}}
@@ -86,31 +96,45 @@ func (a *Availability) Reachable(ctx context.Context, root string) bool {
 		call = &availabilityProbe{done: make(chan struct{})}
 		e.probe = call
 		go func() {
-			call.err = a.stat(root)
-			close(call.done)
+			err := a.stat(root)
+			call.err = err
 			a.mu.Lock()
 			if e.probe == call {
 				e.probe = nil
+				// Do not clobber a newer markUnreachable(root) that already
+				// set e.until into the future while this probe was running.
+				now := a.now()
+				if e.reachable || !now.Before(e.until) {
+					e.reachable = err == nil
+					e.until = now.Add(ReachableTTL)
+				}
 			}
 			a.mu.Unlock()
+			close(call.done)
 		}()
 	}
 	a.mu.Unlock()
 
 	timer := time.NewTimer(a.timeout)
 	defer timer.Stop()
-	var reachable bool
 	select {
 	case <-call.done:
-		reachable = call.err == nil
+		return call.err == nil
 	case <-timer.C:
+		a.mu.Lock()
+		// Only record a timeout if this probe is still in flight; if it
+		// finished right before we acquired mu, return its real outcome.
+		if e.probe == call {
+			e.reachable, e.until = false, a.now().Add(ReachableTTL)
+			a.mu.Unlock()
+			return false
+		}
+		reachable := call.err == nil
+		a.mu.Unlock()
+		return reachable
 	case <-ctx.Done():
 		return false
 	}
-	a.mu.Lock()
-	e.reachable, e.until = reachable, a.now().Add(ReachableTTL)
-	a.mu.Unlock()
-	return reachable
 }
 
 // markUnreachable records that root did not answer, for ReachableTTL.
@@ -153,15 +177,31 @@ func LookupWith[T any](ctx context.Context, a *Availability, root string, lookup
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if a.knownUnreachable(root) {
+	a.mu.Lock()
+	e := a.entry(root)
+	if !e.reachable && a.now().Before(e.until) {
+		a.mu.Unlock()
 		return zero, fmt.Errorf("%w: %s", ErrUnreachable, root)
 	}
+	if e.inFlight >= maxInFlightLookupsPerRoot {
+		e.reachable, e.until = false, a.now().Add(ReachableTTL)
+		a.mu.Unlock()
+		return zero, fmt.Errorf("%w: %s: too many in-flight lookups (%d)", ErrUnreachable, root, e.inFlight)
+	}
+	e.inFlight++
+	a.mu.Unlock()
+
 	type answer struct {
 		v   T
 		err error
 	}
 	done := make(chan answer, 1)
 	go func() {
+		defer func() {
+			a.mu.Lock()
+			e.inFlight--
+			a.mu.Unlock()
+		}()
 		v, err := lookup()
 		done <- answer{v, err}
 	}()

@@ -107,9 +107,6 @@ const adminAccountLive = `EXISTS (SELECT 1 FROM users u WHERE u.id = d.user_id A
 const adminOrgAdminLive = `EXISTS (SELECT 1 FROM organization_memberships m JOIN users u ON u.id = m.account_id
 	WHERE m.account_id = d.user_id AND m.status = 'active' AND m.legacy_role = 'admin' AND u.enabled)`
 
-// adminStandingLive is a platform admin or an organization's admin.
-const adminStandingLive = `(` + adminAccountLive + ` OR ` + adminOrgAdminLive + `)`
-
 func scanAdminDevice(row pgx.Row) (*AdminPushDevice, error) {
 	var d AdminPushDevice
 	if err := row.Scan(&d.ID, &d.UserID, &d.InstallationID, &d.Platform, &d.APNsEnvironment, &d.APNsTopic,
@@ -290,40 +287,62 @@ func (s *adminPushStore) retireByDisplayToken(ctx context.Context, tokenHash, se
 	return tag.RowsAffected() > 0, err
 }
 
+// adminDeviceStanding records the current authorization state of a push
+// device's account and registering login session.
+type adminDeviceStanding struct {
+	platform  bool
+	orgAdmin  bool
+	loginLive bool
+}
+
+func (s adminDeviceStanding) anyAdmin() bool {
+	return s.loginLive && (s.platform || s.orgAdmin)
+}
+
+func (s adminDeviceStanding) allowsKind(kind AdminPushKind) bool {
+	if !s.loginLive {
+		return false
+	}
+	if s.platform {
+		return true
+	}
+	return kind.OrganizationAdmins && s.orgAdmin
+}
+
 // deviceByDisplayToken finds the device a display token was issued to, and
-// whether its account is still an enabled admin.
-func (s *adminPushStore) deviceByDisplayToken(ctx context.Context, tokenHash string) (*AdminPushDevice, bool, error) {
-	var admin bool
-	row := s.pool.QueryRow(ctx, `SELECT `+adminDeviceColumns+`, `+adminStandingLive+` FROM bloem_admin_push_devices d WHERE d.display_token_hash = $1`, tokenHash)
+// its account and login session's current standing.
+func (s *adminPushStore) deviceByDisplayToken(ctx context.Context, tokenHash string) (*AdminPushDevice, adminDeviceStanding, error) {
+	var standing adminDeviceStanding
+	row := s.pool.QueryRow(ctx, `SELECT `+adminDeviceColumns+`, `+adminAccountLive+`, `+adminOrgAdminLive+`, `+adminLoginLive+` FROM bloem_admin_push_devices d WHERE d.display_token_hash = $1`, tokenHash)
 	var d AdminPushDevice
 	err := row.Scan(&d.ID, &d.UserID, &d.InstallationID, &d.Platform, &d.APNsEnvironment, &d.APNsTopic,
 		&d.TokenCiphertext, &d.TokenHash, &d.ServerDeviceID, &d.DisabledKinds, &d.LoginSessionID, &d.Enabled,
-		&d.CreatedAt, &d.UpdatedAt, &d.WidgetsPlaced, &d.WidgetChannels, &admin)
+		&d.CreatedAt, &d.UpdatedAt, &d.WidgetsPlaced, &d.WidgetChannels, &standing.platform, &standing.orgAdmin, &standing.loginLive)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false, nil
+		return nil, adminDeviceStanding{}, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, adminDeviceStanding{}, err
 	}
-	return &d, admin, nil
+	return &d, standing, nil
 }
 
-// deviceByID loads a device and whether it may still be sent to: the account
-// is an enabled admin and the registering login is live.
-func (s *adminPushStore) deviceByID(ctx context.Context, id string) (*AdminPushDevice, bool, error) {
+// deviceByID loads a device and its account and registering login's current
+// standing.
+func (s *adminPushStore) deviceByID(ctx context.Context, id string) (*AdminPushDevice, adminDeviceStanding, error) {
 	var d AdminPushDevice
-	var live bool
-	err := s.pool.QueryRow(ctx, `SELECT `+adminDeviceColumns+`, (`+adminStandingLive+` AND `+adminLoginLive+`) FROM bloem_admin_push_devices d WHERE d.id = $1`, id).
+	var standing adminDeviceStanding
+	err := s.pool.QueryRow(ctx, `SELECT `+adminDeviceColumns+`, `+adminAccountLive+`, `+adminOrgAdminLive+`, `+adminLoginLive+` FROM bloem_admin_push_devices d WHERE d.id = $1`, id).
 		Scan(&d.ID, &d.UserID, &d.InstallationID, &d.Platform, &d.APNsEnvironment, &d.APNsTopic,
 			&d.TokenCiphertext, &d.TokenHash, &d.ServerDeviceID, &d.DisabledKinds, &d.LoginSessionID, &d.Enabled,
-			&d.CreatedAt, &d.UpdatedAt, &d.WidgetsPlaced, &d.WidgetChannels, &live)
+			&d.CreatedAt, &d.UpdatedAt, &d.WidgetsPlaced, &d.WidgetChannels, &standing.platform, &standing.orgAdmin, &standing.loginLive)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false, nil
+		return nil, adminDeviceStanding{}, nil
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, adminDeviceStanding{}, err
 	}
-	return &d, live, nil
+	return &d, standing, nil
 }
 
 // pushStanding reports whether the account is currently an enabled platform

@@ -419,14 +419,14 @@ func (s *AdminPushService) Content(ctx context.Context, displayToken, deliveryID
 	if !strings.HasPrefix(displayToken, adminDisplayTokenPrefix) {
 		return nil, ErrAdminPushUnauthorized
 	}
-	device, admin, err := s.store.deviceByDisplayToken(ctx, adminDisplayTokenHash(displayToken))
+	device, standing, err := s.store.deviceByDisplayToken(ctx, adminDisplayTokenHash(displayToken))
 	if err != nil {
 		return nil, err
 	}
 	if device == nil {
 		return nil, ErrAdminPushUnauthorized
 	}
-	if !admin {
+	if !device.Enabled || !standing.anyAdmin() {
 		return nil, ErrAdminPushForbidden
 	}
 	// A push names its delivery as {device_id}.{delivery}; the app hands that
@@ -447,6 +447,9 @@ func (s *AdminPushService) Content(ctx context.Context, displayToken, deliveryID
 	kind, ok := AdminPushKindByID(row.Kind)
 	if !ok {
 		return nil, ErrAdminPushNotFound
+	}
+	if !standing.allowsKind(kind) {
+		return nil, ErrAdminPushForbidden
 	}
 	content := &AdminPushContent{
 		DeliveryID: row.ID, Kind: row.Kind, Channel: kind.Channel, Title: row.Title, Body: row.Body, LockScreen: row.LockText,
@@ -587,7 +590,7 @@ func (s *AdminPushService) fail(ctx context.Context, a adminPushAttempt, reason,
 // it was queued: the device, the account's admin standing, the login, the
 // device's switch for this kind and the operator's delivery setting.
 func (s *AdminPushService) process(ctx context.Context, a adminPushAttempt) {
-	device, live, err := s.store.deviceByID(ctx, a.DeviceID)
+	device, standing, err := s.store.deviceByID(ctx, a.DeviceID)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.logger.WarnContext(ctx, "admin push device lookup failed", "attempt_id", a.ID, "error", err)
@@ -605,11 +608,16 @@ func (s *AdminPushService) process(ctx context.Context, a adminPushAttempt) {
 		}
 		return
 	}
+	var kind AdminPushKind
+	var kindOK bool
+	if delivery != nil {
+		kind, kindOK = AdminPushKindByID(delivery.Kind)
+	}
 	switch {
 	case delivery == nil:
 		s.fail(ctx, a, "delivery_missing", "delivery missing")
 		return
-	case !device.Enabled || !live:
+	case !device.Enabled || !kindOK || !standing.allowsKind(kind):
 		s.fail(ctx, a, "device_unavailable", "device or account no longer eligible")
 		return
 	case !device.kindEnabled(delivery.Kind):

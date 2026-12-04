@@ -3,6 +3,7 @@ package scanner
 import (
 	"context"
 
+	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
 )
 
@@ -30,7 +31,7 @@ func skipNativeAttachmentBitrateProbes(b *AttachmentBitrateBackfiller) {
 	}
 	probe := b.probe
 	b.probe = func(ctx context.Context, ffprobePath, filePath string) (containerBitrate, error) {
-		if storagesource.IsNativeLocation(filePath) {
+		if storagesource.IsNativeLocation(filePath) || fallbackroots.SkipsBackgroundReads(filePath) {
 			return containerBitrate{size: -1}, nil
 		}
 		return probe(ctx, ffprobePath, filePath)

@@ -760,6 +760,9 @@ var errNoTranscodeNode = errors.New("no transcode node available")
 // local or transcode-node routing, hardware decode and HDR policy as chapter
 // thumbnails. Local extras use it for their card image.
 func (s *Service) ExtractStill(ctx context.Context, file *models.MediaFile, seekSeconds float64) ([]byte, error) {
+	if err := bloemSkipFallbackStill(file); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrExtractionUnavailable, err)
+	}
 	data, reason, err := s.extractFrame(ctx, file, seekSeconds, s.chapterThumbnailHDRPolicy(ctx))
 	if err == nil {
 		return data, nil

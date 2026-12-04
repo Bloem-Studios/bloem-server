@@ -202,13 +202,27 @@ func siblingReachConditions(filter AccessFilter, bind func(any) int) func(as str
 }
 
 // siblingExistsSQL runs one probe, aliased as, for a sibling of item's row
-// passing where: by episode_id for an episode's file, by content_id for a
-// movie's.
+// passing where: by episode_id (or a multi-episode file spanning that episode)
+// for an episode's file, by content_id for a movie's.
 func siblingExistsSQL(item, as, where string) string {
+	cov, first := as+"_cov", as+"_first"
 	return fmt.Sprintf(`CASE WHEN %[1]s.episode_id IS NOT NULL
-		THEN EXISTS (SELECT 1 FROM media_files %[2]s WHERE %[2]s.episode_id = %[1]s.episode_id AND %[3]s)
+		THEN (EXISTS (SELECT 1 FROM media_files %[2]s WHERE %[2]s.episode_id = %[1]s.episode_id AND %[3]s)
+			OR EXISTS (SELECT 1
+				FROM episodes %[4]s
+				JOIN episodes %[5]s ON %[5]s.series_id = %[4]s.series_id
+				     AND %[6]s = %[7]s
+				     AND %[8]s BETWEEN %[9]s - %[10]d AND %[9]s - 1
+				JOIN media_files %[2]s ON %[2]s.episode_id = %[5]s.content_id
+				     AND %[2]s.multi_episode_end > %[2]s.multi_episode_start
+				     AND %[9]s BETWEEN %[2]s.multi_episode_start AND %[2]s.multi_episode_end
+				WHERE %[4]s.content_id = %[1]s.episode_id
+				  AND %[3]s))
 		ELSE EXISTS (SELECT 1 FROM media_files %[2]s WHERE %[2]s.content_id = %[1]s.content_id AND %[2]s.episode_id IS NULL AND %[3]s)
-		END`, item, as, where)
+		END`, item, as, where, cov, first,
+		EpisodeFileSeasonSQL(first), EpisodeFileSeasonSQL(cov),
+		EpisodeFileEpisodeSQL(first), EpisodeFileEpisodeSQL(cov),
+		MaxEpisodeSpan)
 }
 
 // bindRangeCoverage binds the values pathscope.RangeCoverageClauses takes for

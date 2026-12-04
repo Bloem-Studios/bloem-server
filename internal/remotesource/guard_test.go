@@ -172,6 +172,9 @@ func TestGuardAllowsPublicAndHonoursTheSetting(t *testing.T) {
 		t.Fatalf("private GET with the setting on = %q, %v", body, err)
 	}
 	allow.Store(false)
+	if _, err := get(ctx, g, "http://internal.test:"+port(t, private)+"/"); !errors.Is(err, ErrBlockedAddress) {
+		t.Fatalf("same-host private GET after the setting went off = %v, want ErrBlockedAddress", err)
+	}
 	if _, err := get(ctx, g, "http://127.0.0.2:"+port(t, private)+"/"); !errors.Is(err, ErrBlockedAddress) {
 		t.Fatalf("private GET after the setting went off = %v, want ErrBlockedAddress", err)
 	}
