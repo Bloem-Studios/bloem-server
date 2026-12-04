@@ -201,6 +201,31 @@ image, a movie's generated poster), and those that follow a person's request or 
 the copy itself (an AI subtitle, an offline download, the automatic sync of a subtitle played on
 the copy, the subtitle prefetch of a copy being played). With no fallback root, every job runs as Silo runs it.
 
+## Scans of a fallback root that hangs
+
+A fallback root can sit on storage that hangs instead of failing: a network or FUSE mount whose
+server is gone answers each lookup after seconds, or never. A scan that looked up every copy
+would then stall in proportion to the number of copies, and the library's other roots would wait
+behind it. So a scan never waits on a fallback root for long:
+
+- Before it walks a fallback root, a scan asks `fallbackroots.Reachable`: one `stat` of the root,
+  waited on for at most 2 seconds, the answer kept for 30 seconds. A `stat` that is still
+  blocked is left to finish on its own; a later check waits on it again rather than starting a
+  second one.
+- A root that is a folder of links into such a mount stats fine while every link hangs. Every
+  lookup a walk makes under a fallback root (a directory listing, an `lstat`, a link's
+  resolution and its target's `stat`) and each copy's `stat` before its probe is bounded the same
+  way (`fallbackroots.Lookup`). The first one that does not answer within 2 seconds, or fails
+  with `EIO`, `ENOTCONN`, `ESTALE`, `ETIMEDOUT` or `EHOSTDOWN`, marks the root as not answering
+  for 30 seconds and ends its walk.
+- A root that is not answering is skipped for this scan, as an unreachable library root is: it
+  is not walked, nothing under it is marked missing or deleted, what its walk had listed is
+  dropped, and the scan logs it once. It shows in the scan's unreachable roots and the library's
+  `dead_root` warning. The library's other roots scan as before.
+
+A scan of a library with a dead fallback root costs about 2 seconds for that root, and nothing
+for the next 30 seconds of scans. With no fallback root, scans run as Silo runs them.
+
 ## Seeing it
 
 `GET /api/bloem/v2/admin/platform/storage/status` is open to platform administrators only. It
@@ -361,5 +386,8 @@ A root that was already the administrator's own library path stays one, with its
   prefetch file goes through `catalog.HideFallbackVersions` (`internal/keptsub/bloem_fallback.go`).
   The marker analyzer lists its candidates through `intromarkers.SkipFallbackCopies`, which
   `cmd/silo/main.go` applies when it builds the analyzer.
+- **Scans:** `fallbackroots.Reachable` and `Lookup` (`internal/fallbackroots/availability.go`),
+  called from hooks in the scanner's root probes, walk and file `stat`
+  (`internal/scanner/bloem_fallback_scan.go`).
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
   gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).

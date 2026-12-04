@@ -592,7 +592,7 @@ func walkLogicalTree(
 		}
 	}
 
-	info, err := fspath.Lstat(physicalPath)
+	info, err := bloemWalkLstat(ctx, physicalPath)
 	if err != nil {
 		slog.WarnContext(ctx, "scanner: walk lstat failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
 		recordWalkFailure(walkFailures, logicalPath)
@@ -600,13 +600,13 @@ func walkLogicalTree(
 	}
 
 	if info.Mode()&os.ModeSymlink != 0 {
-		resolved, err := fspath.EvalSymlinks(physicalPath)
+		resolved, err := bloemWalkEvalSymlinks(ctx, physicalPath)
 		if err != nil {
 			slog.WarnContext(ctx, "scanner: symlink resolve failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
 			recordWalkFailure(walkFailures, logicalPath)
 			return nil
 		}
-		targetInfo, err := fspath.Stat(resolved)
+		targetInfo, err := bloemWalkStat(ctx, resolved)
 		if err != nil {
 			slog.WarnContext(ctx, "scanner: symlink stat failed", "component", "scanner", "path", logicalPath, "resolved_path", resolved, "error", err)
 			recordWalkFailure(walkFailures, logicalPath)
@@ -681,13 +681,13 @@ func walkLogicalTree(
 		}
 
 		if entry.Type()&os.ModeSymlink != 0 {
-			resolved, err := fspath.EvalSymlinks(physicalChild)
+			resolved, err := bloemWalkEvalSymlinks(ctx, physicalChild)
 			if err != nil {
 				slog.WarnContext(ctx, "scanner: symlink resolve failed", "component", "scanner", "path", logicalChild, "physical_path", physicalChild, "error", err)
 				recordWalkFailure(walkFailures, logicalChild)
 				continue
 			}
-			targetInfo, err := fspath.Stat(resolved)
+			targetInfo, err := bloemWalkStat(ctx, resolved)
 			if err != nil {
 				slog.WarnContext(ctx, "scanner: symlink stat failed", "component", "scanner", "path", logicalChild, "resolved_path", resolved, "error", err)
 				recordWalkFailure(walkFailures, logicalChild)
@@ -785,7 +785,7 @@ func collectLogicalFilePathsAndSidecars(ctx context.Context, walkRoots []string,
 		if ignored {
 			continue
 		}
-		if err := walkLogicalTree(ctx, cleanRoot, cleanRoot, mode, visitedPhysicalDirs, rules, &filePaths, &walkFailures, sidecars, fspath.ReadDir); err != nil {
+		if err := bloemWalkRoot(ctx, cleanRoot, mode, visitedPhysicalDirs, rules, &filePaths, &walkFailures, sidecars); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -1219,7 +1219,7 @@ func (s *Scanner) scanFolderByRoots(
 	// read filters on missing_since IS NULL. Probe every CONFIGURED path, not
 	// the compacted traversal roots: a nested child mount is dropped by
 	// compaction but can die independently of its reachable parent.
-	configuredProbes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)
+	configuredProbes := bloemProbeRoots(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)
 	unreachableRoots := make([]string, 0)
 	emptyRoots := make([]string, 0)
 	for i, root := range configuredRoots {
@@ -1394,7 +1394,7 @@ func (s *Scanner) scanFolderByRoots(
 		for _, protectedRoot := range nestedSuspect {
 			reprobedSuspect = appendUniquePath(reprobedSuspect, protectedRoot)
 		}
-		probe := rootcheck.ProbeWithTimeout(ctx, root, rootcheck.DefaultProbeTimeout)
+		probe := bloemProbeRoot(ctx, root, rootcheck.DefaultProbeTimeout)
 		if !probe.Reachable {
 			logUnreachableRoot(ctx, folder.ID, root, probe)
 			unreachableSet[root] = true
@@ -1623,7 +1623,7 @@ func (s *Scanner) scanFolderByRoots(
 // into the protected "unreachable" path instead of stalling the scanner.
 func probeUnreachableRoots(ctx context.Context, folderID int, roots []string) []string {
 	var unreachable []string
-	probes := rootcheck.ProbeManyWithTimeout(ctx, roots, rootcheck.DefaultProbeTimeout)
+	probes := bloemProbeRoots(ctx, roots, rootcheck.DefaultProbeTimeout)
 	for i, root := range roots {
 		if probe := probes[i]; !probe.Reachable {
 			logUnreachableRoot(ctx, folderID, root, probe)
@@ -3124,7 +3124,7 @@ func (s *Scanner) processFile(
 ) (resultAction fileAction, resultWarnings []string, resultErr error) {
 	defer func() { observeFile(resultAction, resultErr) }()
 	// Stat the file.
-	info, err := fspath.Stat(filePath)
+	info, err := bloemScanStat(ctx, filePath)
 	if err != nil {
 		return 0, nil, fmt.Errorf("stat %s: %w", filePath, err)
 	}

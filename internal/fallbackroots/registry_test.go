@@ -89,6 +89,9 @@ func TestIsFallbackSeparatorSafe(t *testing.T) {
 			t.Errorf("IsFallback(%q) = %v, want %v", path, got, want)
 		}
 	}
+	if root, ok := r.RootOf("/fb/tv shows/S01/e1.mkv"); !ok || root != "/fb/tv shows" {
+		t.Errorf("RootOf = %q, %v; want the root the path lies under", root, ok)
+	}
 
 	var nilRegistry *Registry
 	if nilRegistry.IsFallback("/fb/movies/a.mkv") || len(nilRegistry.Roots()) != 0 {

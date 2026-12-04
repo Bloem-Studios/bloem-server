@@ -732,9 +732,19 @@
   "internal/scanner/scanner.go": {
    "kind": "lines",
    "lines": [
+    "\t\t\tresolved, err := fspath.EvalSymlinks(physicalChild)",
+    "\t\t\ttargetInfo, err := fspath.Stat(resolved)",
+    "\t\tif err := walkLogicalTree(ctx, cleanRoot, cleanRoot, mode, visitedPhysicalDirs, rules, &filePaths, &walkFailures, sidecars, fspath.ReadDir); err != nil {",
+    "\t\tprobe := rootcheck.ProbeWithTimeout(ctx, root, rootcheck.DefaultProbeTimeout)",
+    "\t\tresolved, err := fspath.EvalSymlinks(physicalPath)",
+    "\t\ttargetInfo, err := fspath.Stat(resolved)",
+    "\tconfiguredProbes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)",
     "\tcontentIDs, episodeIDs, err := s.fileRepo.ListMembershipTargets(ctx, folderID, pathPrefix, trashFollows)",
     "\texistingFiles, err := s.fileRepo.GetScanStateByFolderAndPathPrefix(ctx, folder.ID, reconcileRoots[0])",
     "\tif _, err := s.fileRepo.Pool().Exec(ctx, `",
+    "\tinfo, err := fspath.Lstat(physicalPath)",
+    "\tinfo, err := fspath.Stat(filePath)",
+    "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, roots, rootcheck.DefaultProbeTimeout)",
     "\ttx, err := s.fileRepo.Pool().Begin(ctx)"
    ]
   },

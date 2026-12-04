@@ -149,20 +149,27 @@ func (r *Registry) Set(roots []Root) bool {
 // match is by path component, so /fb/movies2 is not under /fb/movies. It
 // never touches the filesystem or the database.
 func (r *Registry) IsFallback(path string) bool {
+	_, ok := r.RootOf(path)
+	return ok
+}
+
+// RootOf returns the fallback root path is or lies under, matched as
+// IsFallback matches it.
+func (r *Registry) RootOf(path string) (string, bool) {
 	if r == nil || path == "" {
-		return false
+		return "", false
 	}
 	s := r.state.Load()
 	if s == nil || len(s.roots) == 0 || !filepath.IsAbs(path) {
-		return false
+		return "", false
 	}
 	path = filepath.Clean(path)
 	for _, root := range s.roots {
 		if path == root.Path || under(path, root.Path) {
-			return true
+			return root.Path, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // Roots returns a copy of the roots, sorted by path.
