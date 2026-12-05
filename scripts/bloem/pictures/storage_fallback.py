@@ -29,7 +29,7 @@ def native_fallback_flow():
         136,
         g,
         "Primary filesystem roots",
-        "Normal library paths (e.g. CephFS or NAS). Scanned and probed as usual; always shown to viewers while healthy.",
+        "Normal library paths (local storage or NAS). Scanned and probed as usual; always shown to viewers while healthy.",
         size=13.5,
     )
     box(

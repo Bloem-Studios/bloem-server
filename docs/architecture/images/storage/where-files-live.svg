@@ -42,7 +42,7 @@
 <rect x="610" y="152" width="250" height="496" rx="18" fill="#FFF4EC" stroke="#FA6400" stroke-width="2"/>
 <text x="735" y="192" font-size="20" font-weight="700" fill="#101827" text-anchor="middle">One library</text>
 <text x="735" y="220" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="middle">Run purely on storage plugins</text>
-<text x="735" y="239" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="middle">(no disk or Ceph mounts), mix</text>
+<text x="735" y="239" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="middle">(no local storage mounts), mix</text>
 <text x="735" y="258" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="middle">them with folders, or add</text>
 <text x="735" y="277" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="middle">hidden fallback roots.</text>
 <rect x="634" y="318" width="202" height="56" rx="12" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.4"/>

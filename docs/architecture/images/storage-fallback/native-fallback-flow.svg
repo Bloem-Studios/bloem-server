@@ -8,9 +8,9 @@
 <text x="40" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">1. Library roots</text>
 <rect x="40" y="150" width="320" height="136" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.8"/>
 <text x="58" y="182" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Primary filesystem roots</text>
-<text x="58" y="206" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Normal library paths (e.g. CephFS or NAS).</text>
-<text x="58" y="225" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Scanned and probed as usual; always shown</text>
-<text x="58" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">to viewers while healthy.</text>
+<text x="58" y="206" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Normal library paths (local storage or</text>
+<text x="58" y="225" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">NAS). Scanned and probed as usual; always</text>
+<text x="58" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">shown to viewers while healthy.</text>
 <rect x="40" y="304" width="320" height="150" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
 <text x="58" y="336" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Mirrored fallback (mirrors_prefix)</text>
 <text x="58" y="360" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Exact release copies via</text>

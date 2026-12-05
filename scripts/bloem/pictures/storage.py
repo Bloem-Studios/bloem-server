@@ -37,7 +37,7 @@ def where_files_live():
 
     s.rect(610, 152, 250, 496, p["fill"], p["stroke"], rx=18, sw=2)
     s.text(735, 192, "One library", size=20, weight="700", anchor="middle")
-    para(s, 735, 220, "Run purely on storage plugins (no disk or Ceph mounts), mix them with folders, or add hidden fallback roots.",
+    para(s, 735, 220, "Run purely on storage plugins (no local storage mounts), mix them with folders, or add hidden fallback roots.",
          214, size=13.5, anchor="middle")
     for i, (name, what) in enumerate([("Ebooks", "read"), ("Movies", "watch"), ("Series (TV)", "watch"), ("Audiobooks", "listen")]):
         yy = 318 + i * 74

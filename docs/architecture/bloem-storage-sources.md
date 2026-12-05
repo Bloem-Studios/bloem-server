@@ -26,15 +26,15 @@ A library can read its files from four kinds of place, mixed as needed:
   directly over HTTP `Range` requests with no rclone or FUSE mount. It supports
   direct API browsing (`/content`) or local symlink trees (such as Sonarr,
   Radarr, or fallback harvester trees) and can run in any of three topologies:
-  1. **Standalone (zero Ceph / zero local media disk mounts):** attach the
+  1. **Standalone (zero local media storage mounts):** attach the
      Infinidysk source as the only location of a `movies` or `series` library
      (no filesystem paths at all; note that background jobs such as trickplay,
      chapter thumbnails, and intro/credits detection read from Infinidysk on
      primary libraries unless disabled, and stock Silo does not serve
      `bloem-storage:` locations).
-  2. **Hybrid:** mix local disk/Ceph folders and an Infinidysk source
+  2. **Hybrid:** mix local storage folders and an Infinidysk source
      side-by-side in the same library.
-  3. **Hidden fallback:** keep primary disk/Ceph folders visible and attach
+  3. **Hidden fallback:** keep primary local storage folders visible and attach
      Infinidysk via [native fallback roots](bloem-storage-fallback.md#fallback-roots)
      (`bloem.fallback_roots`, where background reads are skipped and mirrored
      copies catalog with zero remote bytes read).
