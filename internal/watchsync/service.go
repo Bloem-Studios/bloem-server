@@ -951,6 +951,7 @@ func (s *Service) executeSyncRun(ctx context.Context, conn Connection, run SyncR
 		if !ok {
 			flowErrors = append(flowErrors, fmt.Sprintf("provider %q does not implement watched export", conn.Provider))
 		} else {
+			s.requeueBackfillExports(ctx, conn, run.Trigger)
 			result, err := s.ExportWatched(ctx, conn, cfg, exporter)
 			run.OutboundFound = result.LocalFound
 			run.OutboundSent = result.Sent
