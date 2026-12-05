@@ -8,8 +8,9 @@ def two_uses():
     s = Svg(1200, 590, "Two different uses of S3",
             "On the left, Silo's Assets store: artwork and branding, organization logos, and campaign and seasonal "
             "pictures under ambience/. It is on the server's disk or in an S3 bucket, and Bloem writes to it and "
-            "serves from it. On the right, storage sources: S3 buckets holding a library's movies, ebooks and "
-            "audiobooks, which Bloem only reads, through a storage plugin. They are set up in different places.")
+            "serves from it. On the right, storage sources: S3 buckets, Bookwarehouse or Infinidysk holding a library's "
+            "movies, TV series, ebooks and audiobooks, which Bloem only reads, through a storage plugin. They are set up "
+            "in different places.")
     s.header("Two different uses of S3",
              "They are set up in different places, and can use different buckets.")
     p, a = TIERS["platform"], TIERS["account"]
@@ -34,8 +35,8 @@ def two_uses():
           [(True, "On the server's disk, or an S3 bucket"), (True, "Bloem writes to it and serves from it"),
            (False, "Not the private avatar store")])
     panel(620, SOURCE, "Storage sources", "Bloem's. Set up with the libraries.",
-          ["Movies", "Ebooks", "Audiobooks"],
-          [(True, "S3 buckets, or the Bookwarehouse service"), (True, "Read only, through a storage plugin"),
+          ["Movies & TV series", "Ebooks", "Audiobooks"],
+          [(True, "S3 buckets, Bookwarehouse or Infinidysk"), (True, "Read only, through a storage plugin"),
            (False, "Bloem never writes to them")])
 
     footer(s, "Changing the Assets store is locked once it has its first file: move it with Silo's managed "

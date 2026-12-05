@@ -17,8 +17,8 @@ def routes():
     o, a, pl, p, g = TIERS["org"], TIERS["account"], TIERS["plan"], TIERS["platform"], TIERS["grey"]
 
     # Storage on the left.
-    box(s, 40, 150, 230, 140, SOURCE, "Storage source", "A bucket or book service, read through its approved "
-        "plugin.", size=14.5)
+    box(s, 40, 150, 230, 140, SOURCE, "Storage source", "An S3 bucket or Infinidysk server, read through its "
+        "approved plugin.", size=14.5)
 
     # API server in the middle.
     s.rect(330, 128, 520, 380, p["fill"], p["stroke"], rx=18, sw=2)
@@ -52,7 +52,7 @@ def routes():
 
     s.rect(900, 500, 260, 168, "#FFFFFF", "#E5E7EB", rx=14)
     s.text(920, 530, "Not yet", size=16, weight="700")
-    for i, t in enumerate(["Jellyfin HLS on a node", "Series from storage", "Switching files mid-play"]):
+    for i, t in enumerate(["Jellyfin HLS on a node", "Node restart mid-play", "Switching files mid-play"]):
         y = 564 + i * 28
         no_mark(s, 932, y - 5, r=10)
         s.text(952, y, t, size=14.5, fill=INK)

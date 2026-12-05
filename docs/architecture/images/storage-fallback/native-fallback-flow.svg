@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="764" viewBox="0 0 1200 764" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
 <title id="t">Native storage fallback roots</title>
 <desc id="d">A library combines primary disk folders with native storage fallback locations backed by a storage plugin such as Infinidysk. Mirrored roots copy metadata from the primary with zero remote bytes read; substitute roots probe over bounded HTTP Range requests. While the primary is healthy, fallback copies stay hidden.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker></defs>
-<rect x="0.5" y="0.5" width="1199" height="739" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
+<rect x="0.5" y="0.5" width="1199" height="763" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
 <text x="40" y="56" font-size="28" font-weight="700" fill="#101827" text-anchor="start">Native storage fallback roots</text>
 <text x="40" y="88" font-size="17" font-weight="normal" fill="#4B5563" text-anchor="start">Primary disk roots and native storage plugins (such as Infinidysk) share one library without rclone or FUSE.</text>
 <text x="40" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">1. Library roots</text>
@@ -18,7 +18,7 @@
 <text x="58" y="398" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem-storage:&lt;loc&gt;/&lt;hash&gt; by copying the</text>
 <text x="58" y="417" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">primary's streams (probe_source=mirror, 0</text>
 <text x="58" y="436" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bytes read).</text>
-<rect x="40" y="472" width="320" height="138" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
+<rect x="40" y="472" width="320" height="152" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
 <text x="58" y="504" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Substitute fallback (probed)</text>
 <text x="58" y="528" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Alternate releases via</text>
 <text x="58" y="547" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem.storage.infinidysk. Probed once over</text>
@@ -27,9 +27,9 @@
 <text x="58" y="604" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">skip them.</text>
 <line x1="362" y1="218" x2="418" y2="265" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
 <line x1="362" y1="379" x2="418" y2="379" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="362" y1="541" x2="418" y2="485" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="362" y1="548" x2="418" y2="492" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="420" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">2. Catalog &amp; hiding</text>
-<rect x="420" y="150" width="340" height="460" rx="16" fill="#FFF4EC" stroke="#FA6400" stroke-width="1.8"/>
+<rect x="420" y="150" width="340" height="474" rx="16" fill="#FFF4EC" stroke="#FA6400" stroke-width="1.8"/>
 <text x="590" y="184" font-size="15.5" font-weight="700" fill="#C2410C" text-anchor="middle">bloem_fallback_storage_locations</text>
 <text x="440" y="212" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Each native fallback entry gets a</text>
 <text x="440" y="231" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">location-scoped key prefix</text>
@@ -56,7 +56,7 @@
 <text x="838" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">automatically to the native fallback copy</text>
 <text x="838" y="263" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">during an outage and hand back once the</text>
 <text x="838" y="282" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">primary passes a 64 KiB read check.</text>
-<rect x="820" y="382" width="340" height="228" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.8"/>
+<rect x="820" y="382" width="340" height="242" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.8"/>
 <text x="838" y="414" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Silo switching &amp; backups</text>
 <text x="838" y="438" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">silo-switching prepare withdraws</text>
 <text x="838" y="457" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem_fallback_storage_locations and their</text>
@@ -64,8 +64,8 @@
 <text x="838" y="495" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">restores them. Whole-server backups preserve</text>
 <text x="838" y="514" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">the tracking table alongside</text>
 <text x="838" y="533" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem_fallback_root_paths.</text>
-<rect x="40" y="636" width="1120" height="74" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
-<text x="62" y="664" font-size="15" font-weight="700" fill="#101827" text-anchor="start">No FUSE mount on reader hosts</text>
-<text x="62" y="688" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">In symlink-tree mode the plugin reads local symlinks with os.Readlink() and fetches byte ranges directly from Infinidysk over HTTP; UI library edits preserve</text>
-<text x="62" y="707" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">active native fallback locations automatically.</text>
+<rect x="40" y="648" width="1120" height="86" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="62" y="676" font-size="15" font-weight="700" fill="#101827" text-anchor="start">No FUSE mount on reader hosts</text>
+<text x="62" y="700" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">In symlink-tree mode the plugin reads local symlinks with os.Readlink() and fetches byte ranges directly from Infinidysk over HTTP; UI library edits preserve</text>
+<text x="62" y="719" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">active native fallback locations automatically.</text>
 </svg>

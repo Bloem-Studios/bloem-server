@@ -7,7 +7,7 @@ SOURCE = {"fill": "#F5F3FF", "stroke": "#8B5CF6", "label": "#6D28D9"}
 def native_fallback_flow():
     s = Svg(
         1200,
-        740,
+        764,
         "Native storage fallback roots",
         "A library combines primary disk folders with native storage fallback locations backed by a storage plugin "
         "such as Infinidysk. Mirrored roots copy metadata from the primary with zero remote bytes read; substitute "
@@ -49,7 +49,7 @@ def native_fallback_flow():
         40,
         472,
         320,
-        138,
+        152,
         SOURCE,
         "Substitute fallback (probed)",
         "Alternate releases via bloem.storage.infinidysk. Probed once over direct HTTP Range GETs "
@@ -60,11 +60,11 @@ def native_fallback_flow():
     # Arrows col 1 -> col 2
     s.arrow(362, 218, 418, 265)
     s.arrow(362, 379, 418, 379)
-    s.arrow(362, 541, 418, 485)
+    s.arrow(362, 548, 418, 492)
 
     # Column 2: Catalog & hiding
     s.text(420, 134, "2. Catalog & hiding", size=17, weight="700")
-    s.rect(420, 150, 340, 460, p["fill"], p["stroke"], rx=16, sw=1.8)
+    s.rect(420, 150, 340, 474, p["fill"], p["stroke"], rx=16, sw=1.8)
     s.text(590, 184, "bloem_fallback_storage_locations", size=15.5, weight="700", fill=p["label"], anchor="middle")
     para(
         s,
@@ -123,7 +123,7 @@ def native_fallback_flow():
         820,
         382,
         340,
-        228,
+        242,
         g,
         "Silo switching & backups",
         "silo-switching prepare withdraws bloem_fallback_storage_locations and their catalog files before stock "
@@ -133,12 +133,12 @@ def native_fallback_flow():
     )
 
     # Footer bar
-    s.rect(40, 636, 1120, 74, "#F8FAFC", "#CBD5E1", rx=12, sw=1.2)
-    s.text(62, 664, "No FUSE mount on reader hosts", size=15, weight="700", fill=INK)
+    s.rect(40, 648, 1120, 86, "#F8FAFC", "#CBD5E1", rx=12, sw=1.2)
+    s.text(62, 676, "No FUSE mount on reader hosts", size=15, weight="700", fill=INK)
     para(
         s,
         62,
-        688,
+        700,
         "In symlink-tree mode the plugin reads local symlinks with os.Readlink() and fetches byte ranges directly "
         "from Infinidysk over HTTP; UI library edits preserve active native fallback locations automatically.",
         1076,

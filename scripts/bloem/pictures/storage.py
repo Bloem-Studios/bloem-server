@@ -51,7 +51,7 @@ def where_files_live():
     yes_mark(s, 952, 226, r=11)
     para(s, 972, 231, "Read, watch and listen, like any other title.", 170, size=14, fill=INK)
     yes_mark(s, 952, 326, r=11)
-    para(s, 972, 331, "Original and offline downloads for stored movies.", 170, size=14, fill=INK)
+    para(s, 972, 331, "Original and offline downloads for stored movies and episodes.", 170, size=14, fill=INK)
     yes_mark(s, 952, 434, r=11)
     para(s, 972, 439, "Hidden fallback copies take over automatically when disk storage fails.", 170, size=14, fill=INK)
     no_mark(s, 952, 562, r=11)

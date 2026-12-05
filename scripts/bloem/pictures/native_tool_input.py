@@ -33,8 +33,8 @@ def bridge():
     box(s, 888, 128, 272, 150, o, "The opened file", "Opened and checked by Bloem before the bridge started.",
         size=14.5)
     s.arrow(1024, 282, 1024, 318)
-    box(s, 888, 322, 272, 136, SOURCE, "Storage plugin", "Supplies the bytes from the bucket or book service.",
-        size=14.5)
+    box(s, 888, 322, 272, 136, SOURCE, "Storage plugin", "Supplies the bytes from S3, Bookwarehouse or "
+        "Infinidysk.", size=14.5)
 
     s.text(40, 508, "Never", size=17, weight="700")
     nevers = [

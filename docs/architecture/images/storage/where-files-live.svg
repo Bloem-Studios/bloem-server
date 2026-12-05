@@ -68,7 +68,7 @@
 <path d="M947.05,326.22 L950.9,330.18 L957.5,322.15" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="972" y="331" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">Original and offline</text>
 <text x="972" y="351" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">downloads for stored</text>
-<text x="972" y="371" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">movies.</text>
+<text x="972" y="371" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">movies and episodes.</text>
 <circle cx="952" cy="434" r="11" fill="#10B981"/>
 <path d="M947.05,434.22 L950.9,438.18 L957.5,430.15" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="972" y="439" font-size="14" font-weight="normal" fill="#101827" text-anchor="start">Hidden fallback copies</text>
