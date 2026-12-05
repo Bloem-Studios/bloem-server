@@ -1765,4 +1765,114 @@ Whitelisted IP: Not configured`;
         expect(discoverCall(0).config.connection).not.toHaveProperty(key);
     });
   });
+
+  describe("Infinidysk", () => {
+    const infinidyskArtifact: StorageArtifact = {
+      artifact_key: "infinidysk-0.1.0-linux-amd64-174a431a9c3f",
+      plugin_id: "bloem.storage.infinidysk",
+      version: "0.1.0",
+      os: "linux",
+      arch: "amd64",
+      catalog: true,
+      config_schema: [],
+    };
+
+    it("is offered only to platform administrators", () => {
+      scope = "organization";
+      render(
+        <MemoryRouter>
+          <AddStorageSourceDialog
+            artifacts={[...artifacts, infinidyskArtifact]}
+            sources={[]}
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+      expect(screen.queryByRole("button", { name: "Set up Infinidysk" })).not.toBeInTheDocument();
+    });
+
+    it("installs a pure Direct API Infinidysk source (no local mounts)", () => {
+      scope = "platform";
+      render(
+        <MemoryRouter>
+          <AddStorageSourceDialog
+            artifacts={[infinidyskArtifact]}
+            sources={[]}
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Set up Infinidysk" }));
+      fireEvent.change(screen.getByLabelText("Source name"), {
+        target: { value: "Infinidysk Pure" },
+      });
+      fireEvent.change(screen.getByLabelText("Infinidysk server URL"), {
+        target: { value: "https://infinidysk.example" },
+      });
+      fireEvent.change(screen.getByLabelText("API key"), { target: { value: "api-secret" } });
+      fireEvent.change(screen.getByLabelText("WebDAV username"), { target: { value: "dav-user" } });
+      fireEvent.change(screen.getByLabelText("WebDAV password"), { target: { value: "dav-pass" } });
+      fireEvent.click(screen.getByRole("button", { name: "Install Infinidysk" }));
+
+      expect(install).toHaveBeenCalledTimes(1);
+      const input = install.mock.calls[0]![0];
+      expect(input.artifactKey).toBe(infinidyskArtifact.artifact_key);
+      expect(input.rootEntryId).toBe("root");
+      expect(input.providerSourceId).toMatch(/^infinidysk_[0-9a-f]{32}$/);
+      expect(input.config.connection).toEqual({
+        source_id: input.providerSourceId,
+        source_name: "Infinidysk Pure",
+        base_url: "https://infinidysk.example",
+        api_key: "api-secret",
+        webdav_user: "dav-user",
+        webdav_password: "dav-pass",
+        root_path: "/content",
+        media_kinds: ["movie", "series"],
+        allow_insecure_http: false,
+      });
+    });
+
+    it("installs a Symlink-tree Infinidysk source for Sonarr/Radarr or fallback roots", () => {
+      scope = "platform";
+      render(
+        <MemoryRouter>
+          <AddStorageSourceDialog
+            artifacts={[infinidyskArtifact]}
+            sources={[]}
+            open
+            onOpenChange={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Set up Infinidysk" }));
+      fireEvent.change(screen.getByLabelText("Infinidysk server URL"), {
+        target: { value: "http://192.0.2.195:3000" },
+      });
+      fireEvent.change(screen.getByLabelText("API key"), { target: { value: "api-secret" } });
+      fireEvent.change(screen.getByLabelText("WebDAV username"), { target: { value: "dav-user" } });
+      fireEvent.change(screen.getByLabelText("WebDAV password"), { target: { value: "dav-pass" } });
+      fireEvent.change(screen.getByLabelText("Layout mode"), { target: { value: "symlink" } });
+      fireEvent.change(screen.getByLabelText("Local symlink library root"), {
+        target: { value: "/mnt/fallback/library/tv-shows" },
+      });
+      fireEvent.click(screen.getByLabelText("Movies"));
+      fireEvent.click(
+        screen.getByLabelText("Allow unencrypted HTTP (trusted local network only)"),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Install Infinidysk" }));
+
+      expect(install).toHaveBeenCalledTimes(1);
+      const input = install.mock.calls[0]![0];
+      expect(input.config.connection).toMatchObject({
+        base_url: "http://192.0.2.195:3000",
+        library_root: "/mnt/fallback/library/tv-shows",
+        link_target_prefix: "/mnt/fallback/dav",
+        media_kinds: ["series"],
+        allow_insecure_http: true,
+      });
+      expect(input.config.connection).not.toHaveProperty("root_path");
+    });
+  });
 });

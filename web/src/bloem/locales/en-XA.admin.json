@@ -16023,6 +16023,110 @@
       "value": "⟦ĥţţþš://ƀööķš.éẋåɱþļé~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.storage.addDialog.infinidysk": [
+    {
+      "type": 0,
+      "value": "⟦Îñƒîñîđýšķ~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskAllowInsecureHttp": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵ ûñéñçŕýþţéđ ĤŢŢÞ (ţŕûšţéđ ļöçåļ ñéţŵöŕķ öñļý)~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskDescription": [
+    {
+      "type": 0,
+      "value": "⟦Ûšéñéţ šţŕéåɱîñĝ öṽéŕ đîŕéçţ ĤŢŢÞ (ɱöṽîéš åñđ ŢṼ, ñö ƑÛŠÉ) · "
+    },
+    {
+      "type": 1,
+      "value": "version"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskDirectMode": [
+    {
+      "type": 0,
+      "value": "⟦Đîŕéçţ ÅÞÎ (/çöñţéñţ, ñö ļöçåļ ɱöûñţš)~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLayoutMode": [
+    {
+      "type": 0,
+      "value": "⟦Ļåýöûţ ɱöđé~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLibraryRoot": [
+    {
+      "type": 0,
+      "value": "⟦Ļöçåļ šýɱļîñķ ļîƀŕåŕý ŕööţ~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLinkTargetPrefix": [
+    {
+      "type": 0,
+      "value": "⟦Šýɱļîñķ ţåŕĝéţ þŕéƒîẋ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskMediaKinds": [
+    {
+      "type": 0,
+      "value": "⟦Ṁéđîå ţýþéš~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskMovies": [
+    {
+      "type": 0,
+      "value": "⟦Ṁöṽîéš~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskRootPath": [
+    {
+      "type": 0,
+      "value": "⟦Îñƒîñîđýšķ ŕööţ þåţĥ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSeries": [
+    {
+      "type": 0,
+      "value": "⟦ŢṼ Šĥöŵš (Šéŕîéš)~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskServerUrl": [
+    {
+      "type": 0,
+      "value": "⟦Îñƒîñîđýšķ šéŕṽéŕ ÛŔĻ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSourceName": [
+    {
+      "type": 0,
+      "value": "⟦Šöûŕçé ñåɱé~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSymlinkMode": [
+    {
+      "type": 0,
+      "value": "⟦Ļöçåļ šýɱļîñķ ţŕéé (Šöñåŕŕ / Ŕåđåŕŕ / ĥåŕṽéšţéŕ)~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskWebdavPassword": [
+    {
+      "type": 0,
+      "value": "⟦ŴéƀĐÅṼ þåššŵöŕđ~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskWebdavUser": [
+    {
+      "type": 0,
+      "value": "⟦ŴéƀĐÅṼ ûšéŕñåɱé~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.storage.addDialog.installAudiobooks": [
     {
       "type": 0,
@@ -16033,6 +16137,12 @@
     {
       "type": 0,
       "value": "⟦Îñšţåļļ Ɓööķŵåŕéĥöûšé~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.installInfinidysk": [
+    {
+      "type": 0,
+      "value": "⟦Îñšţåļļ Îñƒîñîđýšķ~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.addDialog.installing": [
@@ -16075,6 +16185,12 @@
     {
       "type": 0,
       "value": "⟦Šéţ ûþ åûđîöƀööķš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.setUpInfinidysk": [
+    {
+      "type": 0,
+      "value": "⟦Šéţ ûþ Îñƒîñîđýšķ~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.addDialog.setUpS3": [

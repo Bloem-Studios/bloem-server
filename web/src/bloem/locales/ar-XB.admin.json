@@ -15243,6 +15243,106 @@
       "value": "‏‮https://books.example‬"
     }
   ],
+  "bloem.admin.storage.addDialog.infinidysk": [
+    {
+      "type": 0,
+      "value": "‏‮Infinidysk‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskAllowInsecureHttp": [
+    {
+      "type": 0,
+      "value": "‏‮Allow unencrypted HTTP (trusted local network only)‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskDescription": [
+    {
+      "type": 0,
+      "value": "‏‮Usenet streaming over direct HTTP (movies and TV, no FUSE) · ‬"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskDirectMode": [
+    {
+      "type": 0,
+      "value": "‏‮Direct API (/content, no local mounts)‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLayoutMode": [
+    {
+      "type": 0,
+      "value": "‏‮Layout mode‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLibraryRoot": [
+    {
+      "type": 0,
+      "value": "‏‮Local symlink library root‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLinkTargetPrefix": [
+    {
+      "type": 0,
+      "value": "‏‮Symlink target prefix‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskMediaKinds": [
+    {
+      "type": 0,
+      "value": "‏‮Media types‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskMovies": [
+    {
+      "type": 0,
+      "value": "‏‮Movies‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskRootPath": [
+    {
+      "type": 0,
+      "value": "‏‮Infinidysk root path‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSeries": [
+    {
+      "type": 0,
+      "value": "‏‮TV Shows (Series)‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskServerUrl": [
+    {
+      "type": 0,
+      "value": "‏‮Infinidysk server URL‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSourceName": [
+    {
+      "type": 0,
+      "value": "‏‮Source name‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSymlinkMode": [
+    {
+      "type": 0,
+      "value": "‏‮Local symlink tree (Sonarr / Radarr / harvester)‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskWebdavPassword": [
+    {
+      "type": 0,
+      "value": "‏‮WebDAV password‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskWebdavUser": [
+    {
+      "type": 0,
+      "value": "‏‮WebDAV username‬"
+    }
+  ],
   "bloem.admin.storage.addDialog.installAudiobooks": [
     {
       "type": 0,
@@ -15253,6 +15353,12 @@
     {
       "type": 0,
       "value": "‏‮Install Bookwarehouse‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.installInfinidysk": [
+    {
+      "type": 0,
+      "value": "‏‮Install Infinidysk‬"
     }
   ],
   "bloem.admin.storage.addDialog.installing": [
@@ -15295,6 +15401,12 @@
     {
       "type": 0,
       "value": "‏‮Set up audiobooks‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.setUpInfinidysk": [
+    {
+      "type": 0,
+      "value": "‏‮Set up Infinidysk‬"
     }
   ],
   "bloem.admin.storage.addDialog.setUpS3": [

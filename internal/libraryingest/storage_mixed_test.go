@@ -164,3 +164,64 @@ func TestMixedExecutorHoldsOneClaimThroughStorageLane(t *testing.T) {
 		t.Fatal("waiting scan did not execute")
 	}
 }
+
+func TestInfinidyskTopologiesPureHybridAndFallback(t *testing.T) {
+	for _, kind := range []string{"movies", "series"} {
+		t.Run("pure_infinidysk_"+kind, func(t *testing.T) {
+			locID := uuid.New()
+			storage := &mixedStorage{
+				selections: []storagesource.LocationSelection{
+					{Location: storagesource.Location{ID: locID, FolderID: 10, FallbackScoped: false}},
+				},
+			}
+			// Pure Infinidysk library has zero filesystem paths (no Ceph/local disk):
+			// filesystem scanner must not be invoked at all (nil scanner proves it).
+			e := &Executor{}
+			e.SetStorageIngestor(storage)
+			r, err := e.IngestFolder(t.Context(), &models.MediaFolder{ID: 10, Type: kind, Paths: nil})
+			if err != nil {
+				t.Fatalf("pure %s scan failed: %v", kind, err)
+			}
+			if len(storage.calls) != 1 || storage.calls[0] != locID || r.ScanResult.New != 2 {
+				t.Fatalf("pure %s scan unexpected: calls=%v result=%+v", kind, storage.calls, r.ScanResult)
+			}
+		})
+
+		t.Run("hybrid_disk_and_infinidysk_"+kind, func(t *testing.T) {
+			locID := uuid.New()
+			storage := &mixedStorage{
+				selections: []storagesource.LocationSelection{
+					{Location: storagesource.Location{ID: locID, FolderID: 11, FallbackScoped: false}},
+				},
+			}
+			e := &Executor{scanner: &settleStubScanner{result: &scanner.ScanResult{New: 4}}, matcher: &retryRecordingMatcher{}}
+			e.SetStorageIngestor(storage)
+			r, err := e.IngestFolder(t.Context(), &models.MediaFolder{ID: 11, Type: kind, Paths: []string{"/mnt/primary"}})
+			if err != nil {
+				t.Fatalf("hybrid %s scan failed: %v", kind, err)
+			}
+			if len(storage.calls) != 1 || storage.calls[0] != locID || r.ScanResult.New != 6 {
+				t.Fatalf("hybrid %s scan unexpected: calls=%v result=%+v", kind, storage.calls, r.ScanResult)
+			}
+		})
+
+		t.Run("primary_disk_with_mirrored_and_substitute_fallback_"+kind, func(t *testing.T) {
+			mirrorLoc, subLoc := uuid.New(), uuid.New()
+			storage := &mixedStorage{
+				selections: []storagesource.LocationSelection{
+					{Location: storagesource.Location{ID: mirrorLoc, FolderID: 12, FallbackScoped: true}},
+					{Location: storagesource.Location{ID: subLoc, FolderID: 12, FallbackScoped: true}},
+				},
+			}
+			e := &Executor{scanner: &settleStubScanner{result: &scanner.ScanResult{New: 5}}, matcher: &retryRecordingMatcher{}}
+			e.SetStorageIngestor(storage)
+			r, err := e.IngestFolder(t.Context(), &models.MediaFolder{ID: 12, Type: kind, Paths: []string{"/mnt/primary"}})
+			if err != nil {
+				t.Fatalf("fallback %s scan failed: %v", kind, err)
+			}
+			if len(storage.calls) != 2 || storage.calls[0] != mirrorLoc || storage.calls[1] != subLoc || r.ScanResult.New != 9 {
+				t.Fatalf("fallback %s scan unexpected: calls=%v result=%+v", kind, storage.calls, r.ScanResult)
+			}
+		})
+	}
+}
