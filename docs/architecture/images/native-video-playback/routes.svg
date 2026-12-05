@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
 <title id="t">Three ways a stored movie plays</title>
-<desc id="d">On the left, the storage source and its plugin. In the middle, the API server reads the movie in checked one-mebibyte blocks and plays it by direct play, by repackaging it as MP4, or as HLS segments. Below, a transcode node with core source access can make the HLS segments too: it reads the bytes from the API server under a source grant, and a node that reads its own library folders gets no stored movie. On the right, the app gets ordinary playback addresses. Bytes leave only while the latest access check is less than a second old.</desc>
+<desc id="d">On the left, the storage source and its plugin. In the middle, the API server reads the movie in checked two-mebibyte blocks and plays it by direct play, by repackaging it as MP4, or as HLS segments. Below, a transcode node with core source access can make the HLS segments too: it reads the bytes from the API server under a source grant, and a node that reads its own library folders gets no stored movie. On the right, the app gets ordinary playback addresses. Bytes leave only while the latest access check is less than a second old.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker></defs>
 <rect x="0.5" y="0.5" width="1199" height="699" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
 <text x="40" y="56" font-size="28" font-weight="700" fill="#101827" text-anchor="start">Three ways a stored movie plays</text>
@@ -13,7 +13,7 @@
 <rect x="330" y="128" width="520" height="380" rx="18" fill="#FFF4EC" stroke="#FA6400" stroke-width="2"/>
 <text x="354" y="164" font-size="19" font-weight="700" fill="#101827" text-anchor="start">API server</text>
 <rect x="354" y="182" width="472" height="64" rx="12" fill="#FFFFFF" stroke="#14B8A6" stroke-width="1.5"/>
-<text x="374" y="210" font-size="15.5" font-weight="700" fill="#101827" text-anchor="start">Read ahead in 1 MiB blocks</text>
+<text x="374" y="210" font-size="15.5" font-weight="700" fill="#101827" text-anchor="start">Read ahead in 2 MiB blocks</text>
 <text x="374" y="233" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Bytes leave only while the last check is under a second old.</text>
 <line x1="274" y1="214" x2="350" y2="214" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="354" y="268" width="472" height="62" rx="12" fill="#FFFFFF" stroke="#FDBA74" stroke-width="1.4"/>

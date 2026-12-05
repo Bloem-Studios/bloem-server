@@ -20,7 +20,7 @@ nothing special for stored movies.
 
 ## Three ways a stored movie plays
 
-![Three routes from a stored movie to the app: direct play, repackaging and HLS on the API server, each reading in checked one-mebibyte blocks, and HLS on a transcode node with core source access, which reads the bytes from the API server](images/native-video-playback/routes.svg)
+![Three routes from a stored movie to the app: direct play, repackaging and HLS on the API server, each reading in checked two-mebibyte blocks, and HLS on a transcode node with core source access, which reads the bytes from the API server](images/native-video-playback/routes.svg)
 
 1. **Direct play.** Bloem sends the file's bytes as they are, in the ranges the
    player asks for.
@@ -72,7 +72,7 @@ extraction, subtitle file read and restart, Bloem checks again:
 - that the source still belongs where it did, the plugin is the same version, the
   source settings are unchanged, and the catalog still points at this file.
 
-**While the movie plays**, Bloem reads ahead in 1 MiB blocks. Bytes leave the
+**While the movie plays**, Bloem reads ahead in pooled 2 MiB blocks. Bytes leave the
 server only while the latest check is less than a second old, so a viewer whose
 access is withdrawn stops getting video within about a second.
 
@@ -262,9 +262,9 @@ read again, and a cache hit still passes the binding and preflight checks.
 Text sidecars cannot be burned in, as with Silo's local sidecars.
 
 Direct play and the input bridge read through `nativestorage.ReadAhead`, never
-one provider range per consumer read. It fetches 1 MiB blocks on aligned
-boundaries, three ahead of a sequential reader, in at most five (direct) or
-six (bridge) retained blocks (`nativeVideoDirectReadAhead`,
+one provider range per consumer read. It fetches pooled 2 MiB blocks on aligned
+boundaries, four ahead of a sequential reader, in at most six (direct) or
+seven (bridge) retained blocks (`nativeVideoDirectReadAhead`,
 `nativeVideoToolReadAhead`). Every block fetch passes the source's own
 per-read authority and pinned-revision checks. Cached bytes are copied out
 only while the latest successful fresh authority check began less than one

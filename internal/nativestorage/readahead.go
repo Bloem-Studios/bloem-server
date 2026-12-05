@@ -66,10 +66,58 @@ func (c ReadAheadConfig) Validate() error {
 type readAheadBlock struct {
 	start, end int64
 	data       []byte
+	pooled     *[]byte
 	err        error
 	ready      bool
+	evicted    bool
+	pins       int
 	used       uint64
 	done       chan struct{}
+}
+
+var (
+	blockPool1MiB = sync.Pool{New: func() any { b := make([]byte, 1<<20); return &b }}
+	blockPool2MiB = sync.Pool{New: func() any { b := make([]byte, 2<<20); return &b }}
+	blockPool4MiB = sync.Pool{New: func() any { b := make([]byte, 4<<20); return &b }}
+)
+
+func blockPoolFor(n int) *sync.Pool {
+	switch n {
+	case 1 << 20:
+		return &blockPool1MiB
+	case 2 << 20:
+		return &blockPool2MiB
+	case 4 << 20:
+		return &blockPool4MiB
+	default:
+		return nil
+	}
+}
+
+func borrowBlockBuf(n int) ([]byte, *[]byte) {
+	if pool := blockPoolFor(n); pool != nil {
+		ptr := pool.Get().(*[]byte)
+		return (*ptr)[:n], ptr
+	}
+	return make([]byte, n), nil
+}
+
+func recycleBlockBuf(data []byte, ptr *[]byte) {
+	if ptr == nil {
+		return
+	}
+	clear(data)
+	if pool := blockPoolFor(len(*ptr)); pool != nil {
+		pool.Put(ptr)
+	}
+}
+
+func releaseBlockLocked(b *readAheadBlock) {
+	if b.evicted && b.ready && b.pins == 0 && b.pooled != nil {
+		recycleBlockBuf(b.data, b.pooled)
+		b.data = nil
+		b.pooled = nil
+	}
 }
 
 // ReadAhead serves a native file through a small LRU of aligned blocks, so a
@@ -262,6 +310,15 @@ func (r *ReadAhead) readBlock(p []byte, offset int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	unpinned := false
+	defer func() {
+		if !unpinned {
+			r.mu.Lock()
+			block.pins--
+			releaseBlockLocked(block)
+			r.mu.Unlock()
+		}
+	}()
 	select {
 	case <-block.done:
 	case <-r.closing:
@@ -277,6 +334,9 @@ func (r *ReadAhead) readBlock(p []byte, offset int64) (int64, error) {
 	}
 	r.mu.Lock()
 	if r.closed {
+		block.pins--
+		releaseBlockLocked(block)
+		unpinned = true
 		r.mu.Unlock()
 		return 0, os.ErrClosed
 	}
@@ -284,6 +344,9 @@ func (r *ReadAhead) readBlock(p []byte, offset int64) (int64, error) {
 	r.tick++
 	block.used = r.tick
 	r.next = offset + n
+	block.pins--
+	releaseBlockLocked(block)
+	unpinned = true
 	r.mu.Unlock()
 	// A stop or failure that raced the copy must not release these bytes.
 	if err := r.source.Err(); err != nil {
@@ -319,6 +382,7 @@ func (r *ReadAhead) lookup(offset int64) (*readAheadBlock, error) {
 	}
 	r.tick++
 	block.used = r.tick
+	block.pins++
 	if sequential {
 		last := index + int64(r.config.PrefetchBlocks)
 		for next := index + 1; next <= last; next++ {
@@ -357,7 +421,10 @@ func (r *ReadAhead) makeRoomLocked(keepFirst, keepLast int64) bool {
 		if victim < 0 {
 			return false
 		}
+		evicted := r.blocks[victim]
 		delete(r.blocks, victim)
+		evicted.evicted = true
+		releaseBlockLocked(evicted)
 	}
 	return true
 }
@@ -370,7 +437,7 @@ func (r *ReadAhead) fetchLocked(index, start, end int64) *readAheadBlock {
 	r.fetches.Add(1)
 	go func() {
 		defer r.fetches.Done()
-		data := make([]byte, end-start)
+		data, pooled := borrowBlockBuf(int(end - start))
 		n, err := r.source.ReadAt(data, start)
 		if n != len(data) && err == nil {
 			err = io.ErrUnexpectedEOF
@@ -380,14 +447,20 @@ func (r *ReadAhead) fetchLocked(index, start, end int64) *readAheadBlock {
 		r.mu.Lock()
 		if err != nil {
 			clear(data)
+			recycleBlockBuf(data, pooled)
 			block.err = err
 			if r.blocks[index] == block {
 				delete(r.blocks, index)
 			}
 		} else {
 			block.data = data
+			block.pooled = pooled
 		}
 		block.ready = true
+		if r.closed {
+			block.evicted = true
+		}
+		releaseBlockLocked(block)
 		r.inflight--
 		r.mu.Unlock()
 		close(block.done)
@@ -434,6 +507,10 @@ func (r *ReadAhead) Close() error {
 		r.mu.Lock()
 		r.closed = true
 		inflight := r.inflight > 0
+		for _, b := range r.blocks {
+			b.evicted = true
+			releaseBlockLocked(b)
+		}
 		r.blocks = map[int64]*readAheadBlock{}
 		r.mu.Unlock()
 		close(r.closing)

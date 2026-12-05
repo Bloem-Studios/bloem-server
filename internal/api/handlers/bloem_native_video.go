@@ -381,19 +381,19 @@ func (s *NativeVideoService) Serve(w http.ResponseWriter, r *http.Request, sessi
 	return nil
 }
 
-// Native direct play reads 1 MiB provider ranges on aligned block boundaries,
-// three ahead of a sequential client, instead of one provider read per 32 KiB
-// copy. Memory is at most 5 MiB per response. Delivery stops at the next read
-// after a session stop or source failure, and within one second of a
+// Native direct play reads 2 MiB provider ranges on aligned block boundaries,
+// four ahead of a sequential client, instead of one provider read per 32 KiB
+// copy. Memory is at most 12 MiB per response (pooled). Delivery stops at the
+// next read after a session stop or source failure, and within one second of a
 // revocation that only a fresh authority check observes (see
 // nativestorage.ReadAheadConfig).
-var nativeVideoDirectReadAhead = nativestorage.ReadAheadConfig{BlockBytes: 1 << 20, CacheBlocks: 5, PrefetchBlocks: 3, AuthorizationWindow: time.Second}
+var nativeVideoDirectReadAhead = nativestorage.ReadAheadConfig{BlockBytes: 2 << 20, CacheBlocks: 6, PrefetchBlocks: 4, AuthorizationWindow: time.Second}
 
 // FFmpeg reads progressive remux and HLS input through the tool bridge. One
 // read-ahead serves every HTTP range of one execution; the bridge copies 1 MiB
 // chunks and admits four concurrent ranges, so an FFmpeg seek that reconnects
 // before the previous range drains does not exhaust its slots.
-var nativeVideoToolReadAhead = nativestorage.ReadAheadConfig{BlockBytes: 1 << 20, CacheBlocks: 6, PrefetchBlocks: 3, AuthorizationWindow: time.Second}
+var nativeVideoToolReadAhead = nativestorage.ReadAheadConfig{BlockBytes: 2 << 20, CacheBlocks: 7, PrefetchBlocks: 4, AuthorizationWindow: time.Second}
 
 const (
 	nativeVideoToolChunkBytes = 1 << 20

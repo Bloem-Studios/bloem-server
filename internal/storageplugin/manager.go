@@ -370,6 +370,11 @@ func (m *Manager) start(s *slot) (*Session, error) {
 			grpc.WithChainUnaryInterceptor(unaryLifetime(s.ctx, m.config.RPCDeadline)),
 			grpc.WithChainStreamInterceptor(streamLifetime(s.ctx, m.config.RPCDeadline)),
 			grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(1 << 20)),
+			// Avoid HTTP/2 64 KiB initial window stalls on 128 KiB streaming ReadChunks.
+			grpc.WithInitialWindowSize(4 << 20),
+			grpc.WithInitialConnWindowSize(16 << 20),
+			grpc.WithReadBufferSize(256 << 10),
+			grpc.WithWriteBufferSize(64 << 10),
 		},
 	})
 	retained := false

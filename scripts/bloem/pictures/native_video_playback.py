@@ -7,7 +7,7 @@ SOURCE = {"fill": "#F5F3FF", "stroke": "#8B5CF6", "label": "#6D28D9"}
 def routes():
     s = Svg(1200, 700, "Three ways a stored movie plays",
             "On the left, the storage source and its plugin. In the middle, the API server reads the movie in "
-            "checked one-mebibyte blocks and plays it by direct play, by repackaging it as MP4, or as HLS segments. "
+            "checked two-mebibyte blocks and plays it by direct play, by repackaging it as MP4, or as HLS segments. "
             "Below, a transcode node with core source access can make the HLS segments too: it reads the bytes "
             "from the API server under a source grant, and a node that reads its own library folders gets no "
             "stored movie. On the right, the app gets ordinary playback addresses. Bytes "
@@ -24,7 +24,7 @@ def routes():
     s.rect(330, 128, 520, 380, p["fill"], p["stroke"], rx=18, sw=2)
     s.text(354, 164, "API server", size=19, weight="700")
     s.rect(354, 182, 472, 64, "#FFFFFF", pl["stroke"], rx=12, sw=1.5)
-    s.text(374, 210, "Read ahead in 1 MiB blocks", size=15.5, weight="700")
+    s.text(374, 210, "Read ahead in 2 MiB blocks", size=15.5, weight="700")
     s.text(374, 233, "Bytes leave only while the last check is under a second old.", size=13.5, fill=MUTED)
     s.arrow(274, 214, 350, 214)
     routes = [

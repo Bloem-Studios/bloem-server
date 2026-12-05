@@ -77,6 +77,7 @@ type validatedArchive struct {
 	checksum string
 	manifest [sha256.Size]byte
 	xmin     string
+	parsed   *publicv1.PluginManifest
 }
 
 type NativeStorageInstallRequest struct {
@@ -479,28 +480,35 @@ func (r *NativeStorageRegistry) Snapshot(ctx context.Context, key, owner uuid.UU
 		Scan(&archive.ManifestJSON, &archive.Checksum, &xmin); err != nil {
 		return nil, err
 	}
-	identity := validatedArchive{checksum: archive.Checksum, manifest: sha256.Sum256(archive.ManifestJSON), xmin: xmin}
+	manifestHash := sha256.Sum256(archive.ManifestJSON)
 	r.validatedMu.Lock()
-	known := r.validatedArchives[installation.ID] == identity
+	cached, hasCached := r.validatedArchives[installation.ID]
 	r.validatedMu.Unlock()
+	known := hasCached && cached.checksum == archive.Checksum && cached.manifest == manifestHash && cached.xmin == xmin && cached.parsed != nil
 	if !known {
 		if err = tx.QueryRow(ctx, `SELECT archive_bytes FROM bloem_storage_installation_archives WHERE installation_id=$1`, installation.ID).Scan(&archive.Bytes); err != nil {
 			return nil, err
 		}
 	}
-	var manifest publicv1.PluginManifest
-	if err = protojson.Unmarshal(archive.ManifestJSON, &manifest); err != nil {
-		return nil, err
+	var manifest *publicv1.PluginManifest
+	if known {
+		manifest = proto.CloneOf(cached.parsed)
+	} else {
+		var parsed publicv1.PluginManifest
+		if err = protojson.Unmarshal(archive.ManifestJSON, &parsed); err != nil {
+			return nil, err
+		}
+		manifest = &parsed
 	}
 	approved := false
 	for _, a := range r.artifactSnapshot() {
-		if a.Checksum == archive.Checksum && proto.Equal(a.Manifest, &manifest) {
+		if a.Checksum == archive.Checksum && proto.Equal(a.Manifest, manifest) {
 			approved = true
 			break
 		}
 	}
 	if !known {
-		if err = validateNativeStorageArchive(archive.Bytes, &manifest, archive.Checksum); err != nil {
+		if err = validateNativeStorageArchive(archive.Bytes, manifest, archive.Checksum); err != nil {
 			return nil, err
 		}
 	}
@@ -526,10 +534,15 @@ func (r *NativeStorageRegistry) Snapshot(ctx context.Context, key, owner uuid.UU
 		if r.validatedArchives == nil {
 			r.validatedArchives = map[int]validatedArchive{}
 		}
-		r.validatedArchives[installation.ID] = identity
+		r.validatedArchives[installation.ID] = validatedArchive{
+			checksum: archive.Checksum,
+			manifest: manifestHash,
+			xmin:     xmin,
+			parsed:   proto.CloneOf(manifest),
+		}
 		r.validatedMu.Unlock()
 	}
-	return &NativeStorageSnapshot{Source: s, Installation: installation, Generation: uint64(installation.RuntimeGeneration), ArtifactChecksum: archive.Checksum, Manifest: &manifest, Config: entries}, nil
+	return &NativeStorageSnapshot{Source: s, Installation: installation, Generation: uint64(installation.RuntimeGeneration), ArtifactChecksum: archive.Checksum, Manifest: manifest, Config: entries}, nil
 }
 func nativeStorageSource(ctx context.Context, tx pgx.Tx, key, owner uuid.UUID, lock bool) (storagesource.SourceConfig, error) {
 	var s storagesource.SourceConfig
