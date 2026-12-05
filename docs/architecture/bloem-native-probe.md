@@ -27,8 +27,8 @@ looks at, and the limits that keep it safe.
 
 | Kind | File endings | Read as |
 | --- | --- | --- |
-| Movies | `.mp4`, `.mov`, `.m4v` | MOV/MP4 |
-| Movies | `.mkv`, `.webm` | Matroska/WebM |
+| Movies & TV episodes | `.mp4`, `.mov`, `.m4v` | MOV/MP4 |
+| Movies & TV episodes | `.mkv`, `.webm` | Matroska/WebM |
 | Audiobook tracks | `.m4a`, `.m4b` | MOV/MP4 |
 | Audiobook tracks | `.mp3`, `.flac`, `.ogg`, `.opus`, `.wav` | MP3, FLAC, Ogg, WAV |
 

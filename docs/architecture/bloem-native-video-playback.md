@@ -1,8 +1,7 @@
 # How stored movies play
 
-Native video is a Bloem addition: it plays movies kept in [native storage](bloem-native-storage.md) (S3 buckets,
-for example) through Silo's playback planner and delivery handlers, using Silo's
-[playback protocol v3](playback-protocol-v3.md). It is current for movies; runtime playback on the phone and TV
+Native video is a Bloem addition: it plays movies and TV series kept in [native storage](bloem-native-storage.md) (such as S3 buckets or Infinidysk servers) through Silo's playback planner and delivery handlers, using Silo's
+[playback protocol v3](playback-protocol-v3.md). It is current for movies and TV series; runtime playback on the phone and TV
 apps and cross-server operation are still open acceptance gates. The technical rules are in the
 [For developers](#for-developers) section.
 
@@ -112,7 +111,6 @@ Jellyfin apps download only the original, as with Silo.
 - A transcode node that restarts mid-play: the app has to start again, because
   the node's rebuild cannot get a grant for a stored movie.
 - Attached fonts and bitmap subtitles in Jellyfin apps.
-- Series from storage.
 - Switching to another file mid-play needs a fresh start.
 - Without Redis, a playback session cannot be picked up by another server.
 - The paused-playback timeout in the playback settings: a stored movie left

@@ -115,23 +115,23 @@ uses any more.
 
 - **Ebooks** open in the reader, which reads the pieces it needs from the source.
 - **Manga and comics** chapters open in the same reader, as CBZ archives.
-- **Movies** play through Silo's usual playback; see
-  [how stored movies play](bloem-native-video-playback.md).
+- **Movies and TV series** play through Silo's usual playback; see
+  [how stored movies and series play](bloem-native-video-playback.md).
 - **Audiobooks** play directly, track by track; see
   [how stored audiobooks play](bloem-native-audio-playback.md).
 
-Jellyfin apps play stored movies too, with embedded text subtitles. Stored
-movies download as the original file, in Bloem's apps, the web app and Jellyfin
+Jellyfin apps play stored movies and episodes too, with embedded text subtitles. Stored
+movies and episodes download as the original file, in Bloem's apps, the web app and Jellyfin
 apps, and Bloem's apps and the web app can download a copy converted for offline
-use. Not supported yet: series. Every read checks again that the viewer may see the title and that the
+use. Every read checks again that the viewer may see the title and that the
 source is still switched on.
 
 ## Who can change what
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Storage plugins, their upgrades, platform sources and every library location. |
-| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. S3 catalog upgrades stay with the platform. |
+| Platform administrator | Storage plugins (including S3 and Infinidysk catalog installs/upgrades and local symlink-tree settings), platform sources, fallback roots and every library location. |
+| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. S3 and Infinidysk catalog upgrades (and Infinidysk catalog installs and local path settings) stay with the platform. |
 | Viewers | Nothing here. They see the titles like any others. |
 
 ## Words used in the code
@@ -160,8 +160,8 @@ source is still switched on.
 
 ### Start-up admission
 
-Native storage lets ebook, movie and audiobook libraries read files from storage
-plugins, such as Bookwarehouse, alongside filesystem paths. A library can retain
+Native storage lets ebook, movie, series (TV) and audiobook libraries read files from storage
+plugins, such as Bookwarehouse, S3 and Infinidysk, alongside filesystem paths. A library can retain
 multiple plugin locations, each with independently selected directory roots.
 
 Movie admission is startup-only. The host configures the scan reader and bounded
@@ -265,7 +265,7 @@ references remain opaque; display names and logical paths do not become provider
 identities. S3 prefixes and Bookwarehouse virtual directories follow the same
 browser contract.
 
-An administrator creates an ebook or admitted movie library on a storage source
+An administrator creates an ebook, movie, series or audiobook library on a storage source
 through the scoped native `library-locations` create route; Silo's v2
 `createLibrary` takes filesystem paths only, as Silo wrote it. The creation
 transaction retains the installation's `FOR SHARE` lock before inserting the
@@ -344,7 +344,7 @@ a committed higher generation runs.
 
 ### S3 process state
 
-A pinned S3 catalog row uses the statically approved manifest; the release's served
+A pinned S3 or Infinidysk catalog row uses the statically approved manifest; the release's served
 `manifest.json` is only a sanity check of plugin ID, version and checksum. A release
 serves one `manifest.json` for all its platforms, so it names one platform's binary:
 any binary checksum of the same release passes
@@ -951,17 +951,17 @@ replacement rule; it is not an in-place toggle for attached libraries.
   route that accepts a configuration, because the plugin process connects to that
   address. Keys match the way `encoding/json` matches them (`strings.EqualFold`:
   case, U+017F as `s`, U+212A as `k`). The S3 proxy fields `http_proxy`,
-  `http_proxy_username` and `http_proxy_password` are refused there in any such
+  `http_proxy_username` and `http_proxy_password` — as well as Infinidysk's local path
+  fields `library_root` and `link_target_prefix` — are refused there in any such
   spelling and with any value, null included (403 `platform_setting_required`,
-  the message naming the field): a proxy names any host and port, so only a
-  platform administrator sets one, and an organization's source summary never
-  shows it. Platform scope keeps the plugin's own rules for the proxy, as for
-  the endpoint. The plain catalog install refuses S3 artifacts (`artifact_rejected` for
-  a platform administrator, `not_found` for an organization administrator); S3
-  catalog upgrades stay platform-managed (organization administrators get
+  the message naming the field): proxies and local filesystem paths stay platform-admin only,
+  and an organization's source summary never shows them. Platform scope keeps the plugin's own
+  rules for those fields, as for the endpoint. The plain catalog install refuses S3 artifacts (`artifact_rejected` for
+  a platform administrator, `not_found` for an organization administrator); Infinidysk catalog
+  installs and upgrades and S3 catalog upgrades stay platform-managed (organization administrators get
   `not_found`, also for their own S3 sources, which a platform administrator or a
   manual upload of an approved artifact upgrades). The host downloads the release itself and admits it only
-  when its SHA-256 digest matches a pre-approved pin; unpinned S3 releases are
+  when its SHA-256 digest matches a pre-approved pin; unpinned S3 and Infinidysk releases are
   never listed or installed. Root discovery then runs as for manual installs.
 - Residual risk (DNS rebinding for plugin connections): the organization-scope
   guard runs when a configuration is written. Plugin processes resolve and dial
@@ -1028,8 +1028,8 @@ replacement rule; it is not an in-place toggle for attached libraries.
   absolute, clean path without symlinks, whose parent directories belong to root
   or the server's user and are not writable by others (`nativestorage.LoadApprovals`).
   It is optional for Bookwarehouse catalog releases and holds manually supplied
-  additional artifacts, outside the normal catalog flow. It is also where S3
-  catalog pins live: without a pin there, no S3 catalog release is listed or
+  additional artifacts, outside the normal catalog flow. It is also where S3 and Infinidysk
+  catalog pins live: without a pin there, no S3 or Infinidysk catalog release is listed or
   installed.
 - Three settings say where the native catalog is read from. Each keeps its
   default when unset, and a value that fails its checks stops startup
