@@ -440,9 +440,11 @@ func nativeAggregateSource(ctx context.Context, tx pgx.Tx, key uuid.UUID, lock b
 	return s, storageScanError(err)
 }
 func nativeAggregateLocations(ctx context.Context, tx pgx.Tx, folder int, lock bool) ([]storagesource.LocationSelection, error) {
-	q := `SELECT id,source_key,folder_id,selection_revision FROM library_storage_locations WHERE folder_id=$1 ORDER BY id`
+	q := `SELECT l.id,l.source_key,l.folder_id,l.selection_revision,
+	 EXISTS(SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id=l.id)
+	 FROM library_storage_locations l WHERE l.folder_id=$1 ORDER BY l.id`
 	if lock {
-		q += ` FOR SHARE`
+		q += ` FOR SHARE OF l`
 	}
 	rows, err := tx.Query(ctx, q, folder)
 	if err != nil {
@@ -451,7 +453,7 @@ func nativeAggregateLocations(ctx context.Context, tx pgx.Tx, folder int, lock b
 	out := make([]storagesource.LocationSelection, 0)
 	for rows.Next() {
 		var l storagesource.Location
-		if err := rows.Scan(&l.ID, &l.SourceKey, &l.FolderID, &l.SelectionRevision); err != nil {
+		if err := rows.Scan(&l.ID, &l.SourceKey, &l.FolderID, &l.SelectionRevision, &l.FallbackScoped); err != nil {
 			rows.Close()
 			return nil, storageScanError(err)
 		}

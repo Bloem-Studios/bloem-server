@@ -181,7 +181,9 @@ func (s *Store) requireLegacyStorageAttachmentTx(ctx context.Context, tx pgx.Tx,
 		return ErrResourceHidden
 	}
 	var actualBinding storagesource.Location
-	err = tx.QueryRow(ctx, "SELECT id,source_key,folder_id,selection_revision FROM library_storage_locations WHERE id=$1 FOR SHARE", binding.ID).Scan(&actualBinding.ID, &actualBinding.SourceKey, &actualBinding.FolderID, &actualBinding.SelectionRevision)
+	err = tx.QueryRow(ctx, `SELECT l.id,l.source_key,l.folder_id,l.selection_revision,
+	 EXISTS(SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id=l.id)
+	 FROM library_storage_locations l WHERE l.id=$1 FOR SHARE OF l`, binding.ID).Scan(&actualBinding.ID, &actualBinding.SourceKey, &actualBinding.FolderID, &actualBinding.SelectionRevision, &actualBinding.FallbackScoped)
 	if err != nil {
 		return storageScanError(err)
 	}

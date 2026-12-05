@@ -430,7 +430,7 @@ func (l *LibraryLocations) writeSelectionsTx(ctx context.Context, tx pgx.Tx, id 
 	for _, v := range current {
 		locations[v.Location.SourceKey] = v.Location.ID
 	}
-	if _, err := tx.Exec(ctx, `UPDATE bloem_storage_selected_roots SET enabled=false WHERE location_id IN(SELECT id FROM library_storage_locations WHERE folder_id=$1)`, id); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE bloem_storage_selected_roots SET enabled=false WHERE location_id IN(SELECT l.id FROM library_storage_locations l WHERE l.folder_id=$1 AND NOT EXISTS(SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id=l.id AND f.retired_at IS NULL))`, id); err != nil {
 		return err
 	}
 	for _, r := range p.roots {
@@ -466,7 +466,10 @@ func (l *LibraryLocations) writeSelectionsTx(ctx context.Context, tx pgx.Tx, id 
 	return err
 }
 func (l *LibraryLocations) readLocationsTx(ctx context.Context, tx pgx.Tx, id int) ([]storagesource.LocationSelection, error) {
-	rows, err := tx.Query(ctx, `SELECT l.id,l.source_key,l.folder_id,l.selection_revision,r.id,r.directory_id,r.name,r.logical_path,r.enabled FROM library_storage_locations l LEFT JOIN bloem_storage_selected_roots r ON r.location_id=l.id WHERE l.folder_id=$1 ORDER BY l.id,r.directory_id`, id)
+	rows, err := tx.Query(ctx, `SELECT l.id,l.source_key,l.folder_id,l.selection_revision,
+	 EXISTS(SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id=l.id),
+	 r.id,r.directory_id,r.name,r.logical_path,r.enabled
+	 FROM library_storage_locations l LEFT JOIN bloem_storage_selected_roots r ON r.location_id=l.id WHERE l.folder_id=$1 ORDER BY l.id,r.directory_id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +480,7 @@ func (l *LibraryLocations) readLocationsTx(ctx context.Context, tx pgx.Tx, id in
 		var rootID *uuid.UUID
 		var dir, name, path *string
 		var enabled *bool
-		if err := rows.Scan(&loc.ID, &loc.SourceKey, &loc.FolderID, &loc.SelectionRevision, &rootID, &dir, &name, &path, &enabled); err != nil {
+		if err := rows.Scan(&loc.ID, &loc.SourceKey, &loc.FolderID, &loc.SelectionRevision, &loc.FallbackScoped, &rootID, &dir, &name, &path, &enabled); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].Location.ID != loc.ID {
