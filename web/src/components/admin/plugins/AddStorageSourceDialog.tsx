@@ -194,7 +194,7 @@ function InfinidyskAddForm({
   const [allowInsecureHTTP, setAllowInsecureHTTP] = useState(false);
 
   const mediaKinds = [
-    ...(allowMovies ? ["movie"] : []),
+    ...(allowMovies ? ["movies"] : []),
     ...(allowSeries ? ["series"] : []),
   ];
   const layoutValid =

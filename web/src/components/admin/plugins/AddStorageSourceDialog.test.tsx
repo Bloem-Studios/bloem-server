@@ -1829,7 +1829,7 @@ Whitelisted IP: Not configured`;
         webdav_user: "dav-user",
         webdav_password: "dav-pass",
         root_path: "/content",
-        media_kinds: ["movie", "series"],
+        media_kinds: ["movies", "series"],
         allow_insecure_http: false,
       });
     });
