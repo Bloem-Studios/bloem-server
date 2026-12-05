@@ -71,7 +71,7 @@ var bloemRestoredDataTables = strings.Fields(`
 	bloem_support_access admin_audit_events entitlement_audit_events
 	bloem_organization_branding bloem_organization_domains bloem_organization_issue_reporting ambience_packs ambience_assets promotions
 	notification_announcements bloem_upgrade_prompt
-	bloem_book_requests bloem_audiobook_request_integrations bloem_ebook_request_integrations
+	bloem_book_requests bloem_audiobook_request_integrations bloem_ebook_request_integrations bloem_storage_request_integrations
 	bloem_fallback_root_paths bloem_fallback_storage_locations
 	library_storage_locations bloem_storage_sources bloem_storage_installations bloem_storage_installation_archives bloem_storage_selected_roots
 	livetv_tuners livetv_channels livetv_guide_sources livetv_series_rules livetv_recordings
@@ -174,6 +174,8 @@ func bloemStricterFlags() []stricterFlag {
 		// A native storage instance an admin turned off is not run again.
 		{table: "bloem_storage_installations", column: columnEnabled, stricter: false, id: "t.installation_id::text", key: noKey, scope: everyRow,
 			describe: `format('native storage instance %s kept off', t.installation_id)`},
+		// A storage-backed request connection an admin turned off stays off.
+		flag("bloem_storage_request_integrations", columnEnabled, false, "storage request integration"),
 		// A channel an admin hid stays hidden; a guide source turned off is
 		// not fetched.
 		flag("livetv_channels", columnEnabled, false, "Live TV channel"),

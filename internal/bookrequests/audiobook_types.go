@@ -31,19 +31,27 @@ type AudiobookIntegration struct {
 	DownloadRoots  []string  `json:"download_roots"`
 	Language       string    `json:"language"`
 	// Bookwarehouse marks a connection of the Bookwarehouse requests plugin
-	// (EbookRequestPluginID, capability AudiobookBookwarehouseCapabilityID):
-	// Bookwarehouse stores the download, so the binding has no download
-	// folders, and the request completes from the Bookwarehouse audiobook
-	// library by the audiobook the plugin names, or by title and author.
-	// Omitted when false, so descriptors frozen before it existed still match.
+	// (EbookRequestPluginID, capability AudiobookBookwarehouseCapabilityID) or
+	// the Bookwarehouse storage plugin (StorageRequestPluginID, capability
+	// AudiobookBookwarehouseCapabilityID): Bookwarehouse stores the download,
+	// so the binding has no download folders, and the request completes from
+	// the Bookwarehouse audiobook library by the audiobook the plugin names,
+	// or by title and author. Omitted when false, so descriptors frozen before
+	// it existed still match.
 	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
+	// StorageBacked marks a connection hosted by bloem.storage.bookwarehouse
+	// via bloem_storage_request_integrations rather than Silo's
+	// request_integrations. Omitted when false for backward compatibility.
+	StorageBacked    bool      `json:"storage_backed,omitempty"`
+	StorageSourceKey uuid.UUID `json:"storage_source_key,omitempty"`
 }
 
 // sameAudiobookIdentity replaces == (the struct holds a slice) and keeps the
 // fence to identity: a rename or rebinding must not fail a running download.
 func sameAudiobookIdentity(a, b AudiobookIntegration) bool {
 	return a.ID == b.ID && a.OrganizationID == b.OrganizationID && a.OwnerID == b.OwnerID &&
-		a.InstallationID == b.InstallationID && a.CapabilityID == b.CapabilityID
+		a.InstallationID == b.InstallationID && a.CapabilityID == b.CapabilityID &&
+		a.StorageBacked == b.StorageBacked
 }
 
 // AudiobookDispatchInput is everything the adapter may send to the plugin.

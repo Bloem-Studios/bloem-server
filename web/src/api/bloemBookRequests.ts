@@ -48,9 +48,9 @@ export type EbookRequestAction = "approve" | "decline" | "retry";
 export interface EbookRequestIntegrations {
   available: boolean;
   enabled: boolean;
-  integrations: { id: string; name: string; library_id?: number }[];
+  integrations: { id: string; name: string; library_id?: number; storage_backed?: boolean }[];
   libraries: { id: number; name: string }[];
-  installations: { id: number; name: string; capability_id: string }[];
+  installations: { id: number; name: string; capability_id: string; storage_backed?: boolean }[];
 }
 /** A request plugin's connection test verdict; a failed test is not an HTTP error. */
 export interface RequestIntegrationTestResult {
@@ -59,8 +59,8 @@ export interface RequestIntegrationTestResult {
 }
 export interface EbookRequestIntegrationInput {
   name: string;
-  base_url: string;
-  api_key: string;
+  base_url?: string;
+  api_key?: string;
   installation_id: number;
   capability_id: string;
   allow_http?: boolean;

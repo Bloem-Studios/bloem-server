@@ -23,6 +23,7 @@ type ebookIntegrationSnapshot struct {
 	ID                           string
 	Name                         string
 	LibraryID                    int
+	StorageBacked                bool
 	OrganizationID               uuid.UUID
 	InstallationID               int
 	CapabilityID                 string

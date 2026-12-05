@@ -205,9 +205,14 @@ catalog install/upgrade and local symlink-tree settings (`library_root`,
   at 1,000,000,000, so an id never names both. Settings are encrypted as Silo's
   plugin settings are, bound to the instance id and key. Its manifest declares
   no public capability and no HTTP route. The one exception is a
-  `request_router.v1` declaration, which the Bookwarehouse release carries: the
-  host accepts it and never calls it, so a storage plugin is never a request
-  connection (`internal/storageplugin/surfaces.go`).
+  `request_router.v1` declaration (carried by `bloem.storage.bookwarehouse` for
+  `ebooks` and `audiobooks`): the native storage runtime dispenses
+  `RequestRouter` over the same resident plugin process
+  (`internal/storageplugin`, `internal/nativestorage/request_router.go`) for
+  connections stored in `bloem_storage_request_integrations`, reusing the
+  storage installation's encrypted credentials without writing rows into Silo's
+  `plugin_capabilities` or `request_integrations` tables
+  (`internal/storageplugin/surfaces.go`).
 - **Storage source.** `bloem_storage_sources`: one configured source of an
   installation, with a retained UUID key, owner, encrypted configuration and a
   configuration revision. A source outlives its installation's removal.

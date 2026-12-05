@@ -140,7 +140,9 @@ func (s *Service) AudiobookAcquisition(ctx context.Context, v Viewer, id string)
 		return out, err
 	}
 	if out.IntegrationID != "" {
-		_ = tx.QueryRow(ctx, `SELECT name FROM request_integrations WHERE id=$1`, out.IntegrationID).Scan(&out.IntegrationName)
+		if err := tx.QueryRow(ctx, `SELECT name FROM request_integrations WHERE id=$1`, out.IntegrationID).Scan(&out.IntegrationName); errors.Is(err, pgx.ErrNoRows) {
+			_ = tx.QueryRow(ctx, `SELECT name FROM bloem_storage_request_integrations WHERE id=$1 AND organization_id=$2`, out.IntegrationID, v.OrganizationID).Scan(&out.IntegrationName)
+		}
 	}
 	rows, err := tx.Query(ctx, `SELECT id,attempt,phase,outcome,created_at,envelope FROM bloem_audiobook_request_decisions WHERE request_id=$1 ORDER BY id DESC LIMIT 20`, id)
 	if err != nil {

@@ -1,17 +1,43 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"net/http"
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
+	"github.com/Silo-Server/silo-server/internal/nativestorage"
 	"github.com/Silo-Server/silo-server/internal/notifications"
+	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/requests"
+	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/go-chi/chi/v5"
 )
+
+// bloemBookRouterResolver routes request_router.v1 lookups to the native
+// storage host when installationID belongs to an enabled native storage
+// installation, and falls back to the ordinary plugin service otherwise.
+type bloemBookRouterResolver struct {
+	plugins *plugins.Service
+	native  *nativestorage.Host
+}
+
+func (r bloemBookRouterResolver) RequestRouterClient(ctx context.Context, installationID int, capabilityID string) (requests.RouterClient, error) {
+	if r.native != nil {
+		client, err := r.native.RequestRouterClient(ctx, installationID, capabilityID)
+		if err == nil {
+			return client, nil
+		}
+		if !errors.Is(err, storagesource.ErrSourceUnavailable) || r.plugins == nil {
+			return nil, err
+		}
+	}
+	return PluginRequestRouterAdapter{Svc: r.plugins}.RequestRouterClient(ctx, installationID, capabilityID)
+}
 
 // BuildBloemBookRequestsService composes request backends before scheduled tasks start.
 // Router construction may compose another stateless service over the same durable DB.
@@ -24,18 +50,23 @@ func BuildBloemBookRequestsService(deps Dependencies) *bookrequests.Service {
 		notifier = n
 	}
 	service := bookrequests.NewService(deps.DB, notifier)
-	if deps.PluginService != nil && deps.SecretCipher != nil {
-		composeBloemBookFulfillment(service, requests.NewRepository(deps.DB, deps.SecretCipher), PluginRequestRouterAdapter{Svc: deps.PluginService})
+	if (deps.PluginService != nil || deps.NativeStorage != nil) && deps.SecretCipher != nil {
+		resolver := bloemBookRouterResolver{plugins: deps.PluginService, native: deps.NativeStorage}
+		composeBloemBookFulfillmentWithNative(service, requests.NewRepository(deps.DB, deps.SecretCipher), resolver, deps.NativeStorage)
 	}
 	return service
 }
 
 // composeBloemBookFulfillment attaches the ebook and audiobook acquisition
-// adapters. Production resolves routers through the plugin service; the
-// cross-process acceptance resolves them from its plugin host.
+// adapters. Production resolves routers through the plugin service and native
+// storage host; the cross-process acceptance resolves them from its plugin host.
 func composeBloemBookFulfillment(service *bookrequests.Service, repository *requests.Repository, resolver requests.RouterClientResolver) {
-	service.SetEbookFulfillment(bloemEbookRouter{integrations: repository, resolver: resolver, validator: service})
-	service.SetAudiobookFulfillment(bloemAudiobookRouter{integrations: repository, resolver: resolver, validator: service})
+	composeBloemBookFulfillmentWithNative(service, repository, resolver, nil)
+}
+
+func composeBloemBookFulfillmentWithNative(service *bookrequests.Service, repository *requests.Repository, resolver requests.RouterClientResolver, native *nativestorage.Host) {
+	service.SetEbookFulfillment(bloemEbookRouter{integrations: repository, storage: service, native: native, resolver: resolver, validator: service})
+	service.SetAudiobookFulfillment(bloemAudiobookRouter{integrations: repository, storage: service, resolver: resolver, validator: service})
 }
 
 func newBloemBookRequests(deps Dependencies) *handlers.BloemBookRequestsHandler {
@@ -45,7 +76,7 @@ func newBloemBookRequests(deps Dependencies) *handlers.BloemBookRequestsHandler 
 	service := BuildBloemBookRequestsService(deps)
 	var setup handlers.BloemEbookRequestSetup
 	var audiobookSetup handlers.BloemAudiobookRequestSetup
-	if deps.PluginService != nil && deps.SecretCipher != nil {
+	if (deps.PluginService != nil || deps.NativeStorage != nil) && deps.SecretCipher != nil {
 		repository := requests.NewRepository(deps.DB, deps.SecretCipher)
 		connections := requests.NewService(repository, nil, nil)
 		connections.SetTenantScopeResolver(tenancy.NewStore(deps.DB))
@@ -54,9 +85,9 @@ func newBloemBookRequests(deps Dependencies) *handlers.BloemBookRequestsHandler 
 		if platform == nil {
 			platform = auth.NewPlatformAdminAuthorizer(auth.NewUserRepository(deps.DB))
 		}
-		router := requests.NewPluginRouterProvider(PluginRequestRouterAdapter{Svc: deps.PluginService})
-		setup = bloemEbookSetup{pool: deps.DB, books: service, requests: connections, platform: platform, store: repository, router: router}
-		audiobookSetup = bloemAudiobookSetup{pool: deps.DB, books: service, requests: connections, platform: platform, store: repository, router: router}
+		router := requests.NewPluginRouterProvider(bloemBookRouterResolver{plugins: deps.PluginService, native: deps.NativeStorage})
+		setup = bloemEbookSetup{pool: deps.DB, books: service, requests: connections, platform: platform, store: repository, router: router, native: deps.NativeStorage}
+		audiobookSetup = bloemAudiobookSetup{pool: deps.DB, books: service, requests: connections, platform: platform, store: repository, router: router, native: deps.NativeStorage}
 	}
 	h := handlers.NewBloemBookRequestsHandler(service, tenancy.NewStore(deps.DB))
 	h.SetEbookRequests(service)

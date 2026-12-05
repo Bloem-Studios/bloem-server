@@ -1,8 +1,11 @@
 package bookrequests
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -14,10 +17,12 @@ import (
 
 // EbookRequestPluginID is the request plugin of the ebook lane.
 // StorageRequestPluginID is the native Bookwarehouse storage plugin whose
-// sources hold the ebook libraries a connection may be linked to.
+// sources hold the ebook libraries a connection may be linked to and which
+// can also serve ebook requests directly via request_router.v1.
 const (
-	EbookRequestPluginID   = "bloem.requests.bookwarehouse"
-	StorageRequestPluginID = "bloem.storage.bookwarehouse"
+	EbookRequestPluginID     = "bloem.requests.bookwarehouse"
+	StorageRequestPluginID   = "bloem.storage.bookwarehouse"
+	EbookStorageCapabilityID = "ebooks"
 )
 
 const ebookIntegrationSQL = `
@@ -32,11 +37,44 @@ const ebookIntegrationSQL = `
  WHERE ri.enabled AND 'book'=ANY(ri.supported_media_types) AND ri.base_url<>'' AND ri.api_key_ref<>''
  AND ((ro.kind='organization' AND ro.organization_id=o.id) OR ro.kind='platform')`
 
+const ebookStorageIntegrationSQL = `
+ SELECT bsr.id,bsr.name,i.installation_id,bsr.capability_id,
+ md5(jsonb_build_array(bsr.storage_source_key::text,bsr.plugin_config,bsr.revision,s.configuration_revision,i.version,i.runtime_generation,i.updated_at)::text),
+ bsr.storage_source_key,COALESCE(bsr.media_folder_id,0),bsr.binding_revision
+ FROM bloem_storage_request_integrations bsr
+ JOIN bloem_storage_sources s ON s.key=bsr.storage_source_key AND s.enabled AND s.plugin_id='` + StorageRequestPluginID + `'
+ JOIN bloem_storage_installations i ON i.installation_id=s.installation_id AND i.enabled AND i.protocol_version=1
+ JOIN resource_owners ro ON ro.id=s.owner_id
+ JOIN organizations o ON o.id=$1 AND o.is_default AND (o.status='active' OR o.status='initializing')
+ WHERE bsr.organization_id=o.id AND bsr.enabled AND bsr.capability_id='` + EbookStorageCapabilityID + `'
+ AND ((ro.kind='organization' AND ro.organization_id=o.id) OR ro.kind='platform')`
+
 func (s *Service) loadEbookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID, id string) (EbookIntegration, error) {
 	in := EbookIntegration{OrganizationID: org}
 	err := tx.QueryRow(ctx, ebookIntegrationSQL+` AND ri.id=$2 FOR SHARE OF ri,pi,pc,ro,o`, org, id).Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.ConfigurationRevision)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return in, ErrConflict
+		var sourceKey uuid.UUID
+		err = tx.QueryRow(ctx, ebookStorageIntegrationSQL+` AND bsr.id=$2 FOR SHARE OF bsr,s,i,ro,o`, org, id).Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.ConfigurationRevision, &sourceKey, &in.LibraryID, &in.BindingRevision)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return in, ErrConflict
+		}
+		if err != nil {
+			return in, err
+		}
+		in.StorageBacked = true
+		in.StorageSourceKey = sourceKey
+		if in.LibraryID == 0 {
+			return in, nil
+		}
+		_, source, err := s.loadEbookLibrary(ctx, tx, org, in.LibraryID)
+		if err != nil {
+			return in, err
+		}
+		if source.Key != sourceKey {
+			return in, ErrInvalid
+		}
+		in.StorageSourceKey, in.StorageConfigurationRevision = source.Key, source.ConfigurationRevision
+		return in, nil
 	}
 	if err != nil {
 		return in, err
@@ -114,6 +152,23 @@ func (s *Service) GetEbookIntegrationLibraries(ctx context.Context, v Viewer) ([
 	if err != nil {
 		return nil, err
 	}
+	storageRows, err := tx.Query(ctx, ebookStorageIntegrationSQL+` ORDER BY bsr.name,bsr.id`, v.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	for storageRows.Next() {
+		var id string
+		if err = storageRows.Scan(&id, new(string), new(int), new(string), new(string), new(uuid.UUID), new(int), new(int64)); err != nil {
+			storageRows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	err = storageRows.Err()
+	storageRows.Close()
+	if err != nil {
+		return nil, err
+	}
 	out := []EbookIntegration{}
 	for _, id := range ids {
 		in, err := s.loadEbookIntegration(ctx, tx, v.OrganizationID, id)
@@ -126,6 +181,9 @@ func (s *Service) GetEbookIntegrationLibraries(ctx context.Context, v Viewer) ([
 		}
 		out = append(out, in)
 	}
+	slices.SortFunc(out, func(a, b EbookIntegration) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))
+	})
 	return out, nil
 }
 
@@ -146,12 +204,32 @@ func (s *Service) SetEbookIntegrationLibrary(ctx context.Context, v Viewer, id s
 	}
 	// Validate the live connection without trusting a previous invalid binding.
 	var installation int
+	var storageBacked bool
+	var storageSourceKey uuid.UUID
 	if err = tx.QueryRow(ctx, ebookIntegrationSQL+` AND ri.id=$2 FOR SHARE OF ri,pi,pc,ro,o`, v.OrganizationID, id).Scan(new(string), new(string), &installation, new(string), new(string)); errors.Is(err, pgx.ErrNoRows) {
-		return EbookIntegration{}, ErrInvalid
+		if err = tx.QueryRow(ctx, ebookStorageIntegrationSQL+` AND bsr.id=$2 FOR SHARE OF bsr,s,i,ro,o`, v.OrganizationID, id).Scan(new(string), new(string), &installation, new(string), new(string), &storageSourceKey, new(int), new(int64)); errors.Is(err, pgx.ErrNoRows) {
+			return EbookIntegration{}, ErrInvalid
+		} else if err != nil {
+			return EbookIntegration{}, err
+		}
+		storageBacked = true
 	} else if err != nil {
 		return EbookIntegration{}, err
 	}
-	if libraryID == 0 {
+	if storageBacked {
+		if libraryID == 0 {
+			_, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=NULL,binding_revision=CASE WHEN media_folder_id IS NOT NULL THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, v.OrganizationID)
+		} else {
+			var source storagesource.SourceConfig
+			if _, source, err = s.loadEbookLibrary(ctx, tx, v.OrganizationID, libraryID); err != nil {
+				return EbookIntegration{}, err
+			}
+			if source.Key != storageSourceKey {
+				return EbookIntegration{}, fmt.Errorf("%w: choose an ebook library backed by this Bookwarehouse source", ErrInvalid)
+			}
+			_, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=$3,binding_revision=CASE WHEN media_folder_id IS DISTINCT FROM $3 THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, v.OrganizationID, libraryID)
+		}
+	} else if libraryID == 0 {
 		_, err = tx.Exec(ctx, `DELETE FROM bloem_ebook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, v.OrganizationID)
 	} else {
 		if _, _, err = s.loadEbookLibrary(ctx, tx, v.OrganizationID, libraryID); err != nil {
@@ -256,6 +334,24 @@ func (s *Service) selectEbookIntegration(ctx context.Context, tx pgx.Tx, org uui
 	if err != nil {
 		return EbookIntegration{}, err
 	}
+	storageRows, err := tx.Query(ctx, ebookStorageIntegrationSQL+` AND bsr.media_folder_id IS NOT NULL ORDER BY bsr.id LIMIT 100`, org)
+	if err != nil {
+		return EbookIntegration{}, err
+	}
+	for storageRows.Next() {
+		var id string
+		if err = storageRows.Scan(&id, new(string), new(int), new(string), new(string), new(uuid.UUID), new(int), new(int64)); err != nil {
+			storageRows.Close()
+			return EbookIntegration{}, err
+		}
+		ids = append(ids, id)
+	}
+	err = storageRows.Err()
+	storageRows.Close()
+	if err != nil {
+		return EbookIntegration{}, err
+	}
+	slices.Sort(ids)
 	for _, id := range ids {
 		in, err := s.loadEbookIntegration(ctx, tx, org, id)
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {

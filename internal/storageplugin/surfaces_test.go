@@ -28,3 +28,32 @@ func TestValidateNativeSurfaces(t *testing.T) {
 		})
 	}
 }
+
+func TestManifestRequestRouterHelpers(t *testing.T) {
+	both := &publicv1.PluginManifest{
+		Capabilities: []*publicv1.CapabilityDescriptor{
+			{Type: "request_router.v1", Id: "ebooks"},
+			{Type: "request_router.v1", Id: "audiobooks"},
+		},
+	}
+	if !ManifestDeclaresRequestRouter(both) {
+		t.Fatal("expected ManifestDeclaresRequestRouter true")
+	}
+	if !ManifestHasRequestRouter(both, "ebooks") || !ManifestHasRequestRouter(both, "audiobooks") {
+		t.Fatal("expected ebooks and audiobooks capabilities")
+	}
+	if ManifestHasRequestRouter(both, "other") || ManifestHasRequestRouter(both, "") {
+		t.Fatal("unexpected capability match")
+	}
+	none := &publicv1.PluginManifest{
+		Capabilities: []*publicv1.CapabilityDescriptor{
+			{Type: "metadata_provider.v1", Id: "ebooks"},
+		},
+	}
+	if ManifestDeclaresRequestRouter(none) || ManifestHasRequestRouter(none, "ebooks") {
+		t.Fatal("non-router capability should not match")
+	}
+	if ManifestDeclaresRequestRouter(nil) || ManifestHasRequestRouter(nil, "ebooks") {
+		t.Fatal("nil manifest should not match")
+	}
+}

@@ -15,9 +15,12 @@ type EbookRequestInstallation struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
 	CapabilityID string `json:"capability_id"`
-	// Bookwarehouse marks the Bookwarehouse requests plugin in the audiobook
-	// setup: its connection takes a URL and API key, and no download folders.
+	// Bookwarehouse marks a Bookwarehouse plugin in the audiobook setup:
+	// its connection takes no download folders.
 	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
+	// StorageBacked marks a native storage plugin (bloem.storage.bookwarehouse)
+	// whose connection address and API key come from the storage installation.
+	StorageBacked bool `json:"storage_backed,omitempty"`
 }
 type EbookRequestSetup struct {
 	Available     bool                            `json:"available"`

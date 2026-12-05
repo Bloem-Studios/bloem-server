@@ -6,11 +6,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
 	"github.com/Silo-Server/silo-server/internal/config"
+	"github.com/Silo-Server/silo-server/internal/nativestorage"
+	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/requests"
 	"github.com/Silo-Server/silo-server/internal/serversettings"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
@@ -27,6 +30,21 @@ type bloemEbookSetup struct {
 	// plugin connection tests. Both stay inside the host.
 	store  ebookIntegrationReader
 	router requests.RequestRouterProvider
+	native *nativestorage.Host
+}
+
+func storageInstallationLabel(src plugins.NativeStorageRequestSource) string {
+	if name := strings.TrimSpace(src.SourceName); name != "" {
+		return name + " (storage)"
+	}
+	return "Bookwarehouse (storage)"
+}
+
+func (s bloemEbookSetup) nativeSources(ctx context.Context, v bookrequests.Viewer) ([]plugins.NativeStorageRequestSource, error) {
+	if s.native == nil || s.native.Registry == nil {
+		return nil, nil
+	}
+	return s.native.Registry.ListRequestRouterSources(ctx, v.OrganizationID, bookrequests.StorageRequestPluginID, bookrequests.EbookStorageCapabilityID)
 }
 
 func (s bloemEbookSetup) installations(ctx context.Context, v bookrequests.Viewer) ([]handlers.EbookRequestInstallation, error) {
@@ -50,7 +68,22 @@ func (s bloemEbookSetup) installations(ctx context.Context, v bookrequests.Viewe
 		i.Name = "Bookwarehouse"
 		out = append(out, i)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	nativeSources, err := s.nativeSources(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	for _, src := range nativeSources {
+		out = append(out, handlers.EbookRequestInstallation{
+			ID:            src.InstallationID,
+			Name:          storageInstallationLabel(src),
+			CapabilityID:  src.CapabilityID,
+			StorageBacked: true,
+		})
+	}
+	return out, nil
 }
 
 func (s bloemEbookSetup) List(ctx context.Context, v bookrequests.Viewer) (handlers.EbookRequestSetup, error) {
@@ -117,21 +150,40 @@ func (s bloemEbookSetup) Create(ctx context.Context, v bookrequests.Viewer, in h
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	in.BaseURL = strings.TrimSpace(in.BaseURL)
-	if in.Name == "" || len(in.Name) > 500 || in.BaseURL == "" || len(in.BaseURL) > 4096 || in.APIKey == "" || len(in.APIKey) > 8192 || in.InstallationID <= 0 {
+	if in.Name == "" || len(in.Name) > 500 || !utf8.ValidString(in.Name) || in.InstallationID <= 0 {
 		return bookrequests.EbookIntegration{}, bookrequests.ErrInvalid
 	}
 	installations, err := s.installations(ctx, v)
 	if err != nil {
 		return bookrequests.EbookIntegration{}, err
 	}
-	valid := false
-	for _, installation := range installations {
-		if installation.ID == in.InstallationID && installation.CapabilityID == in.CapabilityID {
-			valid = true
-			break
-		}
+	index := slices.IndexFunc(installations, func(installation handlers.EbookRequestInstallation) bool {
+		return installation.ID == in.InstallationID && installation.CapabilityID == in.CapabilityID
+	})
+	if index < 0 {
+		return bookrequests.EbookIntegration{}, bookrequests.ErrInvalid
 	}
-	if !valid {
+	if installations[index].StorageBacked {
+		nativeSources, err := s.nativeSources(ctx, v)
+		if err != nil {
+			return bookrequests.EbookIntegration{}, err
+		}
+		srcIdx := slices.IndexFunc(nativeSources, func(src plugins.NativeStorageRequestSource) bool {
+			return src.InstallationID == in.InstallationID && src.CapabilityID == in.CapabilityID
+		})
+		if srcIdx < 0 {
+			return bookrequests.EbookIntegration{}, bookrequests.ErrInvalid
+		}
+		created, err := s.books.CreateStorageRequestIntegration(ctx, v.OrganizationID, nativeSources[srcIdx].SourceKey, in.CapabilityID, in.Name, map[string]any{})
+		if err != nil {
+			if errors.Is(err, bookrequests.ErrConflict) || errors.Is(err, bookrequests.ErrInvalid) {
+				return bookrequests.EbookIntegration{}, err
+			}
+			return bookrequests.EbookIntegration{}, errors.New("ebook fulfillment connection could not be created")
+		}
+		return bookrequests.EbookIntegration{ID: created.ID, Name: created.Name, LibraryID: created.LibraryID, StorageBacked: true}, nil
+	}
+	if in.BaseURL == "" || len(in.BaseURL) > 4096 || in.APIKey == "" || len(in.APIKey) > 8192 {
 		return bookrequests.EbookIntegration{}, bookrequests.ErrInvalid
 	}
 	connection, err := s.requests.CreateIntegration(ctx, requests.Viewer{UserID: v.UserID, IsAdmin: true}, requests.Integration{Name: in.Name, Enabled: true, BaseURL: in.BaseURL, APIKeyRef: in.APIKey, InstallationID: &in.InstallationID, CapabilityID: in.CapabilityID, SupportedMediaTypes: []string{"book"}, PluginConfig: map[string]any{"preferred_format": "epub", "allow_http": in.AllowHTTP}})
@@ -157,9 +209,6 @@ func (s bloemEbookSetup) Test(ctx context.Context, v bookrequests.Viewer, id str
 	if err := s.requirePlatform(ctx, v); err != nil {
 		return handlers.RequestIntegrationTestResult{}, err
 	}
-	if s.store == nil {
-		return handlers.RequestIntegrationTestResult{}, errors.New("ebook fulfillment connections unavailable")
-	}
 	integrations, err := s.books.GetEbookIntegrationLibraries(ctx, v)
 	if err != nil {
 		return handlers.RequestIntegrationTestResult{}, err
@@ -167,6 +216,29 @@ func (s bloemEbookSetup) Test(ctx context.Context, v bookrequests.Viewer, id str
 	index := slices.IndexFunc(integrations, func(row bookrequests.EbookIntegration) bool { return row.ID == id })
 	if index < 0 {
 		return handlers.RequestIntegrationTestResult{}, bookrequests.ErrNotFound
+	}
+	if integrations[index].StorageBacked {
+		stored, err := s.books.GetStorageRequestIntegration(ctx, id)
+		if errors.Is(err, bookrequests.ErrNotFound) {
+			return handlers.RequestIntegrationTestResult{}, bookrequests.ErrNotFound
+		}
+		if err != nil || stored == nil {
+			return handlers.RequestIntegrationTestResult{}, errors.New("ebook fulfillment connection unavailable")
+		}
+		if stored.InstallationID != integrations[index].InstallationID || stored.CapabilityID != integrations[index].CapabilityID {
+			return handlers.RequestIntegrationTestResult{}, bookrequests.ErrConflict
+		}
+		var secrets []string
+		if s.native != nil && s.native.Registry != nil {
+			if conn, err := s.native.Registry.RequestRouterConnection(ctx, stored.InstallationID); err == nil && conn.APIKey != "" {
+				secrets = append(secrets, conn.APIKey)
+			}
+		}
+		instID := stored.InstallationID
+		return checkRequestConnection(ctx, s.router, requests.Integration{ID: stored.ID, InstallationID: &instID, CapabilityID: stored.CapabilityID, PluginConfig: stored.PluginConfig}, secrets)
+	}
+	if s.store == nil {
+		return handlers.RequestIntegrationTestResult{}, errors.New("ebook fulfillment connections unavailable")
 	}
 	stored, err := s.store.GetIntegration(ctx, id)
 	if errors.Is(err, requests.ErrNotFound) {

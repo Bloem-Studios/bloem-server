@@ -21,16 +21,42 @@ type audiobookIntegrationValidator interface {
 }
 type bloemAudiobookRouter struct {
 	integrations ebookIntegrationReader
+	storage      storageRequestIntegrationReader
 	resolver     requests.RouterClientResolver
 	validator    audiobookIntegrationValidator
 }
 
 func (a bloemAudiobookRouter) connection(ctx context.Context, in bookrequests.AudiobookDispatchInput) (*pluginv1.RouterConnection, error) {
-	if a.integrations == nil || a.resolver == nil || a.validator == nil || in.Request.MediaType != "audiobook" || in.SubmissionID == "" || in.Attempt < 1 {
+	if a.resolver == nil || a.validator == nil || in.Request.MediaType != "audiobook" || in.SubmissionID == "" || in.Attempt < 1 {
 		return nil, bookrequests.ErrInvalid
 	}
 	if err := a.validator.ValidateAudiobookIntegration(ctx, in.Integration); err != nil {
 		return nil, err
+	}
+	if in.Integration.StorageBacked {
+		if a.storage == nil {
+			return nil, bookrequests.ErrInvalid
+		}
+		stored, err := a.storage.GetStorageRequestIntegration(ctx, in.Integration.ID)
+		if err != nil {
+			return nil, errors.New("audiobook acquisition connection unavailable")
+		}
+		if stored == nil || !stored.Enabled || stored.ID != in.Integration.ID || stored.InstallationID != in.Integration.InstallationID || stored.CapabilityID != in.Integration.CapabilityID {
+			return nil, bookrequests.ErrConflict
+		}
+		if _, exists := stored.PluginConfig["service_kind"]; exists {
+			return nil, bookrequests.ErrInvalid
+		}
+		config, err := structpb.NewStruct(stored.PluginConfig)
+		if err != nil {
+			return nil, bookrequests.ErrInvalid
+		}
+		// Native storage Bookwarehouse reads its URL and API key from its own
+		// storage installation config, never from RouterConnection.
+		return &pluginv1.RouterConnection{Id: stored.ID, Config: config}, nil
+	}
+	if a.integrations == nil {
+		return nil, bookrequests.ErrInvalid
 	}
 	c, err := a.integrations.GetIntegration(ctx, in.Integration.ID)
 	if err != nil {

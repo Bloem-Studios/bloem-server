@@ -62,6 +62,8 @@ export function EbookRequestIntegrationPanel() {
   const plugin =
     installations.find((row) => `${row.id}:${row.capability_id}` === installation) ??
     installations[0];
+  const storageBackedPlugin = plugin?.storage_backed === true;
+  const canCreate = storageBackedPlugin ? name.trim().length > 0 : baseUrlAllowed;
   const integration =
     list.data?.integrations.find((row) => row.id === selected) ?? list.data?.integrations[0];
   const library = integration
@@ -94,6 +96,16 @@ export function EbookRequestIntegrationPanel() {
   const create = useMutation({
     mutationFn: () => {
       if (!plugin) throw new Error(bt("bloem.admin.bookRequests.ebookSetup.selectPlugin"));
+      if (storageBackedPlugin) {
+        return ebookRequestsApi.createIntegration(
+          {
+            name,
+            installation_id: plugin.id,
+            capability_id: plugin.capability_id,
+          },
+          context,
+        );
+      }
       if (!baseUrlAllowed) throw new Error(bt("bloem.admin.bookRequests.ebookSetup.httpsRequired"));
       return ebookRequestsApi.createIntegration(
         {
@@ -268,7 +280,7 @@ export function EbookRequestIntegrationPanel() {
             className="grid gap-4 border-t pt-4 sm:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!busy && baseUrlAllowed) create.mutate();
+              if (!busy && canCreate) create.mutate();
             }}
           >
             <h3 className="font-semibold sm:col-span-2">
@@ -305,40 +317,51 @@ export function EbookRequestIntegrationPanel() {
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
-            <label className="grid gap-2 text-sm font-medium">
-              {bt("bloem.admin.bookRequests.ebookSetup.baseUrl")}
-              <Input
-                type="url"
-                placeholder={EXAMPLE_BASE_URL}
-                value={baseUrl}
-                required
-                maxLength={2048}
-                disabled={busy}
-                onChange={(event) => setBaseUrl(event.target.value)}
-              />
-            </label>
-            <label className="grid gap-2 text-sm font-medium">
-              {bt("bloem.admin.bookRequests.ebookSetup.apiKey")}
-              <Input
-                type="password"
-                autoComplete="off"
-                value={apiKey}
-                required
-                maxLength={4096}
-                disabled={busy}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-            </label>
-            <label htmlFor={httpOptInId} className="flex items-center gap-2 text-sm sm:col-span-2">
-              <Checkbox
-                id={httpOptInId}
-                checked={allowHttp}
-                disabled={busy}
-                onCheckedChange={(checked) => setAllowHttp(checked === true)}
-              />
-              {bt("bloem.admin.bookRequests.ebookSetup.allowHttp")}
-            </label>
-            <Button type="submit" disabled={busy || !baseUrlAllowed}>
+            {storageBackedPlugin ? (
+              <p className="text-muted-foreground text-sm sm:col-span-2">
+                {bt("bloem.admin.bookRequests.ebookSetup.storageCredentials")}
+              </p>
+            ) : (
+              <>
+                <label className="grid gap-2 text-sm font-medium">
+                  {bt("bloem.admin.bookRequests.ebookSetup.baseUrl")}
+                  <Input
+                    type="url"
+                    placeholder={EXAMPLE_BASE_URL}
+                    value={baseUrl}
+                    required
+                    maxLength={2048}
+                    disabled={busy}
+                    onChange={(event) => setBaseUrl(event.target.value)}
+                  />
+                </label>
+                <label className="grid gap-2 text-sm font-medium">
+                  {bt("bloem.admin.bookRequests.ebookSetup.apiKey")}
+                  <Input
+                    type="password"
+                    autoComplete="off"
+                    value={apiKey}
+                    required
+                    maxLength={4096}
+                    disabled={busy}
+                    onChange={(event) => setApiKey(event.target.value)}
+                  />
+                </label>
+                <label
+                  htmlFor={httpOptInId}
+                  className="flex items-center gap-2 text-sm sm:col-span-2"
+                >
+                  <Checkbox
+                    id={httpOptInId}
+                    checked={allowHttp}
+                    disabled={busy}
+                    onCheckedChange={(checked) => setAllowHttp(checked === true)}
+                  />
+                  {bt("bloem.admin.bookRequests.ebookSetup.allowHttp")}
+                </label>
+              </>
+            )}
+            <Button type="submit" disabled={busy || !canCreate}>
               {create.isPending
                 ? bt("bloem.admin.bookRequests.ebookSetup.adding")
                 : bt("bloem.admin.bookRequests.ebookSetup.add")}

@@ -85,12 +85,16 @@ type Session struct {
 	ctx      context.Context
 	done     <-chan struct{}
 	provider storagev1.StorageProviderClient
+	router   publicv1.RequestRouterClient
 	process  *plugin.Client
 	command  *exec.Cmd
 }
 
 func (s *Session) Provider() storagev1.StorageProviderClient { return s.provider }
-func (s *Session) Context() context.Context                  { return s.ctx }
+func (s *Session) RequestRouter() publicv1.RequestRouterClient {
+	return s.router
+}
+func (s *Session) Context() context.Context { return s.ctx }
 
 // Done closes after the process has exited and its wait state has been reaped.
 func (s *Session) Done() <-chan struct{} { return s.done }
@@ -410,8 +414,12 @@ func (m *Manager) start(s *slot) (*Session, error) {
 	if _, err := Describe(s.ctx, provider); err != nil {
 		return nil, err
 	}
+	var router publicv1.RequestRouterClient
+	if ManifestDeclaresRequestRouter(req.Manifest) {
+		router = publicv1.NewRequestRouterClient(client.Conn())
+	}
 	retained = true
-	return &Session{ctx: s.ctx, done: s.done, provider: provider, process: process, command: command}, nil
+	return &Session{ctx: s.ctx, done: s.done, provider: provider, router: router, process: process, command: command}, nil
 }
 func (m *Manager) monitor(s *slot, session *Session) error {
 	ticker := time.NewTicker(m.config.HealthInterval)

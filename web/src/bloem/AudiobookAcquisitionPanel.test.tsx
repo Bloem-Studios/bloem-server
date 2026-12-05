@@ -316,6 +316,90 @@ it("adds, binds and edits a Bookwarehouse connection with a URL and key and no d
     ),
   );
 });
+it("adds, binds and renames a storage-backed Bookwarehouse connection without URL or key fields", async () => {
+  const storageSetup = {
+    ...setup,
+    installations: [
+      {
+        id: 1000000004,
+        name: "Bookwarehouse audiobooks (storage)",
+        capability_id: "audiobooks",
+        bookwarehouse: true,
+        storage_backed: true,
+      },
+    ],
+  };
+  const created = {
+    id: "bsr_audio-1",
+    name: "Bookwarehouse storage audio",
+    installation_id: 1000000004,
+    capability_id: "audiobooks",
+    library_id: 0,
+    download_roots: [],
+    binding_revision: 1,
+    ready: false,
+    bookwarehouse: true,
+    storage_backed: true,
+    plugin_config: {},
+  };
+  mocks.setup.mockResolvedValueOnce(storageSetup).mockResolvedValue({
+    ...storageSetup,
+    integrations: [created],
+  });
+  mocks.createIntegration.mockResolvedValue(created);
+  mocks.setLibrary.mockResolvedValue({ ...created, library_id: 3, ready: true });
+  mocks.updateIntegration.mockResolvedValue({ ...created, name: "Bookwarehouse renamed" });
+  open();
+  expect(
+    await screen.findByText(
+      /uses the server address and API key already configured on its storage/,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Base URL")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("API key")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Connection name"), {
+    target: { value: "Bookwarehouse storage audio" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add audiobook connection" }));
+  await waitFor(() =>
+    expect(mocks.createIntegration).toHaveBeenCalledWith(
+      {
+        name: "Bookwarehouse storage audio",
+        installation_id: 1000000004,
+        capability_id: "audiobooks",
+        plugin_config: {},
+        credentials: {},
+      },
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+  const library = await screen.findByLabelText("Audiobook library");
+  expect(screen.queryByLabelText(/Download roots/)).not.toBeInTheDocument();
+  fireEvent.change(library, { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save audiobook library and roots" }));
+  await waitFor(() =>
+    expect(mocks.setLibrary).toHaveBeenCalledWith(
+      "bsr_audio-1",
+      3,
+      [],
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
+  const form = await screen.findByRole("form", { name: "Edit audiobook connection" });
+  expect(within(form).queryByLabelText("Base URL")).not.toBeInTheDocument();
+  fireEvent.change(within(form).getByLabelText("Connection name"), {
+    target: { value: "Bookwarehouse renamed" },
+  });
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(mocks.updateIntegration).toHaveBeenCalledWith(
+      "bsr_audio-1",
+      { name: "Bookwarehouse renamed" },
+      expect.objectContaining({ key: "organization:a" }),
+    ),
+  );
+});
 it("blocks an unknown action until a successful reload and uses the refreshed revision", async () => {
   mocks.approveCandidate
     .mockRejectedValueOnce(new TypeError("Unknown outcome"))

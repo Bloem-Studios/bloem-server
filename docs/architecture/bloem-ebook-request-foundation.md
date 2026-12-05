@@ -86,9 +86,9 @@ Bookwarehouse may finish work it already started.
 | --- | --- |
 | Ebook request | a `bloem_book_requests` row with `media_type` `book` (`internal/bookrequests`) |
 | Switching the lane on | the server setting `bloem.requests.ebooks_enabled`, exactly `true` |
-| Bookwarehouse | the `bloem.requests.bookwarehouse` plugin, through `request_router.v1` |
-| Connection | a `request_integrations` row that advertises `book` |
-| Linked library | a native Bookwarehouse ebook library (storage plugin `bloem.storage.bookwarehouse`), bound in `bloem_ebook_request_integrations` |
+| Bookwarehouse | the `bloem.requests.bookwarehouse` plugin, or the `ebooks` capability of `bloem.storage.bookwarehouse`, both through `request_router.v1` |
+| Connection | a `request_integrations` row that advertises `book`, or a `bloem_storage_request_integrations` row (`capability_id = 'ebooks'`) |
+| Linked library | a native Bookwarehouse ebook library (storage plugin `bloem.storage.bookwarehouse`), bound in `bloem_ebook_request_integrations` (or `bloem_storage_request_integrations.media_folder_id`, constrained to that connection's storage source) |
 | Hand over | a dispatch in `bloem_ebook_request_dispatches` |
 | Checking every five minutes | the hidden `bloem_reconcile_book_requests` task |
 | Waiting for the library | fulfilment `awaiting_library` |
@@ -134,12 +134,16 @@ Existing audiobook digests remain valid.
 
 ### Fulfillment boundary
 
-Acquisition uses a separate ordinary plugin, `bloem.requests.bookwarehouse`,
-through the existing SDK `request_router.v1` interface. A native storage plugin
-is never a connection, even when its manifest declares `request_router.v1`.
-Connections reuse the encrypted `request_integrations` store and must explicitly
-advertise `book`; an empty media-type list does not qualify. Integration IDs are
-opaque strings.
+Acquisition uses either the standalone ordinary plugin
+`bloem.requests.bookwarehouse` or the `ebooks` capability of a native
+`bloem.storage.bookwarehouse` storage installation, both through the SDK
+`request_router.v1` interface. Ordinary connections reuse Silo's encrypted
+`request_integrations` store and must explicitly advertise `book`; an empty
+media-type list does not qualify. Storage-backed connections live in Bloem's
+`bloem_storage_request_integrations` table, carry no credentials of their own
+(the native plugin reads its Bookwarehouse URL and API key from
+`bloem_storage_installation_configs`), and bind only to an ebook library backed
+by that same storage source. Integration IDs are opaque strings.
 
 Platform administrators configure the lane from an administrative context for
 the default organization or a verified platform context. Platform setup resolves

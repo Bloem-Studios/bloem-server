@@ -1433,6 +1433,12 @@
       "value": "‏‮Bookwarehouse stores the audiobook, so this connection has no download folders. Choose an audiobook library that reads from Bookwarehouse.‬"
     }
   ],
+  "bloem.admin.bookRequests.audiobookSetup.bookwarehouse.storageCredentials": [
+    {
+      "type": 0,
+      "value": "‏‮This Bookwarehouse storage plugin uses the server address and API key already configured on its storage source.‬"
+    }
+  ],
   "bloem.admin.bookRequests.audiobookSetup.cancel": [
     {
       "type": 0,
@@ -2483,6 +2489,12 @@
     {
       "type": 0,
       "value": "‏‮Select an installed Bookwarehouse request plugin.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.ebookSetup.storageCredentials": [
+    {
+      "type": 0,
+      "value": "‏‮This Bookwarehouse storage plugin uses the server address and API key already configured on its storage source.‬"
     }
   ],
   "bloem.admin.bookRequests.ebookSetup.title": [

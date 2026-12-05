@@ -1,6 +1,7 @@
 package bookrequests
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,6 +43,20 @@ const audiobookIdentityFrom = `
 
 const audiobookIdentityColumns = `SELECT ri.id,ri.name,pi.id,ri.capability_id,pi.owner_id,pi.plugin_id='` + EbookRequestPluginID + `'`
 
+// audiobookStorageIdentityFrom selects a Bookwarehouse storage-backed
+// audiobook request integration (bloem.storage.bookwarehouse serving
+// request_router.v1 capability "audiobooks").
+const audiobookStorageIdentityFrom = `
+ FROM bloem_storage_request_integrations bsr
+ JOIN bloem_storage_sources s ON s.key=bsr.storage_source_key AND s.enabled AND s.plugin_id='` + StorageRequestPluginID + `'
+ JOIN bloem_storage_installations i ON i.installation_id=s.installation_id AND i.enabled AND i.protocol_version=1
+ JOIN resource_owners ro ON ro.id=s.owner_id
+ JOIN organizations o ON o.id=$1 AND (o.status='active' OR (o.is_default AND o.status='initializing'))
+ WHERE bsr.organization_id=o.id AND bsr.enabled AND bsr.capability_id='` + AudiobookBookwarehouseCapabilityID + `'
+ AND ((ro.kind='organization' AND ro.organization_id=o.id) OR (ro.kind='platform' AND o.is_default))`
+
+const audiobookStorageIdentityColumns = `SELECT bsr.id,bsr.name,i.installation_id,bsr.capability_id,s.owner_id,true,true,bsr.storage_source_key`
+
 // audiobookLibraryOwnership mirrors findLibraryMatch: an organization-owned
 // folder, or a platform folder with an active entitlement for $1.
 const audiobookLibraryOwnership = `((ro.kind='organization' AND ro.organization_id=$1)
@@ -60,10 +75,13 @@ type AudiobookIntegrationSummary struct {
 	DownloadRoots   []string `json:"download_roots"`
 	BindingRevision int64    `json:"binding_revision"`
 	Ready           bool     `json:"ready"`
-	// Bookwarehouse marks a Bookwarehouse requests plugin connection: it
-	// takes a URL and API key instead of download clients, and binds to a
-	// Bookwarehouse audiobook library without download folders.
+	// Bookwarehouse marks a Bookwarehouse connection (either the standalone
+	// Bookwarehouse requests plugin or bloem.storage.bookwarehouse): it binds
+	// to a Bookwarehouse audiobook library without download folders.
 	Bookwarehouse bool `json:"bookwarehouse,omitempty"`
+	// StorageBacked marks a connection hosted by bloem.storage.bookwarehouse
+	// whose credentials live on the native storage installation.
+	StorageBacked bool `json:"storage_backed,omitempty"`
 	// PluginConfig and StoredCredentials are filled by the setup listing for
 	// a platform administrator only, so an editor can start from the saved
 	// settings. Credential values are never returned; StoredCredentials names
@@ -90,11 +108,24 @@ func scanAudiobookIdentity(row pgx.Row, org uuid.UUID) (AudiobookIntegration, er
 	return in, err
 }
 
+func scanAudiobookStorageIdentity(row pgx.Row, org uuid.UUID) (AudiobookIntegration, error) {
+	in := AudiobookIntegration{OrganizationID: org, DownloadRoots: []string{}}
+	err := row.Scan(&in.ID, &in.Name, &in.InstallationID, &in.CapabilityID, &in.OwnerID, &in.Bookwarehouse, &in.StorageBacked, &in.StorageSourceKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return in, ErrConflict
+	}
+	return in, err
+}
+
 // loadAudiobookIdentity returns a live integration's identity without its
 // binding: removing the binding (or the library) must not fail a download
 // that is already running.
 func loadAudiobookIdentity(ctx context.Context, tx pgx.Tx, org uuid.UUID, id string) (AudiobookIntegration, error) {
-	return scanAudiobookIdentity(tx.QueryRow(ctx, audiobookIdentityColumns+audiobookIdentityFrom+` AND ri.id=$2 FOR SHARE OF ri,pi,pc,ro,o`, org, id), org)
+	in, err := scanAudiobookIdentity(tx.QueryRow(ctx, audiobookIdentityColumns+audiobookIdentityFrom+` AND ri.id=$2 FOR SHARE OF ri,pi,pc,ro,o`, org, id), org)
+	if errors.Is(err, ErrConflict) {
+		return scanAudiobookStorageIdentity(tx.QueryRow(ctx, audiobookStorageIdentityColumns+audiobookStorageIdentityFrom+` AND bsr.id=$2 FOR SHARE OF bsr,s,i,ro,o`, org, id), org)
+	}
+	return in, err
 }
 
 // loadAudiobookIntegration returns the identity plus a currently valid
@@ -104,13 +135,25 @@ func loadAudiobookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID, id 
 	if err != nil {
 		return in, err
 	}
-	var roots []string
-	err = tx.QueryRow(ctx, `SELECT media_folder_id,download_roots FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&in.LibraryID, &roots)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return in, ErrConflict
-	}
-	if err != nil {
-		return in, err
+	roots := []string{}
+	if in.StorageBacked {
+		var folderID *int
+		err = tx.QueryRow(ctx, `SELECT media_folder_id FROM bloem_storage_request_integrations WHERE id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&folderID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (folderID == nil || *folderID <= 0)) {
+			return in, ErrConflict
+		}
+		if err != nil {
+			return in, err
+		}
+		in.LibraryID = *folderID
+	} else {
+		err = tx.QueryRow(ctx, `SELECT media_folder_id,download_roots FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&in.LibraryID, &roots)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return in, ErrConflict
+		}
+		if err != nil {
+			return in, err
+		}
 	}
 	library, err := loadAudiobookLibrary(ctx, tx, org, in.LibraryID)
 	if err != nil {
@@ -146,6 +189,24 @@ func selectAudiobookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID) (
 	if err != nil {
 		return AudiobookIntegration{}, err
 	}
+	storageRows, err := tx.Query(ctx, `SELECT bsr.id`+audiobookStorageIdentityFrom+` AND bsr.media_folder_id IS NOT NULL ORDER BY bsr.id LIMIT 100`, org)
+	if err != nil {
+		return AudiobookIntegration{}, err
+	}
+	for storageRows.Next() {
+		var id string
+		if err = storageRows.Scan(&id); err != nil {
+			storageRows.Close()
+			return AudiobookIntegration{}, err
+		}
+		ids = append(ids, id)
+	}
+	err = storageRows.Err()
+	storageRows.Close()
+	if err != nil {
+		return AudiobookIntegration{}, err
+	}
+	slices.Sort(ids)
 	for _, id := range ids {
 		in, err := loadAudiobookIntegration(ctx, tx, org, id)
 		if errors.Is(err, ErrConflict) || errors.Is(err, ErrInvalid) {
@@ -199,6 +260,9 @@ func audiobookBindingReady(ctx context.Context, q querier, in AudiobookIntegrati
 	if len(roots) != 0 {
 		return false, nil
 	}
+	if in.StorageBacked && in.StorageSourceKey != uuid.Nil {
+		return bookwarehouseAudiobookLibraryForSource(ctx, q, library.ID, in.StorageSourceKey)
+	}
 	return bookwarehouseAudiobookLibrary(ctx, q, library.ID)
 }
 
@@ -211,18 +275,38 @@ func bookwarehouseAudiobookLibrary(ctx context.Context, q querier, libraryID int
 	return serves, err
 }
 
+// bookwarehouseAudiobookLibraryForSource reports whether a library reads from
+// the specific enabled Bookwarehouse storage source backing a storage request
+// integration.
+func bookwarehouseAudiobookLibraryForSource(ctx context.Context, q querier, libraryID int, sourceKey uuid.UUID) (bool, error) {
+	var serves bool
+	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM library_storage_locations l JOIN bloem_storage_sources s ON s.key=l.source_key
+ WHERE l.folder_id=$1 AND l.source_key=$2 AND s.enabled AND s.plugin_id=$3)`, libraryID, sourceKey, StorageRequestPluginID).Scan(&serves)
+	return serves, err
+}
+
 // bookwarehouseAudiobookBinding checks a Bookwarehouse connection's binding:
 // Bookwarehouse stores the download, so there are no download folders, and
-// the library reads from Bookwarehouse.
-func bookwarehouseAudiobookBinding(ctx context.Context, q querier, libraryID int, roots []string) error {
+// the library reads from Bookwarehouse (and from the same source when
+// storage-backed).
+func bookwarehouseAudiobookBinding(ctx context.Context, q querier, in AudiobookIntegration, libraryID int, roots []string) error {
 	if len(roots) != 0 {
 		return fmt.Errorf("%w: this connection downloads into Bookwarehouse and takes no download folders", ErrInvalid)
 	}
-	serves, err := bookwarehouseAudiobookLibrary(ctx, q, libraryID)
+	var serves bool
+	var err error
+	if in.StorageBacked && in.StorageSourceKey != uuid.Nil {
+		serves, err = bookwarehouseAudiobookLibraryForSource(ctx, q, libraryID, in.StorageSourceKey)
+	} else {
+		serves, err = bookwarehouseAudiobookLibrary(ctx, q, libraryID)
+	}
 	if err != nil {
 		return err
 	}
 	if !serves {
+		if in.StorageBacked {
+			return fmt.Errorf("%w: choose an audiobook library backed by this Bookwarehouse source", ErrInvalid)
+		}
 		return fmt.Errorf("%w: choose an audiobook library that reads from Bookwarehouse", ErrInvalid)
 	}
 	return nil
@@ -295,7 +379,11 @@ func AudiobookAcquisitionAvailable(ctx context.Context, q querier, org uuid.UUID
 	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1`+audiobookIdentityFrom+` AND EXISTS(
  SELECT 1 FROM bloem_audiobook_request_integrations b JOIN media_folders f ON f.id=b.media_folder_id AND f.enabled AND lower(btrim(f.type)) IN ('audiobook','audiobooks')
  JOIN resource_owners ro ON ro.id=f.owner_id
- WHERE b.integration_id=ri.id AND b.organization_id=o.id AND `+audiobookLibraryOwnership+`))`, org).Scan(&available)
+ WHERE b.integration_id=ri.id AND b.organization_id=o.id AND `+audiobookLibraryOwnership+`))
+ OR EXISTS(SELECT 1`+audiobookStorageIdentityFrom+` AND bsr.media_folder_id IS NOT NULL AND EXISTS(
+ SELECT 1 FROM media_folders f JOIN resource_owners ro ON ro.id=f.owner_id
+ JOIN library_storage_locations l ON l.folder_id=f.id AND l.source_key=bsr.storage_source_key
+ WHERE f.id=bsr.media_folder_id AND f.enabled AND lower(btrim(f.type)) IN ('audiobook','audiobooks') AND `+audiobookLibraryOwnership+`))`, org).Scan(&available)
 	return available, err
 }
 
@@ -354,6 +442,49 @@ func (s *Service) ListAudiobookIntegrations(ctx context.Context, v Viewer) ([]Au
 			return nil, err
 		}
 	}
+	storageRows, err := tx.Query(ctx, `SELECT bsr.id,bsr.name,i.installation_id,bsr.capability_id,bsr.storage_source_key,COALESCE(bsr.media_folder_id,0),bsr.binding_revision`+audiobookStorageIdentityFrom+` ORDER BY bsr.name,bsr.id`, v.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	type storageSummaryRow struct {
+		summary   AudiobookIntegrationSummary
+		sourceKey uuid.UUID
+	}
+	var storageOut []storageSummaryRow
+	for storageRows.Next() {
+		var row storageSummaryRow
+		row.summary.DownloadRoots = []string{}
+		row.summary.Bookwarehouse = true
+		row.summary.StorageBacked = true
+		if err = storageRows.Scan(&row.summary.ID, &row.summary.Name, &row.summary.InstallationID, &row.summary.CapabilityID, &row.sourceKey, &row.summary.LibraryID, &row.summary.BindingRevision); err != nil {
+			storageRows.Close()
+			return nil, err
+		}
+		storageOut = append(storageOut, row)
+	}
+	err = storageRows.Err()
+	storageRows.Close()
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range storageOut {
+		if row.summary.LibraryID > 0 {
+			library, err := loadAudiobookLibrary(ctx, tx, v.OrganizationID, row.summary.LibraryID)
+			if err != nil && !errors.Is(err, ErrInvalid) {
+				return nil, err
+			}
+			if err == nil {
+				row.summary.LibraryName = library.Name
+				if row.summary.Ready, err = audiobookBindingReady(ctx, tx, AudiobookIntegration{Bookwarehouse: true, StorageBacked: true, StorageSourceKey: row.sourceKey}, []string{}, library); err != nil {
+					return nil, err
+				}
+			}
+		}
+		out = append(out, row.summary)
+	}
+	slices.SortFunc(out, func(a, b AudiobookIntegrationSummary) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))
+	})
 	return out, nil
 }
 
@@ -427,10 +558,16 @@ func (s *Service) SetAudiobookIntegrationLibrary(ctx context.Context, v Viewer, 
 	if err != nil {
 		return AudiobookIntegrationSummary{}, err
 	}
-	summary := AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}, Bookwarehouse: in.Bookwarehouse}
+	summary := AudiobookIntegrationSummary{ID: in.ID, Name: in.Name, InstallationID: in.InstallationID, CapabilityID: in.CapabilityID, DownloadRoots: []string{}, Bookwarehouse: in.Bookwarehouse, StorageBacked: in.StorageBacked}
 	if libraryID == 0 {
-		if _, err = tx.Exec(ctx, `DELETE FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, v.OrganizationID); err != nil {
-			return summary, err
+		if in.StorageBacked {
+			if _, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=NULL,binding_revision=CASE WHEN media_folder_id IS NOT NULL THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, v.OrganizationID); err != nil {
+				return summary, err
+			}
+		} else {
+			if _, err = tx.Exec(ctx, `DELETE FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, v.OrganizationID); err != nil {
+				return summary, err
+			}
 		}
 		return summary, tx.Commit(ctx)
 	}
@@ -446,12 +583,23 @@ func (s *Service) SetAudiobookIntegrationLibrary(ctx context.Context, v Viewer, 
 		cleaned = append(cleaned, strings.TrimSpace(root))
 	}
 	if in.Bookwarehouse {
-		err = bookwarehouseAudiobookBinding(ctx, tx, libraryID, cleaned)
+		err = bookwarehouseAudiobookBinding(ctx, tx, in, libraryID, cleaned)
 	} else {
 		err = validDownloadRoots(cleaned, library.Paths)
 	}
 	if err != nil {
 		return summary, err
+	}
+	if in.StorageBacked {
+		err = tx.QueryRow(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=$3,binding_revision=CASE WHEN media_folder_id IS DISTINCT FROM $3 THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2 RETURNING binding_revision`, id, v.OrganizationID, libraryID).Scan(&summary.BindingRevision)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return summary, ErrInvalid
+		}
+		if err != nil {
+			return summary, err
+		}
+		summary.LibraryID, summary.LibraryName, summary.DownloadRoots, summary.Ready = libraryID, library.Name, []string{}, true
+		return summary, tx.Commit(ctx)
 	}
 	for _, root := range cleaned {
 		var count int

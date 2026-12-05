@@ -172,9 +172,9 @@ the download folder with Ana's ISBN, Bloem matches it, and Ana gets a notice.
 | On this page | In the code and database |
 | --- | --- |
 | Audiobook request | a `bloem_book_requests` row with `media_type` `audiobook` (`internal/bookrequests`) |
-| Audiobook service | the `bloem.requests.audiobooks` plugin, or the `audiobooks` capability of the `bloem.requests.bookwarehouse` plugin; both are `request_router.v1` |
-| Bookwarehouse connection | an integration with `Bookwarehouse` set (`bookwarehouse` on the wire) |
-| Connection | a `request_integrations` row, with its passwords in one encrypted `abk1.` bundle |
+| Audiobook service | the `bloem.requests.audiobooks` plugin, the `audiobooks` capability of `bloem.requests.bookwarehouse`, or the `audiobooks` capability of `bloem.storage.bookwarehouse`; all are `request_router.v1` |
+| Bookwarehouse connection | an integration with `Bookwarehouse` set (`bookwarehouse` on the wire; also `storage_backed` when hosted by `bloem.storage.bookwarehouse`) |
+| Connection | a `request_integrations` row (with passwords in one encrypted `abk1.` bundle or plain Bookwarehouse key), or a `bloem_storage_request_integrations` row (`capability_id = 'audiobooks'`) reusing the native storage source's credentials |
 | Linking to a library and download folders | the library binding with its dedicated download roots |
 | Hand over, attempt | a dispatch (`bloem_ebook_request_dispatches`) and an acquisition attempt (`bloem_audiobook_request_acquisitions`) |
 | Checking every five minutes | the hidden `bloem_reconcile_book_requests` task |
@@ -375,24 +375,31 @@ filesystem liveness.
 ### Bookwarehouse connections
 
 The Bookwarehouse requests plugin (`bloem.requests.bookwarehouse`, the ebook
-lane's plugin) also serves this lane with capability `audiobooks`
-(`AudiobookBookwarehouseCapabilityID`, media types exactly `["audiobook"]`).
-It orders through Bookwarehouse's abiplayer requests; the plugin repository's
-`docs/audiobooks.md` describes the calls. The identity query admits it only on
-that capability, with a non-empty `base_url` and `api_key_ref`, and marks the
-integration `Bookwarehouse`. The flag is part of the frozen descriptor and
-omitted when false, so earlier descriptors still match.
+lane's standalone plugin) and the native Bookwarehouse storage plugin
+(`bloem.storage.bookwarehouse`, when configured with `content: "audiobooks"`)
+both serve this lane with capability `audiobooks`
+(`AudiobookBookwarehouseCapabilityID`). They order through Bookwarehouse's
+abiplayer requests; the plugin repository's `docs/audiobooks.md` describes the
+calls. The identity query admits standalone connections only on that capability
+with a non-empty `base_url` and `api_key_ref`, and admits storage-backed
+connections from `bloem_storage_request_integrations` joined to an enabled
+`bloem.storage.bookwarehouse` source and installation. Both set
+`Bookwarehouse` (and storage-backed connections also set `StorageBacked` and
+`StorageSourceKey`) in the frozen descriptor; omitted when false so earlier
+descriptors still match.
 
-- **Connection.** `base_url` and a plain key in `api_key_ref`, as on the ebook
-  lane, and `plugin_config` `{allow_http}`. The setup's wire shape carries them
-  as `plugin_config.base_url` and `credentials.api_key`; the saved key is kept
-  only while `base_url` is unchanged. The adapter skips the `abk1.` binding
-  check for it and refuses it without a `base_url`. The ebook setup lists only
-  the plugin's other capabilities, and the plugin's ebook capability counts only
-  siblings whose config carries `preferred_format` or `allow_pdf`.
+- **Connection.** Standalone connections store `base_url`, a plain key in
+  `api_key_ref`, and `plugin_config` `{allow_http}` (carried on the wire as
+  `plugin_config.base_url` and `credentials.api_key`, keeping the saved key only
+  while `base_url` is unchanged). Storage-backed connections store no URL or
+  key in `bloem_storage_request_integrations` and send an empty `BaseUrl` and
+  `ApiKey` on `RouterConnection`: the native plugin reads its Bookwarehouse URL
+  and API key directly from `bloem_storage_installation_configs`.
 - **Binding.** No download roots. The library must read from an enabled
-  `bloem.storage.bookwarehouse` source (`bookwarehouseAudiobookLibrary`); this
-  is rechecked whenever the binding is loaded.
+  `bloem.storage.bookwarehouse` source (`bookwarehouseAudiobookLibrary`), and
+  for a storage-backed connection it must read from that connection's own
+  storage source (`bookwarehouseAudiobookLibraryForSource`); this is rechecked
+  whenever the binding is loaded.
 - **Envelopes.** Only from a Bookwarehouse connection may an `abr1.` receipt of
   kind `qbittorrent` carry `torrent_id` (the abiplayer request id) with
   `norm_title` and `norm_author` (at most 200 bytes of lowercase letters and

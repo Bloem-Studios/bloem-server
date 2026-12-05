@@ -33,6 +33,7 @@ type EbookIntegration struct {
 	ID                           string    `json:"id"`
 	Name                         string    `json:"name"`
 	LibraryID                    int       `json:"library_id"`
+	StorageBacked                bool      `json:"storage_backed,omitempty"`
 	OrganizationID               uuid.UUID `json:"-"`
 	InstallationID               int       `json:"-"`
 	CapabilityID                 string    `json:"-"`

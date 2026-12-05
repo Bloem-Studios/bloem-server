@@ -36,8 +36,10 @@ interface ConnectionEditor {
   name: string;
   values: AudiobookConnectionInput["plugin_config"];
   credentials: Record<string, string>;
-  /** Set for a Bookwarehouse connection, whose settings are its own. */
+  /** Set for a standalone Bookwarehouse connection, whose settings are its own. */
   bookwarehouse?: BookwarehouseAudiobookValues;
+  /** Set for a storage-backed Bookwarehouse connection, whose credentials live on its storage source. */
+  storageBacked?: boolean;
 }
 function editorFor(integration: AudiobookIntegration): ConnectionEditor {
   return {
@@ -45,9 +47,11 @@ function editorFor(integration: AudiobookIntegration): ConnectionEditor {
     name: integration.name,
     values: { ...audiobookConfigDefaults(), ...integration.plugin_config },
     credentials: {},
-    bookwarehouse: integration.bookwarehouse
-      ? bookwarehouseAudiobookValues(integration.plugin_config)
-      : undefined,
+    bookwarehouse:
+      integration.bookwarehouse && !integration.storage_backed
+        ? bookwarehouseAudiobookValues(integration.plugin_config)
+        : undefined,
+    storageBacked: integration.storage_backed === true,
   };
 }
 function enteredCredentials(credentials: Record<string, string>) {
@@ -103,9 +107,11 @@ export function AudiobookRequestIntegrationPanel() {
   const plugin =
     list.data?.installations.find((row) => `${row.id}:${row.capability_id}` === installation) ??
     list.data?.installations[0];
-  // A Bookwarehouse connection takes a URL and key, and no download folders:
-  // Bookwarehouse stores the audiobook.
+  // A Bookwarehouse connection takes no download folders: Bookwarehouse stores
+  // the audiobook. When hosted by the Bookwarehouse storage plugin, its URL
+  // and API key come from the storage source.
   const bookwarehousePlugin = plugin?.bookwarehouse === true;
+  const storageBackedPlugin = plugin?.storage_backed === true;
   const bookwarehouseIntegration = integration?.bookwarehouse === true;
   const library = libraryDraft ?? String(integration?.library_id || "");
   const roots = rootsDraft ?? integration?.download_roots?.join("\n") ?? "";
@@ -134,9 +140,11 @@ export function AudiobookRequestIntegrationPanel() {
           name,
           installation_id: plugin.id,
           capability_id: plugin.capability_id,
-          ...(bookwarehousePlugin
-            ? bookwarehouseAudiobookInput(bookwarehouseValues)
-            : { plugin_config: values, credentials }),
+          ...(storageBackedPlugin
+            ? { plugin_config: {}, credentials: {} }
+            : bookwarehousePlugin
+              ? bookwarehouseAudiobookInput(bookwarehouseValues)
+              : { plugin_config: values, credentials }),
         },
         scope.context,
       );
@@ -193,15 +201,17 @@ export function AudiobookRequestIntegrationPanel() {
         throw new Error(bt("bloem.admin.bookRequests.audiobookSetup.reloadBeforeSave"));
       return audiobookAcquisitionsApi.updateIntegration(
         editor.id,
-        {
-          name: editor.name,
-          ...(editor.bookwarehouse
-            ? bookwarehouseAudiobookInput(editor.bookwarehouse)
-            : {
-                plugin_config: editor.values,
-                credentials: enteredCredentials(editor.credentials),
-              }),
-        },
+        editor.storageBacked
+          ? { name: editor.name }
+          : {
+              name: editor.name,
+              ...(editor.bookwarehouse
+                ? bookwarehouseAudiobookInput(editor.bookwarehouse)
+                : {
+                    plugin_config: editor.values,
+                    credentials: enteredCredentials(editor.credentials),
+                  }),
+            },
         scope.context,
       );
     },
@@ -267,7 +277,9 @@ export function AudiobookRequestIntegrationPanel() {
     if (!unknownCreate) setMessage("");
   };
   const moved =
-    editor && integration && !editor.bookwarehouse ? movedDownloadClients(editor, integration) : [];
+    editor && integration && !editor.bookwarehouse && !editor.storageBacked
+      ? movedDownloadClients(editor, integration)
+      : [];
   return (
     <section
       className="space-y-4 rounded-xl border p-4 sm:p-5"
@@ -498,7 +510,11 @@ export function AudiobookRequestIntegrationPanel() {
               onChange={(event) => setEditor({ ...editor, name: event.target.value })}
             />
           </label>
-          {editor.bookwarehouse ? (
+          {editor.storageBacked ? (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.admin.bookRequests.audiobookSetup.bookwarehouse.storageCredentials")}
+            </p>
+          ) : editor.bookwarehouse ? (
             <BookwarehouseAudiobookFields
               values={editor.bookwarehouse}
               setValues={(bookwarehouse) => setEditor({ ...editor, bookwarehouse })}
@@ -608,7 +624,11 @@ export function AudiobookRequestIntegrationPanel() {
                 />
               </label>
             </div>
-            {bookwarehousePlugin ? (
+            {storageBackedPlugin ? (
+              <p className="text-muted-foreground text-sm">
+                {bt("bloem.admin.bookRequests.audiobookSetup.bookwarehouse.storageCredentials")}
+              </p>
+            ) : bookwarehousePlugin ? (
               <BookwarehouseAudiobookFields
                 values={bookwarehouseValues}
                 setValues={setBookwarehouseValues}
