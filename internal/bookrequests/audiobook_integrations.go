@@ -135,26 +135,11 @@ func loadAudiobookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID, id 
 	if err != nil {
 		return in, err
 	}
-	roots := []string{}
-	if in.StorageBacked {
-		var folderID *int
-		err = tx.QueryRow(ctx, `SELECT media_folder_id FROM bloem_storage_request_integrations WHERE id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&folderID)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (folderID == nil || *folderID <= 0)) {
-			return in, ErrConflict
-		}
-		if err != nil {
-			return in, err
-		}
-		in.LibraryID = *folderID
-	} else {
-		err = tx.QueryRow(ctx, `SELECT media_folder_id,download_roots FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&in.LibraryID, &roots)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return in, ErrConflict
-		}
-		if err != nil {
-			return in, err
-		}
+	libraryID, roots, err := loadAudiobookBinding(ctx, tx, org, id, in.StorageBacked)
+	if err != nil {
+		return in, err
 	}
+	in.LibraryID = libraryID
 	library, err := loadAudiobookLibrary(ctx, tx, org, in.LibraryID)
 	if err != nil {
 		return in, err
@@ -166,6 +151,34 @@ func loadAudiobookIntegration(ctx context.Context, tx pgx.Tx, org uuid.UUID, id 
 	}
 	in.DownloadRoots, in.Language = roots, library.Language
 	return in, nil
+}
+
+func loadAudiobookBinding(ctx context.Context, tx pgx.Tx, org uuid.UUID, id string, storageBacked bool) (int, []string, error) {
+	if storageBacked {
+		return loadStorageAudiobookBinding(ctx, tx, org, id)
+	}
+	var libraryID int
+	var roots []string
+	err := tx.QueryRow(ctx, `SELECT media_folder_id,download_roots FROM bloem_audiobook_request_integrations WHERE integration_id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&libraryID, &roots)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, ErrConflict
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	return libraryID, roots, nil
+}
+
+func loadStorageAudiobookBinding(ctx context.Context, tx pgx.Tx, org uuid.UUID, id string) (int, []string, error) {
+	var folderID *int
+	err := tx.QueryRow(ctx, `SELECT media_folder_id FROM bloem_storage_request_integrations WHERE id=$1 AND organization_id=$2 FOR SHARE`, id, org).Scan(&folderID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (folderID == nil || *folderID <= 0)) {
+		return 0, nil, ErrConflict
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	return *folderID, []string{}, nil
 }
 
 // selectAudiobookIntegration picks the lowest-ID integration with a valid
@@ -468,17 +481,8 @@ func (s *Service) ListAudiobookIntegrations(ctx context.Context, v Viewer) ([]Au
 		return nil, err
 	}
 	for _, row := range storageOut {
-		if row.summary.LibraryID > 0 {
-			library, err := loadAudiobookLibrary(ctx, tx, v.OrganizationID, row.summary.LibraryID)
-			if err != nil && !errors.Is(err, ErrInvalid) {
-				return nil, err
-			}
-			if err == nil {
-				row.summary.LibraryName = library.Name
-				if row.summary.Ready, err = audiobookBindingReady(ctx, tx, AudiobookIntegration{Bookwarehouse: true, StorageBacked: true, StorageSourceKey: row.sourceKey}, []string{}, library); err != nil {
-					return nil, err
-				}
-			}
+		if err := hydrateStorageAudiobookSummary(ctx, tx, v.OrganizationID, &row.summary, row.sourceKey); err != nil {
+			return nil, err
 		}
 		out = append(out, row.summary)
 	}
@@ -486,6 +490,22 @@ func (s *Service) ListAudiobookIntegrations(ctx context.Context, v Viewer) ([]Au
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))
 	})
 	return out, nil
+}
+
+func hydrateStorageAudiobookSummary(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, summary *AudiobookIntegrationSummary, sourceKey uuid.UUID) error {
+	if summary.LibraryID <= 0 {
+		return nil
+	}
+	library, err := loadAudiobookLibrary(ctx, tx, orgID, summary.LibraryID)
+	if errors.Is(err, ErrInvalid) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	summary.LibraryName = library.Name
+	summary.Ready, err = audiobookBindingReady(ctx, tx, AudiobookIntegration{Bookwarehouse: true, StorageBacked: true, StorageSourceKey: sourceKey}, []string{}, library)
+	return err
 }
 
 // AudiobookLibraries lists audiobook libraries the organization may bind.

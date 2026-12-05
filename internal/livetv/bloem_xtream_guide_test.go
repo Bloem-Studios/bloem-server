@@ -160,12 +160,12 @@ func TestBloemXtreamXMLTVSizeBound(t *testing.T) {
 }
 
 func TestBloemXtreamBlockedDestinations(t *testing.T) {
-	for _, host := range []string{"0.0.0.0", "[::]", "[::ffff:0.0.0.0]", "[fd00:ec2::254]"} {
+	for _, host := range []string{"0.0.0.0", "[::]", "[::ffff:0.0.0.0]", "[fd00:ec2::254]", "169.254.1.23"} {
 		if err := ValidateMediaFetchURL(fmt.Sprintf("http://%s", host)); err == nil {
 			t.Fatalf("unsafe destination accepted: %s", host)
 		}
 	}
-	for _, host := range []string{"192.168.1.23", "169.254.1.23"} {
+	for _, host := range []string{"192.168.1.23"} {
 		if err := ValidateMediaFetchURL("http://" + host); err != nil {
 			t.Fatalf("legitimate LAN tuner rejected: %v", err)
 		}

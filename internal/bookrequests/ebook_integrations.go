@@ -9,10 +9,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
-	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
+	"github.com/Silo-Server/silo-server/internal/storagesource"
 )
 
 // EbookRequestPluginID is the request plugin of the ebook lane.
@@ -217,25 +218,9 @@ func (s *Service) SetEbookIntegrationLibrary(ctx context.Context, v Viewer, id s
 		return EbookIntegration{}, err
 	}
 	if storageBacked {
-		if libraryID == 0 {
-			_, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=NULL,binding_revision=CASE WHEN media_folder_id IS NOT NULL THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, v.OrganizationID)
-		} else {
-			var source storagesource.SourceConfig
-			if _, source, err = s.loadEbookLibrary(ctx, tx, v.OrganizationID, libraryID); err != nil {
-				return EbookIntegration{}, err
-			}
-			if source.Key != storageSourceKey {
-				return EbookIntegration{}, fmt.Errorf("%w: choose an ebook library backed by this Bookwarehouse source", ErrInvalid)
-			}
-			_, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=$3,binding_revision=CASE WHEN media_folder_id IS DISTINCT FROM $3 THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, v.OrganizationID, libraryID)
-		}
-	} else if libraryID == 0 {
-		_, err = tx.Exec(ctx, `DELETE FROM bloem_ebook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, v.OrganizationID)
+		err = s.setStorageEbookLibrary(ctx, tx, v.OrganizationID, id, storageSourceKey, libraryID)
 	} else {
-		if _, _, err = s.loadEbookLibrary(ctx, tx, v.OrganizationID, libraryID); err != nil {
-			return EbookIntegration{}, err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO bloem_ebook_request_integrations(integration_id,organization_id,media_folder_id) VALUES($1,$2,$3) ON CONFLICT(integration_id) DO UPDATE SET media_folder_id=EXCLUDED.media_folder_id,revision=bloem_ebook_request_integrations.revision+1,updated_at=now() WHERE bloem_ebook_request_integrations.organization_id=EXCLUDED.organization_id AND bloem_ebook_request_integrations.media_folder_id IS DISTINCT FROM EXCLUDED.media_folder_id`, id, v.OrganizationID, libraryID)
+		err = s.setOrdinaryEbookLibrary(ctx, tx, v.OrganizationID, id, libraryID)
 	}
 	if err != nil {
 		return EbookIntegration{}, err
@@ -248,6 +233,34 @@ func (s *Service) SetEbookIntegrationLibrary(ctx context.Context, v Viewer, id s
 		return in, err
 	}
 	return in, nil
+}
+
+func (s *Service) setStorageEbookLibrary(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, id string, storageSourceKey uuid.UUID, libraryID int) error {
+	if libraryID == 0 {
+		_, err := tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=NULL,binding_revision=CASE WHEN media_folder_id IS NOT NULL THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, orgID)
+		return err
+	}
+	_, source, err := s.loadEbookLibrary(ctx, tx, orgID, libraryID)
+	if err != nil {
+		return err
+	}
+	if source.Key != storageSourceKey {
+		return fmt.Errorf("%w: choose an ebook library backed by this Bookwarehouse source", ErrInvalid)
+	}
+	_, err = tx.Exec(ctx, `UPDATE bloem_storage_request_integrations SET media_folder_id=$3,binding_revision=CASE WHEN media_folder_id IS DISTINCT FROM $3 THEN binding_revision+1 ELSE binding_revision END,updated_at=now() WHERE id=$1 AND organization_id=$2`, id, orgID, libraryID)
+	return err
+}
+
+func (s *Service) setOrdinaryEbookLibrary(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, id string, libraryID int) error {
+	if libraryID == 0 {
+		_, err := tx.Exec(ctx, `DELETE FROM bloem_ebook_request_integrations WHERE integration_id=$1 AND organization_id=$2`, id, orgID)
+		return err
+	}
+	if _, _, err := s.loadEbookLibrary(ctx, tx, orgID, libraryID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO bloem_ebook_request_integrations(integration_id,organization_id,media_folder_id) VALUES($1,$2,$3) ON CONFLICT(integration_id) DO UPDATE SET media_folder_id=EXCLUDED.media_folder_id,revision=bloem_ebook_request_integrations.revision+1,updated_at=now() WHERE bloem_ebook_request_integrations.organization_id=EXCLUDED.organization_id AND bloem_ebook_request_integrations.media_folder_id IS DISTINCT FROM EXCLUDED.media_folder_id`, id, orgID, libraryID)
+	return err
 }
 
 func (s *Service) ValidateEbookIntegration(ctx context.Context, in EbookIntegration) error {

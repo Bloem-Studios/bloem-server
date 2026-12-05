@@ -1377,6 +1377,9 @@
           "ready": {
             "type": "boolean"
           },
+          "storage_backed": {
+            "type": "boolean"
+          },
           "stored_credentials": {
             "items": {
               "type": "string"
@@ -9780,6 +9783,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "storage_backed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9853,6 +9859,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "storage_backed": {
+            "type": "boolean"
           }
         },
         "required": [

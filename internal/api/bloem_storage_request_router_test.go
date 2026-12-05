@@ -8,9 +8,10 @@ import (
 	"testing"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
+	"github.com/google/uuid"
+
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
 	"github.com/Silo-Server/silo-server/internal/requests"
-	"github.com/google/uuid"
 )
 
 type storageRequestReaderFixture struct {
@@ -113,6 +114,15 @@ func TestEbookRouterStorageBackedOmitsHostCredentialsAndChecksReceipt(t *testing
 	}
 }
 
+func mustEncodeEnvelope(t *testing.T, prefix string, payload any) string {
+	t.Helper()
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return prefix + base64.RawURLEncoding.EncodeToString(raw)
+}
+
 func TestAudiobookRouterStorageBackedOmitsHostCredentialsAndParsesBookwarehouseEnvelopes(t *testing.T) {
 	const connID = "bsr_storage-audio-1"
 	submissionID := uuid.NewString()
@@ -128,7 +138,7 @@ func TestAudiobookRouterStorageBackedOmitsHostCredentialsAndParsesBookwarehouseE
 		SubmissionID: submissionID,
 		Attempt:      1,
 	}
-	receiptRaw, err := json.Marshal(bookrequests.AudiobookReceipt{
+	receipt := mustEncodeEnvelope(t, "abr1.", bookrequests.AudiobookReceipt{
 		Kind:       "qbittorrent",
 		ID:         "cccccccccccccccccccccccccccccccccccccccc",
 		RequestID:  submissionID,
@@ -140,22 +150,9 @@ func TestAudiobookRouterStorageBackedOmitsHostCredentialsAndParsesBookwarehouseE
 		NormTitle:  "synthetic saga",
 		NormAuthor: "j doe",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt := "abr1." + base64.RawURLEncoding.EncodeToString(receiptRaw)
-	selectMsgRaw, err := json.Marshal(map[string]any{"v": 1, "phase": "select", "outcome": "handed_off"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	verifyMsgRaw, err := json.Marshal(map[string]any{"v": 1, "phase": "verify", "outcome": "verified", "audiobook_id": "bw-audio-77"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	client := &audiobookStorageRouterClientFixture{
 		fulfillOut: &pluginv1.FulfillResponse{
-			Message: "abd1." + base64.RawURLEncoding.EncodeToString(selectMsgRaw),
+			Message: mustEncodeEnvelope(t, "abd1.", map[string]any{"v": 1, "phase": "select", "outcome": "handed_off"}),
 			Targets: []*pluginv1.FulfillmentTarget{{
 				ConnectionId:   connID,
 				Quality:        "audiobook",
@@ -170,7 +167,7 @@ func TestAudiobookRouterStorageBackedOmitsHostCredentialsAndParsesBookwarehouseE
 				Quality:        "audiobook",
 				Status:         "completed",
 				ExternalStatus: "verified",
-				Message:        "abd1." + base64.RawURLEncoding.EncodeToString(verifyMsgRaw),
+				Message:        mustEncodeEnvelope(t, "abd1.", map[string]any{"v": 1, "phase": "verify", "outcome": "verified", "audiobook_id": "bw-audio-77"}),
 			}},
 		},
 	}

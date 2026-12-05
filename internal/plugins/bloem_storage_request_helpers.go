@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	publicv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
-	"github.com/Silo-Server/silo-server/internal/storageplugin"
-	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/Silo-Server/silo-server/internal/storageplugin"
+	"github.com/Silo-Server/silo-server/internal/storagesource"
 )
 
 // NativeStorageRequestSource describes an enabled native storage source whose

@@ -116,50 +116,9 @@ FOR SHARE OF s, i, ro, o`, orgID, sourceKey, StorageRequestPluginID).Scan(&insta
 		return nil, err
 	}
 
-	// Auto-bind when this Bookwarehouse source already backs exactly one
-	// eligible enabled library visible to the organization.
-	var autoFolderID *int
-	folderTypes := []string{"book", "books", "ebook", "ebooks"}
-	if capabilityID == AudiobookBookwarehouseCapabilityID {
-		folderTypes = []string{"audiobook", "audiobooks"}
-	}
-	rows, err := tx.Query(ctx, `
-SELECT f.id
-FROM media_folders f
-JOIN library_storage_locations l ON l.folder_id = f.id AND l.source_key = $2
-JOIN resource_owners ro ON ro.id = f.owner_id
-WHERE f.enabled AND lower(btrim(f.type)) = ANY($3)
-  AND `+audiobookLibraryOwnership+`
-ORDER BY f.id
-LIMIT 2`, orgID, sourceKey, folderTypes)
+	autoFolderID, err := s.autoBindStorageFolder(ctx, tx, orgID, sourceKey, capabilityID)
 	if err != nil {
 		return nil, err
-	}
-	var matchedFolders []int
-	for rows.Next() {
-		var fid int
-		if err = rows.Scan(&fid); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		matchedFolders = append(matchedFolders, fid)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return nil, err
-	}
-	if len(matchedFolders) == 1 {
-		fid := matchedFolders[0]
-		if capabilityID == EbookStorageCapabilityID {
-			if _, _, lerr := s.loadEbookLibrary(ctx, tx, orgID, fid); lerr == nil {
-				autoFolderID = &fid
-			}
-		} else {
-			if _, lerr := loadAudiobookLibrary(ctx, tx, orgID, fid); lerr == nil {
-				autoFolderID = &fid
-			}
-		}
 	}
 
 	id := "bsr_" + uuid.NewString()
@@ -193,6 +152,55 @@ VALUES($1, $2, $3, $4, $5, true, $6, $7)`,
 		out.LibraryID = *autoFolderID
 	}
 	return out, nil
+}
+
+// autoBindStorageFolder returns the single eligible enabled library folder ID
+// backed by sourceKey when unambiguous, or nil otherwise.
+func (s *Service) autoBindStorageFolder(ctx context.Context, tx pgx.Tx, orgID, sourceKey uuid.UUID, capabilityID string) (*int, error) {
+	folderTypes := []string{"book", "books", "ebook", "ebooks"}
+	if capabilityID == AudiobookBookwarehouseCapabilityID {
+		folderTypes = []string{"audiobook", "audiobooks"}
+	}
+	rows, err := tx.Query(ctx, `
+SELECT f.id
+FROM media_folders f
+JOIN library_storage_locations l ON l.folder_id = f.id AND l.source_key = $2
+JOIN resource_owners ro ON ro.id = f.owner_id
+WHERE f.enabled AND lower(btrim(f.type)) = ANY($3)
+  AND `+audiobookLibraryOwnership+`
+ORDER BY f.id
+LIMIT 2`, orgID, sourceKey, folderTypes)
+	if err != nil {
+		return nil, err
+	}
+	var matchedFolders []int
+	for rows.Next() {
+		var fid int
+		if err = rows.Scan(&fid); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		matchedFolders = append(matchedFolders, fid)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	if len(matchedFolders) != 1 {
+		return nil, nil
+	}
+	fid := matchedFolders[0]
+	if capabilityID == EbookStorageCapabilityID {
+		if _, _, lerr := s.loadEbookLibrary(ctx, tx, orgID, fid); lerr == nil {
+			return &fid, nil
+		}
+		return nil, nil
+	}
+	if _, lerr := loadAudiobookLibrary(ctx, tx, orgID, fid); lerr == nil {
+		return &fid, nil
+	}
+	return nil, nil
 }
 
 // UpdateStorageRequestIntegration updates the name and/or secret-free

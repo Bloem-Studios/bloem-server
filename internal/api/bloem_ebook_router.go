@@ -9,12 +9,13 @@ import (
 	"strings"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
-	"github.com/Silo-Server/silo-server/internal/bookrequests"
-	"github.com/Silo-Server/silo-server/internal/nativestorage"
-	"github.com/Silo-Server/silo-server/internal/requests"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	"github.com/Silo-Server/silo-server/internal/bookrequests"
+	"github.com/Silo-Server/silo-server/internal/nativestorage"
+	"github.com/Silo-Server/silo-server/internal/requests"
 )
 
 type ebookIntegrationReader interface {
@@ -38,6 +39,59 @@ type bloemEbookRouter struct {
 	validator    ebookIntegrationValidator
 }
 
+func (a bloemEbookRouter) storageConnection(ctx context.Context, in bookrequests.DispatchInput) (*pluginv1.RouterConnection, string, error) {
+	if a.storage == nil {
+		return nil, "", bookrequests.ErrInvalid
+	}
+	stored, err := a.storage.GetStorageRequestIntegration(ctx, in.Integration.ID)
+	if err != nil {
+		return nil, "", errors.New("ebook fulfillment connection unavailable")
+	}
+	if stored == nil || !stored.Enabled || stored.ID != in.Integration.ID || stored.InstallationID != in.Integration.InstallationID || stored.CapabilityID != in.Integration.CapabilityID {
+		return nil, "", bookrequests.ErrConflict
+	}
+	format, err := a.storagePreferredFormat(ctx, stored)
+	if err != nil {
+		return nil, "", err
+	}
+	config, err := structpb.NewStruct(stored.PluginConfig)
+	if err != nil {
+		return nil, "", bookrequests.ErrInvalid
+	}
+	if err = a.validator.ValidateEbookIntegration(ctx, in.Integration); err != nil {
+		return nil, "", err
+	}
+	// Native storage Bookwarehouse reads its URL and API key from its own
+	// storage installation config, never from RouterConnection.
+	return &pluginv1.RouterConnection{Id: stored.ID, Config: config}, format, nil
+}
+
+func (a bloemEbookRouter) storagePreferredFormat(ctx context.Context, stored *bookrequests.StorageRequestIntegration) (string, error) {
+	allowPDF, _ := stored.PluginConfig["allow_pdf"].(bool)
+	if configured, exists := stored.PluginConfig["preferred_format"]; exists {
+		format, valid := configured.(string)
+		if !valid || format != "epub" && (format != "pdf" || !allowPDF) {
+			return "", bookrequests.ErrInvalid
+		}
+		return format, nil
+	}
+	if a.native == nil || a.native.Registry == nil {
+		return "epub", nil
+	}
+	conn, err := a.native.Registry.RequestRouterConnection(ctx, stored.InstallationID)
+	if err != nil {
+		return "", errors.New("ebook fulfillment connection unavailable")
+	}
+	switch conn.PreferredFormat {
+	case "", "epub":
+		return "epub", nil
+	case "pdf":
+		return "pdf", nil
+	default:
+		return "", bookrequests.ErrInvalid
+	}
+}
+
 func (a bloemEbookRouter) connection(ctx context.Context, in bookrequests.DispatchInput) (*pluginv1.RouterConnection, string, error) {
 	if a.resolver == nil || a.validator == nil || in.Request.MediaType != "book" || in.Request.ISBN == "" || in.Request.ID == "" {
 		return nil, "", bookrequests.ErrInvalid
@@ -46,51 +100,7 @@ func (a bloemEbookRouter) connection(ctx context.Context, in bookrequests.Dispat
 		return nil, "", err
 	}
 	if in.Integration.StorageBacked {
-		if a.storage == nil {
-			return nil, "", bookrequests.ErrInvalid
-		}
-		stored, err := a.storage.GetStorageRequestIntegration(ctx, in.Integration.ID)
-		if err != nil {
-			return nil, "", errors.New("ebook fulfillment connection unavailable")
-		}
-		if stored == nil || !stored.Enabled || stored.ID != in.Integration.ID || stored.InstallationID != in.Integration.InstallationID || stored.CapabilityID != in.Integration.CapabilityID {
-			return nil, "", bookrequests.ErrConflict
-		}
-		format := "epub"
-		installationPDF := false
-		if a.native != nil && a.native.Registry != nil {
-			conn, err := a.native.Registry.RequestRouterConnection(ctx, stored.InstallationID)
-			if err != nil {
-				return nil, "", errors.New("ebook fulfillment connection unavailable")
-			}
-			if conn.PreferredFormat == "pdf" {
-				format = "pdf"
-				installationPDF = true
-			} else if conn.PreferredFormat != "" && conn.PreferredFormat != "epub" {
-				return nil, "", bookrequests.ErrInvalid
-			}
-		}
-		allowPDF, _ := stored.PluginConfig["allow_pdf"].(bool)
-		if configured, exists := stored.PluginConfig["preferred_format"]; exists {
-			var valid bool
-			format, valid = configured.(string)
-			installationPDF = false
-			if !valid || format != "epub" && (format != "pdf" || !allowPDF) {
-				return nil, "", bookrequests.ErrInvalid
-			}
-		} else if format == "pdf" && !allowPDF && !installationPDF {
-			return nil, "", bookrequests.ErrInvalid
-		}
-		config, err := structpb.NewStruct(stored.PluginConfig)
-		if err != nil {
-			return nil, "", bookrequests.ErrInvalid
-		}
-		if err = a.validator.ValidateEbookIntegration(ctx, in.Integration); err != nil {
-			return nil, "", err
-		}
-		// Native storage Bookwarehouse reads its URL and API key from its own
-		// storage installation config, never from RouterConnection.
-		return &pluginv1.RouterConnection{Id: stored.ID, Config: config}, format, nil
+		return a.storageConnection(ctx, in)
 	}
 	if a.integrations == nil {
 		return nil, "", bookrequests.ErrInvalid

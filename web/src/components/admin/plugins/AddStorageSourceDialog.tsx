@@ -193,12 +193,8 @@ function InfinidyskAddForm({
   const [allowSeries, setAllowSeries] = useState(true);
   const [allowInsecureHTTP, setAllowInsecureHTTP] = useState(false);
 
-  const mediaKinds = [
-    ...(allowMovies ? ["movies"] : []),
-    ...(allowSeries ? ["series"] : []),
-  ];
-  const layoutValid =
-    layoutMode === "direct" ? rootPath.trim() !== "" : libraryRoot.trim() !== "";
+  const mediaKinds = [...(allowMovies ? ["movies"] : []), ...(allowSeries ? ["series"] : [])];
+  const layoutValid = layoutMode === "direct" ? rootPath.trim() !== "" : libraryRoot.trim() !== "";
   const ready =
     baseURL.trim() !== "" &&
     apiKey !== "" &&
@@ -249,7 +245,7 @@ function InfinidyskAddForm({
           type="text"
           value={sourceName}
           onChange={(e) => setSourceName(e.target.value)}
-          placeholder="Infinidysk"
+          placeholder={bt("bloem.admin.storage.addDialog.infinidyskSourceNamePlaceholder")}
           autoComplete="off"
         />
       </label>
@@ -258,7 +254,7 @@ function InfinidyskAddForm({
         <Input
           type="url"
           required
-          placeholder="https://infinidysk.example"
+          placeholder={bt("bloem.admin.storage.addDialog.infinidyskServerUrlPlaceholder")}
           value={baseURL}
           onChange={(e) => setBaseURL(e.target.value)}
           autoComplete="off"
@@ -304,7 +300,9 @@ function InfinidyskAddForm({
           onChange={(e) => setLayoutMode(e.target.value as "direct" | "symlink")}
         >
           <option value="direct">{bt("bloem.admin.storage.addDialog.infinidyskDirectMode")}</option>
-          <option value="symlink">{bt("bloem.admin.storage.addDialog.infinidyskSymlinkMode")}</option>
+          <option value="symlink">
+            {bt("bloem.admin.storage.addDialog.infinidyskSymlinkMode")}
+          </option>
         </select>
       </label>
       {layoutMode === "direct" ? (
@@ -315,7 +313,7 @@ function InfinidyskAddForm({
             required
             value={rootPath}
             onChange={(e) => setRootPath(e.target.value)}
-            placeholder="/content"
+            placeholder={bt("bloem.admin.storage.addDialog.infinidyskRootPathPlaceholder")}
             autoComplete="off"
           />
         </label>
@@ -328,7 +326,7 @@ function InfinidyskAddForm({
               required
               value={libraryRoot}
               onChange={(e) => setLibraryRoot(e.target.value)}
-              placeholder="/mnt/fallback/library/tv-shows"
+              placeholder={bt("bloem.admin.storage.addDialog.infinidyskLibraryRootPlaceholder")}
               autoComplete="off"
             />
           </label>
@@ -338,14 +336,18 @@ function InfinidyskAddForm({
               type="text"
               value={linkTargetPrefix}
               onChange={(e) => setLinkTargetPrefix(e.target.value)}
-              placeholder="/mnt/fallback/dav"
+              placeholder={bt(
+                "bloem.admin.storage.addDialog.infinidyskLinkTargetPrefixPlaceholder",
+              )}
               autoComplete="off"
             />
           </label>
         </div>
       )}
       <fieldset className="space-y-1.5">
-        <legend className="text-sm">{bt("bloem.admin.storage.addDialog.infinidyskMediaKinds")}</legend>
+        <legend className="text-sm">
+          {bt("bloem.admin.storage.addDialog.infinidyskMediaKinds")}
+        </legend>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input
@@ -468,11 +470,7 @@ function DialogBody({
 
   if (choice === "infinidysk" && infinidysk) {
     return (
-      <InfinidyskAddForm
-        artifact={infinidysk}
-        onBack={() => setChoice(null)}
-        onDone={onClose}
-      />
+      <InfinidyskAddForm artifact={infinidysk} onBack={() => setChoice(null)} onDone={onClose} />
     );
   }
 

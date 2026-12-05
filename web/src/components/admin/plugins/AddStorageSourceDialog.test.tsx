@@ -1858,9 +1858,7 @@ Whitelisted IP: Not configured`;
         target: { value: "/mnt/fallback/library/tv-shows" },
       });
       fireEvent.click(screen.getByLabelText("Movies"));
-      fireEvent.click(
-        screen.getByLabelText("Allow unencrypted HTTP (trusted local network only)"),
-      );
+      fireEvent.click(screen.getByLabelText("Allow unencrypted HTTP (trusted local network only)"));
       fireEvent.click(screen.getByRole("button", { name: "Install Infinidysk" }));
 
       expect(install).toHaveBeenCalledTimes(1);

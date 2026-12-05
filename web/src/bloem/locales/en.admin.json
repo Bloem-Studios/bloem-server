@@ -14381,10 +14381,22 @@
       "value": "Local symlink library root"
     }
   ],
+  "bloem.admin.storage.addDialog.infinidyskLibraryRootPlaceholder": [
+    {
+      "type": 0,
+      "value": "/mnt/fallback/library/tv-shows"
+    }
+  ],
   "bloem.admin.storage.addDialog.infinidyskLinkTargetPrefix": [
     {
       "type": 0,
       "value": "Symlink target prefix"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskLinkTargetPrefixPlaceholder": [
+    {
+      "type": 0,
+      "value": "/mnt/fallback/dav"
     }
   ],
   "bloem.admin.storage.addDialog.infinidyskMediaKinds": [
@@ -14405,6 +14417,12 @@
       "value": "Infinidysk root path"
     }
   ],
+  "bloem.admin.storage.addDialog.infinidyskRootPathPlaceholder": [
+    {
+      "type": 0,
+      "value": "/content"
+    }
+  ],
   "bloem.admin.storage.addDialog.infinidyskSeries": [
     {
       "type": 0,
@@ -14417,10 +14435,22 @@
       "value": "Infinidysk server URL"
     }
   ],
+  "bloem.admin.storage.addDialog.infinidyskServerUrlPlaceholder": [
+    {
+      "type": 0,
+      "value": "https://infinidysk.example"
+    }
+  ],
   "bloem.admin.storage.addDialog.infinidyskSourceName": [
     {
       "type": 0,
       "value": "Source name"
+    }
+  ],
+  "bloem.admin.storage.addDialog.infinidyskSourceNamePlaceholder": [
+    {
+      "type": 0,
+      "value": "Infinidysk"
     }
   ],
   "bloem.admin.storage.addDialog.infinidyskSymlinkMode": [

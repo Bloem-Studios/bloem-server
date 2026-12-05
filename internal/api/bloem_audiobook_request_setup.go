@@ -101,41 +101,49 @@ func (s bloemAudiobookSetup) List(ctx context.Context, v bookrequests.Viewer, ed
 		return handlers.AudiobookRequestSetup{}, err
 	}
 	if editor && s.requirePlatform(ctx, v) == nil {
-		for i := range integrations {
-			if integrations[i].StorageBacked {
-				stored, err := s.books.GetStorageRequestIntegration(ctx, integrations[i].ID)
-				if err != nil || stored == nil {
-					continue
-				}
-				integrations[i].PluginConfig = stored.PluginConfig
-				if integrations[i].PluginConfig == nil {
-					integrations[i].PluginConfig = map[string]any{}
-				}
-				continue
-			}
-			if s.store == nil {
-				continue
-			}
-			stored, err := s.store.GetIntegration(ctx, integrations[i].ID)
-			if err != nil || stored == nil {
-				// The binding view stays usable when one row cannot be
-				// decrypted. Its plugin_config stays absent, which tells
-				// the editor the saved settings are unknown.
-				continue
-			}
-			if integrations[i].Bookwarehouse {
-				integrations[i].PluginConfig, integrations[i].StoredCredentials = bookwarehouseAudioEditorConfig(stored)
-				continue
-			}
-			integrations[i].PluginConfig = stored.PluginConfig
-			if integrations[i].PluginConfig == nil {
-				integrations[i].PluginConfig = map[string]any{}
-			}
-			secrets, _, _ := decodeAudiobookCredentials(stored.APIKeyRef)
-			integrations[i].StoredCredentials = slices.Sorted(maps.Keys(secrets))
-		}
+		s.populateEditorFields(ctx, integrations)
 	}
 	return handlers.AudiobookRequestSetup{Available: true, Integrations: integrations, Libraries: libraries, Installations: installations}, nil
+}
+
+func (s bloemAudiobookSetup) populateEditorFields(ctx context.Context, integrations []bookrequests.AudiobookIntegrationSummary) {
+	for i := range integrations {
+		if integrations[i].StorageBacked {
+			s.populateStorageEditorFields(ctx, &integrations[i])
+			continue
+		}
+		if s.store == nil {
+			continue
+		}
+		stored, err := s.store.GetIntegration(ctx, integrations[i].ID)
+		if err != nil || stored == nil {
+			// The binding view stays usable when one row cannot be
+			// decrypted. Its plugin_config stays absent, which tells
+			// the editor the saved settings are unknown.
+			continue
+		}
+		if integrations[i].Bookwarehouse {
+			integrations[i].PluginConfig, integrations[i].StoredCredentials = bookwarehouseAudioEditorConfig(stored)
+			continue
+		}
+		integrations[i].PluginConfig = stored.PluginConfig
+		if integrations[i].PluginConfig == nil {
+			integrations[i].PluginConfig = map[string]any{}
+		}
+		secrets, _, _ := decodeAudiobookCredentials(stored.APIKeyRef)
+		integrations[i].StoredCredentials = slices.Sorted(maps.Keys(secrets))
+	}
+}
+
+func (s bloemAudiobookSetup) populateStorageEditorFields(ctx context.Context, integration *bookrequests.AudiobookIntegrationSummary) {
+	stored, err := s.books.GetStorageRequestIntegration(ctx, integration.ID)
+	if err != nil || stored == nil {
+		return
+	}
+	integration.PluginConfig = stored.PluginConfig
+	if integration.PluginConfig == nil {
+		integration.PluginConfig = map[string]any{}
+	}
 }
 func (s bloemAudiobookSetup) requirePlatform(ctx context.Context, v bookrequests.Viewer) error {
 	if s.platform == nil || !v.Admin {
@@ -174,42 +182,7 @@ func (s bloemAudiobookSetup) Create(ctx context.Context, v bookrequests.Viewer, 
 	}
 	bookwarehouse := installations[index].Bookwarehouse
 	if installations[index].StorageBacked {
-		if len(in.PluginConfig) != 0 || len(in.Credentials) != 0 {
-			return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
-		}
-		nativeSources, err := s.nativeSources(ctx, v)
-		if err != nil {
-			return bookrequests.AudiobookIntegrationSummary{}, err
-		}
-		srcIdx := slices.IndexFunc(nativeSources, func(src plugins.NativeStorageRequestSource) bool {
-			return src.InstallationID == in.InstallationID && src.CapabilityID == in.CapabilityID
-		})
-		if srcIdx < 0 {
-			return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
-		}
-		var secrets []string
-		if s.native != nil && s.native.Registry != nil {
-			if conn, err := s.native.Registry.RequestRouterConnection(ctx, in.InstallationID); err == nil && conn.APIKey != "" {
-				secrets = append(secrets, conn.APIKey)
-			}
-		}
-		if s.router != nil {
-			fieldErrs, formErr, valErr := s.router.Validate(ctx, in.InstallationID, in.CapabilityID, requests.ResolvedRouterConnection{ID: "pending", Config: map[string]any{}}, nil)
-			if valErr != nil {
-				return bookrequests.AudiobookIntegrationSummary{}, errors.New("audiobook acquisition connection could not be validated")
-			}
-			if formErr != "" || len(fieldErrs) > 0 {
-				return bookrequests.AudiobookIntegrationSummary{}, audiobookUpdateError(&requests.ValidationError{FieldErrors: fieldErrs, FormError: formErr}, secrets)
-			}
-		}
-		created, err := s.books.CreateStorageRequestIntegration(ctx, v.OrganizationID, nativeSources[srcIdx].SourceKey, in.CapabilityID, in.Name, map[string]any{})
-		if err != nil {
-			if errors.Is(err, bookrequests.ErrConflict) || errors.Is(err, bookrequests.ErrInvalid) {
-				return bookrequests.AudiobookIntegrationSummary{}, err
-			}
-			return bookrequests.AudiobookIntegrationSummary{}, errors.New("audiobook acquisition connection could not be created")
-		}
-		return bookrequests.AudiobookIntegrationSummary{ID: created.ID, Name: created.Name, InstallationID: created.InstallationID, CapabilityID: created.CapabilityID, LibraryID: created.LibraryID, BindingRevision: created.BindingRevision, Ready: created.LibraryID > 0, DownloadRoots: []string{}, Bookwarehouse: true, StorageBacked: true}, nil
+		return s.createStorageBacked(ctx, v, in)
 	}
 	integration := requests.Integration{Name: in.Name, Enabled: true, InstallationID: &in.InstallationID, CapabilityID: in.CapabilityID, SupportedMediaTypes: []string{"audiobook"}}
 	if bookwarehouse {
@@ -237,6 +210,77 @@ func (s bloemAudiobookSetup) SetLibrary(ctx context.Context, v bookrequests.View
 		return bookrequests.AudiobookIntegrationSummary{}, err
 	}
 	return s.books.SetAudiobookIntegrationLibrary(ctx, v, id, libraryID, roots)
+}
+
+func (s bloemAudiobookSetup) storageSecrets(ctx context.Context, installationID int) []string {
+	if s.native == nil || s.native.Registry == nil {
+		return nil
+	}
+	conn, err := s.native.Registry.RequestRouterConnection(ctx, installationID)
+	if err != nil || conn.APIKey == "" {
+		return nil
+	}
+	return []string{conn.APIKey}
+}
+
+func (s bloemAudiobookSetup) createStorageBacked(ctx context.Context, v bookrequests.Viewer, in handlers.AudiobookRequestConnectionInput) (bookrequests.AudiobookIntegrationSummary, error) {
+	if len(in.PluginConfig) != 0 || len(in.Credentials) != 0 {
+		return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
+	}
+	nativeSources, err := s.nativeSources(ctx, v)
+	if err != nil {
+		return bookrequests.AudiobookIntegrationSummary{}, err
+	}
+	srcIdx := slices.IndexFunc(nativeSources, func(src plugins.NativeStorageRequestSource) bool {
+		return src.InstallationID == in.InstallationID && src.CapabilityID == in.CapabilityID
+	})
+	if srcIdx < 0 {
+		return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
+	}
+	if err := s.validateStorageBacked(ctx, in.InstallationID, in.CapabilityID); err != nil {
+		return bookrequests.AudiobookIntegrationSummary{}, err
+	}
+	created, err := s.books.CreateStorageRequestIntegration(ctx, v.OrganizationID, nativeSources[srcIdx].SourceKey, in.CapabilityID, in.Name, map[string]any{})
+	if err != nil {
+		if errors.Is(err, bookrequests.ErrConflict) || errors.Is(err, bookrequests.ErrInvalid) {
+			return bookrequests.AudiobookIntegrationSummary{}, err
+		}
+		return bookrequests.AudiobookIntegrationSummary{}, errors.New("audiobook acquisition connection could not be created")
+	}
+	return bookrequests.AudiobookIntegrationSummary{ID: created.ID, Name: created.Name, InstallationID: created.InstallationID, CapabilityID: created.CapabilityID, LibraryID: created.LibraryID, BindingRevision: created.BindingRevision, Ready: created.LibraryID > 0, DownloadRoots: []string{}, Bookwarehouse: true, StorageBacked: true}, nil
+}
+
+func (s bloemAudiobookSetup) validateStorageBacked(ctx context.Context, installationID int, capabilityID string) error {
+	if s.router == nil {
+		return nil
+	}
+	fieldErrs, formErr, valErr := s.router.Validate(ctx, installationID, capabilityID, requests.ResolvedRouterConnection{ID: "pending", Config: map[string]any{}}, nil)
+	if valErr != nil {
+		return errors.New("audiobook acquisition connection could not be validated")
+	}
+	if formErr != "" || len(fieldErrs) > 0 {
+		return audiobookUpdateError(&requests.ValidationError{FieldErrors: fieldErrs, FormError: formErr}, s.storageSecrets(ctx, installationID))
+	}
+	return nil
+}
+
+func (s bloemAudiobookSetup) updateStorageBacked(ctx context.Context, v bookrequests.Viewer, summary bookrequests.AudiobookIntegrationSummary, storageStored *bookrequests.StorageRequestIntegration, in handlers.AudiobookRequestConnectionUpdate) (bookrequests.AudiobookIntegrationSummary, error) {
+	if len(in.PluginConfig) != 0 || len(in.Credentials) != 0 {
+		return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
+	}
+	name := storageStored.Name
+	if in.Name != "" {
+		name = strings.TrimSpace(in.Name)
+		if name == "" || len(name) > 500 || !utf8.ValidString(name) {
+			return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
+		}
+	}
+	updated, err := s.books.UpdateStorageRequestIntegration(ctx, v.OrganizationID, storageStored.ID, name, storageStored.PluginConfig, storageStored.Revision)
+	if err != nil {
+		return bookrequests.AudiobookIntegrationSummary{}, err
+	}
+	summary.Name = updated.Name
+	return summary, nil
 }
 
 // saved returns a connection that is eligible for this organization's
@@ -294,22 +338,7 @@ func (s bloemAudiobookSetup) Update(ctx context.Context, v bookrequests.Viewer, 
 		return bookrequests.AudiobookIntegrationSummary{}, err
 	}
 	if summary.StorageBacked {
-		if len(in.PluginConfig) != 0 || len(in.Credentials) != 0 {
-			return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
-		}
-		name := storageStored.Name
-		if in.Name != "" {
-			name = strings.TrimSpace(in.Name)
-			if name == "" || len(name) > 500 || !utf8.ValidString(name) {
-				return bookrequests.AudiobookIntegrationSummary{}, bookrequests.ErrInvalid
-			}
-		}
-		updated, err := s.books.UpdateStorageRequestIntegration(ctx, v.OrganizationID, storageStored.ID, name, storageStored.PluginConfig, storageStored.Revision)
-		if err != nil {
-			return bookrequests.AudiobookIntegrationSummary{}, err
-		}
-		summary.Name = updated.Name
-		return summary, nil
+		return s.updateStorageBacked(ctx, v, summary, storageStored, in)
 	}
 	name := stored.Name
 	if in.Name != "" {

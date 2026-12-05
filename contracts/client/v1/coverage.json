@@ -2006,6 +2006,10 @@
       "reason": "Admin router option row for the bundled web UI's integration editor."
     },
     {
+      "type": "internal/requests.SeasonDetail",
+      "reason": "Internal TMDB season metadata persisted in PostgreSQL JSONB for fulfillment routing; omitted from the HTTP Request JSON payload via json:\"-\"."
+    },
+    {
       "type": "internal/requests.Settings",
       "reason": "Admin settings of the request subsystem (quotas and auto-approval) in the bundled web UI; clients receive the registered FeatureStatus projection."
     },
@@ -3447,6 +3451,26 @@
     },
     {
       "type": "internal/apiv2.DirectConnectionsStatus",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsAI",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsAIFeature",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsAIModel",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsAIPoint",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsAIUsage",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
     },
     {

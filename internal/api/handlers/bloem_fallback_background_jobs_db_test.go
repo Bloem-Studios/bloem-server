@@ -216,12 +216,11 @@ func TestBackgroundJobListsLeaveOutFallbackCopiesDB(t *testing.T) {
 			FROM media_files WHERE id = $1`, id).Scan(&lastError, &retryAfter, &chapters); err != nil {
 			t.Fatal(err)
 		}
-		deferred := strings.Contains(lastError, "fallback copy") && retryAfter != nil && retryAfter.After(time.Now().Add(29*24*time.Hour))
 		if len(chapters) == 1 && chapters[0].ThumbnailPath != "" {
 			made = append(made, id)
 		}
-		if slices.Contains(copies, id) != deferred {
-			t.Errorf("file %d: deferred as a fallback copy = %v (%q, %v)", id, deferred, lastError, retryAfter)
+		if slices.Contains(copies, id) && (lastError != "" || retryAfter != nil) {
+			t.Errorf("file %d: fallback copy should be skipped by SQL without writing a retry penalty (%q, %v)", id, lastError, retryAfter)
 		}
 	}
 	requireOnly("chapter thumbnails made", made)
