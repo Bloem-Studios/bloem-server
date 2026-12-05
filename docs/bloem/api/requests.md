@@ -961,6 +961,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `name` | string | yes |  |
 | `plugin_config` | object of any |  |  |
 | `ready` | boolean | yes |  |
+| `storage_backed` | boolean |  |  |
 | `stored_credentials` | array of string |  |  |
 
 ### AudiobookLibrary
@@ -1100,6 +1101,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `id` | string | yes |  |
 | `library_id` | integer (int64) | yes |  |
 | `name` | string | yes |  |
+| `storage_backed` | boolean |  |  |
 
 ### EbookLibrary
 
@@ -1127,6 +1129,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `capability_id` | string | yes |  |
 | `id` | integer (int64) | yes |  |
 | `name` | string | yes |  |
+| `storage_backed` | boolean |  |  |
 
 ### EbookRequestPolicy
 

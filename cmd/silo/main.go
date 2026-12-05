@@ -4057,6 +4057,7 @@ func main() {
 			taskMgr.Register(tasks.NewSyncUserCollectionsTask(userCollectionScheduler))
 		}
 		if watchProviderService != nil {
+			taskMgr.Register(tasks.NewSyncWatchProvidersTask(watchProviderService))
 			taskMgr.Register(tasks.NewBloemSyncWatchProvidersTask(watchProviderService))
 		}
 		// The reconcile pass routes requests, which reads TMDB for requests

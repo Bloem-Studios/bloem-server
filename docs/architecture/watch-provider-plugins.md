@@ -354,13 +354,3 @@ Lifecycle hooks fire only on the node that changed a plugin, so every API node
 also invalidates its installation cache and rebuilds its watch provider registry
 every two minutes. A plugin another node installed reaches every node's registry
 within that interval.
-
-## Bloem sync schedule and dropped history backfill
-
-Bloem registers `tasks.NewBloemSyncWatchProvidersTask`
-(`internal/taskmanager/tasks/bloem_sync_watch_providers.go`) so scheduled watch
-provider syncs run every **15 minutes** (instead of stock Silo's hourly interval).
-Before `ExportWatched` runs on a connection, Bloem also calls
-`requeueBackfillExports` (`internal/watchsync/bloem_history_backfill.go`) to
-requeue stale `not_found` and `exhausted` outbound history export rows so
-previously dropped watch history plays are retried cleanly on subsequent syncs.

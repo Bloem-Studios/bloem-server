@@ -980,7 +980,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "32909b811fb5b94a"
+   "func main() {": "7eb1a8997e826e3b"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1001,7 +1001,7 @@
    "func (r *Runner) executeCatalogImport(job *models.AdminJob) {": "d0577a209cf07304"
   },
   "internal/ai/llm/transcribe.go": {
-   "func (c *Client) Transcribe(ctx context.Context, req TranscribeRequest) (*Transc": "9d6234d318281ec8"
+   "func (c *Client) Transcribe(ctx context.Context, req TranscribeRequest) (*Transc": "3b5ec3eb11bb3caf"
   },
   "internal/api/handlers/admin.go": {
    "func (h *AdminHandler) groupPolicies(ctx context.Context) (map[int64]access.Grou": "d65f465cf90e6bc1"
@@ -1328,13 +1328,13 @@
    "func scanEpisodeListMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {": "8b4c52fae43cdc6b"
   },
   "internal/scanner/probe.go": {
-   "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "ee3d3dc558712d6e"
+   "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "8b202a6f9c3ab285"
   },
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
    "func (s *Scanner) ScanSubtree(ctx context.Context, folder *models.MediaFolder, s": "4ece922239ee2a59",
-   "func (s *Scanner) probeFile(ctx context.Context, filePath string) (probe *ProbeD": "0d5f1da48392314e",
-   "func (s *Scanner) processFile(": "6c526835b3b2ae90",
+   "func (s *Scanner) probeFile(ctx context.Context, filePath string, marked bool) (": "0b88a6d53b6f7b08",
+   "func (s *Scanner) processFile(": "b6d6e9ba6919bf48",
    "func (s *Scanner) reconcileLibraryMemberships(ctx context.Context, folderID int,": "5d83a70ed126a22b",
    "func (s *Scanner) reconcileScopedLibraryMemberships(ctx context.Context, folderI": "0bde8f10d4f52e8b",
    "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5",
@@ -1424,5 +1424,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "a55887d319d5c4b4dbe60ef228cc435ab18deeaa"
+ "silo": "cdf344f9d238ee5e11e04a581538ab14f85b96c8"
 }
