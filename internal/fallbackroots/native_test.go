@@ -109,7 +109,7 @@ func TestRegistryNativeMatchingAndMirrorOfLogicalPath(t *testing.T) {
 
 	// Verify SQL range bounds match scopedFile and reject otherScopedFile / unscopedFile.
 	lower, upper := pathscope.DescendantRange(locPath)
-	if !(scopedFile >= lower && scopedFile < upper) {
+	if scopedFile < lower || scopedFile >= upper {
 		t.Fatalf("scopedFile %q outside DescendantRange [%q, %q)", scopedFile, lower, upper)
 	}
 	if otherScopedFile >= lower && otherScopedFile < upper {

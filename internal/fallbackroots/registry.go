@@ -114,58 +114,14 @@ func Parse(raw string) ([]Root, error) {
 			return nil, fmt.Errorf("%s entry %d must specify exactly one of path or source_key", SettingKey, i)
 		}
 		var root Root
+		var parseErr error
 		if hasPath {
-			if e.DirectoryID != nil || e.LogicalPath != nil {
-				return nil, fmt.Errorf("%s entry %d: directory_id and logical_path apply only to source_key roots", SettingKey, i)
-			}
-			p := strings.TrimSpace(*e.Path)
-			if p == "" || !filepath.IsAbs(p) || strings.ContainsRune(p, 0) {
-				return nil, fmt.Errorf("%s entry %d: path must be an absolute path", SettingKey, i)
-			}
-			p = filepath.Clean(p)
-			if p == string(filepath.Separator) {
-				return nil, fmt.Errorf("%s entry %d: path must not be the filesystem root", SettingKey, i)
-			}
-			for _, other := range roots {
-				if other.IsNative() {
-					continue
-				}
-				if other.Path == p {
-					return nil, fmt.Errorf("%s lists %s twice", SettingKey, p)
-				}
-				if under(p, other.Path) || under(other.Path, p) {
-					return nil, fmt.Errorf("%s roots %s and %s overlap", SettingKey, other.Path, p)
-				}
-			}
-			root = Root{LibraryID: *e.LibraryID, Path: p}
+			root, parseErr = parseFilesystemRoot(i, e, roots)
 		} else {
-			if e.Path != nil {
-				return nil, fmt.Errorf("%s entry %d must specify exactly one of path or source_key", SettingKey, i)
-			}
-			parsedKey, err := uuid.Parse(strings.TrimSpace(*e.SourceKey))
-			if err != nil || parsedKey == uuid.Nil {
-				return nil, fmt.Errorf("%s entry %d: source_key must be a valid UUID", SettingKey, i)
-			}
-			root = Root{LibraryID: *e.LibraryID, SourceKey: parsedKey.String()}
-			if e.DirectoryID != nil {
-				dirID := strings.TrimSpace(*e.DirectoryID)
-				if len(dirID) > 1024 || strings.ContainsRune(dirID, 0) || !utf8.ValidString(dirID) {
-					return nil, fmt.Errorf("%s entry %d: invalid directory_id", SettingKey, i)
-				}
-				root.DirectoryID = dirID
-			}
-			if e.LogicalPath != nil {
-				lp, err := cleanLogicalPath(*e.LogicalPath)
-				if err != nil {
-					return nil, fmt.Errorf("%s entry %d: %w", SettingKey, i, err)
-				}
-				root.LogicalPath = lp
-			}
-			for _, other := range roots {
-				if other.IsNative() && other.LibraryID == root.LibraryID && other.SourceKey == root.SourceKey {
-					return nil, fmt.Errorf("%s lists library %d source_key %s twice", SettingKey, root.LibraryID, root.SourceKey)
-				}
-			}
+			root, parseErr = parseNativeRoot(i, e, roots)
+		}
+		if parseErr != nil {
+			return nil, parseErr
 		}
 		if e.MirrorsPrefix != nil {
 			m := strings.TrimSpace(*e.MirrorsPrefix)
@@ -203,13 +159,70 @@ func (r Root) describe() string {
 	return r.Path
 }
 
+func parseFilesystemRoot(i int, e *rootJSON, roots []Root) (Root, error) {
+	if e.DirectoryID != nil || e.LogicalPath != nil {
+		return Root{}, fmt.Errorf("%s entry %d: directory_id and logical_path apply only to source_key roots", SettingKey, i)
+	}
+	p := strings.TrimSpace(*e.Path)
+	if p == "" || !filepath.IsAbs(p) || strings.ContainsRune(p, 0) {
+		return Root{}, fmt.Errorf("%s entry %d: path must be an absolute path", SettingKey, i)
+	}
+	p = filepath.Clean(p)
+	if p == string(filepath.Separator) {
+		return Root{}, fmt.Errorf("%s entry %d: path must not be the filesystem root", SettingKey, i)
+	}
+	for _, other := range roots {
+		if other.IsNative() {
+			continue
+		}
+		if other.Path == p {
+			return Root{}, fmt.Errorf("%s lists %s twice", SettingKey, p)
+		}
+		if under(p, other.Path) || under(other.Path, p) {
+			return Root{}, fmt.Errorf("%s roots %s and %s overlap", SettingKey, other.Path, p)
+		}
+	}
+	return Root{LibraryID: *e.LibraryID, Path: p}, nil
+}
+
+func parseNativeRoot(i int, e *rootJSON, roots []Root) (Root, error) {
+	if e.Path != nil {
+		return Root{}, fmt.Errorf("%s entry %d must specify exactly one of path or source_key", SettingKey, i)
+	}
+	parsedKey, err := uuid.Parse(strings.TrimSpace(*e.SourceKey))
+	if err != nil || parsedKey == uuid.Nil {
+		return Root{}, fmt.Errorf("%s entry %d: source_key must be a valid UUID", SettingKey, i)
+	}
+	root := Root{LibraryID: *e.LibraryID, SourceKey: parsedKey.String()}
+	if e.DirectoryID != nil {
+		dirID := strings.TrimSpace(*e.DirectoryID)
+		if len(dirID) > 1024 || strings.ContainsRune(dirID, 0) || !utf8.ValidString(dirID) {
+			return Root{}, fmt.Errorf("%s entry %d: invalid directory_id", SettingKey, i)
+		}
+		root.DirectoryID = dirID
+	}
+	if e.LogicalPath != nil {
+		lp, err := cleanLogicalPath(*e.LogicalPath)
+		if err != nil {
+			return Root{}, fmt.Errorf("%s entry %d: %w", SettingKey, i, err)
+		}
+		root.LogicalPath = lp
+	}
+	for _, other := range roots {
+		if other.IsNative() && other.LibraryID == root.LibraryID && other.SourceKey == root.SourceKey {
+			return Root{}, fmt.Errorf("%s lists library %d source_key %s twice", SettingKey, root.LibraryID, root.SourceKey)
+		}
+	}
+	return root, nil
+}
+
 func cleanLogicalPath(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" || s == "/" || s == "." {
 		return "", nil
 	}
 	if len(s) > 4096 || strings.ContainsRune(s, 0) || strings.ContainsRune(s, '\\') || !utf8.ValidString(s) {
-		return "", fmt.Errorf("invalid logical_path")
+		return "", errors.New("invalid logical_path")
 	}
 	s = strings.Trim(s, "/")
 	cleaned := path.Clean(s)
@@ -217,7 +230,7 @@ func cleanLogicalPath(raw string) (string, error) {
 		return "", nil
 	}
 	if cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
-		return "", fmt.Errorf("logical_path must stay relative")
+		return "", errors.New("logical_path must stay relative")
 	}
 	return cleaned, nil
 }

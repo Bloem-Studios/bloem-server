@@ -195,8 +195,8 @@ func updateNativeRootSelectionTx(ctx context.Context, tx pgx.Tx, t trackedNative
 }
 
 func addNativeRootTx(ctx context.Context, tx pgx.Tx, root Root) (locPath, reason string, err error) {
-	sourceKey, err := uuid.Parse(root.SourceKey)
-	if err != nil || sourceKey == uuid.Nil {
+	sourceKey, parseErr := uuid.Parse(root.SourceKey)
+	if parseErr != nil || sourceKey == uuid.Nil {
 		return "", "invalid source_key", nil
 	}
 	var (
