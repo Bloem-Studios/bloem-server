@@ -22,7 +22,7 @@ A library can read its files from four kinds of place, mixed as needed:
   DigitalOcean Spaces, Hetzner or another S3 service. One **source** can cover a
   single bucket, or every bucket its keys can see.
 - **Bookwarehouse**, a book service whose shelves Bloem browses like folders.
-- **Infinidysk** (`bloem.storage.infinidysk`), a Usenet streaming server read
+- **[Infinidysk 2.x](https://www.infinidysk.com/v2/)** ([GitHub](https://github.com/infinidysk/infinidysk), plugin `bloem.storage.infinidysk`), a Usenet streaming server read
   directly over HTTP `Range` requests with no rclone or FUSE mount. It supports
   direct API browsing (`/content`) or local symlink trees (such as Sonarr,
   Radarr, or fallback harvester trees) and can run in any of three topologies:
