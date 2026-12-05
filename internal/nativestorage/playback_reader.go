@@ -77,8 +77,7 @@ func (c *Coordinator) authorizePlayback(ctx context.Context, file models.MediaFi
 		return source, ref, err
 	}
 	source = clonePlaybackSource(source)
-	location, err := storagesource.CatalogLocation(ref.LocationID, ref.EntryID)
-	if err != nil || location != actualFile.FilePath {
+	if !storagesource.MatchesCatalogLocation(ref.LocationID, ref.EntryID, actualFile.FilePath) {
 		return source, ref, storagesource.ErrReferenceConflict
 	}
 	if !source.Enabled || source.InstallationID == nil {

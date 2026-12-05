@@ -36,6 +36,10 @@ func TestNativeStorageOrganizationProxyGuard(t *testing.T) {
 		// encoding/json folds U+017F (long s) to "s" and U+212A (Kelvin) to "k".
 		{"username_long_s", map[string]any{"http_proxy_uſername": "u"}, "http_proxy_username"},
 		{"password_long_s", map[string]any{"http_proxy_paſſword": "p"}, "http_proxy_password"},
+		{"library_root", map[string]any{"library_root": "/mnt/fallback/library"}, "library_root"},
+		{"library_root_upper", map[string]any{"LIBRARY_ROOT": "/mnt/fallback/library"}, "library_root"},
+		{"link_target_prefix", map[string]any{"link_target_prefix": "/mnt/fallback/dav"}, "link_target_prefix"},
+		{"link_target_prefix_kelvin", map[string]any{"linK_target_prefix": "/mnt/fallback/dav"}, "link_target_prefix"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := nativeStorageOrganizationConnectionGuard(t.Context(), auth.AdminScopeOrganization, config(tc.connection))

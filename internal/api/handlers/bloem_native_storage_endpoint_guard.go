@@ -13,10 +13,10 @@ import (
 // where a storage plugin process connects, or relax that.
 var nativeStorageGuardedConnectionKeys = []string{"endpoint", "base_url", "allow_loopback_http", "allow_insecure_http"}
 
-// nativeStoragePlatformOnlyConnectionKeys are the S3 proxy fields. A proxy
-// names any host and port the plugin then connects to, so only a platform
-// administrator may set them.
-var nativeStoragePlatformOnlyConnectionKeys = []string{"http_proxy", "http_proxy_username", "http_proxy_password"}
+// nativeStoragePlatformOnlyConnectionKeys are connection fields that let a
+// storage plugin connect through an arbitrary proxy or read host filesystem
+// paths, so only a platform administrator may set them.
+var nativeStoragePlatformOnlyConnectionKeys = []string{"http_proxy", "http_proxy_username", "http_proxy_password", "library_root", "link_target_prefix"}
 
 const nativeStoragePlatformSettingCode = "platform_setting_required"
 

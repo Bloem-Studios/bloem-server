@@ -58,14 +58,22 @@ func (s SiloStatus) Pending() bool { return s.Registered > 0 || s.Files > 0 }
 func ReadSiloStatus(ctx context.Context, pool *pgxpool.Pool) (SiloStatus, error) {
 	var s SiloStatus
 	err := readtx.Query(ctx, pool, `
-		SELECT count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $1 AND p.id IS NOT NULL),
-		       count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $1 AND p.id IS NULL),
-		       count(*) FILTER (WHERE t.retired_at IS NULL AND t.origin = $2 AND p.id IS NOT NULL),
+		WITH tracked AS (
+			SELECT t.retired_at, t.origin, p.id IS NOT NULL AS present
+			FROM bloem_fallback_root_paths t
+			LEFT JOIN media_folder_paths p ON p.path = t.path AND p.media_folder_id = t.library_id
+			UNION ALL
+			SELECT t.retired_at, t.origin, l.id IS NOT NULL AS present
+			FROM bloem_fallback_storage_locations t
+			LEFT JOIN library_storage_locations l ON l.id = t.location_id AND l.folder_id = t.library_id
+		)
+		SELECT count(*) FILTER (WHERE retired_at IS NULL AND origin = $1 AND present),
+		       count(*) FILTER (WHERE retired_at IS NULL AND origin = $1 AND NOT present),
+		       count(*) FILTER (WHERE retired_at IS NULL AND origin = $2 AND present),
 		       (SELECT count(*) FROM (`+filesToWithdrawSQL+`) f),
 		       (SELECT count(*) FROM (`+fallbackOnlySQL+`) o),
 		       (SELECT count(*) FROM node_heartbeats WHERE updated_at > now() - $3::interval)
-		FROM bloem_fallback_root_paths t
-		LEFT JOIN media_folder_paths p ON p.path = t.path AND p.media_folder_id = t.library_id`,
+		FROM tracked`,
 		[]any{originAdded, originAdmin, RunningNodesWindow.String()},
 		func(rows pgx.Rows) error {
 			if !rows.Next() {
@@ -79,25 +87,32 @@ func ReadSiloStatus(ctx context.Context, pool *pgxpool.Pool) (SiloStatus, error)
 	return s, nil
 }
 
-// WithdrawnRoots counts the current roots Sync added whose library path is
-// gone (SiloStatus.Withdrawn), reading only the tracking and path rows: Bloem
-// runs it at every start.
+// WithdrawnRoots counts the current roots Sync added whose library path or
+// storage location is gone (SiloStatus.Withdrawn), reading only the tracking
+// and path/location rows: Bloem runs it at every start.
 func WithdrawnRoots(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	var n int
 	if err := pool.QueryRow(ctx, `
-		SELECT count(*) FROM bloem_fallback_root_paths t
-		WHERE t.retired_at IS NULL AND t.origin = $1
-		  AND NOT EXISTS (SELECT 1 FROM media_folder_paths p WHERE p.path = t.path AND p.media_folder_id = t.library_id)`,
+		SELECT (
+			SELECT count(*) FROM bloem_fallback_root_paths t
+			WHERE t.retired_at IS NULL AND t.origin = $1
+			  AND NOT EXISTS (SELECT 1 FROM media_folder_paths p WHERE p.path = t.path AND p.media_folder_id = t.library_id)
+		) + (
+			SELECT count(*) FROM bloem_fallback_storage_locations t
+			WHERE t.retired_at IS NULL AND t.origin = $1
+			  AND NOT EXISTS (SELECT 1 FROM library_storage_locations l WHERE l.id = t.location_id AND l.folder_id = t.library_id)
+		)`,
 		originAdded).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count withdrawn fallback roots: %w", err)
 	}
 	return n, nil
 }
 
-// WithdrawForSilo removes the library path of every current root Sync added,
-// and returns those roots. Their tracking rows stay, so Bloem's next Sync
-// adds the roots back. An admin's own path stays a library path. It runs
-// under Sync's lock, in Sync's lock order; running it again is safe.
+// WithdrawForSilo removes the library path (or native storage location) of
+// every current root Sync added, and returns those roots. Their tracking rows
+// stay, so Bloem's next Sync adds the roots back. An admin's own path stays a
+// library path. It runs under Sync's lock, in Sync's lock order; running it
+// again is safe.
 func WithdrawForSilo(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
 	var withdrawn []Root
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -106,7 +121,9 @@ func WithdrawForSilo(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
 			return fmt.Errorf("lock fallback roots: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
-			SELECT id FROM media_folders WHERE id IN (SELECT library_id FROM bloem_fallback_root_paths)
+			SELECT id FROM media_folders
+			WHERE id IN (SELECT library_id FROM bloem_fallback_root_paths)
+			   OR id IN (SELECT library_id FROM bloem_fallback_storage_locations)
 			ORDER BY id FOR KEY SHARE`); err != nil {
 			return fmt.Errorf("lock libraries: %w", err)
 		}
@@ -122,6 +139,25 @@ func WithdrawForSilo(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
 				return fmt.Errorf("withdraw fallback root %s: %w", t.root.Path, err)
 			}
 			withdrawn = append(withdrawn, t.root)
+		}
+		nativeTracked, err := readTrackedNative(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, t := range nativeTracked {
+			if t.retired || t.origin != originAdded || !t.exists {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM library_storage_locations WHERE id = $1 AND folder_id = $2`, t.locationID, t.libraryID); err != nil {
+				return fmt.Errorf("withdraw fallback storage location %s: %w", t.path, err)
+			}
+			withdrawn = append(withdrawn, Root{
+				LibraryID:   t.libraryID,
+				Path:        t.path,
+				SourceKey:   t.sourceKey.String(),
+				DirectoryID: t.directoryID,
+				LogicalPath: t.logicalPath,
+			})
 		}
 		return nil
 	})
@@ -146,7 +182,11 @@ func WithdrawForSilo(ctx context.Context, pool *pgxpool.Pool) ([]Root, error) {
 const filesToWithdrawSQL = `
 	SELECT DISTINCT mf.id, mf.media_folder_id, mf.content_id, mf.episode_id, mf.extra_id, mf.missing_since,
 	       mf.season_number, mf.episode_number
-	FROM bloem_fallback_root_paths t
+	FROM (
+		SELECT library_id, path FROM bloem_fallback_root_paths
+		UNION ALL
+		SELECT library_id, path FROM bloem_fallback_storage_locations
+	) t
 	CROSS JOIN LATERAL (
 		SELECT f.id, f.media_folder_id, f.file_path, f.content_id, f.episode_id, f.extra_id, f.missing_since,
 		       f.season_number, f.episode_number

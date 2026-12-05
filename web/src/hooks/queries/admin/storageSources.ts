@@ -541,6 +541,9 @@ export function storageSourceLabel(source: StorageSource): string {
       ? bloemT("bloem.admin.storage.labels.allBucketsSource", { name })
       : name;
   }
+  if (source.plugin_id === "bloem.storage.infinidysk") {
+    return source.connection_summary?.source_name || source.provider_source_id;
+  }
   return `${source.provider_source_id} (${source.plugin_id})`;
 }
 

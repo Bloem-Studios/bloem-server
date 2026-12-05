@@ -124,9 +124,22 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 	videos := make([]scanner.StorageMovie, 0, len(candidates))
 	var probe []int
 	for _, i := range candidates {
-		if entry := page.GetEntries()[i]; unchanged[entry.GetId()] {
+		entry := page.GetEntries()[i]
+		if unchanged[entry.GetId()] {
 			videos = append(videos, scanner.UnprobedStorageVideo(entry))
-		} else if probes.admit() {
+			continue
+		}
+		if location.FallbackScoped {
+			mirrored, ok, err := c.scanner.MirrorStorageVideo(ctx, folder, location, entry)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				videos = append(videos, mirrored)
+				continue
+			}
+		}
+		if probes.admit() {
 			probe = append(probe, i)
 		}
 	}

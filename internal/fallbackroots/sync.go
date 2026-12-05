@@ -130,15 +130,23 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, syncLockKey); err != nil {
 		return nil, fmt.Errorf("lock fallback roots: %w", err)
 	}
+	var fsRoots, nativeRoots []Root
 	configured := make(map[string]int, len(roots))
 	libraries := make([]int64, 0, len(roots))
 	for _, r := range roots {
-		configured[r.Path] = r.LibraryID
 		libraries = append(libraries, int64(r.LibraryID))
+		if r.IsNative() {
+			nativeRoots = append(nativeRoots, r)
+		} else {
+			fsRoots = append(fsRoots, r)
+			configured[r.Path] = r.LibraryID
+		}
 	}
 	if _, err := tx.Exec(ctx, `
 		SELECT id FROM media_folders
-		WHERE id = ANY($1) OR id IN (SELECT library_id FROM bloem_fallback_root_paths)
+		WHERE id = ANY($1)
+		   OR id IN (SELECT library_id FROM bloem_fallback_root_paths)
+		   OR id IN (SELECT library_id FROM bloem_fallback_storage_locations)
 		ORDER BY id FOR KEY SHARE`, libraries); err != nil {
 		return nil, fmt.Errorf("lock libraries: %w", err)
 	}
@@ -191,7 +199,7 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 		}
 	}
 	var rejected []error
-	for _, root := range roots {
+	for _, root := range fsRoots {
 		if owned[root.key()] {
 			report.Accepted = append(report.Accepted, root)
 			continue
@@ -216,7 +224,15 @@ func syncTx(ctx context.Context, tx pgx.Tx, roots []Root, report *SyncReport) ([
 			report.Removed = append(report.Removed, root)
 		}
 	}
+	nativeRejected, err := syncNativeRootsTx(ctx, tx, nativeRoots, report)
+	if err != nil {
+		return nil, err
+	}
+	rejected = append(rejected, nativeRejected...)
 	if err := forgetSettledRetired(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := forgetSettledRetiredNative(ctx, tx); err != nil {
 		return nil, err
 	}
 	report.Tracked, report.Retired, err = readTrackedRoots(ctx, tx)
@@ -332,7 +348,7 @@ func addRoot(ctx context.Context, tx pgx.Tx, root Root) (added bool, reason stri
 	)
 	if err := tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM media_folders WHERE id = $1),
-		       EXISTS (SELECT 1 FROM library_storage_locations WHERE folder_id = $1),
+		       EXISTS (SELECT 1 FROM library_storage_locations l WHERE l.folder_id = $1 AND NOT EXISTS (SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id = l.id)),
 		       COALESCE((SELECT type FROM media_folders WHERE id = $1), '')`,
 		root.LibraryID).Scan(&exists, &sourced, &libraryType); err != nil {
 		return false, "", fmt.Errorf("read library %d: %w", root.LibraryID, err)

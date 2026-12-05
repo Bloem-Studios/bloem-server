@@ -50,3 +50,15 @@ it("offers a Bookwarehouse source only to libraries of its own feed", () => {
   }
   expect(supportsSource(ready, ebooks, "manga")).toBe(false);
 });
+it("offers an Infinidysk source to advertised movie and series libraries only", () => {
+  const ready = {
+    supported_source_media: [{ source_kind: "infinidysk", media_kinds: ["movies", "series"] }],
+    native_audio_libraries: true,
+    native_audio_playback: true,
+  } as LocationCapabilities;
+  const inf = { ...source, plugin_id: "bloem.storage.infinidysk", root_entry_id: "root" };
+  expect(supportsSource(ready, inf, "movies")).toBe(true);
+  expect(supportsSource(ready, inf, "series")).toBe(true);
+  expect(supportsSource(ready, inf, "ebooks")).toBe(false);
+  expect(supportsSource(ready, inf, "audiobooks")).toBe(false);
+});

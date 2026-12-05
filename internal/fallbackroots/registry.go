@@ -17,10 +17,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/Silo-Server/silo-server/internal/pathscope"
 )
@@ -31,33 +35,54 @@ const SettingKey = "bloem.fallback_roots"
 // maxRoots bounds the setting; each root is a library path and a scan scope.
 const maxRoots = 256
 
-// Root is one fallback root: an absolute, cleaned folder whose files belong
-// to the library as hidden fallback versions.
+// Root is one fallback root: either an absolute, cleaned folder whose files
+// belong to the library as hidden fallback versions, or a native storage
+// fallback location identified by source_key (and optional directory_id /
+// logical_path), whose runtime Path is "bloem-storage:<location_id>".
 type Root struct {
 	LibraryID int    `json:"library_id"`
-	Path      string `json:"path"`
+	Path      string `json:"path,omitempty"`
+	// SourceKey identifies a native storage source (UUID) when this fallback
+	// root is backed by a native storage plugin instead of a filesystem path.
+	SourceKey   string `json:"source_key,omitempty"`
+	DirectoryID string `json:"directory_id,omitempty"`
+	LogicalPath string `json:"logical_path,omitempty"`
 	// MirrorsPrefix, when set, is an absolute, cleaned folder the root
-	// mirrors: the file at Path/rel is a copy of the file at
-	// MirrorsPrefix/rel (MirrorOf). It lives only in the setting; the
-	// database tracks a root by library and path (key).
+	// mirrors: the file at Path/rel (or native logical path rel) is a copy of
+	// the file at MirrorsPrefix/rel (MirrorOf / MirrorOfLogicalPath). It lives
+	// only in the setting; the database tracks a root by library and path or
+	// source_key.
 	MirrorsPrefix string `json:"mirrors_prefix,omitempty"`
 }
 
-// key is the root as the database tracks it: its library and path.
-func (r Root) key() Root { return Root{LibraryID: r.LibraryID, Path: r.Path} }
+// IsNative reports whether this fallback root is backed by a native storage source.
+func (r Root) IsNative() bool { return r.SourceKey != "" }
+
+// key is the root as the database tracks it: its library and path (or source_key).
+func (r Root) key() Root {
+	if r.IsNative() {
+		return Root{LibraryID: r.LibraryID, SourceKey: r.SourceKey}
+	}
+	return Root{LibraryID: r.LibraryID, Path: r.Path}
+}
 
 type rootJSON struct {
 	LibraryID     *int    `json:"library_id"`
 	Path          *string `json:"path"`
+	SourceKey     *string `json:"source_key"`
+	DirectoryID   *string `json:"directory_id"`
+	LogicalPath   *string `json:"logical_path"`
 	MirrorsPrefix *string `json:"mirrors_prefix"`
 }
 
 // Parse validates the setting's value. Empty, whitespace and JSON null mean
-// no roots. Every root needs a positive library_id and an absolute path other
-// than the filesystem root; paths are cleaned, and no root may equal or
-// contain another. A mirrors_prefix, when given (JSON null is none), must be
-// an absolute path outside every root, and is cleaned. Whether the library
-// exists is checked by Sync.
+// no roots. Every root needs a positive library_id and either an absolute path
+// other than the filesystem root OR a native storage source_key UUID (with
+// optional directory_id and logical_path). Filesystem paths are cleaned, and
+// no filesystem root may equal or contain another; no native root may repeat
+// the same (library_id, source_key). A mirrors_prefix, when given (JSON null
+// is none), must be an absolute path outside every filesystem root, and is
+// cleaned. Whether the library or source exists is checked by Sync.
 func Parse(raw string) ([]Root, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || raw == "null" {
@@ -67,7 +92,7 @@ func Parse(raw string) ([]Root, error) {
 	dec.DisallowUnknownFields()
 	var entries []*rootJSON
 	if err := dec.Decode(&entries); err != nil {
-		return nil, fmt.Errorf("%s must be a JSON array of {\"library_id\": number, \"path\": string, \"mirrors_prefix\": optional string}: %w", SettingKey, err)
+		return nil, fmt.Errorf("%s must be a JSON array of fallback root objects: %w", SettingKey, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s must hold a single JSON array", SettingKey)
@@ -77,29 +102,71 @@ func Parse(raw string) ([]Root, error) {
 	}
 	roots := make([]Root, 0, len(entries))
 	for i, e := range entries {
-		if e == nil || e.LibraryID == nil || e.Path == nil {
-			return nil, fmt.Errorf("%s entry %d needs library_id and path", SettingKey, i)
+		if e == nil || e.LibraryID == nil {
+			return nil, fmt.Errorf("%s entry %d needs library_id and either path or source_key", SettingKey, i)
 		}
 		if *e.LibraryID <= 0 {
 			return nil, fmt.Errorf("%s entry %d: library_id must be positive", SettingKey, i)
 		}
-		p := strings.TrimSpace(*e.Path)
-		if p == "" || !filepath.IsAbs(p) || strings.ContainsRune(p, 0) {
-			return nil, fmt.Errorf("%s entry %d: path must be an absolute path", SettingKey, i)
+		hasPath := e.Path != nil && strings.TrimSpace(*e.Path) != ""
+		hasSource := e.SourceKey != nil && strings.TrimSpace(*e.SourceKey) != ""
+		if hasPath == hasSource {
+			return nil, fmt.Errorf("%s entry %d must specify exactly one of path or source_key", SettingKey, i)
 		}
-		p = filepath.Clean(p)
-		if p == string(filepath.Separator) {
-			return nil, fmt.Errorf("%s entry %d: path must not be the filesystem root", SettingKey, i)
-		}
-		for _, other := range roots {
-			if other.Path == p {
-				return nil, fmt.Errorf("%s lists %s twice", SettingKey, p)
+		var root Root
+		if hasPath {
+			if e.DirectoryID != nil || e.LogicalPath != nil {
+				return nil, fmt.Errorf("%s entry %d: directory_id and logical_path apply only to source_key roots", SettingKey, i)
 			}
-			if under(p, other.Path) || under(other.Path, p) {
-				return nil, fmt.Errorf("%s roots %s and %s overlap", SettingKey, other.Path, p)
+			p := strings.TrimSpace(*e.Path)
+			if p == "" || !filepath.IsAbs(p) || strings.ContainsRune(p, 0) {
+				return nil, fmt.Errorf("%s entry %d: path must be an absolute path", SettingKey, i)
+			}
+			p = filepath.Clean(p)
+			if p == string(filepath.Separator) {
+				return nil, fmt.Errorf("%s entry %d: path must not be the filesystem root", SettingKey, i)
+			}
+			for _, other := range roots {
+				if other.IsNative() {
+					continue
+				}
+				if other.Path == p {
+					return nil, fmt.Errorf("%s lists %s twice", SettingKey, p)
+				}
+				if under(p, other.Path) || under(other.Path, p) {
+					return nil, fmt.Errorf("%s roots %s and %s overlap", SettingKey, other.Path, p)
+				}
+			}
+			root = Root{LibraryID: *e.LibraryID, Path: p}
+		} else {
+			if e.Path != nil {
+				return nil, fmt.Errorf("%s entry %d must specify exactly one of path or source_key", SettingKey, i)
+			}
+			parsedKey, err := uuid.Parse(strings.TrimSpace(*e.SourceKey))
+			if err != nil || parsedKey == uuid.Nil {
+				return nil, fmt.Errorf("%s entry %d: source_key must be a valid UUID", SettingKey, i)
+			}
+			root = Root{LibraryID: *e.LibraryID, SourceKey: parsedKey.String()}
+			if e.DirectoryID != nil {
+				dirID := strings.TrimSpace(*e.DirectoryID)
+				if len(dirID) > 1024 || strings.ContainsRune(dirID, 0) || !utf8.ValidString(dirID) {
+					return nil, fmt.Errorf("%s entry %d: invalid directory_id", SettingKey, i)
+				}
+				root.DirectoryID = dirID
+			}
+			if e.LogicalPath != nil {
+				lp, err := cleanLogicalPath(*e.LogicalPath)
+				if err != nil {
+					return nil, fmt.Errorf("%s entry %d: %w", SettingKey, i, err)
+				}
+				root.LogicalPath = lp
+			}
+			for _, other := range roots {
+				if other.IsNative() && other.LibraryID == root.LibraryID && other.SourceKey == root.SourceKey {
+					return nil, fmt.Errorf("%s lists library %d source_key %s twice", SettingKey, root.LibraryID, root.SourceKey)
+				}
 			}
 		}
-		root := Root{LibraryID: *e.LibraryID, Path: p}
 		if e.MirrorsPrefix != nil {
 			m := strings.TrimSpace(*e.MirrorsPrefix)
 			if m == "" || !filepath.IsAbs(m) || strings.ContainsRune(m, 0) {
@@ -118,12 +185,41 @@ func Parse(raw string) ([]Root, error) {
 			continue
 		}
 		for _, other := range roots {
+			if other.IsNative() {
+				continue
+			}
 			if root.MirrorsPrefix == other.Path || under(root.MirrorsPrefix, other.Path) {
-				return nil, fmt.Errorf("%s: mirrors_prefix %s of root %s lies in fallback root %s", SettingKey, root.MirrorsPrefix, root.Path, other.Path)
+				return nil, fmt.Errorf("%s: mirrors_prefix %s of root %s lies in fallback root %s", SettingKey, root.MirrorsPrefix, root.describe(), other.Path)
 			}
 		}
 	}
 	return roots, nil
+}
+
+func (r Root) describe() string {
+	if r.IsNative() {
+		return "source:" + r.SourceKey
+	}
+	return r.Path
+}
+
+func cleanLogicalPath(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "/" || s == "." {
+		return "", nil
+	}
+	if len(s) > 4096 || strings.ContainsRune(s, 0) || strings.ContainsRune(s, '\\') || !utf8.ValidString(s) {
+		return "", fmt.Errorf("invalid logical_path")
+	}
+	s = strings.Trim(s, "/")
+	cleaned := path.Clean(s)
+	if cleaned == "." || cleaned == "" {
+		return "", nil
+	}
+	if cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
+		return "", fmt.Errorf("logical_path must stay relative")
+	}
+	return cleaned, nil
 }
 
 // Normalize validates raw and returns its canonical stored form: a compact
@@ -140,7 +236,14 @@ func encode(roots []Root) string {
 	if len(roots) == 0 {
 		return "[]"
 	}
-	b, _ := json.Marshal(roots) // Root holds an int and strings: it cannot fail.
+	clean := make([]Root, len(roots))
+	for i, r := range roots {
+		if r.IsNative() {
+			r.Path = ""
+		}
+		clean[i] = r
+	}
+	b, _ := json.Marshal(clean) // Root holds an int and strings: it cannot fail.
 	return string(b)
 }
 
@@ -195,18 +298,29 @@ func (r *Registry) RootOf(path string) (string, bool) {
 }
 
 // lookup returns the root path is or lies under, and path cleaned.
-func (r *Registry) lookup(path string) (Root, string, bool) {
-	if r == nil || path == "" {
+func (r *Registry) lookup(p string) (Root, string, bool) {
+	if r == nil || p == "" {
 		return Root{}, "", false
 	}
 	s := r.state.Load()
-	if s == nil || len(s.roots) == 0 || !filepath.IsAbs(path) {
+	if s == nil || len(s.roots) == 0 {
 		return Root{}, "", false
 	}
-	path = filepath.Clean(path)
+	if strings.HasPrefix(p, "bloem-storage:") {
+		for _, root := range s.roots {
+			if root.Path != "" && (p == root.Path || under(p, root.Path)) {
+				return root, p, true
+			}
+		}
+		return Root{}, "", false
+	}
+	if !filepath.IsAbs(p) {
+		return Root{}, "", false
+	}
+	p = filepath.Clean(p)
 	for _, root := range s.roots {
-		if path == root.Path || under(path, root.Path) {
-			return root, path, true
+		if root.Path != "" && (p == root.Path || under(p, root.Path)) {
+			return root, p, true
 		}
 	}
 	return Root{}, "", false

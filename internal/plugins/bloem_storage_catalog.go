@@ -33,6 +33,7 @@ type nativeCatalogSpec struct {
 var nativeCatalogSpecs = []nativeCatalogSpec{
 	{PluginID: "bloem.storage.bookwarehouse", KeyPrefix: "bookwarehouse", ReleaseTag: "bookwarehouse-v"},
 	{PluginID: "bloem.storage.s3", KeyPrefix: "s3", ReleaseTag: "s3-v", RequirePinned: true},
+	{PluginID: "bloem.storage.infinidysk", KeyPrefix: "infinidysk", ReleaseTag: "infinidysk-v", RequirePinned: true},
 }
 
 // pinKey identifies a statically approved artifact by plugin and digest, so one

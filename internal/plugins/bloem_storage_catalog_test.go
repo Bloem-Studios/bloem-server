@@ -515,9 +515,14 @@ func TestNativeCatalogLoadSkipsInvalidArtifactRecord(t *testing.T) {
 }
 
 func TestNativeCatalogArtifactPluginID(t *testing.T) {
+	infinidyskSpec, ok := nativeCatalogSpecFor("bloem.storage.infinidysk")
+	if !ok || !infinidyskSpec.RequirePinned {
+		t.Fatalf("infinidysk catalog spec missing or unpinned: %+v ok=%v", infinidyskSpec, ok)
+	}
 	for key, want := range map[string]string{
 		catalogArtifactKey(s3Spec, "0.3.2", strings.Repeat("a", 64)):            "bloem.storage.s3",
 		catalogArtifactKey(bookwarehouseSpec, "0.3.0", strings.Repeat("a", 64)): "bloem.storage.bookwarehouse",
+		catalogArtifactKey(infinidyskSpec, "0.1.0", strings.Repeat("b", 64)):    "bloem.storage.infinidysk",
 		"s3":           "",
 		"s3x-0.3.2":    "",
 		"other-plugin": "",

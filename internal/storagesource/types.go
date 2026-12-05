@@ -41,6 +41,9 @@ type Location struct {
 	ID, SourceKey     uuid.UUID
 	FolderID          int
 	SelectionRevision int64
+	// FallbackScoped marks a location owned by bloem.fallback_roots whose
+	// files use ScopedCatalogLocation ("bloem-storage:<locationID>/<sha256>").
+	FallbackScoped bool
 }
 type PersistedRef struct {
 	LocationID                     uuid.UUID

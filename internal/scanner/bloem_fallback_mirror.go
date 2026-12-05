@@ -10,6 +10,9 @@ import (
 
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
 	"github.com/Silo-Server/silo-server/internal/models"
+	storagev1 "github.com/Silo-Server/silo-server/internal/storageproto/bloem/plugin/v1"
+	"github.com/Silo-Server/silo-server/internal/storagesource"
+	"google.golang.org/protobuf/proto"
 )
 
 // probeSourceMirror is the media_files.probe_source of a mirrored fallback
@@ -268,4 +271,35 @@ func mirroredBitrate(size int64, primary *models.MediaFile) int {
 		return primary.Bitrate
 	}
 	return int(float64(primary.Bitrate) * float64(size) / float64(primary.FileSize))
+}
+
+// MirrorStorageVideo checks whether a native storage fallback entry mirrors an
+// already-cataloged, fully probed primary file of the same library (via
+// fallbackroots.MirrorOfLogicalPath). When it does, it returns a StorageMovie
+// carrying that primary so publication joins the primary's item/episode and
+// copies its media info without reading a single byte from the remote provider.
+func (s *Scanner) MirrorStorageVideo(ctx context.Context, folder *models.MediaFolder, location storagesource.Location, entry *storagev1.Entry) (StorageMovie, bool, error) {
+	if s == nil || s.fileRepo == nil || folder == nil || entry == nil || !location.FallbackScoped {
+		return StorageMovie{}, false, nil
+	}
+	primaryPath, ok := fallbackroots.MirrorOfLogicalPath(storagesource.LocationCatalogPrefix(location.ID), entry.GetLogicalPath())
+	if !ok {
+		return StorageMovie{}, false, nil
+	}
+	primary, err := s.fileRepo.GetByPath(ctx, primaryPath)
+	if errors.Is(err, ErrFileNotFound) {
+		return StorageMovie{}, false, nil
+	}
+	if err != nil {
+		return StorageMovie{}, true, fmt.Errorf("reading primary %s of mirrored storage copy %s: %w", primaryPath, entry.GetLogicalPath(), err)
+	}
+	if primary.MediaFolderID != folder.ID || primary.ExtraID != "" || primary.ContentID == "" || NeedsCriticalProbeRepair(primary) {
+		return StorageMovie{}, false, nil
+	}
+	if !sameMirroredSize(entry.GetSize(), primary.FileSize) {
+		slog.InfoContext(ctx, "scanner: native fallback copy under a mirroring root differs in size from its primary; probing it", "component", "scanner",
+			"logical_path", entry.GetLogicalPath(), "size", entry.GetSize(), "primary", primaryPath, "primary_size", primary.FileSize)
+		return StorageMovie{}, false, nil
+	}
+	return StorageMovie{Entry: proto.CloneOf(entry), MirrorPrimary: primary}, true, nil
 }

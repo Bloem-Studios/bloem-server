@@ -92,7 +92,7 @@ func storageVideosUnchanged(ctx context.Context, q storageQuerier, folderID int,
 func requireStorageVideosUnchangedTx(ctx context.Context, tx pgx.Tx, folderID int, location storagesource.Location, configurationRevision int64, videos []StorageMovie) error {
 	var unprobed []*storagev1.Entry
 	for _, v := range videos {
-		if v.Probe == nil {
+		if v.unchanged() {
 			unprobed = append(unprobed, v.Entry)
 		}
 	}

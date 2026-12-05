@@ -10,7 +10,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const nativeStorageS3PluginID = "bloem.storage.s3"
+const (
+	nativeStorageS3PluginID         = "bloem.storage.s3"
+	nativeStorageInfinidyskPluginID = "bloem.storage.infinidysk"
+)
 
 // nativeStorageCatalogPluginID names the plugin an artifact key installs: an
 // approved artifact's own plugin, else the catalog key prefix, so a key the
@@ -36,16 +39,23 @@ func nativeStorageCatalogPluginID(artifacts []plugins.NativeStorageArtifactView,
 // upgraded by a platform administrator or by a manual upload of an approved
 // artifact. Other plugins keep their existing checks.
 func nativeStorageCatalogKeyAllowed(pluginID string, scope auth.AdminScope, install bool) error {
-	if pluginID != nativeStorageS3PluginID {
+	switch pluginID {
+	case nativeStorageS3PluginID:
+		if scope != auth.AdminScopePlatform {
+			return &catalog.NativeOnboardingError{Code: "not_found"}
+		}
+		if install {
+			return &catalog.NativeOnboardingError{Code: "artifact_rejected"}
+		}
+		return nil
+	case nativeStorageInfinidyskPluginID:
+		if scope != auth.AdminScopePlatform {
+			return &catalog.NativeOnboardingError{Code: "not_found"}
+		}
+		return nil
+	default:
 		return nil
 	}
-	if scope != auth.AdminScopePlatform {
-		return &catalog.NativeOnboardingError{Code: "not_found"}
-	}
-	if install {
-		return &catalog.NativeOnboardingError{Code: "artifact_rejected"}
-	}
-	return nil
 }
 
 // Catalog downloads are fixed publisher URLs, never request-provided URLs.

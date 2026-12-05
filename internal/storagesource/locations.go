@@ -57,14 +57,16 @@ func (r *Repository) FolderLocations(ctx context.Context, folderIDs []int) (map[
 	if len(folderIDs) == 0 {
 		return out, nil
 	}
-	rows, err := r.pool.Query(ctx, `SELECT id,source_key,folder_id,selection_revision FROM library_storage_locations WHERE folder_id=ANY($1) ORDER BY folder_id,id`, folderIDs)
+	rows, err := r.pool.Query(ctx, `SELECT l.id,l.source_key,l.folder_id,l.selection_revision,
+	 EXISTS(SELECT 1 FROM bloem_fallback_storage_locations f WHERE f.location_id=l.id)
+	 FROM library_storage_locations l WHERE l.folder_id=ANY($1) ORDER BY l.folder_id,l.id`, folderIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var location Location
-		if err := rows.Scan(&location.ID, &location.SourceKey, &location.FolderID, &location.SelectionRevision); err != nil {
+		if err := rows.Scan(&location.ID, &location.SourceKey, &location.FolderID, &location.SelectionRevision, &location.FallbackScoped); err != nil {
 			return nil, err
 		}
 		if _, exists := out[location.FolderID]; exists {

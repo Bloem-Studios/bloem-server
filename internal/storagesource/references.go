@@ -33,6 +33,7 @@ func AttachFilesTx(ctx context.Context, tx pgx.Tx, configurationRevision int64, 
 	fileIDs := make([]int, len(refs))
 	locationIDs := make([]string, len(refs))
 	catalogPaths := make([]string, len(refs))
+	scopedCatalogPaths := make([]string, len(refs))
 	entries := make([]string, len(refs))
 	revisions := make([]string, len(refs))
 	paths := make([]string, len(refs))
@@ -41,12 +42,13 @@ func AttachFilesTx(ctx context.Context, tx pgx.Tx, configurationRevision int64, 
 	digests := make([][]byte, len(refs))
 	for i, ref := range refs {
 		catalogPath, err := CatalogLocation(ref.LocationID, ref.EntryID)
-		if err != nil || ref.MediaFileID <= 0 || !validText(ref.Revision, 4096, true) || !validText(ref.LogicalPath, 65536, false) ||
+		scopedPath, scopedErr := ScopedCatalogLocation(ref.LocationID, ref.EntryID)
+		if err != nil || scopedErr != nil || ref.MediaFileID <= 0 || !validText(ref.Revision, 4096, true) || !validText(ref.LogicalPath, 65536, false) ||
 			(ref.CoverEntryID == "") != (ref.CoverRevision == "") || !validText(ref.CoverEntryID, 1024, false) || !validText(ref.CoverRevision, 4096, false) ||
 			(ref.EntrySHA256 != nil && len(ref.EntrySHA256) != sha256.Size) {
 			return ErrReferenceConflict
 		}
-		fileIDs[i], locationIDs[i], catalogPaths[i] = ref.MediaFileID, ref.LocationID.String(), catalogPath
+		fileIDs[i], locationIDs[i], catalogPaths[i], scopedCatalogPaths[i] = ref.MediaFileID, ref.LocationID.String(), catalogPath, scopedPath
 		entries[i], revisions[i], paths[i], digests[i] = ref.EntryID, ref.Revision, ref.LogicalPath, ref.EntrySHA256
 		if ref.CoverEntryID != "" {
 			coverEntries[i], coverRevisions[i] = &refs[i].CoverEntryID, &refs[i].CoverRevision
@@ -54,13 +56,13 @@ func AttachFilesTx(ctx context.Context, tx pgx.Tx, configurationRevision int64, 
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO bloem_storage_file_refs(media_file_id,location_id,entry_id,revision,logical_path,configuration_revision,cover_entry_id,cover_revision,entry_sha256)
  SELECT t.f, l.id, t.e, t.r, t.p, $7, t.ce, t.cr, t.d
- FROM unnest($1::bigint[],$2::uuid[],$3::text[],$4::text[],$5::text[],$6::text[],$8::text[],$9::text[],$10::bytea[]) AS t(f,l,c,e,r,p,ce,cr,d)
- JOIN media_files f ON f.id = t.f AND f.file_path = t.c
+ FROM unnest($1::bigint[],$2::uuid[],$3::text[],$11::text[],$4::text[],$5::text[],$6::text[],$8::text[],$9::text[],$10::bytea[]) AS t(f,l,c,sc,e,r,p,ce,cr,d)
+ JOIN media_files f ON f.id = t.f AND (f.file_path = t.c OR f.file_path = t.sc)
  JOIN library_storage_locations l ON l.id = t.l AND l.folder_id = f.media_folder_id
  ON CONFLICT(media_file_id) DO UPDATE SET revision=EXCLUDED.revision,logical_path=EXCLUDED.logical_path,configuration_revision=EXCLUDED.configuration_revision,
   cover_entry_id=EXCLUDED.cover_entry_id,cover_revision=EXCLUDED.cover_revision,entry_sha256=EXCLUDED.entry_sha256
  WHERE bloem_storage_file_refs.location_id=EXCLUDED.location_id AND bloem_storage_file_refs.entry_id=EXCLUDED.entry_id`,
-		fileIDs, locationIDs, catalogPaths, entries, revisions, paths, configurationRevision, coverEntries, coverRevisions, digests)
+		fileIDs, locationIDs, catalogPaths, entries, revisions, paths, configurationRevision, coverEntries, coverRevisions, digests, scopedCatalogPaths)
 	if err != nil {
 		return err
 	}
@@ -114,8 +116,7 @@ func (r *Repository) FileReference(ctx context.Context, fileID, authorizedFolder
 	if err != nil {
 		return source, ref, err
 	}
-	expected, err := CatalogLocation(ref.LocationID, ref.EntryID)
-	if err != nil || location != expected {
+	if !MatchesCatalogLocation(ref.LocationID, ref.EntryID, location) {
 		return SourceConfig{}, PersistedRef{}, ErrReferenceConflict
 	}
 	if !available {
@@ -236,7 +237,7 @@ func (r *Repository) coverPublications(ctx context.Context, contentID, revision 
 			continue
 		}
 		var candidateErr error
-		if expected, err := CatalogLocation(c.File.LocationID, c.File.EntryID); err != nil || expected != c.FilePath {
+		if !MatchesCatalogLocation(c.File.LocationID, c.File.EntryID, c.FilePath) {
 			c, candidateErr = CoverReference{}, ErrReferenceConflict
 		} else if !available {
 			c, candidateErr = CoverReference{}, ErrSourceUnavailable

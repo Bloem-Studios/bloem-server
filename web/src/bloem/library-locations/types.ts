@@ -45,7 +45,9 @@ export function sourceKind(source: StorageSource): string | null {
     ? "s3"
     : source.plugin_id === "bloem.storage.bookwarehouse"
       ? "bookwarehouse"
-      : null;
+      : source.plugin_id === "bloem.storage.infinidysk"
+        ? "infinidysk"
+        : null;
 }
 const bookwarehouseFeeds: Record<string, string> = {
   "audio-root": "audiobooks",

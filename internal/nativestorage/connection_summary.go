@@ -93,6 +93,28 @@ func ConnectionSummary(pluginID string, connection map[string]any) map[string]st
 		if u, err := url.Parse(text("base_url")); err == nil && u.Hostname() != "" {
 			out["base_url_host"] = u.Hostname()
 		}
+	case "bloem.storage.infinidysk":
+		if u, err := url.Parse(text("base_url")); err == nil && u.Hostname() != "" {
+			out["base_url_host"] = u.Hostname()
+		}
+		for _, key := range []string{"source_name", "root_path"} {
+			if v := text(key); v != "" {
+				out[key] = v
+			}
+		}
+		if text("library_root") != "" {
+			out["mode"] = "symlink"
+		} else if out["base_url_host"] != "" || out["root_path"] != "" {
+			out["mode"] = "direct"
+		}
+		if allow, _ := connection["allow_insecure_http"].(bool); allow {
+			out["allow_insecure_http"] = "true"
+		}
+		for _, key := range []string{"max_concurrent_reads", "index_ttl_seconds"} {
+			if v, ok := summaryPositiveInteger(connection[key]); ok {
+				out[key] = v
+			}
+		}
 	}
 	return out
 }

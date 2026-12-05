@@ -74,7 +74,7 @@ func (s *Scanner) PublishStorageSeriesTx(ctx context.Context, tx pgx.Tx, page St
 		if episode.Entry.GetKind() != storagev1.EntryKind_ENTRY_KIND_FILE || episode.Entry.GetRevision() == "" || episode.Probe != nil && (len(episode.Probe.VideoTracks) == 0 || episode.Probe.CodecVideo == "") {
 			return result, ErrNativeProbeInvalid
 		}
-		key, err := storagesource.CatalogLocation(location.ID, episode.Entry.GetId())
+		key, err := storagesource.LocationCatalogPath(location, episode.Entry.GetId())
 		if err != nil {
 			return result, err
 		}
@@ -115,13 +115,17 @@ func (s *Scanner) PublishStorageSeriesTx(ctx context.Context, tx pgx.Tx, page St
 		id, status := old.contentID, old.status
 		identity := identities[i]
 		if id == "" {
-			if episode.Probe == nil {
-				return result, ErrStorageVideoChanged
-			}
-			var item *models.MediaItem
-			id, status, item = storageSeriesItem(groups, identity, paths[i])
-			if item != nil {
-				items = append(items, item)
+			if episode.MirrorPrimary != nil {
+				id, status = episode.MirrorPrimary.ContentID, "matched"
+			} else {
+				if episode.Probe == nil {
+					return result, ErrStorageVideoChanged
+				}
+				var item *models.MediaItem
+				id, status, item = storageSeriesItem(groups, identity, paths[i])
+				if item != nil {
+					items = append(items, item)
+				}
 			}
 		}
 		contentIDs[i], statuses[i] = id, status
@@ -133,21 +137,28 @@ func (s *Scanner) PublishStorageSeriesTx(ctx context.Context, tx pgx.Tx, page St
 		default:
 			result.Unchanged++
 		}
-		if episode.Probe == nil {
+		if episode.unchanged() {
 			continue
 		}
 		modified := normalizeFileModifiedAt(time.Unix(0, episode.Entry.GetModifiedUnixNano()))
 		file := models.MediaFile{ContentID: id, MediaFolderID: folder.ID, FilePath: paths[i], FileSize: episode.Entry.GetSize(), FileModifiedAt: &modified, BaseType: "series",
 			BaseTitle: identity.title, BaseYear: identity.year, ContentGroupKey: identity.groupKey, GroupKeyVersion: identity.groupKeyVersion, IdentityConfidence: identity.confidence,
 			SeasonNumber: identity.season, EpisodeNumber: identity.episode, MultiEpisodeStart: identity.multiStart, MultiEpisodeEnd: identity.multiEnd}
-		applyProbeData(&file, episode.Probe, "storage")
+		if episode.MirrorPrimary != nil {
+			joinMirroredPrimary(&file, episode.MirrorPrimary)
+			copyMirroredMediaInfo(&file, episode.MirrorPrimary)
+		} else {
+			applyProbeData(&file, episode.Probe, "storage")
+		}
 		files = append(files, file)
 		written = append(written, i)
-		if identity.seasonKnown && identity.season == 0 {
+		if (episode.MirrorPrimary != nil && file.SeasonNumber == 0 && file.EpisodeNumber > 0) || (episode.MirrorPrimary == nil && identity.seasonKnown && identity.season == 0) {
 			specials = append(specials, paths[i])
 		}
 		tagged := identity.tvdbID != "" || identity.tmdbID != "" || identity.imdbID != ""
 		switch {
+		case episode.MirrorPrimary != nil && file.EpisodeID != "":
+			// Mirrored copy already joined its matched primary's episode.
 		case status == "matched" && !slices.Contains(result.Link, id):
 			result.Link = append(result.Link, id)
 		case status == "unmatched" && !tagged && !slices.Contains(result.Fallback, id):
@@ -275,7 +286,7 @@ func attachStorageSeriesSidecarsTx(ctx context.Context, tx pgx.Tx, folderID int,
 	var lookup []string
 	videoPaths := make(map[string]string, len(sidecars))
 	for videoID := range sidecars {
-		key, err := storagesource.CatalogLocation(location.ID, videoID)
+		key, err := storagesource.LocationCatalogPath(location, videoID)
 		if err != nil {
 			return err
 		}

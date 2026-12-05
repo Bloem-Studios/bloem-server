@@ -726,6 +726,16 @@ func (h *BloemNativeStorageManagementHandler) nativeStorageCapabilities(ctx cont
 			bookwarehouse = append(bookwarehouse, "audiobooks")
 		}
 		combinations = append(combinations, nativeStorageSourceMedia{SourceKind: "s3", MediaKinds: kinds}, nativeStorageSourceMedia{SourceKind: "bookwarehouse", MediaKinds: bookwarehouse})
+		var infinidysk []string
+		if movies {
+			infinidysk = append(infinidysk, "movies")
+		}
+		if series {
+			infinidysk = append(infinidysk, "series")
+		}
+		if len(infinidysk) > 0 {
+			combinations = append(combinations, nativeStorageSourceMedia{SourceKind: "infinidysk", MediaKinds: infinidysk})
+		}
 	}
 	return map[string]any{"schema": 2, "library_location_browsing": browsing, "library_location_atomic_editing": editing, "library_location_mixing": mixing, "supported_source_media": combinations, "native_audio_libraries": audio, "native_audio_playback": audio, "source_management": ready, "approved_artifact_install": ready,
 		"configuration_replace_unbound": ready, "credential_rotation_in_use": ready, "disable": ready, "uninstall": ready, "upgrade": ready,

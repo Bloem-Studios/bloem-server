@@ -1,6 +1,10 @@
 package fallbackroots
 
-import "path/filepath"
+import (
+	"path"
+	"path/filepath"
+	"strings"
+)
 
 // A fallback root can mirror a library folder: the root's files sit at the
 // same relative paths as the primary copies they stand in for, under the
@@ -14,9 +18,9 @@ import "path/filepath"
 // mirrors_prefix: the prefix joined with the file's path relative to the
 // root. It is false for the root itself, for a root without a
 // mirrors_prefix, and for a path under no root. It answers from memory.
-func (r *Registry) MirrorOf(path string) (string, bool) {
-	root, clean, ok := r.lookup(path)
-	if !ok || root.MirrorsPrefix == "" || clean == root.Path {
+func (r *Registry) MirrorOf(p string) (string, bool) {
+	root, clean, ok := r.lookup(p)
+	if !ok || root.MirrorsPrefix == "" || clean == root.Path || root.IsNative() {
 		return "", false
 	}
 	return filepath.Join(root.MirrorsPrefix, clean[len(root.Path):]), true
@@ -25,6 +29,38 @@ func (r *Registry) MirrorOf(path string) (string, bool) {
 // MirrorOf is Registry.MirrorOf on the process-wide registry. With no
 // registry installed, or no root with a mirrors_prefix, it is false for every
 // path.
-func MirrorOf(path string) (string, bool) {
-	return Default().MirrorOf(path)
+func MirrorOf(p string) (string, bool) {
+	return Default().MirrorOf(p)
+}
+
+// MirrorOfLogicalPath returns the primary filesystem path of a native storage
+// fallback file whose location root is locationPath ("bloem-storage:<uuid>")
+// and whose provider-reported logical path is logicalPath. When the root sets
+// LogicalPath, that prefix is stripped before joining onto MirrorsPrefix.
+func (r *Registry) MirrorOfLogicalPath(locationPath, logicalPath string) (string, bool) {
+	root, _, ok := r.lookup(locationPath)
+	if !ok || root.MirrorsPrefix == "" || root.Path != locationPath {
+		return "", false
+	}
+	rel, err := cleanLogicalPath(logicalPath)
+	if err != nil || rel == "" {
+		return "", false
+	}
+	if root.LogicalPath != "" {
+		prefix := root.LogicalPath + "/"
+		if !strings.HasPrefix(rel, prefix) {
+			return "", false
+		}
+		rel = strings.TrimPrefix(rel, prefix)
+	}
+	rel = path.Clean(rel)
+	if rel == "" || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		return "", false
+	}
+	return filepath.Join(root.MirrorsPrefix, filepath.FromSlash(rel)), true
+}
+
+// MirrorOfLogicalPath is Registry.MirrorOfLogicalPath on the process-wide registry.
+func MirrorOfLogicalPath(locationPath, logicalPath string) (string, bool) {
+	return Default().MirrorOfLogicalPath(locationPath, logicalPath)
 }

@@ -25,6 +25,14 @@ import (
 type StorageMovie struct {
 	Entry *storagev1.Entry
 	Probe *ProbeData
+	// MirrorPrimary, when non-nil, carries a cataloged primary file of the
+	// same library whose media info and item/episode linkage this mirrored
+	// native fallback copy takes without probing its bytes.
+	MirrorPrimary *models.MediaFile
+}
+
+func (m StorageMovie) unchanged() bool {
+	return m.Probe == nil && m.MirrorPrimary == nil
 }
 
 // NativeMovieScanConfigured reports startup composition, not binary or backend
@@ -111,7 +119,7 @@ func (s *Scanner) PublishStorageMoviesTx(ctx context.Context, tx pgx.Tx, folder 
 		if movie.Entry.GetKind() != storagev1.EntryKind_ENTRY_KIND_FILE || movie.Entry.GetRevision() == "" || movie.Probe != nil && (len(movie.Probe.VideoTracks) == 0 || movie.Probe.CodecVideo == "") {
 			return result, ErrNativeProbeInvalid
 		}
-		key, err := storagesource.CatalogLocation(location.ID, movie.Entry.GetId())
+		key, err := storagesource.LocationCatalogPath(location, movie.Entry.GetId())
 		if err != nil {
 			return result, err
 		}
@@ -162,7 +170,9 @@ func (s *Scanner) PublishStorageMoviesTx(ctx context.Context, tx pgx.Tx, folder 
 		identity := identities[i]
 		groupKey := storageGroupLookupKey(identity)
 		if id == "" {
-			if group, found := groups[groupKey]; found && groupKey != "" {
+			if movie.MirrorPrimary != nil {
+				id, status = movie.MirrorPrimary.ContentID, "matched"
+			} else if group, found := groups[groupKey]; found && groupKey != "" {
 				id, status = group.contentID, group.status
 			} else {
 				if movie.Probe == nil {
@@ -191,7 +201,10 @@ func (s *Scanner) PublishStorageMoviesTx(ctx context.Context, tx pgx.Tx, folder 
 		files[i] = models.MediaFile{ContentID: id, MediaFolderID: folder.ID, FilePath: paths[i], FileSize: movie.Entry.GetSize(), FileModifiedAt: &modified, BaseType: "movie",
 			BaseTitle: identity.title, BaseYear: identity.year, ContentGroupKey: identity.groupKey, GroupKeyVersion: identity.groupKeyVersion, IdentityConfidence: identity.confidence}
 		applyStorageMovieVariant(&files[i], identity.variant)
-		if movie.Probe != nil {
+		if movie.MirrorPrimary != nil {
+			joinMirroredPrimary(&files[i], movie.MirrorPrimary)
+			copyMirroredMediaInfo(&files[i], movie.MirrorPrimary)
+		} else if movie.Probe != nil {
 			applyProbeData(&files[i], movie.Probe, "storage")
 		}
 	}
@@ -202,7 +215,7 @@ func (s *Scanner) PublishStorageMoviesTx(ctx context.Context, tx pgx.Tx, folder 
 	result.Matches = storageMovieMatches(identities, contentIDs, statuses)
 	var probed []int
 	for i, movie := range movies {
-		if movie.Probe != nil {
+		if !movie.unchanged() {
 			probed = append(probed, i)
 		}
 	}

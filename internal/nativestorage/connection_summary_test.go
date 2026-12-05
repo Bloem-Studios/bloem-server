@@ -115,3 +115,48 @@ func TestConnectionSummaryS3LimitsAndProxy(t *testing.T) {
 		t.Fatalf("https proxy not summarized: %v", got)
 	}
 }
+
+func TestConnectionSummaryInfinidysk(t *testing.T) {
+	conn := map[string]any{
+		"source_name":          "Usenet Fallback",
+		"base_url":             "http://infinidysk.internal:3000/api",
+		"allow_insecure_http":  true,
+		"api_key":              "SECRET-API-KEY",
+		"webdav_user":          "davuser",
+		"webdav_password":      "SECRET-DAV-PASS",
+		"library_root":         "/mnt/fallback/library",
+		"link_target_prefix":   "/mnt/fallback/dav",
+		"max_concurrent_reads": json.Number("64"),
+		"index_ttl_seconds":    30.0,
+	}
+	got := ConnectionSummary("bloem.storage.infinidysk", conn)
+	want := map[string]string{
+		"source_name":          "Usenet Fallback",
+		"base_url_host":        "infinidysk.internal",
+		"mode":                 "symlink",
+		"allow_insecure_http":  "true",
+		"max_concurrent_reads": "64",
+		"index_ttl_seconds":    "30",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%s = %q, want %q", k, got[k], v)
+		}
+	}
+	raw, _ := json.Marshal(got)
+	for _, secret := range []string{"SECRET-API-KEY", "SECRET-DAV-PASS", "davuser", "/mnt/fallback"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("summary leaked %q: %s", secret, raw)
+		}
+	}
+	direct := ConnectionSummary("bloem.storage.infinidysk", map[string]any{
+		"base_url":  "https://infinidysk.example.com",
+		"root_path": "/content",
+	})
+	if direct["mode"] != "direct" || direct["base_url_host"] != "infinidysk.example.com" || direct["root_path"] != "/content" {
+		t.Fatalf("unexpected direct summary: %v", direct)
+	}
+}
