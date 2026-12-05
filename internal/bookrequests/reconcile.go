@@ -18,6 +18,9 @@ func isbnVariants(isbn string) []string {
 	ten := isbn[3:12]
 	sum := 0
 	for i, c := range ten {
+		if c < '0' || c > '9' {
+			return out
+		}
 		sum += int(c-'0') * (10 - i)
 	}
 	check := (11 - sum%11) % 11
@@ -65,7 +68,7 @@ const audiobookLibraryMatchSQL = `
  SELECT i.content_id
  FROM carrying c
  JOIN media_items i ON i.content_id=c.content_id
- JOIN media_files mf ON mf.content_id=i.content_id
+ JOIN media_files mf ON mf.content_id=i.content_id AND mf.missing_since IS NULL
  JOIN media_folders f ON f.id=mf.media_folder_id AND f.enabled AND lower(btrim(f.type)) IN ('audiobook','audiobooks')
  JOIN resource_owners ro ON ro.id=f.owner_id
  JOIN organizations o ON o.id=$1 AND (o.status='active' OR (o.is_default AND o.status='initializing'))

@@ -53,4 +53,23 @@ func TestDismissHidesTheCardOnThatSurfaceForThatProfile(t *testing.T) {
 	if err := NewService(pool, bloemtestclock.Fixed(promoStart), nil).Dismiss(ctx, p1, SurfaceHome, card.ID); !errors.Is(err, ErrDismissalUnavailable) {
 		t.Fatalf("no store: %v", err)
 	}
+
+	// Mandatory (non-dismissible) promotions cannot be dismissed.
+	mandatoryIn := validInput()
+	mandatoryIn.Surfaces = []string{"home"}
+	nonDismissible := false
+	mandatoryIn.Dismissible = &nonDismissible
+	mandatory, err := svc.Create(ctx, user, mandatoryIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Dismiss(ctx, p1, SurfaceHome, mandatory.ID); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Dismiss(non-dismissible) = %v, want ErrInvalid", err)
+	}
+	if err := svc.Dismiss(ctx, p1, SurfaceHome, "nonexistent-promo"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Dismiss(unknown) = %v, want ErrNotFound", err)
+	}
+	if cards, _, err := svc.ActiveHome(ctx, p1); err != nil || len(cards) != 1 || cards[0].ID != mandatory.ID {
+		t.Fatalf("mandatory card after attempted dismiss: %v %v", ids(cards), err)
+	}
 }

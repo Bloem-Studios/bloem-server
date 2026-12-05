@@ -2,11 +2,15 @@ package outbound
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
+	"sync"
+	"syscall"
 	"time"
 )
 
@@ -46,11 +50,17 @@ func WithTimeout(value time.Duration) Option {
 }
 
 // Client couples URL validation, DNS resolution, and dialing. The transport
-// dials only an address from the exact answer set it validated.
+// dials only an address from the exact answer set it validated, and re-checks
+// the destination policy on every HTTP round trip so dynamic private-access
+// toggles take effect immediately even on pooled keep-alive/HTTP2 connections.
 type Client struct {
-	policy   Policy
-	resolver resolver
-	http     *http.Client
+	policy    Policy
+	resolver  resolver
+	transport *http.Transport
+	http      *http.Client
+
+	mu          sync.Mutex
+	lastPrivate bool
 }
 
 // NewClient constructs an outbound client for one immutable policy.
@@ -59,14 +69,18 @@ func NewClient(policy Policy, options ...Option) *Client {
 		resolver: net.DefaultResolver,
 		timeout:  30 * time.Second,
 	}
-	baseDialer := &net.Dialer{Timeout: 10 * time.Second}
+	client := &Client{policy: policy}
+	baseDialer := &net.Dialer{
+		Timeout:        10 * time.Second,
+		ControlContext: client.control,
+	}
 	configuration.dial = baseDialer.DialContext
 	for _, option := range options {
 		option(&configuration)
 	}
+	client.resolver = configuration.resolver
 
-	client := &Client{policy: policy, resolver: configuration.resolver}
-	transport := &http.Transport{
+	client.transport = &http.Transport{
 		Proxy:                 nil,
 		ForceAttemptHTTP2:     true,
 		DialContext:           client.validatedDial(configuration.resolver, configuration.dial),
@@ -75,7 +89,7 @@ func NewClient(policy Policy, options ...Option) *Client {
 	}
 	client.http = &http.Client{
 		Timeout:   configuration.timeout,
-		Transport: transport,
+		Transport: guardedRoundTripper{client: client},
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if policy.MaxRedirects >= 0 && len(via) > policy.MaxRedirects {
 				return fmt.Errorf("outbound: too many redirects")
@@ -84,6 +98,68 @@ func NewClient(policy Policy, options ...Option) *Client {
 		},
 	}
 	return client
+}
+
+type guardedRoundTripper struct {
+	client *Client
+}
+
+func (rt guardedRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	if request == nil || request.URL == nil {
+		return nil, fmt.Errorf("outbound: request is required")
+	}
+	if err := rt.client.policy.validateURL(request.URL); err != nil {
+		return nil, err
+	}
+	if !rt.client.checkPrivateAllowed() {
+		if err := rt.client.validateHost(request.Context(), request.URL.Hostname()); err != nil {
+			return nil, err
+		}
+	}
+	return rt.client.transport.RoundTrip(request)
+}
+
+func (c *Client) checkPrivateAllowed() bool {
+	allow := c.policy.privateAllowed()
+	c.mu.Lock()
+	dropIdle := c.lastPrivate && !allow
+	c.lastPrivate = allow
+	c.mu.Unlock()
+	if dropIdle && c.transport != nil {
+		c.transport.CloseIdleConnections()
+	}
+	return allow
+}
+
+func (c *Client) validateHost(ctx context.Context, host string) error {
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if blockedHostName(host) {
+		return ErrPrivateDestination
+	}
+	addresses, err := resolve(ctx, c.resolver, host)
+	if err != nil {
+		return err
+	}
+	if len(addresses) == 0 {
+		return fmt.Errorf("outbound: destination has no addresses")
+	}
+	for _, address := range addresses {
+		if !c.policy.addressAllowed(address) {
+			return ErrPrivateDestination
+		}
+	}
+	return nil
+}
+
+func (c *Client) control(_ context.Context, _, address string, _ syscall.RawConn) error {
+	addrPort, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return ErrPrivateDestination
+	}
+	if !c.policy.addressAllowed(addrPort.Addr()) {
+		return ErrPrivateDestination
+	}
+	return nil
 }
 
 // HTTPClient exposes the guarded standard-library client for callers that
@@ -135,6 +211,10 @@ func (c *Client) validatedDial(resolver resolver, dial dialContext) dialContext 
 		if err != nil {
 			return nil, fmt.Errorf("outbound: split destination: %w", err)
 		}
+		allowPrivate := c.checkPrivateAllowed()
+		if !allowPrivate && blockedHostName(host) {
+			return nil, ErrPrivateDestination
+		}
 		addresses, err := resolve(ctx, resolver, host)
 		if err != nil {
 			return nil, err
@@ -143,18 +223,27 @@ func (c *Client) validatedDial(resolver resolver, dial dialContext) dialContext 
 			return nil, fmt.Errorf("outbound: destination has no addresses")
 		}
 		for _, candidate := range addresses {
-			if !c.policy.addressAllowed(candidate) {
+			if !allowPrivate && !c.policy.addressAllowed(candidate) {
 				return nil, ErrPrivateDestination
 			}
 		}
-		selected := addresses[0].Unmap()
-		return dial(ctx, network, net.JoinHostPort(selected.String(), port))
+		var errs []error
+		for _, candidate := range addresses {
+			selected := candidate.WithZone("").Unmap()
+			conn, dialErr := dial(ctx, network, net.JoinHostPort(selected.String(), port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			errs = append(errs, dialErr)
+		}
+		return nil, errors.Join(errs...)
 	}
 }
 
 func resolve(ctx context.Context, resolver resolver, host string) ([]netip.Addr, error) {
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	if literal, err := netip.ParseAddr(host); err == nil {
-		return []netip.Addr{literal}, nil
+		return []netip.Addr{literal.WithZone("").Unmap()}, nil
 	}
 	addresses, err := resolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/url"
 	"path"
 	"path/filepath"
 	"slices"
@@ -49,6 +50,21 @@ type feedOpenBody struct {
 func nonEmptyString(v any) (string, bool) {
 	s, ok := v.(string)
 	return s, ok && s != ""
+}
+
+// validFeedServerAddress accepts only http/https URLs with a host and without
+// embedded credentials, fragments, or control characters.
+func validFeedServerAddress(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 2048 || strings.ContainsAny(trimmed, "\r\n\x00") {
+		return false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	return scheme == "http" || scheme == "https"
 }
 
 // feedOptions applies RssFeedManager.getFeedOptionsFromReqOptions to f:
@@ -187,7 +203,7 @@ func (h *Handler) openFeed(w http.ResponseWriter, r *http.Request, entityType, e
 	_ = decodeABSBody(r, &body)
 	serverAddress, okAddr := nonEmptyString(body.ServerAddress)
 	slug, okSlug := nonEmptyString(body.Slug)
-	if !okAddr || !okSlug || !validFeedSlug(slug) {
+	if !okAddr || !validFeedServerAddress(serverAddress) || !okSlug || !validFeedSlug(slug) {
 		writeABSText(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}

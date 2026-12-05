@@ -44,6 +44,8 @@ func (h *PromotionsHandler) HandleDismiss(w http.ResponseWriter, r *http.Request
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, promotions.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "Promotion not found")
 	case errors.Is(err, promotions.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 	case errors.Is(err, promotions.ErrDismissalUnavailable):

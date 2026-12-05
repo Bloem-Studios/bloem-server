@@ -46,6 +46,8 @@ func ChargeDelivery(ctx context.Context, db queryRower, playbackSessionID string
 		last_delivery_at = now()
 		FROM (SELECT g.grant_id `+liveGrantForPlayback+`) AS live
 		WHERE charged.grant_id = live.grant_id
+		  AND charged.used_seconds < charged.allowance_seconds
+		  AND charged.expires_at > now()
 		RETURNING charged.grant_id`, playbackSessionID, MaxChargedGap).Scan(&grant)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil

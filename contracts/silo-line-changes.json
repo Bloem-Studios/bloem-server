@@ -299,6 +299,18 @@
     "\t\treturn access.Scope{UserID: in.UserID, ProfileVerified: true}, nil"
    ]
   },
+  "internal/audiobooks/abs/item_download.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif len(body.LibraryItemIDs) == 0 {"
+   ]
+  },
+  "internal/audiobooks/abs/rss_feeds_handler.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif !okAddr || !okSlug || !validFeedSlug(slug) {"
+   ]
+  },
   "internal/auth/admin_users_test.go": {
    "kind": "lines",
    "lines": [
@@ -661,6 +673,12 @@
     "\tstreamOriginSeconds, _, err := ResolveCopySeekAnchor("
    ]
   },
+  "internal/plugins/http_proxy.go": {
+   "kind": "lines",
+   "lines": [
+    "\t_, _ = w.Write(response.GetBody())"
+   ]
+  },
   "internal/policy/decisionlog.go": {
    "kind": "lines",
    "lines": [
@@ -792,6 +810,12 @@
     "\t).Scan(&job.FileID, &job.FilePath, &container, &codec, &duration, &hdr, &videoTracks, &job.Failures, &job.LeaseToken)",
     "\terr := db.QueryRow(ctx, `",
     "\trows, err := conn.Query(ctx, toneMapCandidatesSQL, after, AlgorithmVersion, batch, videoLibraryTypes)"
+   ]
+  },
+  "internal/webhooksync/service.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif input.DefaultProfileID != nil && *input.DefaultProfileID != \"\" {"
    ]
   },
   "internal/worker/reconciler.go": {
@@ -1113,6 +1137,9 @@
   "internal/backup/swap.go": {
    "func validateForSwap(ctx context.Context, src *Source, loader DatabaseLoader, op": "f4bb3392e36b8444"
   },
+  "internal/backup/targuard.go": {
+   "func (g *tarGuard) Read(p []byte) (int, error) {": "9f971876dae2559c"
+  },
   "internal/backup/users_apply.go": {
    "func (a *applier) createAccount(ctx context.Context, tx pgx.Tx, doc *UserDocumen": "c7d91b97352c71f8"
   },
@@ -1248,6 +1275,9 @@
   "internal/plugins/content.go": {
    "func (h *ContentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {": "7b7bea2f675ac393"
   },
+  "internal/plugins/http_proxy.go": {
+   "func writePluginRouteResponse(w http.ResponseWriter, r *http.Request, installati": "1328441565e6f880"
+  },
   "internal/policy/viewer_resolver.go": {
    "func (r *ViewerResolver) Resolve(ctx context.Context, input access.ResolveInput)": "cb1e646a7d93810e",
    "func (r *ViewerResolver) ResolveFacts(ctx context.Context, input access.ResolveI": "53bb10f9e4bf9ee5"
@@ -1336,6 +1366,9 @@
   },
   "internal/watchsync/service.go": {
    "func (s *Service) ImportWatched(": "b1315141668f74d2"
+  },
+  "internal/webhooksync/service.go": {
+   "func (s *Service) UpdateConnection(ctx context.Context, userID int, id string, i": "17182c52365c03d0"
   },
   "internal/worker/cleanup.go": {
    "func (c *SessionCleaner) CleanStale(ctx context.Context) (int, error) {": "a491cb726907bc2c"

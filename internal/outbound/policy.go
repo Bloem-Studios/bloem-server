@@ -59,10 +59,23 @@ func (p Policy) validateURL(target *url.URL) error {
 	if target.Fragment != "" {
 		return fmt.Errorf("outbound: URL fragments are not allowed")
 	}
-	if literal, err := netip.ParseAddr(target.Hostname()); err == nil && !p.addressAllowed(literal) {
+	host := strings.TrimSuffix(strings.TrimPrefix(target.Hostname(), "["), "]")
+	if !p.privateAllowed() && blockedHostName(host) {
+		return ErrPrivateDestination
+	}
+	if literal, err := netip.ParseAddr(host); err == nil && !p.addressAllowed(literal) {
 		return ErrPrivateDestination
 	}
 	return nil
+}
+
+func blockedHostName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	switch host {
+	case "localhost", "metadata", "metadata.google.internal", "metadata.aws.internal", "instance-data", "instance-data.ec2.internal":
+		return true
+	}
+	return strings.HasSuffix(host, ".localhost")
 }
 
 var deniedPublicPrefixes = []netip.Prefix{
@@ -101,7 +114,7 @@ func (p Policy) addressAllowed(address netip.Addr) bool {
 	if p.privateAllowed() {
 		return address.IsValid()
 	}
-	address = address.Unmap()
+	address = address.WithZone("").Unmap()
 	if !address.IsGlobalUnicast() {
 		return false
 	}

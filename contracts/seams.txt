@@ -93,6 +93,8 @@ internal/apiv2/parity_test.go
 internal/apiv2/registry.go
 internal/apiv2/router.go
 internal/apiv2/watch.go  # temporary, one line: getWatchState honours catalog.scope_versions_to_library like the catalog item reads, so Silo's Apple TV app plays an Alt Cuts episode's own version (bloem_watch_version_scope_test.go); approved by the owner on 2026-11-28 ("yes"); drop it when Silo scopes the watch read
+internal/audiobooks/abs/item_download.go  # upstream candidate (2026-12-05 deep audit): cap handleBatchGet libraryItemIds at 500 to prevent amplification (bloem_audit_regression_test.go); owner approved seam increase
+internal/audiobooks/abs/rss_feeds_handler.go  # upstream candidate (2026-12-05 deep audit): validate feed serverAddress is http/https without credentials, fragments, or control characters (bloem_audit_regression_test.go); owner approved seam increase
 internal/auth/admin_users_test.go  # complete isolated tenant schema for account paging, revision and session-revocation regressions
 internal/auth/api_key_scopes.go
 internal/auth/jwt.go
@@ -109,6 +111,7 @@ internal/backup/restoreset_write.go  # one call: a user-data backup's restore se
 internal/backup/selective_apply.go  # one call: a restore of accounts only is marked, so it takes no backup first (bloem_user_data_backup.go)
 internal/backup/service.go  # three calls: a Bloem backup's dump leaves out every table that is not user data, it copies no server files, and a restore of accounts takes no backup first (bloem_user_data_backup.go)
 internal/backup/swap.go  # one call: a user-data backup cannot replace the live database (bloem_user_data_backup.go)
+internal/backup/targuard.go  # upstream candidate (2026-12-05 deep audit): reject repeated PAX records and guard PAX size padding against int64 overflow (bloem_targuard_test.go); owner approved seam increase
 internal/backup/users_apply.go  # a restored account is created in its organization, a restored profile carries its group name (bloem_restore_tenancy.go)
 internal/backup/users_plan.go  # one call: the planner names the organization an account is restored into, so its group is matched there (bloem_restore_tenancy.go)
 internal/blobgc/collector_s3_db_test.go  # added lines: collect the test's own queue rows first (collectFirst); dbpins runs listed packages at once and another may hold an older due row (failed in Bloem CI on 2026-11-02, and again for the single-image test on 2026-11-16)
@@ -192,6 +195,7 @@ internal/playback/testdata/protocol_v3/native-decision_response.json
 internal/playback/transcode.go  # Bloem lines for native inputs (bloem_native_input.go): TranscodeOpts.InputSource/InputFormat and the session's executionInput; StartTranscode and restart bind and validate the source input, run FFmpeg on its private argument with the fixed demuxer and protocol whitelist (buildFFmpegArgs), keep that argument out of the command log, send FFmpeg stderr only to a private tail that classifies the failure, and finish the input after Wait (monitorFFmpeg); a typed tone-map Validate, no libass alias, source-input error gates on manifest and segment reads, and the copy seek anchor read from the source. Live TV: SourceAudioCodec and EffectiveAudioChannels for AAC, EncoderPreset for the x264 and NVENC presets (bloem_transcode.go).
 internal/playback/transcode_manager.go
 internal/plugins/content.go
+internal/plugins/http_proxy.go  # upstream candidate (2026-12-05 deep audit): reject plugin HTTP status codes outside 200..599 with 502 and omit body on 204/304 (bloem_http_proxy_status_test.go); owner approved seam increase
 internal/policy/decisionlog.go
 internal/policy/decisionlog_repo.go
 internal/policy/input.go
@@ -229,6 +233,7 @@ internal/userstore/types.go
 internal/watchsync/plugin_provider_state.go  # decode a watched removal before an ordinary watched state; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
 internal/watchsync/service.go  # apply watched removals in ImportWatched and count them as signal changes; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
 internal/watchsync/types.go  # RemoteWatch.Removed; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
+internal/webhooksync/service.go  # upstream candidate (2026-12-05 deep audit): clean up orphaned connection if DefaultUser/CreateDefaultMapping fails and reject empty DefaultProfileID in UpdateConnection (bloem_audit_regression_test.go); owner approved seam increase
 internal/worker/cleanup.go
 internal/worker/heartbeat.go
 internal/worker/reconciler.go

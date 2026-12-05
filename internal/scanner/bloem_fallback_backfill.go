@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"sync"
 	"time"
@@ -15,41 +14,150 @@ import (
 	"github.com/Silo-Server/silo-server/internal/storagesource"
 )
 
-// skippedFallbackFileInfo is returned by statFile when a backfill skips a
-// fallback or native file: Size() == -1 never equals the row's stored size, so
-// HDR10PlusBackfiller treats it as changed without reading disk or writing DB.
-type skippedFallbackFileInfo struct{}
+// BloemHDR10PlusBackfiller wraps Silo's HDR10PlusBackfiller so fallback copies
+// (fallbackroots.SkipsBackgroundReadsSQL) and native storage locations are
+// excluded in SQL before any frame decode or stat touches metered fallback
+// storage, without inflating Changed counts.
+type BloemHDR10PlusBackfiller struct {
+	inner *HDR10PlusBackfiller
+}
 
-func (skippedFallbackFileInfo) Name() string       { return "" }
-func (skippedFallbackFileInfo) Size() int64        { return -1 }
-func (skippedFallbackFileInfo) Mode() fs.FileMode  { return 0 }
-func (skippedFallbackFileInfo) ModTime() time.Time { return time.Time{} }
-func (skippedFallbackFileInfo) IsDir() bool        { return false }
-func (skippedFallbackFileInfo) Sys() any           { return nil }
-
-// NewBloemHDR10PlusBackfiller is Silo's HDR10+ backfiller with fallback copies
-// and native storage files skipped unread: decoding a frame on fallback storage
-// costs a remote read for a copy that mirrors its primary.
-func NewBloemHDR10PlusBackfiller(repo *FileRepository, ffprobePath string) *HDR10PlusBackfiller {
-	b := NewHDR10PlusBackfiller(repo, ffprobePath)
-	if b == nil {
+// NewBloemHDR10PlusBackfiller returns an HDR10+ backfiller that skips fallback
+// copies and native storage files unread.
+func NewBloemHDR10PlusBackfiller(repo *FileRepository, ffprobePath string) *BloemHDR10PlusBackfiller {
+	inner := NewHDR10PlusBackfiller(repo, ffprobePath)
+	if inner == nil {
 		return nil
 	}
-	readFrame := b.readFrame
-	statFile := b.statFile
-	b.readFrame = func(ctx context.Context, ffprobePath, filePath, streamSpecifier string) (firstVideoFrame, error) {
-		if storagesource.IsNativeLocation(filePath) || fallbackroots.SkipsBackgroundReads(filePath) {
-			return firstVideoFrame{}, nil
-		}
-		return readFrame(ctx, ffprobePath, filePath, streamSpecifier)
+	return &BloemHDR10PlusBackfiller{inner: inner}
+}
+
+func (b *BloemHDR10PlusBackfiller) Run(ctx context.Context, progress func(HDR10PlusBackfillResult, float64)) (HDR10PlusBackfillResult, error) {
+	var result HDR10PlusBackfillResult
+	if b == nil || b.inner == nil || b.inner.pool == nil {
+		return result, nil
 	}
-	b.statFile = func(path string) (fs.FileInfo, error) {
-		if storagesource.IsNativeLocation(path) || fallbackroots.SkipsBackgroundReads(path) {
-			return skippedFallbackFileInfo{}, nil
-		}
-		return statFile(path)
+	var maxID int
+	if err := b.inner.pool.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM media_files`).Scan(&maxID); err != nil {
+		return result, fmt.Errorf("reading media_files id range: %w", err)
 	}
-	return b
+	afterID := 0
+	consecutiveTimeouts := 0
+	for {
+		candidates, lastID, rowCount, err := b.loadCandidates(ctx, afterID)
+		if err != nil {
+			return result, err
+		}
+		if rowCount == 0 {
+			logHDR10PlusUnreadable(ctx, result)
+			return result, nil
+		}
+		afterID = lastID
+
+		var mu sync.Mutex
+		group, groupCtx := errgroup.WithContext(ctx)
+		group.SetLimit(b.inner.workers)
+		for _, candidate := range candidates {
+			if storagesource.IsNativeLocation(candidate.path) || fallbackroots.SkipsBackgroundReads(candidate.path) {
+				continue
+			}
+			c := candidate
+			group.Go(func() error {
+				outcome, err := b.inner.backfillFile(groupCtx, c)
+				if err != nil {
+					return err
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				result.Checked++
+				if outcome == hdr10PlusOutcomeTimedOut {
+					consecutiveTimeouts++
+				} else {
+					consecutiveTimeouts = 0
+				}
+				switch outcome {
+				case hdr10PlusOutcomeHDR10Plus:
+					result.HDR10Plus++
+				case hdr10PlusOutcomeFrameRangeOnly:
+					result.FrameRangeOnly++
+				case hdr10PlusOutcomeNotHDR10Plus:
+					result.NotHDR10Plus++
+				case hdr10PlusOutcomeChanged:
+					result.Changed++
+				case hdr10PlusOutcomeUnreadable:
+					result.Unreadable++
+				case hdr10PlusOutcomeTimedOut:
+					result.TimedOut++
+				}
+				if consecutiveTimeouts >= hdr10PlusBackfillMaxTimeouts {
+					return fmt.Errorf("%w: %d HDR10+ frame reads in a row timed out after %s",
+						errHDR10PlusStorageStalled, consecutiveTimeouts, frameSideDataProbeTimeout)
+				}
+				return nil
+			})
+		}
+		if err := group.Wait(); err != nil {
+			return result, err
+		}
+		if progress != nil && maxID > 0 {
+			progress(result, min(100, float64(afterID)*100/float64(maxID)))
+		}
+		if rowCount < b.inner.batch {
+			logHDR10PlusUnreadable(ctx, result)
+			return result, nil
+		}
+	}
+}
+
+func (b *BloemHDR10PlusBackfiller) loadCandidates(ctx context.Context, afterID int) (candidates []hdr10PlusCandidate, lastID, rowCount int, err error) {
+	args := []any{afterID, b.inner.batch, int64(hdr10PlusNoFrameRetryAfter / time.Second)}
+	fallbackFilter := ""
+	if cond, vals := fallbackroots.SkipsBackgroundReadsSQL("mf.file_path", len(args)+1); cond != "" {
+		fallbackFilter = "\n\t\t  AND NOT " + cond
+		args = append(args, vals...)
+	}
+	rows, err := b.inner.pool.Query(ctx, `
+		SELECT mf.id, mf.file_path, mf.file_size, mf.file_modified_at, mf.video_tracks->0
+		FROM media_files mf
+		WHERE mf.id > $1
+		  AND mf.missing_since IS NULL
+		  AND mf.file_size IS NOT NULL
+		  AND jsonb_typeof(mf.video_tracks) = 'array'
+		  AND jsonb_typeof(mf.video_tracks->0) = 'object'
+		  AND lower(COALESCE(mf.video_tracks->0->>'color_transfer', '')) LIKE '%smpte2084%'
+		  AND NOT (mf.video_tracks->0 ?& ARRAY['hdr10_plus', 'frame_color_range'])
+		  AND NOT EXISTS (
+			SELECT 1 FROM hdr10_plus_backfill_no_frame nf
+			WHERE nf.media_file_id = mf.id
+			  AND nf.file_size = mf.file_size
+			  AND nf.file_modified_at IS NOT DISTINCT FROM mf.file_modified_at
+			  AND nf.read_at > now() - $3 * interval '1 second'
+		  )`+fallbackFilter+`
+		ORDER BY mf.id
+		LIMIT $2`, args...)
+	if err != nil {
+		return nil, afterID, 0, fmt.Errorf("loading HDR10+ backfill candidates: %w", err)
+	}
+	defer rows.Close()
+	lastID = afterID
+	for rows.Next() {
+		var c hdr10PlusCandidate
+		if err := rows.Scan(&c.id, &c.path, &c.size, &c.modifiedAt, &c.trackJSON); err != nil {
+			return nil, afterID, 0, fmt.Errorf("scanning HDR10+ backfill candidate: %w", err)
+		}
+		lastID = c.id
+		rowCount++
+		if err := json.Unmarshal(c.trackJSON, &c.track); err != nil {
+			slog.WarnContext(ctx, "scanner: skipping file with an unreadable video track",
+				"component", "scanner", "file_id", c.id, "error", err)
+			continue
+		}
+		candidates = append(candidates, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, afterID, 0, fmt.Errorf("iterating HDR10+ backfill candidates: %w", err)
+	}
+	return candidates, lastID, rowCount, nil
 }
 
 // BloemMatroskaTrackBackfiller wraps MatroskaTrackBackfiller so fallback copies
@@ -138,6 +246,9 @@ func (b *BloemMatroskaTrackBackfiller) Run(ctx context.Context, progress func(Ma
 				pct = 100
 			}
 			progress(result, pct)
+		}
+		if rowCount < b.inner.batch {
+			return result, nil
 		}
 	}
 }

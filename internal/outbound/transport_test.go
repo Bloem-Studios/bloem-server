@@ -116,3 +116,28 @@ func TestFetchRejectsStreamedBodyPastLimit(t *testing.T) {
 		t.Fatalf("Fetch error = %v, want streamed size rejection", err)
 	}
 }
+
+func TestClientRefusesKeepAliveReuseAfterPrivateAccessDisabled(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+
+	allowPrivate := true
+	client := NewClient(PublicHTTPPolicy().WithPrivateAccess(func() bool { return allowPrivate }))
+
+	if _, err := client.Fetch(t.Context(), Request{URL: server.URL, MaxBytes: 32}); err != nil {
+		t.Fatalf("Fetch with private access enabled: %v", err)
+	}
+	allowPrivate = false
+	if _, err := client.Fetch(t.Context(), Request{URL: server.URL, MaxBytes: 32}); err == nil || !strings.Contains(err.Error(), "private or special-use") {
+		t.Fatalf("Fetch after disabling private access = %v, want ErrPrivateDestination", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://user:pass@public.example/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.HTTPClient().Do(req); err == nil || !strings.Contains(err.Error(), "credentials are not allowed") {
+		t.Fatalf("HTTPClient().Do with credentials = %v, want credentials rejection", err)
+	}
+}

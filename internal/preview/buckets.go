@@ -80,7 +80,17 @@ func (l *HourlyLimiter) Allow(key string) (bool, time.Duration) {
 		l.pruneAt = now.Add(time.Minute)
 	}
 	if _, known := l.hits[key]; !known && len(l.hits) >= 100_000 {
-		return false, time.Minute
+		// Reclaim expired entries on demand before rejecting new keys, even if
+		// the periodic prune interval has not elapsed yet.
+		for k, v := range l.hits {
+			if len(v) == 0 || !v[len(v)-1].After(cutoff) {
+				delete(l.hits, k)
+			}
+		}
+		l.pruneAt = now.Add(time.Minute)
+		if len(l.hits) >= 100_000 {
+			return false, time.Minute
+		}
 	}
 	kept := l.hits[key][:0]
 	for _, at := range l.hits[key] {

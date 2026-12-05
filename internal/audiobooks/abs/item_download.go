@@ -151,7 +151,7 @@ func (h *Handler) handleBatchGet(w http.ResponseWriter, r *http.Request) {
 		LibraryItemIDs []string `json:"libraryItemIds"`
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body)
-	if len(body.LibraryItemIDs) == 0 {
+	if len(body.LibraryItemIDs) == 0 || len(body.LibraryItemIDs) > 500 {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = io.WriteString(w, "Invalid payload")

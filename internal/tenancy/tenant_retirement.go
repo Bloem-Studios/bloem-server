@@ -2,6 +2,7 @@ package tenancy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -54,12 +55,14 @@ func (s *MemberService) RetireOrganizationInTransaction(ctx context.Context, tx 
 // cleanup for surviving accounts, even when the request has been canceled.
 func (s *MemberService) CompleteOrganizationRetirementAfterCommit(ctx context.Context, tenantID uuid.UUID, memberIDs []int) error {
 	s.store.CompleteTenantOrganizationMutationAfterCommit()
-	return sessioninvalidation.Run(ctx, func(cleanupCtx context.Context) error {
-		for _, userID := range memberIDs {
-			if err := s.CompleteDeleteAfterCommit(cleanupCtx, tenantID, userID); err != nil {
-				return err
-			}
+	var errs []error
+	for _, userID := range memberIDs {
+		err := sessioninvalidation.Run(ctx, func(cleanupCtx context.Context) error {
+			return s.CompleteDeleteAfterCommit(cleanupCtx, tenantID, userID)
+		})
+		if err != nil {
+			errs = append(errs, err)
 		}
-		return nil
-	})
+	}
+	return errors.Join(errs...)
 }

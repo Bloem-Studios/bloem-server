@@ -197,6 +197,13 @@ func (s *Store) SetBrandingValue(ctx context.Context, org uuid.UUID, key, value 
 		return ErrInvalidBrandingKey
 	}
 	if value == "" {
+		exists, err := s.OrganizationExists(ctx, org)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return ErrOrganizationNotFound
+		}
 		if _, err := s.pool.Exec(ctx, `DELETE FROM bloem_organization_branding WHERE organization_id = $1 AND key = $2`, org, key); err != nil {
 			return fmt.Errorf("orgdomains: clear branding value: %w", err)
 		}

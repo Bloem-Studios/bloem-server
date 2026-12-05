@@ -204,6 +204,11 @@ func writePluginRouteResponse(w http.ResponseWriter, r *http.Request, installati
 	if status == 0 {
 		status = http.StatusOK
 	}
+	if status < http.StatusOK || status > 599 {
+		slog.WarnContext(r.Context(), "plugin route returned invalid HTTP status code; not relayed", "component", "plugins", "installation_id", installationID, "status", status)
+		http.Error(w, "plugin route returned invalid status", http.StatusBadGateway)
+		return
+	}
 	headers, ambiguousLocation := filteredResponseHeaders(response.GetHeaders())
 	if isRedirectStatus(status) && (ambiguousLocation || redirectLeavesOrigin(r, headers[locationHeader])) {
 		slog.WarnContext(r.Context(), "plugin route redirected to another origin or sent several Location headers; not relayed", "component", "plugins", "installation_id", installationID, "status", status)
@@ -217,7 +222,9 @@ func writePluginRouteResponse(w http.ResponseWriter, r *http.Request, installati
 	// reinterpret the body as something else (script, HTML) on Silo's origin.
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	_, _ = w.Write(response.GetBody())
+	if status != http.StatusNoContent && status != http.StatusNotModified {
+		_, _ = w.Write(response.GetBody())
+	}
 }
 
 // pluginRPCMaxMessageBytes is the gRPC default receive limit (4 MiB). The

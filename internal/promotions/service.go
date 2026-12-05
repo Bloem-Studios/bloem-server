@@ -429,6 +429,15 @@ func (s *Service) Dismiss(ctx context.Context, v Viewer, surface, id string) err
 	if s.stores == nil || v.UserID <= 0 || v.ProfileID == "" {
 		return ErrDismissalUnavailable
 	}
+	if s.pool != nil {
+		p, err := s.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !p.Dismissible {
+			return invalid("promotion is not dismissible")
+		}
+	}
 	store, err := s.stores.ForUser(ctx, v.UserID)
 	if err != nil {
 		return fmt.Errorf("promotions: user store: %w", err)

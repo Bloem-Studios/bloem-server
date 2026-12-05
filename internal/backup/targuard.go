@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,6 +39,7 @@ type tarGuard struct {
 	// tar.Reader must agree with (checkEntry).
 	sizeOverride int64
 	entrySize    int64
+	sawPAX       bool
 }
 
 func newTarGuard(r io.Reader) *tarGuard { return &tarGuard{r: r, sizeOverride: -1} }
@@ -74,6 +76,10 @@ func (g *tarGuard) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	if block[156] == 'x' {
+		if g.sawPAX {
+			return 0, fmt.Errorf("%w: repeated PAX record", errTarShape)
+		}
+		g.sawPAX = true
 		// The record is read whole (it is small) to learn the size it gives
 		// the entry that follows, which the header's field may not hold.
 		record := make([]byte, (size+511)/512*512)
@@ -90,6 +96,10 @@ func (g *tarGuard) Read(p []byte) (int, error) {
 		size = g.sizeOverride
 	}
 	g.sizeOverride = -1
+	g.sawPAX = false
+	if size > math.MaxInt64-511 {
+		return 0, fmt.Errorf("%w: entry size %d overflows tar block padding", errTarShape, size)
+	}
 	g.pending, g.remaining, g.entrySize = block, (size+511)/512*512, size
 	return g.Read(p)
 }

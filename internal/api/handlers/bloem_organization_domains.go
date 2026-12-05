@@ -333,6 +333,11 @@ func (h *BloemOrganizationDomainsHandler) HandleUploadBrandingAsset(w http.Respo
 		writeError(w, http.StatusBadRequest, "bad_request", "Invalid multipart form")
 		return
 	}
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "Missing file field")

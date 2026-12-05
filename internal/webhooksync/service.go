@@ -135,9 +135,15 @@ func (s *Service) CreateConnection(ctx context.Context, userID int, input Create
 		return nil, err
 	}
 	if userID, userName, ok, err := provider.DefaultUser(s.localNetwork.Context(ctx, userID), conn, input); err != nil {
+		if delErr := s.repo.DeleteConnection(ctx, conn.UserID, conn.ID); delErr != nil {
+			slog.WarnContext(ctx, "webhook sync: failed to clean up connection after default user lookup error", "component", "webhooksync", "connection_id", conn.ID, "error", delErr)
+		}
 		return nil, err
 	} else if ok {
 		if _, err := s.repo.CreateDefaultMapping(ctx, conn.ID, userID, userName, input.DefaultProfileID); err != nil {
+			if delErr := s.repo.DeleteConnection(ctx, conn.UserID, conn.ID); delErr != nil {
+				slog.WarnContext(ctx, "webhook sync: failed to clean up connection after default mapping error", "component", "webhooksync", "connection_id", conn.ID, "error", delErr)
+			}
 			return nil, err
 		}
 	}
@@ -152,7 +158,10 @@ func (s *Service) UpdateConnection(ctx context.Context, userID int, id string, i
 	if input.ServerName != nil && strings.TrimSpace(*input.ServerName) == "" {
 		return nil, fmt.Errorf("server_name cannot be empty")
 	}
-	if input.DefaultProfileID != nil && *input.DefaultProfileID != "" {
+	if input.DefaultProfileID != nil {
+		if strings.TrimSpace(*input.DefaultProfileID) == "" {
+			return nil, fmt.Errorf("default_profile_id cannot be empty")
+		}
 		exists, err := s.repo.ProfileExistsForUser(ctx, userID, *input.DefaultProfileID)
 		if err != nil {
 			return nil, err

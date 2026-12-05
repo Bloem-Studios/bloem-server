@@ -211,6 +211,9 @@ func (h *Handover) ResumeAfterSilo(ctx context.Context) error {
 	if syncErr != nil && !errors.Is(syncErr, fallbackroots.ErrRootRejected) {
 		return syncErr
 	}
+	if reg := fallbackroots.Default(); reg != nil {
+		reg.Set(report.Fallback())
+	}
 	var failed []error
 	for _, root := range report.Added {
 		if _, _, err := h.scans.Create(ctx, scanqueue.CreateInput{

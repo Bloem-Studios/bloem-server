@@ -64,7 +64,7 @@ func (Engine) Candidates(ctx context.Context, in CandidateInput) (CandidateResul
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
-		if !slices.Contains(p.Surfaces, in.Query.Surface) || p.StartsAt.After(in.Now) || !in.Now.Before(p.EndsAt) || dismissed[p.ID] || !contentAllowed(p.Placement, in.Query.ContentID) {
+		if !slices.Contains(p.Surfaces, in.Query.Surface) || p.StartsAt.After(in.Now) || !in.Now.Before(p.EndsAt) || (p.Dismissible && dismissed[p.ID]) || !contentAllowed(p.Placement, in.Query.ContentID) {
 			continue
 		}
 		out.IDs = append(out.IDs, p.ID)

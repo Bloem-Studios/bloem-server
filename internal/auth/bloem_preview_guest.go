@@ -188,7 +188,7 @@ func (p *PreviewGuests) refreshWithSettings(ctx context.Context, db guestQueryRo
 
 func (p *PreviewGuests) tokens(claims Claims, expiresAt time.Time) (*TokenPair, error) {
 	remaining := expiresAt.Sub(p.now())
-	if remaining <= 0 {
+	if remaining < time.Second {
 		return nil, ErrSessionRevoked
 	}
 	access := min(PreviewGuestAccessTTL, remaining)

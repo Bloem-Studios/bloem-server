@@ -51,8 +51,11 @@ func checkProductionConstructions(t *testing.T, pkg, constructor string, applied
 			return err
 		}
 		if d.IsDir() {
+			if path != root && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
 			switch d.Name() {
-			case "node_modules", "web", ".git", "vendor", "testdata":
+			case "node_modules", "web", "vendor", "testdata":
 				return filepath.SkipDir
 			}
 			return nil
