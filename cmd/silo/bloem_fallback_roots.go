@@ -220,7 +220,11 @@ func bloemFallbackRootsApply(
 		lastRejected = rejected
 		for _, root := range report.Added {
 			slog.InfoContext(ctx, "fallback root registered", "component", "fallbackroots", "library_id", root.LibraryID, "root", root.Path)
-			bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeSubtree, root.Path, "fallback_root_added")
+			if root.IsNative() {
+				bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeLibrary, "", "fallback_root_added")
+			} else {
+				bloemEnqueueFallbackScan(ctx, scans, root.LibraryID, scanqueue.ModeSubtree, root.Path, "fallback_root_added")
+			}
 		}
 		rescanned := map[int]bool{}
 		rescan := func(libraryID int) {
