@@ -47,7 +47,7 @@ for the bytes it needs, when it needs them.
 An S3 source can hold **ebooks**, **movies**, **series (TV)** and **audiobooks**;
 Bookwarehouse holds ebooks, audiobooks, **manga** and **comics** (a comics
 library is a manga library named Comics); Infinidysk holds **movies** and
-**series (TV)**. Stored movies can be played and downloaded through Bloem and
+**series (TV)**. Stored movies and TV episodes can be played and downloaded through Bloem and
 Jellyfin apps; stored audio is served in Bloem apps and the web app (not yet
 through Audiobookshelf apps).
 

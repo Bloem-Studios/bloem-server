@@ -101,7 +101,7 @@ Each entry must set exactly one of `path` or `source_key`:
     the library's own paths.
 - **Native storage entry (`source_key`, optional `directory_id` and `logical_path`):**
   - `source_key` must be an enabled platform-owned native storage source whose declared media
-    kinds include the library's kind (for example `series` or `movie`);
+    kinds include the library's kind (for example `series` or `movies`);
   - the library must be a movie or TV library (`movies` or `series`);
   - `directory_id` defaults to the source's root directory (`root`); two entries on the same
     source may not overlap across libraries;
