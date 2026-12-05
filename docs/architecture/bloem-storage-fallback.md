@@ -4,8 +4,10 @@ A library's files can sit on storage that fails: a network mount that hangs, a d
 returns errors, a mount that is gone and leaves an empty folder. This page says what the server
 does about it, and how a second copy of the media can keep playing while the first is down.
 
-The server does not assume a storage system. It sees folders and files, and what happens when
-it reads them.
+The server does not assume a storage system. It sees folders, native storage plugin locations,
+and files, and what happens when it reads them.
+
+![Trouble detection, fallback and recovery: healthy primary, trouble confirmed with 64 KiB read, fallback plays, 20-second auto-recovery](images/storage-fallback/failover-lifecycle.svg)
 
 ## What it does
 
@@ -76,46 +78,80 @@ short blip that marked nothing, the trouble just clears, and healthy storage is 
 
 ## Fallback roots
 
-The server setting `bloem.fallback_roots` is a JSON array:
+![Native storage fallback roots: primary disk roots mixed with mirrored and substitute Infinidysk plugin locations, hidden while primary is healthy and taking over during trouble](images/storage-fallback/native-fallback-flow.svg)
+
+The server setting `bloem.fallback_roots` is a JSON array. Each entry names either a
+**filesystem path** or a **native storage source** (such as `bloem.storage.infinidysk`):
 
 ```json
-[{"library_id": 2, "path": "/mnt/copies/movies"}]
+[
+  {"library_id": 2, "path": "/mnt/copies/movies"},
+  {"library_id": 2, "source_key": "73f372a9-5e61-4a17-b429-53d07d6164e9", "mirrors_prefix": "/mnt/media"},
+  {"library_id": 2, "source_key": "733387ff-2cdf-463a-ad02-ab76842e82f1"}
+]
 ```
 
-The server checks each root:
+Each entry must set exactly one of `path` or `source_key`:
 
-- the path must be absolute and not `/`, and no root may equal or contain another;
-- the library must exist and be a movie, TV or mixed library;
-- the library must not read from a storage source (S3, Bookwarehouse);
-- the path must not belong to another library, and must not lie inside, or contain, one of
-  the library's own paths.
+- **Filesystem entry (`path`):**
+  - the path must be absolute and not `/`, and no root may equal or contain another;
+  - the library must exist and be a movie, TV or mixed library, and must not already be a
+    storage-only library;
+  - the path must not belong to another library, and must not lie inside, or contain, one of
+    the library's own paths.
+- **Native storage entry (`source_key`, optional `directory_id` and `logical_path`):**
+  - `source_key` must be an enabled platform-owned native storage source whose declared media
+    kinds include the library's kind (for example `series` or `movie`);
+  - the library must be a movie or TV library (`movies` or `series`);
+  - `directory_id` defaults to the source's root directory (`root`); two entries on the same
+    source may not overlap across libraries;
+  - because `library_storage_locations` enforces `UNIQUE(source_key, folder_id)`, use separate
+    sources when one library needs both a mirrored fallback root (`mirrors_prefix`) and a
+    substitute fallback root on the same backend (for example `infinidysk_harvest_tv` and
+    `infinidysk_harvest_sub_tv`).
 
 A root that fails a library check is rejected with a logged warning; the others are still
-registered, and the rejected one is registered once the libraries allow it. A path that is
-already a path of the same library counts as the administrator's own: it stays an ordinary
-library path, and stock Silo lists its files as ordinary versions.
+registered, and the rejected one is registered once the libraries allow it. A filesystem path
+that is already a path of the same library counts as the administrator's own: it stays an
+ordinary library path, and stock Silo lists its files as ordinary versions.
 
-The server registers each root as a path of its library, so the scanner catalogs the files,
-and it removes only the paths it added. A root taken out of the setting is retired: it stays hidden
-until the library has no files under it. Every node follows the database, so all nodes agree.
+The server registers each filesystem root in `media_folder_paths` (tracked in
+`bloem_fallback_root_paths`) and each native storage root in `library_storage_locations` +
+`bloem_storage_selected_roots` (tracked in `bloem_fallback_storage_locations`), and removes
+only the entries it added. A root taken out of the setting is retired: it stays hidden until
+the library has no files under it. Editing a library's folders in the admin UI preserves
+active fallback storage locations automatically. Adding a native fallback root queues a
+library-mode scan (`ModeLibrary`) rather than a filesystem subtree scan, and every node
+follows the database so all nodes agree.
+
+Native fallback files are cataloged under location-scoped keys
+`bloem-storage:<location_id>/<sha256>`, which lets `pathscope.DescendantRange` isolate them
+across hiding SQL, background-read skipping, and Silo handover without colliding with ordinary
+native storage locations.
+
 A fallback copy has to be matched to the same episode or movie by the normal scan, unless its
 root mirrors a library folder (see [Mirrored copies](#mirrored-copies)).
 
-Where the copies come from is up to the operator. They can be links into another storage
-system, or a plain copy. The server only needs the files.
+Where the copies come from is up to the operator. They can be local files, symlinks into
+another mount, or a native storage plugin such as `bloem.storage.infinidysk` that reads
+straight over HTTP Range requests with no rclone or FUSE mount.
 
 ## Mirrored copies
 
-A root can name the folder it mirrors:
+A root—filesystem or native storage—can name the primary folder it mirrors:
 
 ```json
-[{"library_id": 2, "path": "/mnt/copies/harvest-tv", "mirrors_prefix": "/mnt/media"}]
+[
+  {"library_id": 2, "path": "/mnt/copies/harvest-tv", "mirrors_prefix": "/mnt/media"},
+  {"library_id": 2, "source_key": "73f372a9-5e61-4a17-b429-53d07d6164e9", "mirrors_prefix": "/mnt/media"}
+]
 ```
 
-Then the copy at `/mnt/copies/harvest-tv/<rel>` stands in for the primary at
-`/mnt/media/<rel>`. `mirrors_prefix` is optional; it must be an absolute path that is not a
-fallback root and does not lie inside one. An entry without it is stored and treated exactly as
-before.
+Then the copy at `/mnt/copies/harvest-tv/<rel>` (or at provider logical path `<rel>` inside
+the native storage root) stands in for the primary at `/mnt/media/<rel>`. `mirrors_prefix` is
+optional; it must be an absolute path that is not a fallback root and does not lie inside one.
+An entry without it is stored and treated as a substitute root whose files are probed and
+matched as usual.
 
 **A root with `mirrors_prefix` must hold only exact releases of its primaries: byte for byte
 the primary's file.** The copy's media info is copied from the primary, not read from the copy,
@@ -136,9 +172,9 @@ that comes back keeps its row:
   file.
 - It takes the primary's media info: streams, duration, chapters and container. Its
   `probe_source` is `mirror`.
-- Its size and modification time are its own, from a `stat` of the link target, which on a
-  FUSE mount is a `getattr`, not a read. When its size differs slightly from the primary's, its
-  bit rate is the primary's scaled to its own size.
+- Its size and modification time are its own (from `stat` on filesystem roots, or from the
+  storage provider's listing metadata on native storage roots—never a byte read). When its size
+  differs slightly from the primary's, its bit rate is the primary's scaled to its own size.
 - It gets no OSHash, so no S3 markers are looked up for it.
 
 A later scan finds the row complete and leaves the copy alone. Any other new file is probed and
@@ -438,12 +474,18 @@ A root that was already the administrator's own library path stays one, with its
   `cmd/silo/main.go` applies when it builds the analyzer.
 - **Scans:** `fallbackroots.Reachable` and `Lookup` (`internal/fallbackroots/availability.go`),
   called from hooks in the scanner's root probes, walk and file `stat`
-  (`internal/scanner/bloem_fallback_scan.go`). A mirrored copy: `fallbackroots.MirrorOf`
-  (`internal/fallbackroots/mirror.go`), called from two hooks in `processFile`
-  (`internal/scanner/bloem_fallback_mirror.go`): `bloemScanMirroredCopy` in the new-file branch,
-  and `bloemRescanMirroredCopy` in the existing-row branch, after the stand-in reclaim, for a row
-  marked missing that comes back (a copy reactivated after a rollback). Both share
-  `catalogMirroredCopy` and its guards: same library, not an extra, a complete probe, and a size
-  within 1%.
+  (`internal/scanner/bloem_fallback_scan.go`). A mirrored copy: `fallbackroots.MirrorOf` and
+  `fallbackroots.MirrorOfLogicalPath` (`internal/fallbackroots/mirror.go`), called from
+  `processFile` (`internal/scanner/bloem_fallback_mirror.go`: `bloemScanMirroredCopy` and
+  `bloemRescanMirroredCopy`) for filesystem roots and from `Scanner.MirrorStorageVideo` during
+  native storage scans (`internal/libraryingest/storage_scan.go`). Both share the same guards:
+  same library, not an extra, a complete probe, and a size within 1%.
+- **Native fallback tracking:** `bloem_fallback_storage_locations`
+  (`migrations/sql/20261205120000_bloem_fallback_storage_locations.sql`) links active and
+  retired native fallback `library_storage_locations` rows to `bloem-storage:<location_id>/`
+  prefixes (`storagesource.ScopedCatalogLocation`). `resourcetenancy` propagates
+  `FallbackScoped` in `nativeAggregateLocations` (`bloem_storage_management.go` /
+  `storage_scan.go`), and `nativestorage/library_mutations.go` preserves active fallback
+  locations during admin UI library edits.
 - **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
   gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).

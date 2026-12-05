@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="t d" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<title id="t">Native storage fallback roots</title>
+<desc id="d">A library combines primary disk folders with native storage fallback locations backed by a storage plugin such as Infinidysk. Mirrored roots copy metadata from the primary with zero remote bytes read; substitute roots probe over bounded HTTP Range requests. While the primary is healthy, fallback copies stay hidden.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9CA3AF"/></marker></defs>
+<rect x="0.5" y="0.5" width="1199" height="739" rx="16" fill="#FFFFFF" stroke="#E5E7EB"/>
+<text x="40" y="56" font-size="28" font-weight="700" fill="#101827" text-anchor="start">Native storage fallback roots</text>
+<text x="40" y="88" font-size="17" font-weight="normal" fill="#4B5563" text-anchor="start">Primary disk roots and native storage plugins (such as Infinidysk) share one library without rclone or FUSE.</text>
+<text x="40" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">1. Library roots</text>
+<rect x="40" y="150" width="320" height="136" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.8"/>
+<text x="58" y="182" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Primary filesystem roots</text>
+<text x="58" y="206" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Normal library paths (e.g. CephFS or NAS).</text>
+<text x="58" y="225" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Scanned and probed as usual; always shown</text>
+<text x="58" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">to viewers while healthy.</text>
+<rect x="40" y="304" width="320" height="150" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
+<text x="58" y="336" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Mirrored fallback (source_key + mirrors_prefix)</text>
+<text x="58" y="360" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Exact release copies via</text>
+<text x="58" y="379" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem.storage.infinidysk. Cataloged under</text>
+<text x="58" y="398" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem-storage:&lt;loc&gt;/&lt;hash&gt; by copying the</text>
+<text x="58" y="417" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">primary's streams (probe_source=mirror, 0</text>
+<text x="58" y="436" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bytes read).</text>
+<rect x="40" y="472" width="320" height="138" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
+<text x="58" y="504" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Substitute fallback (source_key only)</text>
+<text x="58" y="528" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Alternate releases via</text>
+<text x="58" y="547" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem.storage.infinidysk. Probed once over</text>
+<text x="58" y="566" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">direct HTTP Range GETs</text>
+<text x="58" y="585" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">(probe_source=storage); background jobs</text>
+<text x="58" y="604" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">skip them.</text>
+<line x1="362" y1="218" x2="418" y2="265" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="362" y1="379" x2="418" y2="379" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="362" y1="541" x2="418" y2="485" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="420" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">2. Catalog &amp; hiding</text>
+<rect x="420" y="150" width="340" height="460" rx="16" fill="#FFF4EC" stroke="#FA6400" stroke-width="1.8"/>
+<text x="590" y="184" font-size="15.5" font-weight="700" fill="#C2410C" text-anchor="middle">bloem_fallback_storage_locations</text>
+<text x="440" y="212" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Each native fallback entry gets a</text>
+<text x="440" y="231" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">location-scoped key prefix</text>
+<text x="440" y="250" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem-storage:&lt;location_id&gt;/ so SQL and Go</text>
+<text x="440" y="269" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">filters tell it apart from primaries.</text>
+<rect x="440" y="302" width="300" height="122" rx="14" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/>
+<text x="458" y="334" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Primary healthy</text>
+<text x="458" y="358" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Fallback copies are hidden from</text>
+<text x="458" y="377" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">versions, counts, badges, downloads,</text>
+<text x="458" y="396" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">trickplay, markers and prefetch.</text>
+<rect x="440" y="442" width="300" height="146" rx="14" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.8"/>
+<text x="458" y="474" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Primary missing or in trouble</text>
+<text x="458" y="498" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Fallback copy steps in automatically as</text>
+<text x="458" y="517" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">the playable version. Reads flow over</text>
+<text x="458" y="536" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">gRPC -&gt; HTTP Range GETs straight to</text>
+<text x="458" y="555" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Infinidysk /.ids/.</text>
+<line x1="762" y1="363" x2="818" y2="280" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="762" y1="515" x2="818" y2="470" stroke="#9CA3AF" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="820" y="134" font-size="17" font-weight="700" fill="#101827" text-anchor="start">3. Playback &amp; handover</text>
+<rect x="820" y="150" width="340" height="212" rx="14" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.8"/>
+<text x="838" y="182" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Seamless viewer playback</text>
+<text x="838" y="206" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Direct Play and Transcode Nodes stream from</text>
+<text x="838" y="225" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">the primary when healthy, or switch</text>
+<text x="838" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">automatically to the native fallback copy</text>
+<text x="838" y="263" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">during an outage and hand back once the</text>
+<text x="838" y="282" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">primary passes a 64 KiB read check.</text>
+<rect x="820" y="382" width="340" height="228" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="1.8"/>
+<text x="838" y="414" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Silo switching &amp; backups</text>
+<text x="838" y="438" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">silo-switching prepare withdraws</text>
+<text x="838" y="457" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem_fallback_storage_locations and their</text>
+<text x="838" y="476" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">catalog files before stock Silo runs; resume</text>
+<text x="838" y="495" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">restores them. Whole-server backups preserve</text>
+<text x="838" y="514" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">the tracking table alongside</text>
+<text x="838" y="533" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem_fallback_root_paths.</text>
+<rect x="40" y="636" width="1120" height="74" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="62" y="664" font-size="15" font-weight="700" fill="#101827" text-anchor="start">No FUSE mount on reader hosts</text>
+<text x="62" y="688" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">In symlink-tree mode the plugin reads local symlinks with os.Readlink() and fetches byte ranges directly from Infinidysk over HTTP; UI library edits preserve</text>
+<text x="62" y="707" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">active native fallback locations automatically.</text>
+</svg>

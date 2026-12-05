@@ -1,7 +1,7 @@
 # How native storage works
 
 Native storage is a Bloem addition: Silo's libraries read files from paths on the server, and Bloem adds libraries
-that read from S3 buckets and the Bookwarehouse book service through approved storage plugins. It builds on Silo's
+that read from S3 buckets, the Bookwarehouse book service, and Infinidysk servers through approved storage plugins. It builds on Silo's
 plugin runtime (`internal/plugins`), scanner and catalog. It is experimental, and no storage service is certified
 (`backend_verified` stays false). The technical rules are in the [For developers](#for-developers) section.
 
@@ -184,8 +184,13 @@ The capability document (`GET .../native-storage/capabilities`, `schema` 2) list
 `supported_source_media`: filesystem paths for movies, series, ebooks, audiobooks
 and podcasts; once location editing is composed, `s3` for ebooks, plus movies when
 native movie libraries are ready, series when native series libraries are ready,
-and audiobooks when native audio is ready, and
-`bookwarehouse` for ebooks, plus audiobooks when native audio is ready.
+and audiobooks when native audio is ready; `bookwarehouse` for ebooks, plus
+audiobooks when native audio is ready; and `infinidysk` (`bloem.storage.infinidysk`)
+for movies when native movie libraries are ready and series when native series
+libraries are ready. Both `s3` and `infinidysk` require an exact release SHA-256
+pin in `BLOEM_NATIVE_STORAGE_APPROVALS` (`RequirePinned: true`); Infinidysk
+catalog install/upgrade and local symlink-tree settings (`library_root`,
+`link_target_prefix`) are restricted to platform administrators.
 `native_video_downloads` follows `native_video_playback`. `native_video_jellyfin`,
 `retained_namespace_reinstall`, `enable` and `backend_verified` are always false.
 
@@ -221,9 +226,14 @@ and audiobooks when native audio is ready, and
   does not change when its selected roots change.
 - **File reference.** `bloem_storage_file_refs`: a published catalog file's
   location, entry ID, revision and display path, plus the cover the provider
-  offers for its book. The file's `file_path` is the catalog location
+  offers for its book. For ordinary native locations the catalog `file_path` is
   `bloem-storage:` + SHA-256 of the location UUID and the length-prefixed entry
-  ID. It is an internal identity, never a filename, mounted path or URL.
+  ID. For fallback-scoped native locations (`bloem_fallback_storage_locations`),
+  the catalog `file_path` is location-scoped:
+  `bloem-storage:<location_id>/<sha256>` (`storagesource.ScopedCatalogLocation`)
+  so fallback SQL and Go filters match the entire fallback root by prefix without
+  touching primary files. Both forms are internal identities, never a filename,
+  mounted path or URL.
 
 ### The reserved namespace
 

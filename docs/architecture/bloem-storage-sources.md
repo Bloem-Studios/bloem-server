@@ -1,9 +1,10 @@
 # How storage sources work
 
 Silo's libraries read files from paths on the server. Bloem adds **native
-storage**: libraries that also read from S3 buckets and the Bookwarehouse book
-service, through approved storage plugins. It is experimental. The technical pages
-and the API are linked in the [For developers](#for-developers) section.
+storage**: libraries that also read from S3 buckets, the Bookwarehouse book
+service, and Infinidysk Usenet streaming servers, through approved storage
+plugins. It is experimental. The technical pages and the API are linked in the
+[For developers](#for-developers) section.
 
 This page covers where a library's files can live, how a bucket becomes titles on
 the screen, and who can change what. What happens during a scan, and how stored
@@ -11,9 +12,9 @@ titles play, is on the [native storage page](bloem-native-storage.md).
 
 ## Where a library's files can live
 
-![Folders, S3 buckets and Bookwarehouse feed one library of ebooks, movies or audiobooks](images/storage/where-files-live.svg)
+![Folders, S3 buckets, Bookwarehouse and Infinidysk feed one library of ebooks, movies, series or audiobooks](images/storage/where-files-live.svg)
 
-A library can read its files from three kinds of place, mixed as needed:
+A library can read its files from four kinds of place, mixed as needed:
 
 - **A folder on the server**, as in Silo: a path on the server's disk or a
   mounted share.
@@ -21,17 +22,23 @@ A library can read its files from three kinds of place, mixed as needed:
   DigitalOcean Spaces, Hetzner or another S3 service. One **source** can cover a
   single bucket, or every bucket its keys can see.
 - **Bookwarehouse**, a book service whose shelves Bloem browses like folders.
+- **Infinidysk** (`bloem.storage.infinidysk`), a Usenet streaming server read
+  directly over HTTP `Range` requests with no rclone or FUSE mount. It supports
+  direct API browsing (`/content`) or local symlink trees (such as Sonarr,
+  Radarr, or fallback harvester trees) and can back primary libraries or hidden
+  [native fallback roots](bloem-storage-fallback.md#fallback-roots).
 
-S3 and Bookwarehouse are read through a **storage plugin**: a small program
-Bloem trusts only when its release matches an approved checksum. Bloem never
-mounts the storage as a folder. It asks the plugin for a list of files and for
-the bytes it needs, when it needs them.
+S3, Bookwarehouse and Infinidysk are read through a **storage plugin**: a small
+program Bloem trusts only when its release matches an approved checksum. Bloem
+never mounts the storage as a folder. It asks the plugin for a list of files and
+for the bytes it needs, when it needs them.
 
-An S3 source can hold **ebooks**, **movies** and **audiobooks**; Bookwarehouse
-holds ebooks, audiobooks, **manga** and **comics**. Manga and comics both fill
-manga libraries: a comics library is a manga library named Comics. Series can't come from storage yet. Viewers read,
-watch and listen as with any other title, but these files can't be downloaded,
-and Jellyfin and Audiobookshelf apps don't get them.
+An S3 source can hold **ebooks**, **movies**, **series (TV)** and **audiobooks**;
+Bookwarehouse holds ebooks, audiobooks, **manga** and **comics** (a comics
+library is a manga library named Comics); Infinidysk holds **movies** and
+**series (TV)**. Stored movies can be played and downloaded through Bloem and
+Jellyfin apps; stored audio is served in Bloem apps and the web app (not yet
+through Audiobookshelf apps).
 
 It is **experimental**: it works, but no storage service is certified yet. A
 source keeps its settings when its plugin is removed, and its keys are stored
@@ -70,8 +77,8 @@ Good to know:
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Storage plugins, platform sources, every library location. Plugin upgrades. |
-| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. Upgrading an S3 plugin from the catalog stays with the platform. |
+| Platform administrator | Storage plugins (including S3 and Infinidysk catalog install/upgrade and local symlink-tree settings), platform sources, fallback roots, every library location. |
+| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. S3 and Infinidysk catalog installs/upgrades and local path settings stay with the platform. |
 | Viewers | Nothing here; they see the titles like any others. |
 
 ## Words used in the code
@@ -92,7 +99,10 @@ Good to know:
 - [How native storage works](bloem-native-storage.md): the model, scanning,
   covers, reading, the plugin protocol and operations, including the
   organization-scope address guard, bucket browsing limits and the
-  `BLOEM_NATIVE_STORAGE_APPROVALS` file that pins S3 releases.
+  `BLOEM_NATIVE_STORAGE_APPROVALS` file that pins S3 and Infinidysk releases.
+- [Storage trouble and fallback copies](bloem-storage-fallback.md): mixing
+  primary filesystem folders with native storage fallback roots (including
+  zero-read mirrored Infinidysk copies).
 - [How stored movies play](bloem-native-video-playback.md) and
   [how stored audiobooks play](bloem-native-audio-playback.md).
 - [How a scan reads a stored file](bloem-native-scan-reader.md),

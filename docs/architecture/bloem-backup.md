@@ -100,7 +100,8 @@ compared for it.
 - Whole-server classification, for a backup taken with the switch off. Every table
   belongs to one group: data, restored as the backup has it (organizations,
   memberships, plans, branding, promotions, book requests, the Live TV setup, and
-  which library paths fallback roots added, `bloem_fallback_root_paths`); server
+  which library paths and native storage locations fallback roots added
+  (`bloem_fallback_root_paths`, `bloem_fallback_storage_locations`); server
   state, restored and rebuilt (the storage scan index, the Live TV guide, job and lease
   state, the admin app push log and its retry queue, whose unfinished sends a restore
   ends as failed); logs and queues, left out (remote commands); short-lived sign-ins, left out

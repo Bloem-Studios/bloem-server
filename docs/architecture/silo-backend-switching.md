@@ -170,9 +170,12 @@ policy back onto `users`) kept switching enabled through that migration.
 ### Fallback roots across a switch
 
 `bloem_fallback_root_paths` tracks the library paths (`media_folder_paths` rows) that
-`fallbackroots.Sync` added for `bloem.fallback_roots` (origin `added`), the
-administrator's paths that are also configured roots (origin `admin`), and retired
-roots whose files may still be in the catalog. Stock Silo never reads it.
+`fallbackroots.Sync` added for filesystem entries in `bloem.fallback_roots` (origin
+`added`), the administrator's paths that are also configured roots (origin `admin`),
+and retired roots whose files may still be in the catalog. `bloem_fallback_storage_locations`
+tracks the native storage locations (`library_storage_locations` rows, catalog prefix
+`bloem-storage:<location_id>/`) added for `source_key` entries in `bloem.fallback_roots`.
+Stock Silo never reads either table, and `prepare` / `resume` withdraw and restore both.
 
 - **prepare** (`silohandover.Handover.PrepareForSilo`), after the logins are held:
   `fallbackroots.WithdrawForSilo` deletes the `media_folder_paths` row of every
