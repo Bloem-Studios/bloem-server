@@ -39,7 +39,7 @@ def native_fallback_flow():
         320,
         150,
         SOURCE,
-        "Mirrored fallback (source_key + mirrors_prefix)",
+        "Mirrored fallback (mirrors_prefix)",
         "Exact release copies via bloem.storage.infinidysk. Cataloged under bloem-storage:<loc>/<hash> by copying "
         "the primary's streams (probe_source=mirror, 0 bytes read).",
         size=13.5,
@@ -51,7 +51,7 @@ def native_fallback_flow():
         320,
         138,
         SOURCE,
-        "Substitute fallback (source_key only)",
+        "Substitute fallback (probed)",
         "Alternate releases via bloem.storage.infinidysk. Probed once over direct HTTP Range GETs "
         "(probe_source=storage); background jobs skip them.",
         size=13.5,

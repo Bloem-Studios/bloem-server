@@ -12,14 +12,14 @@
 <text x="58" y="225" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Scanned and probed as usual; always shown</text>
 <text x="58" y="244" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">to viewers while healthy.</text>
 <rect x="40" y="304" width="320" height="150" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
-<text x="58" y="336" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Mirrored fallback (source_key + mirrors_prefix)</text>
+<text x="58" y="336" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Mirrored fallback (mirrors_prefix)</text>
 <text x="58" y="360" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Exact release copies via</text>
 <text x="58" y="379" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem.storage.infinidysk. Cataloged under</text>
 <text x="58" y="398" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem-storage:&lt;loc&gt;/&lt;hash&gt; by copying the</text>
 <text x="58" y="417" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">primary's streams (probe_source=mirror, 0</text>
 <text x="58" y="436" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bytes read).</text>
 <rect x="40" y="472" width="320" height="138" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
-<text x="58" y="504" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Substitute fallback (source_key only)</text>
+<text x="58" y="504" font-size="17" font-weight="700" fill="#101827" text-anchor="start">Substitute fallback (probed)</text>
 <text x="58" y="528" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">Alternate releases via</text>
 <text x="58" y="547" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">bloem.storage.infinidysk. Probed once over</text>
 <text x="58" y="566" font-size="13.5" font-weight="normal" fill="#4B5563" text-anchor="start">direct HTTP Range GETs</text>
