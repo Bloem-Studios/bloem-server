@@ -169,10 +169,10 @@ func TestMoveCarriesThePersonsData(t *testing.T) {
 	f.exec(`INSERT INTO user_watch_progress (user_id, profile_id, media_item_id, position_seconds) VALUES ($1, $2, 'film-1', 60)`, f.main, f.alex)
 	collection := f.collection(f.main, f.sam, "Sam's favorites", "family")
 	mainStore := newStore(f.pool, f.main)
-	if err := mainStore.SaveSectionOverrides(ctx, f.sam, "home", "", []userstore.SectionOverride{{SectionID: "default-recently-added", Hidden: true}}); err != nil {
+	if err := mainStore.SaveSectionOverrides(ctx, f.sam, "home", "", nil, []userstore.SectionOverride{{SectionID: "default-recently-added", Hidden: true}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := mainStore.SaveSectionOverrides(ctx, f.alex, "home", "", []userstore.SectionOverride{{SectionID: "default-continue-watching", Hidden: true}}); err != nil {
+	if err := mainStore.SaveSectionOverrides(ctx, f.alex, "home", "", nil, []userstore.SectionOverride{{SectionID: "default-continue-watching", Hidden: true}}); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(`INSERT INTO jellycompat_displayprefs (user_id, prefs_id, client, value) VALUES ($1, $2, 'emby', '{}')`,
@@ -350,7 +350,7 @@ func TestMoveBackAndForthKeepsEverything(t *testing.T) {
 	f.exec(`INSERT INTO user_watch_progress (user_id, profile_id, media_item_id, position_seconds) VALUES ($1, $2, 'film-1', 300)`, f.main, f.sam)
 	f.exec(`INSERT INTO user_ratings (user_id, profile_id, media_item_id, rating) VALUES ($1, $2, 'film-1', 8)`, f.main, f.sam)
 	collection := f.collection(f.main, f.sam, "Sam's", "family")
-	if err := newStore(f.pool, f.main).SaveSectionOverrides(ctx, f.sam, "home", "", []userstore.SectionOverride{{SectionID: "default-recently-added", Hidden: true}}); err != nil {
+	if err := newStore(f.pool, f.main).SaveSectionOverrides(ctx, f.sam, "home", "", nil, []userstore.SectionOverride{{SectionID: "default-recently-added", Hidden: true}}); err != nil {
 		t.Fatal(err)
 	}
 
