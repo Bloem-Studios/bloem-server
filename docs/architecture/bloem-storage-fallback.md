@@ -86,8 +86,8 @@ The server setting `bloem.fallback_roots` is a JSON array. Each entry names eith
 ```json
 [
   {"library_id": 2, "path": "/mnt/copies/movies"},
-  {"library_id": 2, "source_key": "73f372a9-5e61-4a17-b429-53d07d6164e9", "mirrors_prefix": "/mnt/media"},
-  {"library_id": 2, "source_key": "733387ff-2cdf-463a-ad02-ab76842e82f1"}
+  {"library_id": 2, "source_key": "00000000-0000-4000-8000-000000000001", "mirrors_prefix": "/mnt/media"},
+  {"library_id": 2, "source_key": "00000000-0000-4000-8000-000000000002"}
 ]
 ```
 
@@ -107,8 +107,8 @@ Each entry must set exactly one of `path` or `source_key`:
     source may not overlap across libraries;
   - because `library_storage_locations` enforces `UNIQUE(source_key, folder_id)`, use separate
     sources when one library needs both a mirrored fallback root (`mirrors_prefix`) and a
-    substitute fallback root on the same backend (for example `infinidysk_harvest_tv` and
-    `infinidysk_harvest_sub_tv`).
+    substitute fallback root on the same backend (for example `infinidysk_mirror_tv` and
+    `infinidysk_sub_tv`).
 
 A root that fails a library check is rejected with a logged warning; the others are still
 registered, and the rejected one is registered once the libraries allow it. A filesystem path
@@ -142,12 +142,12 @@ A root—filesystem or native storage—can name the primary folder it mirrors:
 
 ```json
 [
-  {"library_id": 2, "path": "/mnt/copies/harvest-tv", "mirrors_prefix": "/mnt/media"},
-  {"library_id": 2, "source_key": "73f372a9-5e61-4a17-b429-53d07d6164e9", "mirrors_prefix": "/mnt/media"}
+  {"library_id": 2, "path": "/mnt/copies/mirror-tv", "mirrors_prefix": "/mnt/media"},
+  {"library_id": 2, "source_key": "00000000-0000-4000-8000-000000000001", "mirrors_prefix": "/mnt/media"}
 ]
 ```
 
-Then the copy at `/mnt/copies/harvest-tv/<rel>` (or at provider logical path `<rel>` inside
+Then the copy at `/mnt/copies/mirror-tv/<rel>` (or at provider logical path `<rel>` inside
 the native storage root) stands in for the primary at `/mnt/media/<rel>`. `mirrors_prefix` is
 optional; it must be an absolute path that is not a fallback root and does not lie inside one.
 An entry without it is stored and treated as a substitute root whose files are probed and
