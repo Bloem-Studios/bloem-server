@@ -129,6 +129,7 @@ func (h *StreamHandler) HandleStream(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized", "Authentication required")
 		return
 	}
+	userID = bloemStreamTokenUserID(r, userID)
 
 	sessionID := chi.URLParam(r, "session_id")
 	if sessionID == "" {

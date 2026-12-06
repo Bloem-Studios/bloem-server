@@ -2362,6 +2362,7 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 		warnings = append(warnings, playback.AudioTrackUnavailableWarningV3())
 	}
 	effectiveFile := requestedFile
+	r, bloemPreflightPrep := h.bloemPrepareStartPreflightV3(r, effectiveFile) // Bloem: check a copy's primary before Wave 2 stats the copy (bloem_playback_fallback.go)
 	// Wave 2: overlap saved audio preference, filesystem preflight, and saved
 	// resume position reads while preserving exact error precedence.
 	needAudioPref := req.AudioTrackID == "" && req.AudioTrackIndex == nil
@@ -2408,7 +2409,7 @@ func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt
 	}
 	timings.mark("audio_preference")
 	timings.mark("planner_settings")
-	bloemFallback, bloemPreflightErr, bloemHandled := h.bloemResolveStartPreflightV3(r, effectiveFile, preflightErr) // Bloem: the fallback copy of an unplayable file (bloem_playback_fallback.go)
+	bloemFallback, bloemPreflightErr, bloemHandled := h.bloemResolveStartPreflightV3(r, effectiveFile, bloemPreflightPrep, preflightErr) // Bloem: the fallback copy of an unplayable file (bloem_playback_fallback.go)
 	if bloemHandled {
 		if bloemPreflightErr != nil {
 			return playback.DecisionResponseV3{}, bloemPreflightErr

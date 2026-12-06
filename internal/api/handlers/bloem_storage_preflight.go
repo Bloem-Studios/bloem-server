@@ -113,6 +113,9 @@ func bloemStoragePreflight(
 	marker MissingFileMarker,
 	eventsHub *evt.Hub,
 ) (handled bool, err error) {
+	if bloemPreflightSkipped(ctx, file) {
+		return true, nil
+	}
 	if file == nil || storagetrouble.Default() == nil {
 		return false, nil
 	}

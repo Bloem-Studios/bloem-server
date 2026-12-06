@@ -434,43 +434,77 @@ func (h *PlaybackHandler) bloemStartPreflightV3(r *http.Request, file *models.Me
 	return &bloemStartFallbackV3{from: file, file: played}, nil
 }
 
-// bloemResolveStartPreflightV3 reconciles Wave 2's preflight result with
-// Bloem's fallback-copy return, fallback-copy selection, and 503 unavailable
-// storage error without repeating a passing primary's preflight.
-func (h *PlaybackHandler) bloemResolveStartPreflightV3(r *http.Request, file *models.MediaFile, preflightErr error) (*bloemStartFallbackV3, error, bool) {
-	if preflightErr == nil && !bloemIsFallbackCopy(file) {
-		return nil, nil, false
+type bloemSkipPreflightKey struct{}
+
+func withBloemSkipPreflightFile(ctx context.Context, fileID int) context.Context {
+	return context.WithValue(ctx, bloemSkipPreflightKey{}, fileID)
+}
+
+func bloemPreflightSkipped(ctx context.Context, file *models.MediaFile) bool {
+	if file == nil {
+		return false
+	}
+	skippedID, ok := ctx.Value(bloemSkipPreflightKey{}).(int)
+	return ok && skippedID == file.ID
+}
+
+type bloemStartPreflightPrepV3 struct {
+	fallback   *bloemStartFallbackV3
+	copies     []*models.MediaFile
+	listed     bool
+	primaryErr error
+}
+
+// bloemPrepareStartPreflightV3 runs before Wave 2's preflightPlaybackFile so
+// a request naming a fallback copy returns to a healthy primary without ever
+// statting the fallback copy's storage.
+func (h *PlaybackHandler) bloemPrepareStartPreflightV3(r *http.Request, file *models.MediaFile) (*http.Request, bloemStartPreflightPrepV3) {
+	if !bloemIsFallbackCopy(file) {
+		return r, bloemStartPreflightPrepV3{}
 	}
 	ctx := r.Context()
 	filter := requestAccessFilter(r)
-	var copies []*models.MediaFile
-	listed := false
-	var primaryErr error
-	if bloemIsFallbackCopy(file) {
-		siblings := h.bloemSiblingsV3(ctx, file, filter)
-		copies, listed = siblings.copies, true
-		reads := func(primary *models.MediaFile) bool {
-			return bloemPrimaryReads(ctx, "", primary, nil)
-		}
-		var primary *models.MediaFile
-		if primary, primaryErr = h.bloemFirstPlayableV3(ctx, bloemCopyReturn{}.primaries(file, siblings), filter, reads); primary != nil {
-			slog.InfoContext(ctx, "playing the primary of a requested fallback copy", logComponentKey, playbackLogValueV3,
-				"file_id", file.ID, "primary_file_id", primary.ID)
-			return &bloemStartFallbackV3{from: file, file: primary}, nil, true
-		}
+	siblings := h.bloemSiblingsV3(ctx, file, filter)
+	reads := func(primary *models.MediaFile) bool {
+		return bloemPrimaryReads(ctx, "", primary, nil)
+	}
+	primary, primaryErr := h.bloemFirstPlayableV3(ctx, bloemCopyReturn{}.primaries(file, siblings), filter, reads)
+	prep := bloemStartPreflightPrepV3{
+		copies:     siblings.copies,
+		listed:     true,
+		primaryErr: primaryErr,
+	}
+	if primary != nil {
+		slog.InfoContext(ctx, "playing the primary of a requested fallback copy", logComponentKey, playbackLogValueV3,
+			"file_id", file.ID, "primary_file_id", primary.ID)
+		prep.fallback = &bloemStartFallbackV3{from: file, file: primary}
+		return r.WithContext(withBloemSkipPreflightFile(ctx, file.ID)), prep
+	}
+	return r, prep
+}
+
+// bloemResolveStartPreflightV3 reconciles Wave 2's preflight result with
+// Bloem's fallback-copy return, fallback-copy selection, and 503 unavailable
+// storage error without repeating a passing primary's preflight.
+func (h *PlaybackHandler) bloemResolveStartPreflightV3(r *http.Request, file *models.MediaFile, prep bloemStartPreflightPrepV3, preflightErr error) (*bloemStartFallbackV3, error, bool) {
+	if prep.fallback != nil {
+		return prep.fallback, nil, true
 	}
 	if preflightErr == nil {
-		return nil, nil, true
+		return nil, nil, false
 	}
 	if !bloemFallbackApplies(preflightErr) {
 		return nil, bloemPreflightOperationError(preflightErr), true
 	}
-	if !listed {
+	ctx := r.Context()
+	filter := requestAccessFilter(r)
+	copies := prep.copies
+	if !prep.listed {
 		copies = h.bloemSiblingsV3(ctx, file, filter).copies
 	}
 	fallback, candidateErr := h.bloemFirstPlayableV3(ctx, copies, filter, nil)
 	if fallback == nil {
-		return nil, bloemPreflightOperationError(bloemUnplayableError(preflightErr, bloemCandidateError(primaryErr, candidateErr))), true
+		return nil, bloemPreflightOperationError(bloemUnplayableError(preflightErr, bloemCandidateError(prep.primaryErr, candidateErr))), true
 	}
 	slog.InfoContext(ctx, "playing the fallback copy of an unplayable file", logComponentKey, playbackLogValueV3,
 		"file_id", file.ID, "fallback_file_id", fallback.ID, "missing", isPlaybackFileMissing(preflightErr))

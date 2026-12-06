@@ -21,6 +21,19 @@ func bloemStreamTokenAuthorized(r *http.Request) bool {
 	return apimw.IsStreamTokenAuthorized(r.Context())
 }
 
+// bloemStreamTokenUserID returns userID when bearer auth already set it, or
+// the verified stream token's UserID on a bearer-less stream-token request so
+// Silo's live-session ownership check matches the session the token names.
+func bloemStreamTokenUserID(r *http.Request, userID int) int {
+	if userID != 0 {
+		return userID
+	}
+	if claims, ok := apimw.StreamTokenClaims(r.Context()); ok && claims.UserID > 0 {
+		return claims.UserID
+	}
+	return userID
+}
+
 // validHomeSurface (home_dismissals.go) also accepts the S-2 promo surfaces
 // ("promo:home", "promo:detail", "promo:pre_playback"), whose item ids are
 // promotion ids (per-item "don't show this again").
