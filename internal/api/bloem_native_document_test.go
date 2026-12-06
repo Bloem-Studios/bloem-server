@@ -273,7 +273,8 @@ func mountedAdministrativeAndLiveTVOperations(t *testing.T) map[string]struct{} 
 	orgLive := handlers.NewBloemOrganizationLive(orglive.NewBus(), evt.NewSocketTicketStore(nil, handlers.SocketAudienceOrgLive), adminMW, orglive.Channels, "")
 	mountBloemRoutes(router, handlers.NewBloemSystemHandler(nil), &handlers.AdminContextSessionHandler{},
 		&apimw.AuthMiddleware{}, adminMW, bloemRouteSurfaces{
-			Platform: &handlers.BloemAdminPlatformHandler{}, People: &handlers.BloemAdminPeopleHandler{}, Support: &handlers.BloemOrganizationSupportHandler{}, OrgLive: orgLive,
+			Platform: &handlers.BloemAdminPlatformHandler{}, OrgLibraries: &handlers.BloemPlatformOrgLibrariesHandler{}, AdultBridge: &handlers.BloemAdultBridgeHandler{},
+			People: &handlers.BloemAdminPeopleHandler{}, Support: &handlers.BloemOrganizationSupportHandler{}, OrgLive: orgLive,
 			Organization: &handlers.BloemAdminOrganizationHandler{}, Explain: &handlers.BloemPolicyExplainHandler{},
 			Storefront: bloemPlatformStorefrontHandlers{Tenants: &handlers.AdminTenantsHandler{}, TenantMembers: &handlers.AdminTenantMembersHandler{},
 				Accounts: &handlers.AdminHandler{}, Announcements: &handlers.AdminAnnouncementsHandler{},
@@ -333,7 +334,7 @@ func TestAdministrativeAndLiveTVDocumentMatchesMountedOperations(t *testing.T) {
 	}
 	documented := map[string]struct{}{}
 	for path, item := range doc.Paths {
-		if !strings.Contains(path, "/livetv/") && !strings.Contains(path, "/admin/organization/") && !strings.Contains(path, "/admin/platform/") && !strings.HasSuffix(path, "/admin/session") {
+		if !strings.Contains(path, "/livetv/") && !strings.Contains(path, "/admin/organization/") && !strings.Contains(path, "/admin/platform/") && !strings.HasSuffix(path, "/admin/session") && !strings.HasSuffix(path, "/admin/session/refresh") {
 			continue
 		}
 		// Other admin families have their own production-mount tests.

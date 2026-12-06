@@ -190,6 +190,11 @@ func seedAdultStoreFixture(t *testing.T, pool *pgxpool.Pool) (uuid.UUID, int, st
 		VALUES ($1, $1, 'active', $2) RETURNING id`, name, userID).Scan(&orgID); err != nil {
 		t.Fatalf("seed org: %v", err)
 	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO organization_memberships (organization_id, account_id, status, legacy_role)
+		VALUES ($1, $2, 'active', 'user')`, orgID, userID); err != nil {
+		t.Fatalf("seed membership: %v", err)
+	}
 	var groupID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO access_groups (organization_id, name) VALUES ($1, $2) RETURNING id`, orgID, name+"-group").Scan(&groupID); err != nil {
@@ -203,6 +208,7 @@ func seedAdultStoreFixture(t *testing.T, pool *pgxpool.Pool) (uuid.UUID, int, st
 	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM user_profiles WHERE user_id = $1`, userID)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM organization_memberships WHERE organization_id = $1 AND account_id = $2`, orgID, userID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM organizations WHERE id = $1`, orgID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID)
 	})
