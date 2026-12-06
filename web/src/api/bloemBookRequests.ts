@@ -71,20 +71,19 @@ export function bookRequestState(row: BookRequest): string {
   if (row.outcome === "cancelled") return "Cancelled";
   if (row.status === "pending") return "Awaiting approval";
   if (row.status === "approved") {
-    if (row.media_type === "book") {
-      const stages: Record<string, string> = {
-        queued: "queued for fulfilment",
-        searching: "searching for ebook",
-        retrying: "retrying fulfilment",
-        awaiting_library: "awaiting library availability",
-        failed: "fulfilment failed",
-      };
-      const stage = Object.hasOwn(stages, row.fulfilment)
-        ? stages[row.fulfilment]
-        : "awaiting fulfilment";
-      return `Approved · ${stage}`;
-    }
-    return "Approved · awaiting fulfilment";
+    const stages: Record<string, string> = {
+      queued: "queued for fulfilment",
+      searching: row.media_type === "book" ? "searching for ebook" : "searching for audiobook",
+      downloading: "downloading",
+      retrying: "retrying fulfilment",
+      review: "waiting for admin review",
+      awaiting_library: "awaiting library availability",
+      failed: "fulfilment failed",
+    };
+    const stage = Object.hasOwn(stages, row.fulfilment)
+      ? stages[row.fulfilment]
+      : "awaiting fulfilment";
+    return `Approved · ${stage}`;
   }
   if (row.media_type === "book") {
     return row.fulfilment === "library" && row.library_content_id

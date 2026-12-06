@@ -283,9 +283,23 @@ describe("audiobook request authority", () => {
     ).rejects.toMatchObject({ status: 503 });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
-  it("distinguishes waiting approval, awaiting fulfilment and manual completion", () => {
+  it("distinguishes waiting approval, live fulfilment stages and manual completion", () => {
     expect(bookRequestState({ ...row, status: "pending" })).toBe("Awaiting approval");
     expect(bookRequestState(row)).toBe("Approved · awaiting fulfilment");
+    expect(bookRequestState({ ...row, fulfilment: "queued" })).toBe(
+      "Approved · queued for fulfilment",
+    );
+    expect(bookRequestState({ ...row, fulfilment: "searching" })).toBe(
+      "Approved · searching for audiobook",
+    );
+    expect(bookRequestState({ ...row, fulfilment: "downloading" })).toBe("Approved · downloading");
+    expect(bookRequestState({ ...row, fulfilment: "review" })).toBe(
+      "Approved · waiting for admin review",
+    );
+    expect(bookRequestState({ ...row, fulfilment: "awaiting_library" })).toBe(
+      "Approved · awaiting library availability",
+    );
+    expect(bookRequestState({ ...row, fulfilment: "failed" })).toBe("Approved · fulfilment failed");
     expect(bookRequestState({ ...row, status: "completed", fulfilment: "manual" })).toBe(
       "Fulfilled by an admin",
     );
