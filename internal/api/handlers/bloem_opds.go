@@ -36,11 +36,6 @@ type OPDSBrowseSource interface {
 	Browse(ctx context.Context, filters catalog.BrowseFilters) (*catalog.BrowseResult, error)
 }
 
-// OPDSItemLookup resolves an ebook item's metadata for clean export filenames.
-type OPDSItemLookup interface {
-	GetByID(ctx context.Context, contentID string) (*models.MediaItem, error)
-}
-
 // OPDSFileLister lists catalog media files attached to an ebook item.
 type OPDSFileLister interface {
 	GetByContentID(ctx context.Context, contentID string) ([]*models.MediaFile, error)
@@ -57,7 +52,7 @@ type OPDSEbookServer interface {
 // clean-filename ebook exports on Bloem's native client surface.
 type BloemOPDSHandler struct {
 	browse OPDSBrowseSource
-	items  OPDSItemLookup
+	items  ImageItemLookup
 	files  OPDSFileLister
 	ebooks OPDSEbookServer
 	now    func() time.Time
@@ -67,7 +62,7 @@ type BloemOPDSHandler struct {
 // repository, item lookup, file repository, and native ebook file service.
 func NewBloemOPDSHandler(
 	browse OPDSBrowseSource,
-	items OPDSItemLookup,
+	items ImageItemLookup,
 	files OPDSFileLister,
 	ebooks OPDSEbookServer,
 ) *BloemOPDSHandler {

@@ -8633,10 +8633,64 @@
       "value": "‏‮This organization has no libraries yet.‬"
     }
   ],
+  "bloem.admin.organization.libraries.filterAll": [
+    {
+      "type": 0,
+      "value": "‏‮All (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Filter libraries‬"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterOwned": [
+    {
+      "type": 0,
+      "value": "‏‮Owned (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterShared": [
+    {
+      "type": 0,
+      "value": "‏‮Shared (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
   "bloem.admin.organization.libraries.loadFailed": [
     {
       "type": 0,
       "value": "‏‮Libraries couldn’t be loaded.‬"
+    }
+  ],
+  "bloem.admin.organization.libraries.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No libraries match the current filter.‬"
     }
   ],
   "bloem.admin.organization.libraries.ownedBy": [
@@ -8653,6 +8707,12 @@
     {
       "type": 0,
       "value": "‏‮Owned by organization‬"
+    }
+  ],
+  "bloem.admin.organization.libraries.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search libraries…‬"
     }
   ],
   "bloem.admin.organization.libraries.selectOrganization": [
@@ -11157,6 +11217,464 @@
       "value": "‏‮Screens at once‬"
     }
   ],
+  "bloem.admin.plans.editor.simulator.allLibraries": [
+    {
+      "type": 0,
+      "value": "‏‮All enabled libraries‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.allPermissions": [
+    {
+      "type": 0,
+      "value": "‏‮All permissions‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.browseOnly": [
+    {
+      "type": 0,
+      "value": "‏‮Browse-only (playback disabled)‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsDisabled": [
+    {
+      "type": 0,
+      "value": "‏‮Disabled‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Downloads‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsOriginalAndConverted": [
+    {
+      "type": 0,
+      "value": "‏‮Original and converted copies‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsOriginalOnly": [
+    {
+      "type": 0,
+      "value": "‏‮Original files only‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.librariesLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Libraries‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.permissionsLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Extra permissions‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackDirectOnly": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "streams",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ screen‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ screens‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ · ‬"
+    },
+    {
+      "type": 1,
+      "value": "quality"
+    },
+    {
+      "type": 0,
+      "value": "‮ · direct play only‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Playback & transcoding‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackWithTranscode": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "streams",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ screen‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ screens‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ · ‬"
+    },
+    {
+      "type": 1,
+      "value": "quality"
+    },
+    {
+      "type": 0,
+      "value": "‮ · up to ‬"
+    },
+    {
+      "type": 6,
+      "value": "transcodes",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ conversion‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ conversions‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.profilesRequestsLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Profiles & requests‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.profilesRequestsValue": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "profiles",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ profile‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ profiles‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ · ‬"
+    },
+    {
+      "type": 5,
+      "value": "requests",
+      "options": {
+        "allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Requests allowed‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Requests disabled‬"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.selectedLibraries": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮No libraries‬"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ library‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ libraries‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.selectedLibrariesNamed": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ library‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ libraries‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ (‬"
+    },
+    {
+      "type": 1,
+      "value": "names"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.specificPermissions": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮None‬"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ permission‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ permissions‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.subtitle": [
+    {
+      "type": 0,
+      "value": "‏‮Live summary of the limits and permissions a member receives once this revision is saved.‬"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.title": [
+    {
+      "type": 0,
+      "value": "‏‮Effective member access preview‬"
+    }
+  ],
   "bloem.admin.plans.editor.videoConversion": [
     {
       "type": 0,
@@ -11263,6 +11781,68 @@
       "value": "‏‮No plans yet. Create one to get started.‬"
     }
   ],
+  "bloem.admin.plans.list.filterAll": [
+    {
+      "type": 0,
+      "value": "‏‮All (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.plans.list.filterArchived": [
+    {
+      "type": 0,
+      "value": "‏‮Archived (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.plans.list.filterLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Filter plans‬"
+    }
+  ],
+  "bloem.admin.plans.list.filterNotOffered": [
+    {
+      "type": 0,
+      "value": "‏‮Not offered (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.plans.list.filterOffered": [
+    {
+      "type": 0,
+      "value": "‏‮Offered (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
   "bloem.admin.plans.list.intro": [
     {
       "type": 0,
@@ -11279,6 +11859,12 @@
     {
       "type": 0,
       "value": "‏‮New plan‬"
+    }
+  ],
+  "bloem.admin.plans.list.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No plans match the current filter.‬"
     }
   ],
   "bloem.admin.plans.list.notOffered": [
@@ -11307,6 +11893,12 @@
           "value": "‏‮Go to organizations‬"
         }
       ]
+    }
+  ],
+  "bloem.admin.plans.list.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search plans…‬"
     }
   ],
   "bloem.admin.plans.list.title": [
@@ -11949,6 +12541,22 @@
       "value": "host"
     }
   ],
+  "bloem.admin.platformOrganizations.domains.copyUrl": [
+    {
+      "type": 0,
+      "value": "‏‮Copy URL‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.copyUrlLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Copy URL for ‬"
+    },
+    {
+      "type": 1,
+      "value": "host"
+    }
+  ],
   "bloem.admin.platformOrganizations.domains.domain": [
     {
       "type": 0,
@@ -12031,6 +12639,22 @@
     {
       "type": 0,
       "value": "‏‮Domains‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.urlCopied": [
+    {
+      "type": 0,
+      "value": "‏‮Copied ‬"
+    },
+    {
+      "type": 1,
+      "value": "url"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.urlCopyFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not copy domain URL.‬"
     }
   ],
   "bloem.admin.platformOrganizations.issueReporting.description": [

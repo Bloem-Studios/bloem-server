@@ -567,4 +567,49 @@ describe("AccountEntitlementPanel", () => {
     expect(screen.getByLabelText("Plan")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Preview changes" })).toBeDisabled();
   });
+
+  it("updates the live member access simulator in EntitlementTemplateEditor as toggles change", async () => {
+    const user = userEvent.setup();
+    render(
+      <EntitlementTemplateEditor
+        libraries={[
+          { id: 1, name: "Movies" },
+          { id: 2, name: "Ebooks" },
+        ]}
+        onSave={vi.fn()}
+      />,
+    );
+
+    const preview = screen.getByRole("region", { name: "Effective member access preview" });
+    expect(preview).toHaveTextContent("All enabled libraries");
+    expect(preview).toHaveTextContent("3 screens");
+    expect(preview).toHaveTextContent("Original and converted copies");
+
+    await user.click(screen.getByRole("checkbox", { name: "Plays video" }));
+    expect(preview).toHaveTextContent("Browse-only (playback disabled)");
+    expect(preview).toHaveTextContent("Disabled");
+  });
+
+  it("filters plans by status pill and search query", async () => {
+    const user = userEvent.setup();
+    const archived = { ...standard, key: "legacy", name: "Legacy Tier", archived: true };
+    vi.mocked(adminV2Api).mockImplementation(async (path) => {
+      if (String(path).endsWith("/entitlement-templates")) {
+        return { templates: [standard, premium, archived] } as never;
+      }
+      return { libraries: [] } as never;
+    });
+
+    renderWithQuery(<EntitlementTemplatesPage />);
+    expect(await screen.findByText("Standard")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Archived (1)" }));
+    expect(screen.getByText("Legacy Tier")).toBeInTheDocument();
+    expect(screen.queryByText("Standard")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "All (3)" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search plans…" }), "prem");
+    expect(screen.getByText("Premium")).toBeInTheDocument();
+    expect(screen.queryByText("Standard")).not.toBeInTheDocument();
+  });
 });

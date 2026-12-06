@@ -553,7 +553,9 @@ describe("organization audiobook queue", () => {
     expect(screen.queryByText("Failed pick")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Pending" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: /Search by title/i }), {
+      target: { value: "Pending" },
+    });
     expect(screen.getByText("Pending pick")).toBeInTheDocument();
     expect(screen.queryByText("Awaiting scan pick")).not.toBeInTheDocument();
   });

@@ -38,7 +38,7 @@
       "id": "api",
       "entrypoint": "internal/api.NewRouter",
       "description": "Main Silo API listener: the /api/v2 handler, the retained /api/v1 probes and tombstone, and the routes mounted beside them.",
-      "route_count": 557
+      "route_count": 560
     },
     {
       "id": "api_v2",
@@ -60,8 +60,8 @@
     }
   ],
   "totals": {
-    "routes": 743,
-    "conditional_routes": 233,
+    "routes": 746,
+    "conditional_routes": 236,
     "streaming_routes": 27,
     "websocket_routes": 1
   },
@@ -15957,6 +15957,74 @@
       "listener": "api",
       "namespace": "legacy_unversioned",
       "method": "GET",
+      "path": "/api/bloem/v2/ebooks/{content_id}/export",
+      "route_group": "/api/bloem/v2",
+      "handler": "(*internal/api/handlers.BloemOPDSHandler).HandleExportEbook",
+      "handler_expr": "s.opds.HandleExportEbook",
+      "handler_kind": "method",
+      "handler_resolved": true,
+      "middleware_chain": 10,
+      "auth_class": "profile_scoped",
+      "auth_traits": [
+        "authenticated",
+        "profile_required",
+        "rate_limited",
+        "stream_token",
+        "tenant_scoped",
+        "viewer_access"
+      ],
+      "conditions": [
+        "s.opds != nil"
+      ],
+      "conditional": true,
+      "request_kind": "none",
+      "response_media_kind": "json",
+      "delegates_to": "",
+      "streams": false,
+      "upgrades_websocket": false,
+      "method_origin": "explicit",
+      "success_statuses": null,
+      "error_codes": null,
+      "source_file": "internal/api/router_bloem_client.go"
+    },
+    {
+      "listener": "api",
+      "namespace": "legacy_unversioned",
+      "method": "HEAD",
+      "path": "/api/bloem/v2/ebooks/{content_id}/export",
+      "route_group": "/api/bloem/v2",
+      "handler": "(*internal/api/handlers.BloemOPDSHandler).HandleExportEbook",
+      "handler_expr": "s.opds.HandleExportEbook",
+      "handler_kind": "method",
+      "handler_resolved": true,
+      "middleware_chain": 10,
+      "auth_class": "profile_scoped",
+      "auth_traits": [
+        "authenticated",
+        "profile_required",
+        "rate_limited",
+        "stream_token",
+        "tenant_scoped",
+        "viewer_access"
+      ],
+      "conditions": [
+        "s.opds != nil"
+      ],
+      "conditional": true,
+      "request_kind": "none",
+      "response_media_kind": "json",
+      "delegates_to": "",
+      "streams": false,
+      "upgrades_websocket": false,
+      "method_origin": "explicit",
+      "success_statuses": null,
+      "error_codes": null,
+      "source_file": "internal/api/router_bloem_client.go"
+    },
+    {
+      "listener": "api",
+      "namespace": "legacy_unversioned",
+      "method": "GET",
       "path": "/api/bloem/v2/livetv/capability",
       "route_group": "/api/bloem/v2",
       "handler": "(*internal/api/handlers.LiveTVHandler).HandleCapability",
@@ -17196,6 +17264,40 @@
       ],
       "conditional": true,
       "request_kind": "unknown",
+      "response_media_kind": "json",
+      "delegates_to": "",
+      "streams": false,
+      "upgrades_websocket": false,
+      "method_origin": "explicit",
+      "success_statuses": null,
+      "error_codes": null,
+      "source_file": "internal/api/router_bloem_client.go"
+    },
+    {
+      "listener": "api",
+      "namespace": "legacy_unversioned",
+      "method": "GET",
+      "path": "/api/bloem/v2/opds",
+      "route_group": "/api/bloem/v2",
+      "handler": "(*internal/api/handlers.BloemOPDSHandler).HandleOPDSFeed",
+      "handler_expr": "s.opds.HandleOPDSFeed",
+      "handler_kind": "method",
+      "handler_resolved": true,
+      "middleware_chain": 10,
+      "auth_class": "profile_scoped",
+      "auth_traits": [
+        "authenticated",
+        "profile_required",
+        "rate_limited",
+        "stream_token",
+        "tenant_scoped",
+        "viewer_access"
+      ],
+      "conditions": [
+        "s.opds != nil"
+      ],
+      "conditional": true,
+      "request_kind": "none",
       "response_media_kind": "json",
       "delegates_to": "",
       "streams": false,

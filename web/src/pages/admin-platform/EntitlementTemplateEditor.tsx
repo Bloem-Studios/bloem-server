@@ -8,7 +8,11 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PLAYBACK_QUALITIES, POLICY_PERMISSIONS } from "@/components/admin/policy/policyVocabulary";
+import {
+  PLAYBACK_QUALITIES,
+  POLICY_PERMISSIONS,
+  qualityLabel,
+} from "@/components/admin/policy/policyVocabulary";
 import { PERMISSION_MARKER_EDIT, PERMISSION_METADATA_CURATION } from "@/lib/permissions";
 
 export interface EntitlementTemplateLibrary {
@@ -467,6 +471,94 @@ function EntitlementTemplateEditorForm({
             ))}
           </div>
         ) : null}
+      </section>
+
+      <section
+        aria-label={bt("bloem.admin.plans.editor.simulator.title")}
+        className="border-border bg-muted/30 space-y-3 rounded-2xl border p-5"
+      >
+        <div>
+          <h2 className="text-sm font-medium">{bt("bloem.admin.plans.editor.simulator.title")}</h2>
+          <p className="text-muted-foreground text-xs">
+            {bt("bloem.admin.plans.editor.simulator.subtitle")}
+          </p>
+        </div>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground text-xs">
+              {bt("bloem.admin.plans.editor.simulator.librariesLabel")}
+            </dt>
+            <dd className="mt-0.5 font-medium">
+              {policy.library_ids === null
+                ? bt("bloem.admin.plans.editor.simulator.allLibraries")
+                : selected.length > 0 && selected.length <= 4
+                  ? bt("bloem.admin.plans.editor.simulator.selectedLibrariesNamed", {
+                      count: selected.length,
+                      names: libraries
+                        .filter((lib) => selected.includes(lib.id))
+                        .map((lib) => lib.name)
+                        .join(", "),
+                    })
+                  : bt("bloem.admin.plans.editor.simulator.selectedLibraries", {
+                      count: selected.length,
+                    })}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground text-xs">
+              {bt("bloem.admin.plans.editor.simulator.playbackLabel")}
+            </dt>
+            <dd className="mt-0.5 font-medium">
+              {browseOnly || !policy.playback_allowed
+                ? bt("bloem.admin.plans.editor.simulator.browseOnly")
+                : policy.transcode_allowed
+                  ? bt("bloem.admin.plans.editor.simulator.playbackWithTranscode", {
+                      streams: policy.max_streams,
+                      quality: qualityLabel(policy.max_playback_quality),
+                      transcodes: policy.max_transcodes,
+                    })
+                  : bt("bloem.admin.plans.editor.simulator.playbackDirectOnly", {
+                      streams: policy.max_streams,
+                      quality: qualityLabel(policy.max_playback_quality),
+                    })}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground text-xs">
+              {bt("bloem.admin.plans.editor.simulator.downloadsLabel")}
+            </dt>
+            <dd className="mt-0.5 font-medium">
+              {browseOnly || !policy.playback_allowed || !policy.download_allowed
+                ? bt("bloem.admin.plans.editor.simulator.downloadsDisabled")
+                : policy.download_transcode_allowed
+                  ? bt("bloem.admin.plans.editor.simulator.downloadsOriginalAndConverted")
+                  : bt("bloem.admin.plans.editor.simulator.downloadsOriginalOnly")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground text-xs">
+              {bt("bloem.admin.plans.editor.simulator.profilesRequestsLabel")}
+            </dt>
+            <dd className="mt-0.5 font-medium">
+              {bt("bloem.admin.plans.editor.simulator.profilesRequestsValue", {
+                profiles: policy.max_profiles,
+                requests: policy.requests_allowed ? "allowed" : "disabled",
+              })}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground text-xs">
+              {bt("bloem.admin.plans.editor.simulator.permissionsLabel")}
+            </dt>
+            <dd className="mt-0.5 font-medium">
+              {policy.allowed_permissions === null
+                ? bt("bloem.admin.plans.editor.simulator.allPermissions")
+                : bt("bloem.admin.plans.editor.simulator.specificPermissions", {
+                    count: policy.allowed_permissions.length,
+                  })}
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <div className="flex justify-end">

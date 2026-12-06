@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useBloemT } from "@/bloem/i18n";
-import { Globe } from "lucide-react";
+import { Copy, Globe } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,7 +65,32 @@ export function OrganizationDomainsPanel({ organizationID }: { organizationID: s
                     ? bt("bloem.admin.platformOrganizations.domains.fromStorefront")
                     : bt("bloem.admin.platformOrganizations.domains.addedHere")}
                 </span>
-                <span className="ms-auto flex gap-2">
+                <span className="ms-auto flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={bt("bloem.admin.platformOrganizations.domains.copyUrlLabel", {
+                      host: domain.host,
+                    })}
+                    onClick={() => {
+                      const url = `https://${domain.host}`;
+                      void navigator.clipboard
+                        .writeText(url)
+                        .then(() =>
+                          toast.success(
+                            bt("bloem.admin.platformOrganizations.domains.urlCopied", { url }),
+                          ),
+                        )
+                        .catch(() =>
+                          toast.error(
+                            bt("bloem.admin.platformOrganizations.domains.urlCopyFailed"),
+                          ),
+                        );
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden />
+                    {bt("bloem.admin.platformOrganizations.domains.copyUrl")}
+                  </Button>
                   {!domain.primary ? (
                     <Button
                       size="sm"

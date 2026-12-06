@@ -126,3 +126,16 @@ it("shows why a domain could not be added", async () => {
     "The host is already registered",
   );
 });
+
+it("copies the HTTPS domain URL to the clipboard", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  answer();
+  renderPanel();
+  await screen.findByText("main.domain.com");
+  fireEvent.click(screen.getByRole("button", { name: "Copy URL for main.domain.com" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://main.domain.com"));
+});

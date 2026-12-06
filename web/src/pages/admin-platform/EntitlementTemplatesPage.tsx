@@ -1,5 +1,5 @@
 import { Archive, ArrowLeft, Copy, History, Plus } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { EntitlementTemplate } from "@/api/bloemTypes";
 import { useBloemT, type BloemTranslate } from "@/bloem/i18n";
@@ -91,6 +91,24 @@ export default function EntitlementTemplatesPage() {
   const [cloneCandidate, setCloneCandidate] = useState<EntitlementTemplate | null>(null);
   const [cloneKey, setCloneKey] = useState("");
   const [cloneName, setCloneName] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "offered" | "notOffered" | "archived">(
+    "all",
+  );
+  const [search, setSearch] = useState("");
+  const allTemplates = useMemo(() => templates.data ?? [], [templates.data]);
+  const offeredCount = allTemplates.filter((t) => !t.archived && t.enabled).length;
+  const notOfferedCount = allTemplates.filter((t) => !t.archived && !t.enabled).length;
+  const archivedCount = allTemplates.filter((t) => t.archived).length;
+  const filteredTemplates = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allTemplates.filter((template) => {
+      if (statusFilter === "offered" && (template.archived || !template.enabled)) return false;
+      if (statusFilter === "notOffered" && (template.archived || template.enabled)) return false;
+      if (statusFilter === "archived" && !template.archived) return false;
+      if (!q) return true;
+      return template.name.toLowerCase().includes(q) || template.key.toLowerCase().includes(q);
+    });
+  }, [allTemplates, search, statusFilter]);
   const selected = templates.data?.find((template) => template.key === selectedKey);
   const history = useEntitlementTemplateHistory(selected?.key);
 
@@ -254,80 +272,145 @@ export default function EntitlementTemplatesPage() {
       ) : templates.data?.length === 0 ? (
         <p className="text-muted-foreground">{bt("bloem.admin.plans.list.empty")}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {templates.data?.map((template) => (
-            <Card key={template.key} className={template.archived ? "opacity-70" : undefined}>
-              <CardHeader className="gap-2">
-                <div className="flex items-start justify-between gap-3">
-                  <CardTitle>{template.name}</CardTitle>
-                  <Badge
-                    variant={
-                      template.archived ? "outline" : template.enabled ? "secondary" : "outline"
-                    }
-                  >
-                    {template.archived
-                      ? bt("bloem.admin.plans.list.archived")
-                      : template.enabled
-                        ? bt("bloem.admin.plans.list.offered")
-                        : bt("bloem.admin.plans.list.notOffered")}
-                  </Badge>
-                </div>
-                <p className="text-muted-foreground text-xs">
-                  {bt("bloem.admin.plans.list.cardRevision", {
-                    revision: template.revision,
-                    planKey: template.key,
-                    mono: (chunks) => <span className="font-mono">{chunks}</span>,
-                  })}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm">{policySummary(bt, template)}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={bt("bloem.admin.plans.list.editLabel", { name: template.name })}
-                    onClick={() => {
-                      revise.reset();
-                      rollback.reset();
-                      setSelectedKey(template.key);
-                    }}
-                  >
-                    {bt("bloem.admin.plans.list.edit")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={bt("bloem.admin.plans.list.copyLabel", { name: template.name })}
-                    onClick={() => {
-                      clone.reset();
-                      setCloneCandidate(template);
-                      setCloneKey(suggestKey(template.name));
-                      setCloneName(template.name);
-                    }}
-                    disabled={clone.isPending}
-                  >
-                    <Copy className="size-3.5" /> {bt("bloem.admin.plans.list.copy")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={bt("bloem.admin.plans.list.archiveLabel", { name: template.name })}
-                    onClick={() => {
-                      archive.reset();
-                      setArchiveCandidate(template);
-                    }}
-                    disabled={template.archived}
-                  >
-                    <Archive className="size-3.5" /> {bt("bloem.admin.plans.list.archive")}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        <div className="space-y-4">
+          {allTemplates.length > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="group"
+                aria-label={bt("bloem.admin.plans.list.filterLabel")}
+                className="flex flex-wrap gap-1.5"
+              >
+                {(
+                  [
+                    {
+                      id: "all" as const,
+                      count: allTemplates.length,
+                      key: "bloem.admin.plans.list.filterAll" as const,
+                    },
+                    {
+                      id: "offered" as const,
+                      count: offeredCount,
+                      key: "bloem.admin.plans.list.filterOffered" as const,
+                    },
+                    {
+                      id: "notOffered" as const,
+                      count: notOfferedCount,
+                      key: "bloem.admin.plans.list.filterNotOffered" as const,
+                    },
+                    {
+                      id: "archived" as const,
+                      count: archivedCount,
+                      key: "bloem.admin.plans.list.filterArchived" as const,
+                    },
+                  ] as const
+                )
+                  .filter((pill) => pill.id === "all" || pill.count > 0)
+                  .map((pill) => (
+                    <Button
+                      key={pill.id}
+                      type="button"
+                      size="sm"
+                      variant={statusFilter === pill.id ? "default" : "outline"}
+                      aria-pressed={statusFilter === pill.id}
+                      onClick={() => setStatusFilter(pill.id)}
+                    >
+                      {bt(pill.key, { count: pill.count })}
+                    </Button>
+                  ))}
+              </div>
+              <Input
+                type="search"
+                className="h-8 max-w-xs text-sm"
+                value={search}
+                aria-label={bt("bloem.admin.plans.list.searchPlaceholder")}
+                placeholder={bt("bloem.admin.plans.list.searchPlaceholder")}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          ) : null}
+          {filteredTemplates.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.admin.plans.list.noFilterMatches")}
+            </p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filteredTemplates.map((template) => (
+                <Card key={template.key} className={template.archived ? "opacity-70" : undefined}>
+                  <CardHeader className="gap-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <CardTitle>{template.name}</CardTitle>
+                      <Badge
+                        variant={
+                          template.archived ? "outline" : template.enabled ? "secondary" : "outline"
+                        }
+                      >
+                        {template.archived
+                          ? bt("bloem.admin.plans.list.archived")
+                          : template.enabled
+                            ? bt("bloem.admin.plans.list.offered")
+                            : bt("bloem.admin.plans.list.notOffered")}
+                      </Badge>
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {bt("bloem.admin.plans.list.cardRevision", {
+                        revision: template.revision,
+                        planKey: template.key,
+                        mono: (chunks) => <span className="font-mono">{chunks}</span>,
+                      })}
+                    </p>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-sm">{policySummary(bt, template)}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={bt("bloem.admin.plans.list.editLabel", { name: template.name })}
+                        onClick={() => {
+                          revise.reset();
+                          rollback.reset();
+                          setSelectedKey(template.key);
+                        }}
+                      >
+                        {bt("bloem.admin.plans.list.edit")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={bt("bloem.admin.plans.list.copyLabel", { name: template.name })}
+                        onClick={() => {
+                          clone.reset();
+                          setCloneCandidate(template);
+                          setCloneKey(suggestKey(template.name));
+                          setCloneName(template.name);
+                        }}
+                        disabled={clone.isPending}
+                      >
+                        <Copy className="size-3.5" /> {bt("bloem.admin.plans.list.copy")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={bt("bloem.admin.plans.list.archiveLabel", {
+                          name: template.name,
+                        })}
+                        onClick={() => {
+                          archive.reset();
+                          setArchiveCandidate(template);
+                        }}
+                        disabled={template.archived}
+                      >
+                        <Archive className="size-3.5" /> {bt("bloem.admin.plans.list.archive")}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <p className="text-muted-foreground text-sm">

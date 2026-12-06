@@ -221,4 +221,21 @@ describe("LibrariesEntitlementsPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Select an organization");
     expect(adminV2Api).not.toHaveBeenCalled();
   });
+
+  it("filters organization libraries by ownership pill and search query", async () => {
+    setup();
+    expect(await screen.findByText("Local Movies")).toBeInTheDocument();
+    expect(screen.getByText("Platform Series")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Owned (1)" }));
+    expect(screen.getByText("Local Movies")).toBeInTheDocument();
+    expect(screen.queryByText("Platform Series")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All (2)" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search libraries…" }), {
+      target: { value: "series" },
+    });
+    expect(screen.getByText("Platform Series")).toBeInTheDocument();
+    expect(screen.queryByText("Local Movies")).not.toBeInTheDocument();
+  });
 });

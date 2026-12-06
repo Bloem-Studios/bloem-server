@@ -8989,10 +8989,64 @@
       "value": "⟦Ţĥîš öŕĝåñîžåţîöñ ĥåš ñö ļîƀŕåŕîéš ýéţ.~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.organization.libraries.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ļîƀŕåŕîéš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterOwned": [
+    {
+      "type": 0,
+      "value": "⟦Öŵñéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.libraries.filterShared": [
+    {
+      "type": 0,
+      "value": "⟦Šĥåŕéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
   "bloem.admin.organization.libraries.loadFailed": [
     {
       "type": 0,
       "value": "⟦Ļîƀŕåŕîéš çöûļđñ’ţ ƀé ļöåđéđ.~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.libraries.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ļîƀŕåŕîéš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.libraries.ownedBy": [
@@ -9013,6 +9067,12 @@
     {
       "type": 0,
       "value": "⟦Öŵñéđ ƀý öŕĝåñîžåţîöñ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.libraries.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ļîƀŕåŕîéš…~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.libraries.selectOrganization": [
@@ -11649,6 +11709,480 @@
       "value": "⟦Šçŕééñš åţ öñçé~~~~~~~⟧"
     }
   ],
+  "bloem.admin.plans.editor.simulator.allLibraries": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ éñåƀļéđ ļîƀŕåŕîéš~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.allPermissions": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ þéŕɱîššîöñš~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.browseOnly": [
+    {
+      "type": 0,
+      "value": "⟦Ɓŕöŵšé-öñļý (þļåýƀåçķ đîšåƀļéđ)~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsDisabled": [
+    {
+      "type": 0,
+      "value": "⟦Đîšåƀļéđ~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsLabel": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđš~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsOriginalAndConverted": [
+    {
+      "type": 0,
+      "value": "⟦Öŕîĝîñåļ åñđ çöñṽéŕţéđ çöþîéš~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.downloadsOriginalOnly": [
+    {
+      "type": 0,
+      "value": "⟦Öŕîĝîñåļ ƒîļéš öñļý~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.librariesLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕîéš~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.permissionsLabel": [
+    {
+      "type": 0,
+      "value": "⟦Éẋţŕå þéŕɱîššîöñš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackDirectOnly": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "streams",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " šçŕééñ~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " šçŕééñš~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "quality"
+    },
+    {
+      "type": 0,
+      "value": " · đîŕéçţ þļåý öñļý~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackLabel": [
+    {
+      "type": 0,
+      "value": "⟦Þļåýƀåçķ & ţŕåñšçöđîñĝ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.playbackWithTranscode": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "streams",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " šçŕééñ~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " šçŕééñš~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "quality"
+    },
+    {
+      "type": 0,
+      "value": " · ûþ ţö "
+    },
+    {
+      "type": 6,
+      "value": "transcodes",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " çöñṽéŕšîöñ~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " çöñṽéŕšîöñš~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.profilesRequestsLabel": [
+    {
+      "type": 0,
+      "value": "⟦Þŕöƒîļéš & ŕéǫûéšţš~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.profilesRequestsValue": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "profiles",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " þŕöƒîļé~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " þŕöƒîļéš~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 5,
+      "value": "requests",
+      "options": {
+        "allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ŕéǫûéšţš åļļöŵéđ~~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ŕéǫûéšţš đîšåƀļéđ~~~~~~~~⟧"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": 0,
+      "value": "~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.selectedLibraries": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ñö ļîƀŕåŕîéš~~~~~~⟧"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ļîƀŕåŕý~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ļîƀŕåŕîéš~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.selectedLibrariesNamed": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ļîƀŕåŕý~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ļîƀŕåŕîéš~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "names"
+    },
+    {
+      "type": 0,
+      "value": ")~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.specificPermissions": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ñöñé~~⟧"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " þéŕɱîššîöñ~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " þéŕɱîššîöñš~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.subtitle": [
+    {
+      "type": 0,
+      "value": "⟦Ļîṽé šûɱɱåŕý öƒ ţĥé ļîɱîţš åñđ þéŕɱîššîöñš å ɱéɱƀéŕ ŕéçéîṽéš öñçé ţĥîš ŕéṽîšîöñ îš šåṽéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.editor.simulator.title": [
+    {
+      "type": 0,
+      "value": "⟦Éƒƒéçţîṽé ɱéɱƀéŕ åççéšš þŕéṽîéŵ~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.plans.editor.videoConversion": [
     {
       "type": 0,
@@ -11775,6 +12309,68 @@
       "value": "⟦Ñö þļåñš ýéţ. Çŕéåţé öñé ţö ĝéţ šţåŕţéđ.~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.plans.list.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.filterArchived": [
+    {
+      "type": 0,
+      "value": "⟦Åŕçĥîṽéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ þļåñš~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.filterNotOffered": [
+    {
+      "type": 0,
+      "value": "⟦Ñöţ öƒƒéŕéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.filterOffered": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒéŕéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~⟧"
+    }
+  ],
   "bloem.admin.plans.list.intro": [
     {
       "type": 0,
@@ -11791,6 +12387,12 @@
     {
       "type": 0,
       "value": "⟦Ñéŵ þļåñ~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö þļåñš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.plans.list.notOffered": [
@@ -11823,6 +12425,12 @@
     {
       "type": 0,
       "value": "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ þļåñš…~~~~~~⟧"
     }
   ],
   "bloem.admin.plans.list.title": [
@@ -12505,6 +13113,26 @@
       "value": "~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.platformOrganizations.domains.copyUrl": [
+    {
+      "type": 0,
+      "value": "⟦Çöþý ÛŔĻ~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.copyUrlLabel": [
+    {
+      "type": 0,
+      "value": "⟦Çöþý ÛŔĻ ƒöŕ "
+    },
+    {
+      "type": 1,
+      "value": "host"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~⟧"
+    }
+  ],
   "bloem.admin.platformOrganizations.domains.domain": [
     {
       "type": 0,
@@ -12591,6 +13219,26 @@
     {
       "type": 0,
       "value": "⟦Đöɱåîñš~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.urlCopied": [
+    {
+      "type": 0,
+      "value": "⟦Çöþîéđ "
+    },
+    {
+      "type": 1,
+      "value": "url"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.domains.urlCopyFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ çöþý đöɱåîñ ÛŔĻ.~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.platformOrganizations.issueReporting.description": [

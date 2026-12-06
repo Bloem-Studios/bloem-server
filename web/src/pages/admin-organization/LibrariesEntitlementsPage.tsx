@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { Library, ShieldCheck } from "lucide-react";
 
 import type { AdminContextSummary } from "@/api/bloemTypes";
@@ -6,6 +7,7 @@ import { libraryTypeLabel } from "@/components/admin/libraries/libraryTypes";
 import { LibraryEntitlementActions } from "@/components/admin/organizations/LibraryEntitlementActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { useOrganizationLibraries } from "@/hooks/queries/admin/organizationLibraries";
@@ -24,6 +26,24 @@ export default function LibrariesEntitlementsPage() {
 function OrganizationLibraries({ active }: { active: AdminContextSummary }) {
   const bt = useBloemT();
   const libraries = useOrganizationLibraries(active.key);
+  const [ownershipFilter, setOwnershipFilter] = useState<"all" | "owned" | "shared">("all");
+  const [search, setSearch] = useState("");
+  const allLibraries = useMemo(() => libraries.data ?? [], [libraries.data]);
+  const ownedCount = allLibraries.filter((item) => item.access_kind === "owned").length;
+  const sharedCount = allLibraries.length - ownedCount;
+  const filteredLibraries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allLibraries.filter((item) => {
+      if (ownershipFilter === "owned" && item.access_kind !== "owned") return false;
+      if (ownershipFilter === "shared" && item.access_kind === "owned") return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.type.toLowerCase().includes(q) ||
+        libraryTypeLabel(item.type).toLowerCase().includes(q)
+      );
+    });
+  }, [allLibraries, ownershipFilter, search]);
   return (
     <section className="admin-page space-y-6">
       <div className="page-header">
@@ -68,9 +88,64 @@ function OrganizationLibraries({ active }: { active: AdminContextSummary }) {
           {bt("bloem.admin.organization.libraries.empty")}
         </p>
       )}
-      {libraries.data && libraries.data.length > 0 && (
+      {allLibraries.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label={bt("bloem.admin.organization.libraries.filterLabel")}
+            className="flex flex-wrap gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: "all" as const,
+                  count: allLibraries.length,
+                  key: "bloem.admin.organization.libraries.filterAll" as const,
+                },
+                {
+                  id: "owned" as const,
+                  count: ownedCount,
+                  key: "bloem.admin.organization.libraries.filterOwned" as const,
+                },
+                {
+                  id: "shared" as const,
+                  count: sharedCount,
+                  key: "bloem.admin.organization.libraries.filterShared" as const,
+                },
+              ] as const
+            )
+              .filter((pill) => pill.id === "all" || pill.count > 0)
+              .map((pill) => (
+                <Button
+                  key={pill.id}
+                  type="button"
+                  size="sm"
+                  variant={ownershipFilter === pill.id ? "default" : "outline"}
+                  aria-pressed={ownershipFilter === pill.id}
+                  onClick={() => setOwnershipFilter(pill.id)}
+                >
+                  {bt(pill.key, { count: pill.count })}
+                </Button>
+              ))}
+          </div>
+          <Input
+            type="search"
+            className="h-8 max-w-xs text-sm"
+            value={search}
+            aria-label={bt("bloem.admin.organization.libraries.searchPlaceholder")}
+            placeholder={bt("bloem.admin.organization.libraries.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+      {allLibraries.length > 0 && filteredLibraries.length === 0 && (
+        <p className="text-muted-foreground py-4 text-sm">
+          {bt("bloem.admin.organization.libraries.noFilterMatches")}
+        </p>
+      )}
+      {filteredLibraries.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {libraries.data.map((item) => (
+          {filteredLibraries.map((item) => (
             <article key={item.folder_id} className="surface-panel rounded-2xl p-5">
               <div className="flex items-start justify-between gap-3">
                 {item.access_kind === "owned" ? (
