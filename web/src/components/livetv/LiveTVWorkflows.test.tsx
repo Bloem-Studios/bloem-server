@@ -2,7 +2,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { nativeApiWithProfileRequestContext as apiWithProfileRequestContext } from "@/api/bloemClient";
+import {
+  nativeApi,
+  nativeApiWithProfileRequestContext as apiWithProfileRequestContext,
+} from "@/api/bloemClient";
 import type { LiveTVChannel, LiveTVProgram } from "@/api/bloemTypes";
 import { ManualRecordingForm } from "./ManualRecordingForm";
 import { LiveTVGuideGrid } from "./LiveTVGuideGrid";
@@ -29,6 +32,7 @@ vi.mock("@/api/client", async (original) => ({
 }));
 vi.mock("@/api/bloemClient", async (original) => ({
   ...(await original<typeof import("@/api/bloemClient")>()),
+  nativeApi: vi.fn(),
   nativeApiWithProfileRequestContext: vi.fn(),
 }));
 const channel: LiveTVChannel = {
@@ -60,10 +64,20 @@ const program: LiveTVProgram = {
   episode: null,
 };
 const request = vi.mocked(apiWithProfileRequestContext);
+const mockNativeApi = vi.mocked(nativeApi);
 beforeEach(() => {
   identity.generation = 1;
   request.mockReset();
+  mockNativeApi.mockReset();
   request.mockResolvedValue({ series_rules: [], recordings: [] });
+  mockNativeApi.mockResolvedValue({
+    channel_id: "news",
+    tuner_id: "tuner",
+    has_conflict: false,
+    slot_limit: 2,
+    overlapping_count: 0,
+    overlapping_ids: [],
+  });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -243,6 +257,56 @@ it("offers a guide series action using the original program identity", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Record series: Evening News" }));
   expect(select).toHaveBeenCalledWith(program);
+});
+
+it("shows a non-blocking tuner-slot conflict warning banner and surfaces post-schedule conflict warning", async () => {
+  mockNativeApi.mockResolvedValueOnce({
+    channel_id: "news",
+    tuner_id: "tuner",
+    has_conflict: true,
+    slot_limit: 1,
+    overlapping_count: 1,
+    overlapping_ids: ["rec-existing"],
+    message: "1 recording already uses this tuner during that window.",
+  });
+  request.mockImplementation(async (_path, _scope, options) => {
+    if (options?.method === "POST") {
+      return {
+        id: "rec-new",
+        channel_id: "news",
+        status: "scheduled",
+        start: new Date("2099-01-01T19:00").toISOString(),
+        stop: new Date("2099-01-01T20:00").toISOString(),
+        title: "Evening News",
+        conflict_warning: {
+          slot_limit: 1,
+          overlapping_count: 1,
+          overlapping_ids: ["rec-existing"],
+          message: "Scheduled with tuner conflict: 1 slot limit reached.",
+        },
+      };
+    }
+    return { recordings: [] };
+  });
+
+  mountManual();
+  fillManual();
+
+  expect(
+    await screen.findByText("1 recording already uses this tuner during that window."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/1 overlapping recording for 1 tuner slot\. You can still schedule/),
+  ).toBeInTheDocument();
+
+  const submit = screen.getByRole("button", { name: "Schedule recording" });
+  expect(submit).toBeEnabled();
+  fireEvent.click(submit);
+
+  expect(await screen.findByText("Recording scheduled.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Scheduled with tuner conflict: 1 slot limit reached."),
+  ).toBeInTheDocument();
 });
 it("creates an exact guide-series rule instead of a title substring rule", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Plus, Radar, RefreshCw, Trash2, X } from "lucide-react";
+import { Activity, Plus, Radar, RefreshCw, Trash2, X } from "lucide-react";
 import type { LiveTVDiscoveredTuner } from "@/api/bloemTypes";
 import { useBloemT, type BloemMessageKey, type BloemTranslate } from "@/bloem/i18n";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useAddLiveTVTuner,
+  useAdminLiveTVChannelHealth,
   useCancelLiveTVRecording,
   useCreateLiveTVGuideSource,
   useDeleteLiveTVGuideSource,
@@ -24,9 +25,12 @@ import {
   useLookupSchedulesDirectLineups,
   useLookupXMLSyncLineups,
   usePatchLiveTVChannel,
+  useProbeLiveTVChannel,
   useScanLiveTVTuner,
   useSyncLiveTVGuideSource,
   useUpdateLiveTVGuideSource,
+  type LiveTVChannelHealthStatus,
+  type LiveTVChannelProbeResult,
 } from "@/hooks/queries/useLiveTV";
 import type { SchedulesDirectLineupOption, XMLSyncLineupOption } from "@/api/bloemTypes";
 import { formatLocale } from "@/lib/appLocale";
@@ -365,14 +369,85 @@ const adminChannelFilters: [AdminChannelFilter, BloemMessageKey][] = [
   ["unmapped", "bloem.admin.liveTv.channels.filter.unmapped"],
 ];
 
+function channelHealthBadge(
+  bt: BloemTranslate,
+  status?: LiveTVChannelHealthStatus,
+  latencyMs?: number | null,
+): { label: string; className: string } | null {
+  const hasLatency = typeof latencyMs === "number" && Number.isFinite(latencyMs);
+  if (status === "healthy") {
+    return {
+      label: hasLatency
+        ? bt("bloem.admin.liveTv.channels.health.healthyLatency", { latencyMs })
+        : bt("bloem.admin.liveTv.channels.health.healthy"),
+      className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    };
+  }
+  if (status === "degraded") {
+    return {
+      label: hasLatency
+        ? bt("bloem.admin.liveTv.channels.health.degradedLatency", { latencyMs })
+        : bt("bloem.admin.liveTv.channels.health.degraded"),
+      className: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+    };
+  }
+  if (status === "offline") {
+    return {
+      label: hasLatency
+        ? bt("bloem.admin.liveTv.channels.health.offlineLatency", { latencyMs })
+        : bt("bloem.admin.liveTv.channels.health.offline"),
+      className: "border-destructive/40 bg-destructive/10 text-destructive",
+    };
+  }
+  return null;
+}
+
 function ChannelsTab() {
   const bt = useBloemT();
   const channels = useLiveTVChannels();
+  const channelHealth = useAdminLiveTVChannelHealth();
   const patchChannel = usePatchLiveTVChannel();
+  const probeChannel = useProbeLiveTVChannel();
   const [editingStation, setEditingStation] = useState<string | null>(null);
   const [stationDrafts, setStationDrafts] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AdminChannelFilter>("all");
+  const [probingId, setProbingId] = useState<string | null>(null);
+  const [probeResults, setProbeResults] = useState<Record<string, LiveTVChannelProbeResult>>({});
+  const [probeErrors, setProbeErrors] = useState<Record<string, string>>({});
+
+  function testChannel(channelId: string) {
+    setProbingId(channelId);
+    setProbeErrors((prev) => {
+      if (!(channelId in prev)) return prev;
+      const next = { ...prev };
+      delete next[channelId];
+      return next;
+    });
+    probeChannel.mutate(channelId, {
+      onSuccess: (result) => {
+        setProbeResults((prev) => ({ ...prev, [channelId]: result }));
+      },
+      onError: (err) => {
+        setProbeResults((prev) => {
+          if (!(channelId in prev)) return prev;
+          const next = { ...prev };
+          delete next[channelId];
+          return next;
+        });
+        setProbeErrors((prev) => ({
+          ...prev,
+          [channelId]:
+            err instanceof Error
+              ? err.message
+              : bt("bloem.admin.liveTv.channels.health.probeUnknownError"),
+        }));
+      },
+      onSettled: () => {
+        setProbingId((current) => (current === channelId ? null : current));
+      },
+    });
+  }
 
   const sorted = useMemo(
     () =>
@@ -456,6 +531,15 @@ function ChannelsTab() {
             const mapped = Boolean(channel.guide_station_id);
             const editing = editingStation === channel.id;
             const stationValue = stationDrafts[channel.id] ?? channel.guide_station_id ?? "";
+            const health = channelHealth.data?.[channel.id];
+            const lastProbe = probeResults[channel.id];
+            const probeError = probeErrors[channel.id];
+            const effectiveStatus = lastProbe?.status ?? health?.status;
+            const effectiveLatency = lastProbe
+              ? lastProbe.latency_ms
+              : (health?.last_probe_latency_ms ?? null);
+            const healthBadge = channelHealthBadge(bt, effectiveStatus, effectiveLatency);
+            const isProbing = probingId === channel.id;
             return (
               <li key={channel.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
                 <div className="space-y-2">
@@ -483,7 +567,45 @@ function ChannelsTab() {
                         {bt("bloem.admin.liveTv.channels.noListings")}
                       </Badge>
                     )}
+                    {healthBadge ? (
+                      <Badge
+                        variant="outline"
+                        className={healthBadge.className}
+                        title={lastProbe?.error || health?.last_error || undefined}
+                      >
+                        {healthBadge.label}
+                      </Badge>
+                    ) : null}
                   </div>
+                  {lastProbe ? (
+                    lastProbe.ok ? (
+                      <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">
+                        {bt("bloem.admin.liveTv.channels.health.probePassed", {
+                          latencyMs: lastProbe.latency_ms,
+                        })}
+                      </p>
+                    ) : (
+                      <p role="status" className="text-destructive text-xs">
+                        {bt("bloem.admin.liveTv.channels.health.probeFailed", {
+                          latencyMs: lastProbe.latency_ms,
+                          error:
+                            lastProbe.error ||
+                            bt("bloem.admin.liveTv.channels.health.probeUnknownError"),
+                        })}
+                      </p>
+                    )
+                  ) : probeError ? (
+                    <p role="status" className="text-destructive text-xs">
+                      {bt("bloem.admin.liveTv.channels.health.probeFailedNoLatency", {
+                        error: probeError,
+                      })}
+                    </p>
+                  ) : health?.last_error &&
+                    (health.status === "degraded" || health.status === "offline") ? (
+                    <p className="text-destructive text-xs">
+                      {bt("bloem.admin.liveTv.lastProblem", { error: health.last_error })}
+                    </p>
+                  ) : null}
                   {editing ? (
                     <div className="flex flex-wrap items-end gap-2">
                       <div className="space-y-1">
@@ -548,24 +670,41 @@ function ChannelsTab() {
                     </Button>
                   )}
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-center">
-                  <Label
-                    htmlFor={`enabled-${channel.id}`}
-                    className="text-muted-foreground text-sm"
+                <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isProbing}
+                    aria-label={bt("bloem.admin.liveTv.channels.health.testChannelLabel", {
+                      channel: channel.callsign || channel.name,
+                    })}
+                    onClick={() => testChannel(channel.id)}
                   >
-                    {bt("bloem.admin.liveTv.channels.showInLiveTv")}
-                  </Label>
-                  <Switch
-                    id={`enabled-${channel.id}`}
-                    checked={channel.enabled}
-                    disabled={patchChannel.isPending}
-                    onCheckedChange={(checked) =>
-                      patchChannel.mutate({
-                        channelId: channel.id,
-                        body: { enabled: checked },
-                      })
-                    }
-                  />
+                    <Activity className="h-3.5 w-3.5" aria-hidden />
+                    {isProbing
+                      ? bt("bloem.admin.liveTv.channels.health.testing")
+                      : bt("bloem.admin.liveTv.channels.health.test")}
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={`enabled-${channel.id}`}
+                      className="text-muted-foreground text-sm"
+                    >
+                      {bt("bloem.admin.liveTv.channels.showInLiveTv")}
+                    </Label>
+                    <Switch
+                      id={`enabled-${channel.id}`}
+                      checked={channel.enabled}
+                      disabled={patchChannel.isPending}
+                      onCheckedChange={(checked) =>
+                        patchChannel.mutate({
+                          channelId: channel.id,
+                          body: { enabled: checked },
+                        })
+                      }
+                    />
+                  </div>
                 </div>
               </li>
             );

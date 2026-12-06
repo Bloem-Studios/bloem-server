@@ -16,8 +16,10 @@ func mountLiveTVRoutes(r chi.Router, liveTVHandler *handlers.LiveTVHandler, requ
 	r.Route("/livetv", func(r chi.Router) {
 		r.With(apimw.RequireLiveTVAccess).Get("/channels", liveTVHandler.HandleListChannels)
 		r.With(apimw.RequireLiveTVAccess).Get("/guide", liveTVHandler.HandleListGuide)
+		r.With(apimw.RequireLiveTVAccess).Get("/guide/search", liveTVHandler.HandleSearchGuide)
 		r.With(apimw.RequireLiveTVAccess).Get("/programs/{programId}", liveTVHandler.HandleGetProgram)
 		r.With(apimw.RequireLiveTVAccess).Get("/recordings", liveTVHandler.HandleListRecordings)
+		r.With(apimw.RequireLiveTVAccess).Get("/recordings/conflicts", liveTVHandler.HandleCheckRecordingConflicts)
 		r.With(apimw.RequireLiveTVAccess).Get("/series-rules", liveTVHandler.HandleListSeriesRules)
 
 		r.Group(func(r chi.Router) {
@@ -43,6 +45,8 @@ func mountLiveTVRoutes(r chi.Router, liveTVHandler *handlers.LiveTVHandler, requ
 			r.Delete("/tuners/{tunerId}", liveTVHandler.HandleDeleteTuner)
 			r.Post("/tuners/{tunerId}/scan", liveTVHandler.HandleScanTuner)
 			r.Patch("/channels/{channelId}", liveTVHandler.HandlePatchChannel)
+			r.Get("/admin/channels/health", liveTVHandler.HandleListChannelHealth)
+			r.Post("/admin/channels/{id}/test", liveTVHandler.HandleProbeChannel)
 			r.Get("/guide-sources", liveTVHandler.HandleListGuideSources)
 			r.Post("/guide-sources/schedules-direct/lineups", liveTVHandler.HandleLookupSchedulesDirectLineups)
 			r.Post("/guide-sources/xml-sync/lineups", liveTVHandler.HandleLookupXMLSyncLineups)

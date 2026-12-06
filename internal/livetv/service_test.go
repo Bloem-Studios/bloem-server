@@ -1336,6 +1336,54 @@ func (s *memoryStore) ListGuide(_ context.Context, channelIDs []string, start, e
 	return out, nil
 }
 
+func (s *memoryStore) SearchGuide(_ context.Context, query string, from, to time.Time, limit int) ([]Program, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	needle := strings.ToLower(strings.TrimSpace(query))
+	if needle == "" {
+		return []Program{}, nil
+	}
+	limit = normalizeGuideSearchLimit(limit)
+	out := []Program{}
+	for _, p := range s.programs {
+		if len(s.channels) > 0 {
+			ch, ok := s.channels[p.ChannelID]
+			if !ok || !ch.Enabled {
+				continue
+			}
+		}
+		if !from.IsZero() && !p.Stop.After(from) {
+			continue
+		}
+		if !to.IsZero() && !p.Start.Before(to) {
+			continue
+		}
+		haystack := strings.ToLower(strings.Join([]string{
+			p.Title,
+			p.Subtitle,
+			p.Description,
+			strings.Join(p.Genres, " "),
+		}, "\n"))
+		if !strings.Contains(haystack, needle) {
+			continue
+		}
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Start.Equal(out[j].Start) {
+			if out[i].ChannelID == out[j].ChannelID {
+				return out[i].ID < out[j].ID
+			}
+			return out[i].ChannelID < out[j].ChannelID
+		}
+		return out[i].Start.Before(out[j].Start)
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func (s *memoryStore) GetProgram(_ context.Context, id string) (*Program, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

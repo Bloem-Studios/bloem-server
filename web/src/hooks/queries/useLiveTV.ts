@@ -23,6 +23,7 @@ import type {
   LiveTVGuideResponse,
   LiveTVGuideSource,
   LiveTVGuideSourcesResponse,
+  LiveTVProgram,
   LiveTVRecording,
   LiveTVRecordingsResponse,
   LiveTVDiscoverTunersResponse,
@@ -32,6 +33,65 @@ import type {
   XMLSyncLineupsResponse,
 } from "@/api/bloemTypes";
 import { liveTVKeys } from "./bloemKeys";
+
+export interface LiveTVGuideSearchResponse {
+  programs: LiveTVProgram[];
+  query: string;
+}
+
+export type LiveTVChannelHealthStatus =
+  | "unknown"
+  | "healthy"
+  | "degraded"
+  | "offline"
+  | (string & {});
+
+export interface LiveTVChannelHealth {
+  channel_id: string;
+  status: LiveTVChannelHealthStatus;
+  last_success_at?: string;
+  last_failure_at?: string;
+  consecutive_failures: number;
+  last_error?: string;
+  last_probe_latency_ms?: number | null;
+}
+
+export interface LiveTVChannelHealthListResponse {
+  channels: Record<string, LiveTVChannelHealth>;
+}
+
+export interface LiveTVChannelProbeResult {
+  channel_id: string;
+  ok: boolean;
+  status: LiveTVChannelHealthStatus;
+  latency_ms: number;
+  content_type?: string;
+  error?: string;
+}
+
+export interface LiveTVRecordingConflictWarning {
+  slot_limit: number;
+  overlapping_count: number;
+  overlapping_ids: string[];
+  message: string;
+}
+
+export interface LiveTVRecordingConflictCheckResponse {
+  channel_id: string;
+  tuner_id: string;
+  has_conflict: boolean;
+  slot_limit: number;
+  overlapping_count: number;
+  overlapping_ids: string[];
+  message?: string;
+  conflict_warning?: LiveTVRecordingConflictWarning;
+}
+
+export interface LiveTVScheduleRecordingResponse extends LiveTVRecording {
+  conflict_warning?: LiveTVRecordingConflictWarning;
+}
+
+export const ADMIN_LIVETV_CHANNEL_HEALTH_KEY = ["admin", "livetv", "channels", "health"] as const;
 
 // Operational writes must not queue for a later profile/session or replay an
 // uncertain creation. The native client also disables transport/auth replay.
@@ -180,6 +240,51 @@ export function usePatchLiveTVChannel() {
     },
     onError: (err) => {
       toast.error(errorText(err, "bloem.admin.liveTv.toasts.updateChannelFailed"));
+    },
+  });
+}
+
+export function useAdminLiveTVChannelHealth() {
+  return useQuery({
+    queryKey: ADMIN_LIVETV_CHANNEL_HEALTH_KEY,
+    queryFn: () =>
+      nativeApi<LiveTVChannelHealthListResponse>("/livetv/admin/channels/health").then(
+        (data) => data.channels ?? {},
+      ),
+    staleTime: 15_000,
+  });
+}
+
+export function useProbeLiveTVChannel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (channelId: string) =>
+      nativeApi<LiveTVChannelProbeResult>(
+        `/livetv/admin/channels/${encodeURIComponent(channelId)}/test`,
+        { method: "POST" },
+      ),
+    onSuccess: (result) => {
+      queryClient.setQueryData<Record<string, LiveTVChannelHealth>>(
+        ADMIN_LIVETV_CHANNEL_HEALTH_KEY,
+        (prev) => {
+          const existing = prev?.[result.channel_id];
+          const nowIso = new Date().toISOString();
+          const nextEntry: LiveTVChannelHealth = {
+            channel_id: result.channel_id,
+            status: result.status,
+            last_success_at: result.ok ? nowIso : existing?.last_success_at,
+            last_failure_at: result.ok ? existing?.last_failure_at : nowIso,
+            consecutive_failures: result.ok ? 0 : (existing?.consecutive_failures ?? 0) + 1,
+            last_error: result.ok ? "" : (result.error ?? existing?.last_error ?? ""),
+            last_probe_latency_ms: result.latency_ms,
+          };
+          return { ...(prev ?? {}), [result.channel_id]: nextEntry };
+        },
+      );
+      void queryClient.invalidateQueries({ queryKey: ADMIN_LIVETV_CHANNEL_HEALTH_KEY });
+    },
+    onError: (err) => {
+      toast.error(errorText(err, "bloem.admin.liveTv.toasts.probeChannelFailed"));
     },
   });
 }
@@ -337,6 +442,71 @@ export function useLiveTVGuide(params: LiveTVGuideParams = {}, enabled = true) {
   });
 }
 
+export type LiveTVGuideSearchOptions = {
+  enabled?: boolean;
+  from?: string;
+  to?: string;
+  limit?: number;
+};
+
+export function useLiveTVGuideSearch(query: string, options: LiveTVGuideSearchOptions = {}) {
+  const trimmed = query.trim();
+  const enabled = (options.enabled ?? true) && trimmed.length >= 2;
+  const search = new URLSearchParams();
+  if (trimmed) search.set("q", trimmed);
+  if (options.from) search.set("from", options.from);
+  if (options.to) search.set("to", options.to);
+  if (options.limit && options.limit > 0) search.set("limit", String(options.limit));
+  const qs = search.toString();
+  return useQuery({
+    queryKey: [
+      "livetv",
+      "guide",
+      "search",
+      trimmed,
+      options.from ?? "",
+      options.to ?? "",
+      options.limit ?? 0,
+    ] as const,
+    queryFn: () =>
+      nativeApi<LiveTVGuideSearchResponse>(`/livetv/guide/search?${qs}`).then((data) => ({
+        programs: data.programs ?? [],
+        query: data.query ?? trimmed,
+      })),
+    staleTime: LIVETV_STALE_TIME,
+    enabled,
+  });
+}
+
+export type LiveTVRecordingConflictsParams = {
+  channelId?: string;
+  start?: string;
+  stop?: string;
+};
+
+export function useLiveTVRecordingConflicts(
+  params: LiveTVRecordingConflictsParams,
+  options: { enabled?: boolean } = {},
+) {
+  const channelId = params.channelId?.trim() ?? "";
+  const start = params.start?.trim() ?? "";
+  const stop = params.stop?.trim() ?? "";
+  const enabled = (options.enabled ?? true) && Boolean(channelId && start && stop);
+  const search = new URLSearchParams();
+  if (channelId) search.set("channel_id", channelId);
+  if (start) search.set("start", start);
+  if (stop) search.set("stop", stop);
+  const qs = search.toString();
+  return useQuery({
+    queryKey: ["livetv", "recordings", "conflicts", channelId, start, stop] as const,
+    queryFn: () =>
+      nativeApi<LiveTVRecordingConflictCheckResponse>(`/livetv/recordings/conflicts?${qs}`),
+    staleTime: 10_000,
+    retry: false,
+    enabled,
+  });
+}
+
 /**
  * Codecs this browser can decode, so the server knows whether it can hand us
  * the broadcast streams untouched. OTA channels are MPEG-2 video with AC-3
@@ -469,7 +639,7 @@ async function reconcileRecordings(client: QueryClient, scope: RecordingScope) {
   if (!recordingScopeActive(scope)) throw new StaleApiRequestContextError();
 }
 
-function useRecordingWrite<T>(
+function useRecordingWrite<T, TResult extends LiveTVRecording = LiveTVRecording>(
   request: (variables: T) => { path: string; options: RequestInit },
   successMessage: BloemMessageKey,
   failureMessage: BloemMessageKey,
@@ -525,15 +695,27 @@ function useRecordingWrite<T>(
       let reconciled = false;
       try {
         const { path, options } = request(variables);
-        let data: LiveTVRecording;
+        let data: TResult;
         try {
-          data = await recordingRequest<LiveTVRecording>(scope, path, options);
+          data = await recordingRequest<TResult>(scope, path, options);
         } finally {
           await reconcileRecordings(client, scope);
           reconciled = true;
         }
         if (!recordingScopeActive(scope)) throw new StaleApiRequestContextError();
         toast.success(bloemT(successMessage));
+        if (
+          data &&
+          "conflict_warning" in data &&
+          data.conflict_warning &&
+          typeof data.conflict_warning === "object" &&
+          "message" in data.conflict_warning &&
+          typeof data.conflict_warning.message === "string" &&
+          data.conflict_warning.message.trim() &&
+          typeof toast.warning === "function"
+        ) {
+          toast.warning(data.conflict_warning.message);
+        }
         return data;
       } catch (error) {
         if (recordingScopeActive(scope))
@@ -567,14 +749,17 @@ function useRecordingWrite<T>(
 }
 
 export function useScheduleLiveTVRecording(authority?: ProfileRequestContextSnapshot) {
-  return useRecordingWrite(
-    (body: {
+  return useRecordingWrite<
+    {
       program_id?: string;
       channel_id?: string;
       start?: string;
       stop?: string;
       title?: string;
-    }) => ({
+    },
+    LiveTVScheduleRecordingResponse
+  >(
+    (body) => ({
       path: "/livetv/recordings",
       options: { method: "POST", body: JSON.stringify(body) },
     }),

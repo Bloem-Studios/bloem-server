@@ -291,3 +291,29 @@ func (c *xtreamClient) openEPG(ctx context.Context) (io.ReadCloser, error) {
 	}
 	return resp.Body, nil
 }
+
+// probeLive performs a bounded upstream connectivity and response-header check
+// for an Xtream live channel. It uses the SSRF/redirect-guarded stream client,
+// closes the body immediately after headers arrive, and never embeds
+// credentials in returned errors.
+func (c *xtreamClient) probeLive(ctx context.Context, id string) (string, error) {
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || n <= 0 {
+		return "", fmt.Errorf("%w: invalid Xtream stream ID", ErrInvalidArgument)
+	}
+	target := c.base.String() + "/live/" + url.PathEscape(c.credentials.Username) + "/" + url.PathEscape(c.credentials.Password) + "/" + strconv.FormatInt(n, 10) + ".ts"
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	resp, err := c.get(reqCtx, c.stream, target)
+	if err != nil {
+		return "", err
+	}
+	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
+	cancel()
+	_ = resp.Body.Close()
+	kind := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	if strings.HasPrefix(kind, "text/") || kind == "application/json" {
+		return contentType, errors.New("xtream provider returned non-media response")
+	}
+	return contentType, nil
+}

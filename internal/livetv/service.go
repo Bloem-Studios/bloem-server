@@ -115,6 +115,9 @@ type Service struct {
 
 	touchMu   sync.Mutex
 	lastTouch map[string]time.Time
+
+	health              *ChannelHealthTracker
+	xtreamProbeClientFn func(context.Context, *Tuner) (*xtreamClient, error)
 }
 
 func NewService(db *pgxpool.Pool) *Service {
@@ -129,7 +132,7 @@ func NewServiceWithStore(store Store) *Service {
 	httpClient := NewMediaHTTPClient()
 	sdHTTP := &http.Client{Timeout: 2 * time.Minute}
 	gnHTTP := &http.Client{Timeout: 2 * time.Minute}
-	return &Service{
+	svc := &Service{
 		store:      store,
 		hdhr:       hdhomerun.NewClient(httpClient),
 		sd:         schedulesdirect.NewClient(sdHTTP),
@@ -137,7 +140,10 @@ func NewServiceWithStore(store Store) *Service {
 		httpClient: httpClient,
 		now:        time.Now,
 		lastTouch:  map[string]time.Time{},
+		health:     NewChannelHealthTracker(defaultChannelHealthCapacity),
 	}
+	svc.health.now = func() time.Time { return svc.now() }
+	return svc
 }
 
 // HistoryMediaItemIDPrefix namespaces Live TV rows in playback history, which is
@@ -1384,6 +1390,32 @@ func (s *Service) ListGuide(ctx context.Context, channelIDs []string, start, end
 	return programs, nil
 }
 
+// SearchGuide performs a case-insensitive search over enabled-channel EPG
+// programs matching title, subtitle, description, or genres.
+func (s *Service) SearchGuide(ctx context.Context, query string, from, to time.Time, limit int) ([]Program, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return []Program{}, nil
+	}
+	if !from.IsZero() && !to.IsZero() && !to.After(from) {
+		return nil, fmt.Errorf("%w: to must be after from", ErrInvalidArgument)
+	}
+	programs, err := s.store.SearchGuide(ctx, trimmed, from, to, normalizeGuideSearchLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	if programs == nil {
+		programs = []Program{}
+	}
+	if s.artwork != nil {
+		programs = s.artwork.EnrichPrograms(ctx, programs)
+	}
+	return programs, nil
+}
+
 func (s *Service) GetProgram(ctx context.Context, id string) (*Program, error) {
 	if err := s.requireStore(); err != nil {
 		return nil, err
@@ -1489,6 +1521,7 @@ func (s *Service) startChannelSession(
 			if errors.Is(err, ErrLimitExceeded) {
 				return nil, err
 			}
+			s.recordChannelTuneFailure(channel.ID, err)
 			return nil, fmt.Errorf("start playback bridge: %w", err)
 		}
 		transport = "hls"
@@ -1540,11 +1573,13 @@ func (s *Service) startChannelSession(
 		ownerErr = bridge.Authorize(playbackID, userID, profileID, true)
 	}
 	if ownerErr != nil {
+		s.recordChannelTuneFailure(channel.ID, ownerErr)
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionLeaseCallTimeout)
 		defer cancel()
 		_, _ = s.ReleaseSession(cleanupCtx, session.ID, userID, profileID, false)
 		return nil, ownerErr
 	}
+	s.recordChannelTuneSuccess(channel.ID)
 	session.StreamURL = streamURL
 	session.HLSURL = streamURL
 	session.Note = note
@@ -1746,6 +1781,98 @@ func (s *Service) ScheduleRecording(ctx context.Context, rec *Recording) (*Recor
 	rec.LastError = ""
 	rec.Status = "scheduled"
 	return s.store.CreateRecording(ctx, rec)
+}
+
+// DetectRecordingConflicts checks whether scheduling a recording on channelID
+// during [startTime, stopTime] would reach or exceed the tuner/provider's
+// configured TunerCount / MaxConnections slot limit.
+func (s *Service) DetectRecordingConflicts(ctx context.Context, channelID string, startTime, stopTime time.Time) (*RecordingConflictCheckResponse, error) {
+	return s.DetectRecordingConflictsExcluding(ctx, channelID, startTime, stopTime, "")
+}
+
+// DetectRecordingConflictsExcluding evaluates slot conflicts for [startTime, stopTime]
+// on channelID's tuner while optionally excluding one recording ID (such as a
+// recording that was just created).
+func (s *Service) DetectRecordingConflictsExcluding(
+	ctx context.Context,
+	channelID string,
+	startTime, stopTime time.Time,
+	excludeRecordingID string,
+) (*RecordingConflictCheckResponse, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	channelID = strings.TrimSpace(channelID)
+	if channelID == "" || startTime.IsZero() || stopTime.IsZero() {
+		return nil, fmt.Errorf("%w: channel_id, start, and stop are required", ErrInvalidArgument)
+	}
+	if !stopTime.After(startTime) {
+		return nil, fmt.Errorf("%w: stop must be after start", ErrInvalidArgument)
+	}
+	channel, err := s.store.GetChannel(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	if channel == nil {
+		return nil, ErrNotFound
+	}
+	tuner, err := s.store.GetTuner(ctx, channel.TunerID)
+	if err != nil {
+		return nil, err
+	}
+	if tuner == nil {
+		return nil, ErrNotFound
+	}
+	tunerChannels, err := s.store.ListChannels(ctx, tuner.ID)
+	if err != nil {
+		return nil, err
+	}
+	channelSet := map[string]struct{}{channel.ID: {}}
+	for _, ch := range tunerChannels {
+		channelSet[ch.ID] = struct{}{}
+	}
+
+	var relevant []Recording
+	for _, status := range []string{"scheduled", "recording"} {
+		rows, listErr := s.store.ListRecordings(ctx, status)
+		if listErr != nil {
+			return nil, listErr
+		}
+		for _, rec := range rows {
+			if excludeRecordingID != "" && rec.ID == excludeRecordingID {
+				continue
+			}
+			if _, ok := channelSet[rec.ChannelID]; !ok {
+				continue
+			}
+			relevant = append(relevant, rec)
+		}
+	}
+
+	slotLimit := tuner.TunerCount
+	if slotLimit <= 0 {
+		slotLimit = 1
+	}
+	peak, overlappingIDs := computeRecordingSlotConflicts(relevant, startTime, stopTime, slotLimit)
+	resp := &RecordingConflictCheckResponse{
+		ChannelID:        channel.ID,
+		TunerID:          tuner.ID,
+		HasConflict:      peak >= slotLimit,
+		SlotLimit:        slotLimit,
+		OverlappingCount: peak,
+		OverlappingIDs:   overlappingIDs,
+	}
+	if resp.HasConflict {
+		msg := formatRecordingConflictMessage(peak, slotLimit)
+		resp.Message = msg
+		resp.ConflictWarning = &RecordingConflictWarning{
+			SlotLimit:        slotLimit,
+			OverlappingCount: peak,
+			OverlappingIDs:   overlappingIDs,
+			Message:          msg,
+		}
+	}
+	return resp, nil
 }
 
 func (s *Service) CancelRecording(ctx context.Context, id string, userID int, profileID string, enforceOwner bool) (*Recording, error) {

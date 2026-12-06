@@ -637,3 +637,94 @@ func shortID(id string) string {
 	}
 	return id[len(id)-8:]
 }
+
+type slotBoundaryEvent struct {
+	at    time.Time
+	delta int // -1 for stop, +1 for start (stop processed first on ties)
+	recID string
+}
+
+// computeRecordingSlotConflicts evaluates the peak concurrent existing
+// recordings overlapping [startTime, stopTime] using a sweep-line algorithm.
+// Back-to-back recordings (stop == next start) do not count as simultaneous.
+// When peak >= slotLimit, conflictingIDs lists every recording active during
+// any overloaded interval; otherwise it lists all overlapping recordings.
+func computeRecordingSlotConflicts(recordings []Recording, startTime, stopTime time.Time, slotLimit int) (int, []string) {
+	if slotLimit <= 0 {
+		slotLimit = 1
+	}
+	events := make([]slotBoundaryEvent, 0, len(recordings)*2)
+	allOverlapping := make([]string, 0, len(recordings))
+	for _, rec := range recordings {
+		if !rec.Start.Before(stopTime) || !rec.Stop.After(startTime) {
+			continue
+		}
+		segStart := rec.Start
+		if segStart.Before(startTime) {
+			segStart = startTime
+		}
+		segStop := rec.Stop
+		if segStop.After(stopTime) {
+			segStop = stopTime
+		}
+		if !segStart.Before(segStop) {
+			continue
+		}
+		allOverlapping = append(allOverlapping, rec.ID)
+		events = append(events,
+			slotBoundaryEvent{at: segStart, delta: 1, recID: rec.ID},
+			slotBoundaryEvent{at: segStop, delta: -1, recID: rec.ID},
+		)
+	}
+	if len(events) == 0 {
+		return 0, []string{}
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if !events[i].at.Equal(events[j].at) {
+			return events[i].at.Before(events[j].at)
+		}
+		if events[i].delta != events[j].delta {
+			return events[i].delta < events[j].delta
+		}
+		return events[i].recID < events[j].recID
+	})
+
+	active := make(map[string]struct{}, len(allOverlapping))
+	overloaded := make(map[string]struct{})
+	peak := 0
+	for _, ev := range events {
+		if ev.delta < 0 {
+			delete(active, ev.recID)
+			continue
+		}
+		active[ev.recID] = struct{}{}
+		if len(active) > peak {
+			peak = len(active)
+		}
+		if len(active) >= slotLimit {
+			for id := range active {
+				overloaded[id] = struct{}{}
+			}
+		}
+	}
+
+	var ids []string
+	if peak >= slotLimit {
+		ids = make([]string, 0, len(overloaded))
+		for id := range overloaded {
+			ids = append(ids, id)
+		}
+	} else {
+		ids = allOverlapping
+	}
+	sort.Strings(ids)
+	return peak, ids
+}
+
+func formatRecordingConflictMessage(overlappingCount, slotLimit int) string {
+	return fmt.Sprintf(
+		"Scheduling conflict: %d overlapping recording(s) already use all %d available slot(s) on this tuner during this time window.",
+		overlappingCount,
+		slotLimit,
+	)
+}

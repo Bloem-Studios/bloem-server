@@ -136,10 +136,12 @@ func (s *Service) openXtreamChannel(ctx context.Context, channelID string) (io.R
 	}()
 	upstream, err := client.openLive(streamCtx, streamID)
 	if err != nil {
+		s.recordChannelTuneFailure(channel.ID, err)
 		cancel()
 		<-done
 		return nil, err
 	}
+	s.recordChannelTuneSuccess(channel.ID)
 	body.ReadCloser = upstream
 	return body, nil
 }

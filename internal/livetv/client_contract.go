@@ -14,6 +14,44 @@ type GuideResponse struct {
 	End      time.Time `json:"end"`
 }
 
+// GuideSearchResponse is the JSON envelope for EPG full-text search results.
+type GuideSearchResponse struct {
+	Programs []Program `json:"programs"`
+	Query    string    `json:"query"`
+}
+
+// ChannelHealthListResponse is the JSON envelope for channel health snapshots.
+type ChannelHealthListResponse struct {
+	Channels map[string]ChannelHealth `json:"channels"`
+}
+
+// RecordingConflictWarning describes tuner/provider slot contention for a recording window.
+type RecordingConflictWarning struct {
+	SlotLimit        int      `json:"slot_limit"`
+	OverlappingCount int      `json:"overlapping_count"`
+	OverlappingIDs   []string `json:"overlapping_ids"`
+	Message          string   `json:"message"`
+}
+
+// RecordingConflictCheckResponse is the JSON response for pre-schedule DVR conflict checks.
+type RecordingConflictCheckResponse struct {
+	ChannelID        string                    `json:"channel_id"`
+	TunerID          string                    `json:"tuner_id"`
+	HasConflict      bool                      `json:"has_conflict"`
+	SlotLimit        int                       `json:"slot_limit"`
+	OverlappingCount int                       `json:"overlapping_count"`
+	OverlappingIDs   []string                  `json:"overlapping_ids"`
+	Message          string                    `json:"message,omitempty"`
+	ConflictWarning  *RecordingConflictWarning `json:"conflict_warning,omitempty"`
+}
+
+// ScheduleRecordingResponse preserves all Recording JSON fields while adding an
+// optional conflict_warning when overlapping schedules reach tuner slot capacity.
+type ScheduleRecordingResponse struct {
+	Recording
+	ConflictWarning *RecordingConflictWarning `json:"conflict_warning,omitempty"`
+}
+
 // SessionStartResponse is the existing Live TV JSON response envelope.
 type SessionStartResponse struct {
 	SessionID      string `json:"session_id"`

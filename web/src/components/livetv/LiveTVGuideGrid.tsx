@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import type { LiveTVChannel, LiveTVProgram } from "@/api/bloemTypes";
 import { useBloemT } from "@/bloem/i18n";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   buildGuideWindow,
@@ -13,12 +15,35 @@ import { Circle, Play } from "lucide-react";
 
 const CHANNEL_COL_WIDTH = 220;
 const ROW_HEIGHT = 88;
+const MOVIE_GENRE_RE = /\b(movie|movies|film|films)\b/i;
+
+export type GuideQuickFilter = "all" | "now" | "new" | "live" | "movies";
+
+function matchesQuickFilter(
+  program: LiveTVProgram,
+  filter: GuideQuickFilter,
+  nowMs: number,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "now") {
+    const startMs = Date.parse(program.start);
+    const stopMs = Date.parse(program.stop);
+    return !Number.isNaN(startMs) && !Number.isNaN(stopMs) && startMs <= nowMs && stopMs > nowMs;
+  }
+  if (filter === "new") return Boolean(program.is_new);
+  if (filter === "live") return Boolean(program.is_live);
+  if (filter === "movies") {
+    return (program.genres ?? []).some((genre) => MOVIE_GENRE_RE.test(genre));
+  }
+  return true;
+}
 
 type LiveTVGuideGridProps = {
   channels: LiveTVChannel[];
   programs: LiveTVProgram[];
   selectedChannelId: string | null;
   now?: Date;
+  quickFilter?: GuideQuickFilter;
   onSelectChannel: (channelId: string) => void;
   onWatch: (channelId: string) => void;
   onRecord: (programId: string) => void;
@@ -33,6 +58,7 @@ export function LiveTVGuideGrid({
   programs,
   selectedChannelId,
   now = new Date(),
+  quickFilter = "all",
   onSelectChannel,
   onWatch,
   onRecord,
@@ -41,7 +67,18 @@ export function LiveTVGuideGrid({
   startingChannelId = null,
 }: LiveTVGuideGridProps) {
   const bt = useBloemT();
-  const programById = new Map(programs.map((program) => [program.id, program]));
+  const nowMs = now.getTime();
+  const visiblePrograms = useMemo(
+    () =>
+      quickFilter === "all"
+        ? programs
+        : programs.filter((program) => matchesQuickFilter(program, quickFilter, nowMs)),
+    [programs, quickFilter, nowMs],
+  );
+  const programById = useMemo(
+    () => new Map(visiblePrograms.map((program) => [program.id, program])),
+    [visiblePrograms],
+  );
   const window = buildGuideWindow(now);
   const ticks = guideTimeTicks(window);
   const gridWidth = (window.endMs - window.startMs) * window.pxPerMs;
@@ -77,7 +114,7 @@ export function LiveTVGuideGrid({
         </div>
 
         {channels.map((channel) => {
-          const laid = layoutProgramsForChannel(programs, channel.id, window, now);
+          const laid = layoutProgramsForChannel(visiblePrograms, channel.id, window, now);
           const selected = selectedChannelId === channel.id;
           return (
             <div
@@ -113,90 +150,110 @@ export function LiveTVGuideGrid({
                   style={{ left: nowOffset }}
                   aria-hidden
                 />
-                {laid.map((program) => (
-                  <div
-                    key={program.id}
-                    className={cn(
-                      "border-border absolute top-2 bottom-2 overflow-hidden rounded-md border px-2.5 py-1.5",
-                      program.isNow
-                        ? "bg-primary/15 border-primary/40"
-                        : "bg-muted/50 hover:bg-muted",
-                    )}
-                    style={{ left: program.leftPx, width: program.widthPx }}
-                    title={bt("bloem.liveTv.guide.programTooltip", {
-                      title: program.title,
-                      start: formatGuideTime(program.start),
-                      stop: formatGuideTime(program.stop),
-                    })}
-                  >
-                    <div className="flex h-full items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{program.title}</p>
-                        <p className="text-muted-foreground truncate text-[0.6875rem]">
-                          {bt("bloem.liveTv.timeRange", {
-                            start: formatGuideTime(program.start),
-                            stop: formatGuideTime(program.stop),
-                          })}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 gap-1">
-                        {program.isNow ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            className="h-8 px-2.5"
-                            disabled={startingChannelId === channel.id}
-                            aria-label={bt("bloem.liveTv.guide.watchChannel", {
-                              channel: channel.callsign || channel.name,
+                {laid.map((program) => {
+                  const sourceProgram = programById.get(program.id);
+                  return (
+                    <div
+                      key={program.id}
+                      className={cn(
+                        "border-border absolute top-2 bottom-2 overflow-hidden rounded-md border px-2.5 py-1.5",
+                        program.isNow
+                          ? "bg-primary/15 border-primary/40"
+                          : "bg-muted/50 hover:bg-muted",
+                      )}
+                      style={{ left: program.leftPx, width: program.widthPx }}
+                      title={bt("bloem.liveTv.guide.programTooltip", {
+                        title: program.title,
+                        start: formatGuideTime(program.start),
+                        stop: formatGuideTime(program.stop),
+                      })}
+                    >
+                      <div className="flex h-full items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-sm font-medium">{program.title}</p>
+                            {sourceProgram?.is_live ? (
+                              <Badge
+                                variant="destructive"
+                                className="h-4 shrink-0 px-1.5 text-[0.6875rem]"
+                              >
+                                {bt("bloem.liveTv.guide.badgeLive")}
+                              </Badge>
+                            ) : null}
+                            {sourceProgram?.is_new ? (
+                              <Badge
+                                variant="secondary"
+                                className="h-4 shrink-0 px-1.5 text-[0.6875rem]"
+                              >
+                                {bt("bloem.liveTv.guide.badgeNew")}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-muted-foreground truncate text-[0.6875rem]">
+                            {bt("bloem.liveTv.timeRange", {
+                              start: formatGuideTime(program.start),
+                              stop: formatGuideTime(program.stop),
                             })}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectChannel(channel.id);
-                              onWatch(channel.id);
-                            }}
-                          >
-                            <Play />
-                          </Button>
-                        ) : null}
-                        {programById.get(program.id)?.series_id && onRecordSeries && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-2"
-                            aria-label={bt("bloem.liveTv.guide.recordSeriesLabel", {
-                              title: program.title,
-                            })}
-                            onClick={() => {
-                              const source = programById.get(program.id);
-                              if (source) onRecordSeries(source);
-                            }}
-                          >
-                            {bt("bloem.liveTv.guide.series")}
-                          </Button>
-                        )}
-                        {program.canRecord ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-2.5"
-                            disabled={recordDisabled}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onRecord(program.id);
-                            }}
-                            aria-label={bt("bloem.liveTv.guide.recordProgramLabel", {
-                              title: program.title,
-                            })}
-                          >
-                            <Circle />
-                          </Button>
-                        ) : null}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          {program.isNow ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="h-8 px-2.5"
+                              disabled={startingChannelId === channel.id}
+                              aria-label={bt("bloem.liveTv.guide.watchChannel", {
+                                channel: channel.callsign || channel.name,
+                              })}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectChannel(channel.id);
+                                onWatch(channel.id);
+                              }}
+                            >
+                              <Play />
+                            </Button>
+                          ) : null}
+                          {sourceProgram?.series_id && onRecordSeries && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-2"
+                              aria-label={bt("bloem.liveTv.guide.recordSeriesLabel", {
+                                title: program.title,
+                              })}
+                              onClick={() => {
+                                onRecordSeries(sourceProgram);
+                              }}
+                            >
+                              {bt("bloem.liveTv.guide.series")}
+                            </Button>
+                          )}
+                          {program.canRecord ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-2.5"
+                              disabled={recordDisabled}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRecord(program.id);
+                              }}
+                              aria-label={bt("bloem.liveTv.guide.recordProgramLabel", {
+                                title: program.title,
+                              })}
+                            >
+                              <Circle />
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );

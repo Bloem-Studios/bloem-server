@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { AlertTriangle } from "lucide-react";
 import {
   captureProfileRequestContext,
   isCapturedProfileAuthorityActive,
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
-import { useScheduleLiveTVRecording } from "@/hooks/queries/useLiveTV";
+import { useLiveTVRecordingConflicts, useScheduleLiveTVRecording } from "@/hooks/queries/useLiveTV";
 import { channelLabel } from "@/lib/liveTVGuide";
 
 export function ManualRecordingForm({ channels }: { channels: LiveTVChannel[] }) {
@@ -46,6 +47,28 @@ function RecordingForm({
   const [stop, setStop] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [conflictNotice, setConflictNotice] = useState("");
+
+  const conflictParams = useMemo(() => {
+    if (!channel || !start || !stop) return null;
+    if (!channels.some((item) => item.id === channel)) return null;
+    const begin = new Date(start);
+    const end = new Date(stop);
+    if (!Number.isFinite(begin.getTime()) || !Number.isFinite(end.getTime()) || end <= begin) {
+      return null;
+    }
+    return {
+      channelId: channel,
+      start: begin.toISOString(),
+      stop: end.toISOString(),
+    };
+  }, [channel, channels, start, stop]);
+
+  const conflictQuery = useLiveTVRecordingConflicts(conflictParams ?? {}, {
+    enabled: Boolean(conflictParams),
+  });
+  const preCheckConflict = conflictQuery.data?.has_conflict ? conflictQuery.data : null;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (schedule.isBlocked) return;
@@ -64,8 +87,9 @@ function RecordingForm({
     if (!title.trim() || !channels.some((item) => item.id === channel)) return;
     setError("");
     setNotice("");
+    setConflictNotice("");
     try {
-      await schedule.mutateAsync({
+      const created = await schedule.mutateAsync({
         channel_id: channel,
         title: title.trim(),
         start: begin.toISOString(),
@@ -73,6 +97,8 @@ function RecordingForm({
       });
       if (!isCapturedProfileAuthorityActive(authority)) return;
       setNotice(bt("bloem.liveTv.manualRecording.scheduled"));
+      const warning = created?.conflict_warning?.message?.trim();
+      if (warning) setConflictNotice(warning);
       setTitle("");
     } catch (cause) {
       if (isCapturedProfileAuthorityActive(authority))
@@ -89,6 +115,7 @@ function RecordingForm({
   async function reload() {
     setError("");
     setNotice("");
+    setConflictNotice("");
     try {
       await schedule.reloadRecordings();
       if (isCapturedProfileAuthorityActive(authority)) {
@@ -168,12 +195,52 @@ function RecordingForm({
             />
           </div>
         </fieldset>
+        {preCheckConflict ? (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100"
+          >
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden
+            />
+            <div className="space-y-0.5">
+              <p className="font-medium">{bt("bloem.liveTv.manualRecording.conflictTitle")}</p>
+              {preCheckConflict.message || preCheckConflict.conflict_warning?.message ? (
+                <p className="text-xs opacity-90">
+                  {preCheckConflict.message || preCheckConflict.conflict_warning?.message}
+                </p>
+              ) : null}
+              <p className="text-xs opacity-90">
+                {bt("bloem.liveTv.manualRecording.conflictDetails", {
+                  overlapping: preCheckConflict.overlapping_count,
+                  limit: preCheckConflict.slot_limit,
+                })}
+              </p>
+            </div>
+          </div>
+        ) : null}
         {error && (
           <p role="alert" className="text-destructive text-sm">
             {error}
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
+        {conflictNotice ? (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100"
+          >
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden
+            />
+            <div className="space-y-0.5">
+              <p className="font-medium">{bt("bloem.liveTv.manualRecording.conflictTitle")}</p>
+              <p className="text-xs opacity-90">{conflictNotice}</p>
+            </div>
+          </div>
+        ) : null}
         {schedule.needsReload && (
           <div role="alert" className="space-y-2">
             <p>{bt("bloem.liveTv.manualRecording.changeUnconfirmed")}</p>

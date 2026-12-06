@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -207,6 +208,27 @@ func (h *LiveTVHandler) HandlePatchChannel(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, channel)
 }
 
+func (h *LiveTVHandler) HandleListChannelHealth(w http.ResponseWriter, r *http.Request) {
+	channels := h.service.ChannelHealthSnapshot()
+	if channels == nil {
+		channels = map[string]livetv.ChannelHealth{}
+	}
+	writeJSON(w, http.StatusOK, livetv.ChannelHealthListResponse{Channels: channels})
+}
+
+func (h *LiveTVHandler) HandleProbeChannel(w http.ResponseWriter, r *http.Request) {
+	channelID := strings.TrimSpace(chi.URLParam(r, "id"))
+	if channelID == "" {
+		channelID = strings.TrimSpace(chi.URLParam(r, "channelId"))
+	}
+	result, err := h.service.ProbeChannel(r.Context(), channelID)
+	if err != nil {
+		writeLiveTVRequestError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
 func (h *LiveTVHandler) HandleListGuideSources(w http.ResponseWriter, r *http.Request) {
 	sources, err := h.service.ListGuideSources(r.Context())
 	if err != nil {
@@ -390,6 +412,39 @@ func (h *LiveTVHandler) HandleListGuide(w http.ResponseWriter, r *http.Request) 
 		programs = []livetv.Program{}
 	}
 	writeJSON(w, http.StatusOK, livetv.GuideResponse{Programs: programs, Start: start, End: end})
+}
+
+func (h *LiveTVHandler) HandleSearchGuide(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	query := strings.TrimSpace(q.Get("q"))
+	from, err := parseOptionalTime(q.Get("from"), time.Time{})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_from", "from must be RFC3339")
+		return
+	}
+	to, err := parseOptionalTime(q.Get("to"), time.Time{})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_to", "to must be RFC3339")
+		return
+	}
+	limit := 0
+	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
+		parsed, convErr := strconv.Atoi(rawLimit)
+		if convErr != nil || parsed <= 0 {
+			writeError(w, http.StatusBadRequest, "invalid_limit", "limit must be a positive integer")
+			return
+		}
+		limit = parsed
+	}
+	programs, err := h.service.SearchGuide(r.Context(), query, from, to, limit)
+	if err != nil {
+		writeLiveTVRequestError(w, r, err)
+		return
+	}
+	if programs == nil {
+		programs = []livetv.Program{}
+	}
+	writeJSON(w, http.StatusOK, livetv.GuideSearchResponse{Programs: programs, Query: query})
 }
 
 func (h *LiveTVHandler) HandleGetProgram(w http.ResponseWriter, r *http.Request) {
@@ -618,7 +673,48 @@ func (h *LiveTVHandler) HandleScheduleRecording(w http.ResponseWriter, r *http.R
 		writeLiveTVRequestError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, rec)
+	resp := livetv.ScheduleRecordingResponse{Recording: *rec}
+	if conflict, checkErr := h.service.DetectRecordingConflictsExcluding(r.Context(), rec.ChannelID, rec.Start, rec.Stop, rec.ID); checkErr == nil && conflict != nil && conflict.HasConflict {
+		resp.ConflictWarning = conflict.ConflictWarning
+	} else if checkErr != nil && !errors.Is(checkErr, livetv.ErrNotFound) {
+		slog.WarnContext(r.Context(), "livetv recording conflict check failed", "recording_id", rec.ID, "error", checkErr)
+	}
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+func (h *LiveTVHandler) HandleCheckRecordingConflicts(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	channelID := strings.TrimSpace(q.Get("channel_id"))
+	if channelID == "" {
+		writeError(w, http.StatusBadRequest, "invalid_argument", "channel_id is required")
+		return
+	}
+	startRaw := strings.TrimSpace(q.Get("start"))
+	if startRaw == "" {
+		writeError(w, http.StatusBadRequest, "invalid_start", "start must be RFC3339")
+		return
+	}
+	start, err := time.Parse(time.RFC3339, startRaw)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_start", "start must be RFC3339")
+		return
+	}
+	stopRaw := strings.TrimSpace(q.Get("stop"))
+	if stopRaw == "" {
+		writeError(w, http.StatusBadRequest, "invalid_stop", "stop must be RFC3339")
+		return
+	}
+	stop, err := time.Parse(time.RFC3339, stopRaw)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_stop", "stop must be RFC3339")
+		return
+	}
+	result, err := h.service.DetectRecordingConflicts(r.Context(), channelID, start, stop)
+	if err != nil {
+		writeLiveTVRequestError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (h *LiveTVHandler) HandleCancelRecording(w http.ResponseWriter, r *http.Request) {

@@ -36,6 +36,7 @@ type Store interface {
 	SetGuideSourceSyncStatus(ctx context.Context, id, status, lastError string, lastSyncAt, nextSyncAt *time.Time) error
 	UpsertPrograms(ctx context.Context, sourceID string, programs []Program) error
 	ListGuide(ctx context.Context, channelIDs []string, start, end time.Time) ([]Program, error)
+	SearchGuide(ctx context.Context, query string, from, to time.Time, limit int) ([]Program, error)
 	GetProgram(ctx context.Context, id string) (*Program, error)
 	ListUpcomingPrograms(ctx context.Context, until time.Time) ([]Program, error)
 
@@ -454,6 +455,51 @@ func (s *PgStore) ListGuide(ctx context.Context, channelIDs []string, start, end
 		sqlText += ` AND EXISTS (SELECT 1 FROM livetv_channels c WHERE c.id = livetv_programs.channel_id AND c.enabled)`
 	}
 	sqlText += ` ORDER BY start_at, channel_id`
+	return s.listPrograms(ctx, sqlText, args...)
+}
+
+const (
+	defaultGuideSearchLimit = 50
+	maxGuideSearchLimit     = 200
+)
+
+func normalizeGuideSearchLimit(limit int) int {
+	if limit <= 0 {
+		return defaultGuideSearchLimit
+	}
+	if limit > maxGuideSearchLimit {
+		return maxGuideSearchLimit
+	}
+	return limit
+}
+
+func escapeLikePattern(raw string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(raw)
+}
+
+func (s *PgStore) SearchGuide(ctx context.Context, query string, from, to time.Time, limit int) ([]Program, error) {
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return []Program{}, nil
+	}
+	limit = normalizeGuideSearchLimit(limit)
+	pattern := "%" + escapeLikePattern(trimmed) + "%"
+	sqlText := `SELECT p.id, p.channel_id, COALESCE(p.source_id, ''), p.series_id, p.external_id, p.start_at, p.stop_at, p.title, p.subtitle, p.description, p.season, p.episode, p.genres, p.image_url, p.is_new, p.is_live
+		FROM livetv_programs p
+		INNER JOIN livetv_channels c ON c.id = p.channel_id AND c.enabled = true
+		WHERE (p.title ILIKE $1 ESCAPE '\' OR p.subtitle ILIKE $1 ESCAPE '\' OR p.description ILIKE $1 ESCAPE '\' OR array_to_string(p.genres, ' ') ILIKE $1 ESCAPE '\')`
+	args := []any{pattern}
+	if !from.IsZero() {
+		args = append(args, from)
+		sqlText += fmt.Sprintf(` AND p.stop_at > $%d`, len(args))
+	}
+	if !to.IsZero() {
+		args = append(args, to)
+		sqlText += fmt.Sprintf(` AND p.start_at < $%d`, len(args))
+	}
+	args = append(args, limit)
+	sqlText += fmt.Sprintf(` ORDER BY p.start_at ASC, p.channel_id ASC LIMIT $%d`, len(args))
 	return s.listPrograms(ctx, sqlText, args...)
 }
 

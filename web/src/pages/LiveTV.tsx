@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Circle, Play, Radio, Star, X } from "lucide-react";
+import { AlertTriangle, Circle, Play, Radio, Search, Star, X } from "lucide-react";
 import type { LiveTVChannel, LiveTVProgram, LiveTVRecording } from "@/api/bloemTypes";
-import { useBloemT } from "@/bloem/i18n";
+import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LiveTVAccessGate } from "@/components/livetv/LiveTVAccessGate";
-import { LiveTVGuideGrid } from "@/components/livetv/LiveTVGuideGrid";
+import { LiveTVGuideGrid, type GuideQuickFilter } from "@/components/livetv/LiveTVGuideGrid";
 import { LiveTVSeriesRules } from "@/components/livetv/LiveTVSeriesRules";
 import { ManualRecordingForm } from "@/components/livetv/ManualRecordingForm";
 import { captureProfileRequestContext } from "@/api/client";
@@ -18,8 +18,10 @@ import {
   useCancelLiveTVRecording,
   useLiveTVChannels,
   useLiveTVGuide,
+  useLiveTVGuideSearch,
   useLiveTVRecordings,
   useScheduleLiveTVRecording,
+  type LiveTVScheduleRecordingResponse,
 } from "@/hooks/queries/useLiveTV";
 import {
   buildGuideWindow,
@@ -40,6 +42,57 @@ import { cn } from "@/lib/utils";
 
 const LIVETV_TABS = ["guide", "channels", "recordings", "series-rules"] as const;
 type LiveTVTab = (typeof LIVETV_TABS)[number];
+
+const GUIDE_SEARCH_DEBOUNCE_MS = 250;
+const MAX_CATEGORY_PILLS = 12;
+const MOVIE_GENRE_RE = /\b(movie|movies|film|films)\b/i;
+
+const GUIDE_QUICK_FILTERS: Array<[GuideQuickFilter, BloemMessageKey]> = [
+  ["all", "bloem.liveTv.guide.quickFilter.all"],
+  ["now", "bloem.liveTv.guide.quickFilter.now"],
+  ["new", "bloem.liveTv.guide.quickFilter.new"],
+  ["live", "bloem.liveTv.guide.quickFilter.live"],
+  ["movies", "bloem.liveTv.guide.quickFilter.movies"],
+];
+
+type LiveTVChannelWithGroups = LiveTVChannel & {
+  group_title?: string | null;
+  category?: string | null;
+  categories?: string[] | null;
+};
+
+function extractChannelCategories(channel: LiveTVChannelWithGroups): string[] {
+  const seen = new Set<string>();
+  const add = (raw?: string | null) => {
+    const trimmed = raw?.trim();
+    if (trimmed) seen.add(trimmed);
+  };
+  add(channel.group_title);
+  add(channel.category);
+  if (Array.isArray(channel.categories)) {
+    for (const item of channel.categories) add(item);
+  }
+  return [...seen];
+}
+
+function matchesGuideQuickFilter(
+  program: LiveTVProgram,
+  filter: GuideQuickFilter,
+  nowMs: number,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "now") {
+    const startMs = Date.parse(program.start);
+    const stopMs = Date.parse(program.stop);
+    return !Number.isNaN(startMs) && !Number.isNaN(stopMs) && startMs <= nowMs && stopMs > nowMs;
+  }
+  if (filter === "new") return Boolean(program.is_new);
+  if (filter === "live") return Boolean(program.is_live);
+  if (filter === "movies") {
+    return (program.genres ?? []).some((genre) => MOVIE_GENRE_RE.test(genre));
+  }
+  return true;
+}
 
 function normalizeTab(value: string | null): LiveTVTab {
   return LIVETV_TABS.includes(value as LiveTVTab) ? (value as LiveTVTab) : "guide";
@@ -70,10 +123,28 @@ function LiveTVContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [channelFilter, setChannelFilter] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [guideQuickFilter, setGuideQuickFilter] = useState<GuideQuickFilter>("all");
+  const [guideSearch, setGuideSearch] = useState("");
+  const [debouncedGuideSearch, setDebouncedGuideSearch] = useState("");
+  const [scheduleConflictWarning, setScheduleConflictWarning] = useState<string | null>(null);
+  const [dismissedConflictWarning, setDismissedConflictWarning] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => readFavoriteChannels(profileId));
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentChannels(profileId));
   const [ruleProgram, setRuleProgram] = useState<LiveTVProgram | null>(null);
   const selected = channels.find((ch) => ch.id === selectedId) ?? channels[0] ?? null;
+
+  useEffect(() => {
+    const trimmed = guideSearch.trim();
+    if (trimmed.length < 2) {
+      setDebouncedGuideSearch("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedGuideSearch(trimmed);
+    }, GUIDE_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [guideSearch]);
 
   useEffect(() => {
     setFavoriteIds(readFavoriteChannels(profileId));
@@ -123,9 +194,39 @@ function LiveTVContent() {
     channels.length > 0,
   );
   const programs = useMemo(() => guide.data?.programs ?? [], [guide.data?.programs]);
+  const guideSearchActive = debouncedGuideSearch.trim().length >= 2;
+  const guideSearchQuery = useLiveTVGuideSearch(debouncedGuideSearch, {
+    enabled: activeTab === "guide" && guideSearchActive,
+  });
   const recordings = useLiveTVRecordings();
   const scheduleRecording = useScheduleLiveTVRecording();
   const cancelRecording = useCancelLiveTVRecording();
+
+  const channelById = useMemo(() => {
+    const map = new Map<string, LiveTVChannel>();
+    for (const ch of channels) map.set(ch.id, ch);
+    return map;
+  }, [channels]);
+
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const ch of channels) {
+      for (const cat of extractChannelCategories(ch as LiveTVChannelWithGroups)) {
+        counts.set(cat, (counts.get(cat) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, MAX_CATEGORY_PILLS)
+      .map(([name, count]) => ({ name, count }));
+  }, [channels]);
+
+  const activeCategory = useMemo(() => {
+    if (!selectedCategory) return null;
+    return categoryOptions.some((option) => option.name === selectedCategory)
+      ? selectedCategory
+      : null;
+  }, [categoryOptions, selectedCategory]);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
@@ -155,7 +256,12 @@ function LiveTVContent() {
 
   const filteredChannels = useMemo(() => {
     const q = channelFilter.trim().toLowerCase();
-    const base = favoritesOnly ? channels.filter((ch) => favoriteSet.has(ch.id)) : channels;
+    let base = favoritesOnly ? channels.filter((ch) => favoriteSet.has(ch.id)) : channels;
+    if (activeCategory) {
+      base = base.filter((ch) =>
+        extractChannelCategories(ch as LiveTVChannelWithGroups).includes(activeCategory),
+      );
+    }
     const matched = q
       ? base.filter((ch) => {
           const hay = `${channelDisplayNumber(ch)} ${ch.callsign} ${ch.name}`.toLowerCase();
@@ -166,7 +272,62 @@ function LiveTVContent() {
     return [...matched].sort(
       (a, b) => Number(favoriteSet.has(b.id)) - Number(favoriteSet.has(a.id)),
     );
-  }, [channelFilter, channels, favoritesOnly, favoriteSet, matchingProgramByChannel]);
+  }, [
+    activeCategory,
+    channelFilter,
+    channels,
+    favoritesOnly,
+    favoriteSet,
+    matchingProgramByChannel,
+  ]);
+
+  const guidePrograms = useMemo(() => {
+    if (guideQuickFilter === "all") return programs;
+    return programs.filter((program) => matchesGuideQuickFilter(program, guideQuickFilter, nowMs));
+  }, [programs, guideQuickFilter, nowMs]);
+
+  const guideChannels = useMemo(() => {
+    if (guideQuickFilter === "all") return filteredChannels;
+    const activeIds = new Set<string>();
+    for (const program of guidePrograms) {
+      const stopMs = Date.parse(program.stop);
+      if (!Number.isNaN(stopMs) && stopMs > nowMs) {
+        activeIds.add(program.channel_id);
+      }
+    }
+    return filteredChannels.filter((ch) => activeIds.has(ch.id));
+  }, [filteredChannels, guidePrograms, guideQuickFilter, nowMs]);
+
+  const hasActiveChannelFilter = Boolean(
+    channelFilter.trim() || favoritesOnly || activeCategory !== null,
+  );
+
+  const mutationConflictWarning =
+    (
+      scheduleRecording.data as LiveTVScheduleRecordingResponse | undefined
+    )?.conflict_warning?.message?.trim() ?? null;
+  const activeConflictWarning = useMemo(() => {
+    const message = scheduleConflictWarning ?? mutationConflictWarning;
+    if (!message || message === dismissedConflictWarning) return null;
+    return message;
+  }, [scheduleConflictWarning, mutationConflictWarning, dismissedConflictWarning]);
+
+  const handleScheduleProgram = useCallback(
+    (programId: string) => {
+      setScheduleConflictWarning(null);
+      setDismissedConflictWarning(null);
+      scheduleRecording.mutate(
+        { program_id: programId },
+        {
+          onSuccess: (created) => {
+            const warning = created?.conflict_warning?.message?.trim();
+            if (warning) setScheduleConflictWarning(warning);
+          },
+        },
+      );
+    },
+    [scheduleRecording],
+  );
 
   function onToggleFavorite(channelId: string) {
     setFavoriteIds(toggleFavoriteChannel(profileId, channelId));
@@ -243,6 +404,36 @@ function LiveTVContent() {
           </Button>
         </div>
       )}
+      {activeConflictWarning ? (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden
+            />
+            <div className="space-y-0.5">
+              <p className="font-medium">{bt("bloem.liveTv.page.conflictWarningTitle")}</p>
+              <p className="text-xs opacity-90">{activeConflictWarning}</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7 shrink-0"
+            aria-label={bt("bloem.liveTv.page.dismissConflictWarning")}
+            onClick={() => {
+              setDismissedConflictWarning(activeConflictWarning);
+              setScheduleConflictWarning(null);
+            }}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
+      ) : null}
       {recentChannels.length > 0 && (
         <section aria-label={bt("bloem.liveTv.page.recentlyWatched")} className="space-y-2">
           <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -287,6 +478,237 @@ function LiveTVContent() {
 
         <TabsContent value="guide" className="space-y-4">
           {channels.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex w-full max-w-sm items-center">
+                  <Search
+                    className="text-muted-foreground pointer-events-none absolute start-3 h-4 w-4"
+                    aria-hidden
+                  />
+                  <Input
+                    type="search"
+                    value={guideSearch}
+                    onChange={(e) => setGuideSearch(e.target.value)}
+                    aria-label={bt("bloem.liveTv.guide.searchLabel")}
+                    placeholder={bt("bloem.liveTv.guide.searchPlaceholder")}
+                    className="ps-9"
+                  />
+                </div>
+                {guideSearch.trim() ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setGuideSearch("");
+                      setDebouncedGuideSearch("");
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                    {bt("bloem.liveTv.guide.searchClear")}
+                  </Button>
+                ) : null}
+                <Input
+                  value={channelFilter}
+                  onChange={(e) => setChannelFilter(e.target.value)}
+                  placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
+                  className="max-w-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={favoritesOnly ? "default" : "outline"}
+                  aria-pressed={favoritesOnly}
+                  onClick={() => setFavoritesOnly((prev) => !prev)}
+                >
+                  <Star
+                    className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")}
+                    aria-hidden
+                  />
+                  {bt("bloem.liveTv.page.favoritesOnly")}
+                </Button>
+                {hasActiveChannelFilter && (
+                  <p className="text-muted-foreground text-xs">
+                    {bt("bloem.liveTv.page.filterCount", {
+                      shown: filteredChannels.length,
+                      total: channels.length,
+                    })}
+                  </p>
+                )}
+              </div>
+              <div
+                role="group"
+                aria-label={bt("bloem.liveTv.guide.quickFilter.label")}
+                className="flex flex-wrap gap-1.5"
+              >
+                {GUIDE_QUICK_FILTERS.map(([kind, labelKey]) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    size="sm"
+                    variant={guideQuickFilter === kind ? "default" : "outline"}
+                    aria-pressed={guideQuickFilter === kind}
+                    onClick={() => setGuideQuickFilter(kind)}
+                  >
+                    {bt(labelKey)}
+                  </Button>
+                ))}
+              </div>
+              {categoryOptions.length > 0 ? (
+                <CategoryFilterPills
+                  totalChannels={channels.length}
+                  categories={categoryOptions}
+                  selected={activeCategory}
+                  onSelect={setSelectedCategory}
+                />
+              ) : null}
+            </div>
+          )}
+          {guideSearchActive ? (
+            <section
+              aria-label={bt("bloem.liveTv.guide.searchResultsLabel")}
+              className="border-border bg-card space-y-3 rounded-xl border p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-medium">
+                  {guideSearchQuery.isLoading
+                    ? bt("bloem.liveTv.guide.searchLoading")
+                    : bt("bloem.liveTv.guide.searchCount", {
+                        count: guideSearchQuery.data?.programs.length ?? 0,
+                        query: guideSearchQuery.data?.query || debouncedGuideSearch,
+                      })}
+                </h2>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setGuideSearch("");
+                    setDebouncedGuideSearch("");
+                  }}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                  {bt("bloem.liveTv.guide.searchClear")}
+                </Button>
+              </div>
+              {guideSearchQuery.isError ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {bt("bloem.liveTv.guide.searchError")}
+                </p>
+              ) : guideSearchQuery.isLoading ? null : (guideSearchQuery.data?.programs.length ??
+                  0) === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  {bt("bloem.liveTv.guide.searchEmpty", {
+                    query: guideSearchQuery.data?.query || debouncedGuideSearch,
+                  })}
+                </p>
+              ) : (
+                <ul className="divide-border divide-y border-t">
+                  {(guideSearchQuery.data?.programs ?? []).map((program) => {
+                    const channel = channelById.get(program.channel_id);
+                    const startMs = Date.parse(program.start);
+                    const stopMs = Date.parse(program.stop);
+                    const isAiringNow =
+                      !Number.isNaN(startMs) &&
+                      !Number.isNaN(stopMs) &&
+                      startMs <= nowMs &&
+                      stopMs > nowMs;
+                    const canRecord = !Number.isNaN(stopMs) && stopMs > nowMs;
+                    return (
+                      <li
+                        key={program.id}
+                        className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-sm font-medium">{program.title}</span>
+                            {program.is_live ? (
+                              <Badge variant="destructive" className="h-5 px-1.5 text-[0.6875rem]">
+                                {bt("bloem.liveTv.guide.badgeLive")}
+                              </Badge>
+                            ) : null}
+                            {program.is_new ? (
+                              <Badge variant="secondary" className="h-5 px-1.5 text-[0.6875rem]">
+                                {bt("bloem.liveTv.guide.badgeNew")}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          {program.subtitle ? (
+                            <p className="text-muted-foreground truncate text-xs">
+                              {program.subtitle}
+                            </p>
+                          ) : null}
+                          <p className="text-muted-foreground text-xs">
+                            {bt("bloem.liveTv.guide.searchChannelTime", {
+                              channel: channel ? channelLabel(channel) : program.channel_id,
+                              start: formatGuideTime(program.start),
+                              stop: formatGuideTime(program.stop),
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          {isAiringNow ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => onWatch(program.channel_id)}
+                            >
+                              <Play className="h-3.5 w-3.5" aria-hidden />
+                              {bt("bloem.liveTv.page.watch")}
+                            </Button>
+                          ) : null}
+                          {canRecord ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={scheduleRecording.isBlocked}
+                              onClick={() => handleScheduleProgram(program.id)}
+                            >
+                              <Circle className="h-3.5 w-3.5" aria-hidden />
+                              {bt("bloem.liveTv.guide.record")}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          ) : null}
+          {guide.isLoading ? (
+            <p className="text-muted-foreground text-sm">{bt("bloem.liveTv.page.loadingGuide")}</p>
+          ) : hasActiveChannelFilter && filteredChannels.length === 0 ? (
+            <p className="text-muted-foreground py-6 text-sm">
+              {bt("bloem.liveTv.page.noFilterMatches")}
+            </p>
+          ) : guideQuickFilter !== "all" && guideChannels.length === 0 ? (
+            <p className="text-muted-foreground py-6 text-sm">
+              {bt("bloem.liveTv.guide.quickFilter.noMatches")}
+            </p>
+          ) : (
+            <LiveTVGuideGrid
+              channels={guideChannels}
+              programs={guidePrograms}
+              selectedChannelId={selected?.id ?? null}
+              now={now}
+              quickFilter={guideQuickFilter}
+              onSelectChannel={setSelectedId}
+              onWatch={(id) => onWatch(id)}
+              onRecord={handleScheduleProgram}
+              onRecordSeries={(program) => {
+                setRuleProgram(program);
+                setTab("series-rules");
+              }}
+              recordDisabled={scheduleRecording.isBlocked}
+              startingChannelId={null}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="channels" className="space-y-4">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <Input
                 value={channelFilter}
@@ -304,65 +726,21 @@ function LiveTVContent() {
                 <Star className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")} aria-hidden />
                 {bt("bloem.liveTv.page.favoritesOnly")}
               </Button>
-              {(channelFilter.trim() || favoritesOnly) && (
-                <p className="text-muted-foreground text-xs">
-                  {bt("bloem.liveTv.page.filterCount", {
-                    shown: filteredChannels.length,
-                    total: channels.length,
-                  })}
-                </p>
-              )}
+              <p className="text-muted-foreground text-xs">
+                {bt("bloem.liveTv.page.filterCount", {
+                  shown: filteredChannels.length,
+                  total: channels.length,
+                })}
+              </p>
             </div>
-          )}
-          {guide.isLoading ? (
-            <p className="text-muted-foreground text-sm">{bt("bloem.liveTv.page.loadingGuide")}</p>
-          ) : (channelFilter.trim() || favoritesOnly) && filteredChannels.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-sm">
-              {bt("bloem.liveTv.page.noFilterMatches")}
-            </p>
-          ) : (
-            <LiveTVGuideGrid
-              channels={filteredChannels}
-              programs={programs}
-              selectedChannelId={selected?.id ?? null}
-              now={now}
-              onSelectChannel={setSelectedId}
-              onWatch={(id) => onWatch(id)}
-              onRecord={(programId) => scheduleRecording.mutate({ program_id: programId })}
-              onRecordSeries={(program) => {
-                setRuleProgram(program);
-                setTab("series-rules");
-              }}
-              recordDisabled={scheduleRecording.isBlocked}
-              startingChannelId={null}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="channels" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Input
-              value={channelFilter}
-              onChange={(e) => setChannelFilter(e.target.value)}
-              placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
-              className="max-w-sm"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant={favoritesOnly ? "default" : "outline"}
-              aria-pressed={favoritesOnly}
-              onClick={() => setFavoritesOnly((prev) => !prev)}
-            >
-              <Star className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")} aria-hidden />
-              {bt("bloem.liveTv.page.favoritesOnly")}
-            </Button>
-            <p className="text-muted-foreground text-xs">
-              {bt("bloem.liveTv.page.filterCount", {
-                shown: filteredChannels.length,
-                total: channels.length,
-              })}
-            </p>
+            {categoryOptions.length > 0 ? (
+              <CategoryFilterPills
+                totalChannels={channels.length}
+                categories={categoryOptions}
+                selected={activeCategory}
+                onSelect={setSelectedCategory}
+              />
+            ) : null}
           </div>
           <ul className="divide-border divide-y border-y">
             {filteredChannels.map((channel) => (
@@ -378,8 +756,8 @@ function LiveTVContent() {
                 onSelect={() => setSelectedId(channel.id)}
                 onToggleFavorite={() => onToggleFavorite(channel.id)}
                 onWatch={() => onWatch(channel.id)}
-                onRecordNow={(programId) => scheduleRecording.mutate({ program_id: programId })}
-                onRecordNext={(programId) => scheduleRecording.mutate({ program_id: programId })}
+                onRecordNow={handleScheduleProgram}
+                onRecordNext={handleScheduleProgram}
               />
             ))}
             {filteredChannels.length === 0 ? (
@@ -429,6 +807,52 @@ function LiveTVContent() {
           />
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function CategoryFilterPills({
+  totalChannels,
+  categories,
+  selected,
+  onSelect,
+}: {
+  totalChannels: number;
+  categories: Array<{ name: string; count: number }>;
+  selected: string | null;
+  onSelect: (category: string | null) => void;
+}) {
+  const bt = useBloemT();
+  return (
+    <div
+      role="group"
+      aria-label={bt("bloem.liveTv.page.categoryFilterLabel")}
+      className="flex flex-wrap gap-1.5"
+    >
+      <Button
+        type="button"
+        size="sm"
+        variant={selected === null ? "default" : "outline"}
+        aria-pressed={selected === null}
+        onClick={() => onSelect(null)}
+      >
+        {bt("bloem.liveTv.page.categoryAll", { count: totalChannels })}
+      </Button>
+      {categories.map((option) => (
+        <Button
+          key={option.name}
+          type="button"
+          size="sm"
+          variant={selected === option.name ? "default" : "outline"}
+          aria-pressed={selected === option.name}
+          onClick={() => onSelect(option.name)}
+        >
+          {bt("bloem.liveTv.page.categoryOption", {
+            category: option.name,
+            count: option.count,
+          })}
+        </Button>
+      ))}
     </div>
   );
 }
