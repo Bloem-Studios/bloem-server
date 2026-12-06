@@ -17,6 +17,7 @@ import {
 } from "@/hooks/queries/admin/organizationDomains";
 
 const FIELD_KEYS = ["server_name", "login_subtitle", "accent_color", "default_theme"] as const;
+const DEFAULT_BRAND_NAME = "Bloem";
 
 type FieldKey = (typeof FIELD_KEYS)[number];
 
@@ -126,6 +127,34 @@ function BrandingFields({
           </div>
         </div>
       ))}
+      <div className="sm:col-span-2">
+        <div
+          aria-label={bt("bloem.admin.platformOrganizations.branding.previewLabel")}
+          className={
+            values.default_theme.trim().toLowerCase() === "light"
+              ? "rounded-xl border bg-white p-4 text-zinc-900"
+              : "rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-zinc-100"
+          }
+        >
+          <p className="mb-2 text-xs tracking-wide uppercase opacity-60">
+            {bt("bloem.admin.platformOrganizations.branding.previewLabel")}
+          </p>
+          <p className="text-lg font-semibold">{values.server_name.trim() || DEFAULT_BRAND_NAME}</p>
+          {values.login_subtitle.trim() ? (
+            <p className="mt-1 text-sm opacity-75">{values.login_subtitle.trim()}</p>
+          ) : null}
+          <span
+            className="mt-3 inline-block rounded-md px-3 py-1.5 text-xs font-medium text-white"
+            style={{
+              backgroundColor: /^#[0-9a-f]{6}$/i.test(values.accent_color.trim())
+                ? values.accent_color.trim()
+                : "#336699",
+            }}
+          >
+            {bt("bloem.admin.platformOrganizations.branding.previewSignIn")}
+          </span>
+        </div>
+      </div>
       <div className="sm:col-span-2">
         <Button type="submit" disabled={saving}>
           {bt("bloem.admin.platformOrganizations.branding.save")}

@@ -8159,6 +8159,30 @@
       "value": "⟦Ñöţĥîñĝ ĥåš çĥåñĝéđ ýéţ.~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.organization.activity.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ éṽéñţš~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.issues": [
+    {
+      "type": 0,
+      "value": "⟦Îššûéš öñļý~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åçţîṽîţý~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åçţîṽîţý éṽéñţš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.organization.activity.invitations": [
     {
       "type": 0,
@@ -8205,6 +8229,12 @@
     {
       "type": 0,
       "value": "⟦Šķîþþéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ƀý åçţîöñ, ţåŕĝéţ, öŕ åçţöŕ…~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.activity.showOlder": [
@@ -8643,6 +8673,36 @@
       "value": "⟦Ñöţĥîñĝ ĥåš ƀééñ çĥéçķéđ ýéţ.~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.organization.decisions.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.allowed": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åççéšš çĥéçķš~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åççéšš çĥéçķš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.refused": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéƒûšéđ~~~⟧"
+    }
+  ],
   "bloem.admin.organization.decisions.groupNumber": [
     {
       "type": 0,
@@ -8809,6 +8869,12 @@
     {
       "type": 0,
       "value": "⟦Ŕûļéš çĥéçķéđ~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀý åçţîöñ, ŕéåšöñ, öŕ åççöûñţ…~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.decisions.sensitiveHidden": [
@@ -12121,6 +12187,18 @@
     {
       "type": 0,
       "value": "⟦Þîçķ ţĥé åççéñţ çöļöûŕ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ļöĝîñ çåŕđ þŕéṽîéŵ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewSignIn": [
+    {
+      "type": 0,
+      "value": "⟦Šîĝñ îñ~~~⟧"
     }
   ],
   "bloem.admin.platformOrganizations.branding.remove": [
