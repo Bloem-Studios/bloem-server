@@ -356,7 +356,7 @@ security declaration and the wire reference before sending credentials or mutati
 
 ## Inventory entries without typed OpenAPI
 
-The current inventory identifies **0** explicit method/path entries without a
+The current inventory identifies **1** explicit method/path entries without a
 typed native declaration. They require handler-level verification before generating
 client calls. A method missing from a documented path still appears here. This is
 documentation debt, not an assertion that these routes are unavailable or safe for
@@ -364,6 +364,7 @@ unauthenticated callers. Optional groups absent from this inventory can add furt
 
 | Observed method and path | Inventory source |
 | --- | --- |
+| `HEAD /api/bloem/v2/ebooks/{content_id}/export` | `internal/api/router_bloem_client.go` |
 
 ## Unresolved mount dispatchers
 
