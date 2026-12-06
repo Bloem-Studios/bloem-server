@@ -368,7 +368,6 @@ func (h *AdminHandler) writeBloemPlatformAccount(w http.ResponseWriter, ctx cont
 	writeJSON(w, status, withAppliedEntitlementRevision(view.User, applied))
 }
 
-
 func writeBloemPlatformAccountError(w http.ResponseWriter, err error) {
 	if writeBloemPasswordRuleError(w, err) {
 		return

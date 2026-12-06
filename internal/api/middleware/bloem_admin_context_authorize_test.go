@@ -16,13 +16,13 @@ import (
 )
 
 type stubAdminContextAuthorizer struct {
-	calls          int
-	gotAccountID   int
-	gotSessionID   string
-	gotScope       string
-	gotOrgID       uuid.UUID
-	state          tenancy.AdminContextAuthorization
-	err            error
+	calls        int
+	gotAccountID int
+	gotSessionID string
+	gotScope     string
+	gotOrgID     uuid.UUID
+	state        tenancy.AdminContextAuthorization
+	err          error
 }
 
 func (s *stubAdminContextAuthorizer) AuthorizeAdminContext(_ context.Context, accountID int, sessionID string, scope string, orgID uuid.UUID) (tenancy.AdminContextAuthorization, error) {
@@ -248,19 +248,19 @@ func TestAdminContextAuthorizeSingleQueryEnforcesLiveInvariants(t *testing.T) {
 		status int
 		code   string
 	}{
-		"db unavailable":           {orgClaims, nil, errors.New("db down"), http.StatusServiceUnavailable, "tenant_unavailable"},
-		"session inactive":         {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SessionActive = false }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"remote playback session":  {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SessionPurpose = models.SessionPurposeRemotePlayback }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"account disabled":         {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.AccountEnabled = false }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"incarnation mismatch":     {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.AccountIncarnationID = uuid.New() }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"org missing":              {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationFound = false }, nil, http.StatusUnauthorized, "tenant_session_required"},
-		"org suspended":            {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationStatus = tenancy.OrganizationSuspended }, nil, http.StatusForbidden, "organization_suspended"},
-		"org initializing":         {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationStatus = tenancy.OrganizationInitializing }, nil, http.StatusUnauthorized, "tenant_session_required"},
-		"membership suspended":     {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.MembershipStatus = tenancy.MembershipSuspended }, nil, http.StatusForbidden, "organization_suspended"},
-		"membership invited":       {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.MembershipStatus = tenancy.MembershipInvited }, nil, http.StatusUnauthorized, "tenant_session_required"},
-		"security revision moved":  {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SecurityRevision = 12 }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"demoted org admin":        {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.LegacyRole = "user" }, nil, http.StatusUnauthorized, "authorization_state_stale"},
-		"platform admin lost":      {auth.AdminContextClaims{AccountID: 41, AccountIncarnationID: incarnation, SessionID: "login-session", Scope: auth.AdminScopePlatform}, nil, nil, http.StatusForbidden, "insufficient_platform_authority"},
+		"db unavailable":          {orgClaims, nil, errors.New("db down"), http.StatusServiceUnavailable, "tenant_unavailable"},
+		"session inactive":        {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SessionActive = false }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"remote playback session": {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SessionPurpose = models.SessionPurposeRemotePlayback }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"account disabled":        {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.AccountEnabled = false }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"incarnation mismatch":    {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.AccountIncarnationID = uuid.New() }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"org missing":             {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationFound = false }, nil, http.StatusUnauthorized, "tenant_session_required"},
+		"org suspended":           {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationStatus = tenancy.OrganizationSuspended }, nil, http.StatusForbidden, "organization_suspended"},
+		"org initializing":        {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.OrganizationStatus = tenancy.OrganizationInitializing }, nil, http.StatusUnauthorized, "tenant_session_required"},
+		"membership suspended":    {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.MembershipStatus = tenancy.MembershipSuspended }, nil, http.StatusForbidden, "organization_suspended"},
+		"membership invited":      {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.MembershipStatus = tenancy.MembershipInvited }, nil, http.StatusUnauthorized, "tenant_session_required"},
+		"security revision moved": {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.SecurityRevision = 12 }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"demoted org admin":       {orgClaims, func(s *tenancy.AdminContextAuthorization) { s.LegacyRole = "user" }, nil, http.StatusUnauthorized, "authorization_state_stale"},
+		"platform admin lost":     {auth.AdminContextClaims{AccountID: 41, AccountIncarnationID: incarnation, SessionID: "login-session", Scope: auth.AdminScopePlatform}, nil, nil, http.StatusForbidden, "insufficient_platform_authority"},
 	}
 
 	for name, tc := range cases {
