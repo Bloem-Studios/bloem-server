@@ -94,7 +94,10 @@ func (r *ViewerResolver) bloemResolveEach(ctx context.Context, input access.Reso
 		return access.Scope{}, fmt.Errorf("loading access group policy for user %d: %w", input.UserID, err)
 	}
 
-	preferences := access.ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
+	var preferences access.ViewerPreferences
+	if !input.SkipViewerPreferences {
+		preferences = access.ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
+	}
 	return r.ResolveFacts(ctx, input, user, profile, effective, preferences)
 }
 
@@ -130,7 +133,7 @@ func (r *ViewerResolver) resolveBloemBatched(ctx context.Context, input access.R
 		}
 	}
 	var readPreferences func(pgx.BatchResults) ([]userstore.SettingValue, error)
-	if strings.TrimSpace(input.ProfileID) != "" {
+	if !input.SkipViewerPreferences && strings.TrimSpace(input.ProfileID) != "" {
 		readPreferences = pgstore.QueueSettingValuesForResolution(batch, input.UserID, access.ViewerPreferenceQuery(input.ProfileID))
 	}
 	readLibraries := libraries.QueueAvailableMediaFolderIDs(batch, tenant)
@@ -189,7 +192,10 @@ func (r *ViewerResolver) resolveBloemBatched(ctx context.Context, input access.R
 	if cutOff {
 		return access.Scope{}, false, nil
 	}
-	viewerPreferences := access.ResolveViewerPreferences(ctx, preferences, r.defaults, input.ProfileID)
+	var viewerPreferences access.ViewerPreferences
+	if !input.SkipViewerPreferences {
+		viewerPreferences = access.ResolveViewerPreferences(ctx, preferences, r.defaults, input.ProfileID)
+	}
 	scope, err := r.ResolveFacts(withPrefetchedTenantLibraries(ctx, tenant, tenantLibraryIDs, librariesErr),
 		input, user, profile, effective, viewerPreferences)
 	return scope, true, err
