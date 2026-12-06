@@ -22049,8 +22049,15 @@ export interface components {
        * @example 1
        */
       id: string;
+      /** @description Newest non-empty reporter description, for previewing in the queue */
+      latest_description?: string;
       /** @description The provider whose season order the target's numbers follow */
       numbering?: string;
+      /**
+       * Format: uri-reference
+       * @description Card-size poster as a signed path on this server when the title is in the library and has a poster; absent otherwise
+       */
+      poster_url?: string;
       /** Format: int64 */
       report_count: number;
       resolution_note?: string;
@@ -22129,15 +22136,34 @@ export interface components {
        * @description RFC 3339 instant in UTC with millisecond precision
        */
       created_at: string;
+      /** @description External metadata ids of the season or episode, when reported */
+      episode_provider_ids?: {
+        [key: string]: string;
+      };
       /** @description Validator for PATCH and DELETE */
       etag: string;
+      /** @description Media files behind this issue: the reported version's file, or up to 50 current files of a movie or episode reported for all versions */
+      files?: components["schemas"]["AdminIssueFile"][];
+      /** @description Up to 20 distinct folder paths on disk for a series or season issue */
+      folder_paths?: string[];
       /**
        * @description Opaque identifier
        * @example 1
        */
       id: string;
+      /** @description Newest non-empty reporter description, for previewing in the queue */
+      latest_description?: string;
       /** @description The provider whose season order the target's numbers follow */
       numbering?: string;
+      /**
+       * Format: uri-reference
+       * @description Card-size poster as a signed path on this server when the title is in the library and has a poster; absent otherwise
+       */
+      poster_url?: string;
+      /** @description External metadata ids snapshotted when reported (such as tmdb, imdb, tvdb) */
+      provider_ids?: {
+        [key: string]: string;
+      };
       /** Format: int64 */
       report_count: number;
       reports: components["schemas"]["AdminIssueReport"][];
@@ -22163,6 +22189,31 @@ export interface components {
       updated_at: string;
       /** @description The version the issue is about; null for all versions */
       version: components["schemas"]["IssueVersion"];
+    };
+    AdminIssueFile: {
+      audio_codec?: string;
+      container?: string;
+      edition?: string;
+      /**
+       * @description Opaque identifier
+       * @example 1
+       */
+      file_id: string;
+      /** @description The file's path as the scanning server stores it */
+      file_path: string;
+      /**
+       * Format: int64
+       * @description Bytes
+       */
+      file_size?: number;
+      hdr: boolean;
+      /** @description English version label, such as "Director's Cut · 2160p HDR · HEVC" */
+      label?: string;
+      library_name?: string;
+      /** @description True when the file is still present in the library */
+      present: boolean;
+      resolution?: string;
+      video_codec?: string;
     };
     AdminIssuePlayback: {
       adaptation_reasons?: string[];
@@ -108196,6 +108247,15 @@ export interface operations {
           "application/problem+json": components["schemas"]["Problem"];
         };
       };
+      /** @description conflict: the collection is a smart or imported one; only a manual collection's titles can be added or removed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
       /** @description Request Entity Too Large */
       413: {
         headers: {
@@ -108320,6 +108380,15 @@ export interface operations {
       };
       /** @description Not Acceptable */
       406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description conflict: the collection is a smart or imported one; only a manual collection's titles can be added or removed */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -109015,6 +109084,15 @@ export interface operations {
       };
       /** @description Not Acceptable */
       406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description conflict: the scheduler on the server that took the request is handling a sync of this collection */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -125139,6 +125217,15 @@ export interface operations {
           "application/problem+json": components["schemas"]["Problem"];
         };
       };
+      /** @description conflict: the collection is a smart or imported one; only a manual collection's titles can be added or removed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
       /** @description Request Entity Too Large */
       413: {
         headers: {
@@ -125259,6 +125346,15 @@ export interface operations {
       };
       /** @description Not Acceptable */
       406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description conflict: the collection is a smart or imported one; only a manual collection's titles can be added or removed */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -125789,6 +125885,15 @@ export interface operations {
       };
       /** @description Not Acceptable */
       406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description conflict: the scheduler on the server that took the request is handling a sync of this collection */
+      409: {
         headers: {
           [name: string]: unknown;
         };
