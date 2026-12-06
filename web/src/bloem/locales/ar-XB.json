@@ -1395,6 +1395,12 @@
       "value": "‏‮The channel didn’t start. It may still be tuning in, so try again.‬"
     }
   ],
+  "bloem.liveTv.player.guideOverlayLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Channel guide overlay‬"
+    }
+  ],
   "bloem.liveTv.player.hlsPlaybackError": [
     {
       "type": 0,
@@ -1417,10 +1423,84 @@
       "value": "title"
     }
   ],
+  "bloem.liveTv.player.nextBadge": [
+    {
+      "type": 0,
+      "value": "‏‮Next‬"
+    }
+  ],
+  "bloem.liveTv.player.nextChannel": [
+    {
+      "type": 0,
+      "value": "‏‮Next channel‬"
+    }
+  ],
+  "bloem.liveTv.player.nextChannelNamed": [
+    {
+      "type": 0,
+      "value": "‏‮Next channel: ‬"
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    }
+  ],
+  "bloem.liveTv.player.nextChannelTitle": [
+    {
+      "type": 0,
+      "value": "‏‮Next channel (ArrowUp / PageUp)‬"
+    }
+  ],
+  "bloem.liveTv.player.nextShort": [
+    {
+      "type": 0,
+      "value": "‏‮Next‬"
+    }
+  ],
+  "bloem.liveTv.player.nowBadge": [
+    {
+      "type": 0,
+      "value": "‏‮Now‬"
+    }
+  ],
   "bloem.liveTv.player.playbackError": [
     {
       "type": 0,
       "value": "‏‮Playback error‬"
+    }
+  ],
+  "bloem.liveTv.player.prevChannel": [
+    {
+      "type": 0,
+      "value": "‏‮Previous channel‬"
+    }
+  ],
+  "bloem.liveTv.player.prevChannelNamed": [
+    {
+      "type": 0,
+      "value": "‏‮Previous channel: ‬"
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    }
+  ],
+  "bloem.liveTv.player.prevChannelTitle": [
+    {
+      "type": 0,
+      "value": "‏‮Previous channel (ArrowDown / PageDown)‬"
+    }
+  ],
+  "bloem.liveTv.player.prevShort": [
+    {
+      "type": 0,
+      "value": "‏‮Prev‬"
+    }
+  ],
+  "bloem.liveTv.player.programProgress": [
+    {
+      "type": 0,
+      "value": "‏‮Program progress‬"
     }
   ],
   "bloem.liveTv.player.stopped": [

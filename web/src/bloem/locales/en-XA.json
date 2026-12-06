@@ -1491,6 +1491,12 @@
       "value": "⟦Ţĥé çĥåññéļ đîđñ’ţ šţåŕţ. Îţ ɱåý šţîļļ ƀé ţûñîñĝ îñ, šö ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.liveTv.player.guideOverlayLabel": [
+    {
+      "type": 0,
+      "value": "⟦Çĥåññéļ ĝûîđé öṽéŕļåý~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.liveTv.player.hlsPlaybackError": [
     {
       "type": 0,
@@ -1517,10 +1523,92 @@
       "value": "~~~⟧"
     }
   ],
+  "bloem.liveTv.player.nextBadge": [
+    {
+      "type": 0,
+      "value": "⟦Ñéẋţ~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.nextChannel": [
+    {
+      "type": 0,
+      "value": "⟦Ñéẋţ çĥåññéļ~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.nextChannelNamed": [
+    {
+      "type": 0,
+      "value": "⟦Ñéẋţ çĥåññéļ: "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.nextChannelTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ñéẋţ çĥåññéļ (ÅŕŕöŵÛþ / ÞåĝéÛþ)~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.nextShort": [
+    {
+      "type": 0,
+      "value": "⟦Ñéẋţ~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.nowBadge": [
+    {
+      "type": 0,
+      "value": "⟦Ñöŵ~⟧"
+    }
+  ],
   "bloem.liveTv.player.playbackError": [
     {
       "type": 0,
       "value": "⟦Þļåýƀåçķ éŕŕöŕ~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.prevChannel": [
+    {
+      "type": 0,
+      "value": "⟦Þŕéṽîöûš çĥåññéļ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.prevChannelNamed": [
+    {
+      "type": 0,
+      "value": "⟦Þŕéṽîöûš çĥåññéļ: "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.prevChannelTitle": [
+    {
+      "type": 0,
+      "value": "⟦Þŕéṽîöûš çĥåññéļ (ÅŕŕöŵĐöŵñ / ÞåĝéĐöŵñ)~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.prevShort": [
+    {
+      "type": 0,
+      "value": "⟦Þŕéṽ~~⟧"
+    }
+  ],
+  "bloem.liveTv.player.programProgress": [
+    {
+      "type": 0,
+      "value": "⟦Þŕöĝŕåɱ þŕöĝŕéšš~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.player.stopped": [

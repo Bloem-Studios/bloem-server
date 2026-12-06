@@ -418,7 +418,7 @@ export function LiveTVPlayer({
         >
           {hud ? (
             <section
-              aria-label="Channel guide overlay"
+              aria-label={bt("bloem.liveTv.player.guideOverlayLabel")}
               className="pointer-events-auto max-w-md min-w-0 rounded-xl border border-white/15 bg-black/75 px-4 py-3 text-white shadow-lg backdrop-blur-md"
             >
               <div className="flex items-center gap-2">
@@ -432,21 +432,24 @@ export function LiveTVPlayer({
               <div className="mt-2 space-y-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-xs">
                   <span className="truncate font-medium text-white">
-                    <span className="mr-1.5 text-[10px] font-semibold tracking-wide text-orange-300 uppercase">
-                      Now
+                    <span className="me-1.5 text-[0.625rem] font-semibold tracking-wide text-orange-300 uppercase">
+                      {bt("bloem.liveTv.player.nowBadge")}
                     </span>
                     {hud.now ? hud.now.title : bt("bloem.liveTv.noGuideData")}
                   </span>
                   {hud.now ? (
-                    <span className="shrink-0 text-[11px] text-white/70 tabular-nums">
-                      {formatGuideTime(hud.now.start)} – {formatGuideTime(hud.now.stop)}
+                    <span className="shrink-0 text-[0.6875rem] text-white/70 tabular-nums">
+                      {bt("bloem.liveTv.timeRange", {
+                        start: formatGuideTime(hud.now.start),
+                        stop: formatGuideTime(hud.now.stop),
+                      })}
                     </span>
                   ) : null}
                 </div>
                 {hud.now ? (
                   <div
                     role="progressbar"
-                    aria-label="Program progress"
+                    aria-label={bt("bloem.liveTv.player.programProgress")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={progressPct}
@@ -461,12 +464,12 @@ export function LiveTVPlayer({
                 {hud.next ? (
                   <div className="flex items-baseline justify-between gap-3 text-xs text-white/75">
                     <span className="truncate">
-                      <span className="mr-1.5 text-[10px] font-semibold tracking-wide text-white/55 uppercase">
-                        Next
+                      <span className="me-1.5 text-[0.625rem] font-semibold tracking-wide text-white/55 uppercase">
+                        {bt("bloem.liveTv.player.nextBadge")}
                       </span>
                       {hud.next.title}
                     </span>
-                    <span className="shrink-0 text-[11px] text-white/60 tabular-nums">
+                    <span className="shrink-0 text-[0.6875rem] text-white/60 tabular-nums">
                       {formatGuideTime(hud.next.start)}
                     </span>
                   </div>
@@ -483,23 +486,29 @@ export function LiveTVPlayer({
                 onClick={onPrevChannel}
                 disabled={!onPrevChannel}
                 aria-label={
-                  prevChannelLabel ? `Previous channel: ${prevChannelLabel}` : "Previous channel"
+                  prevChannelLabel
+                    ? bt("bloem.liveTv.player.prevChannelNamed", { channel: prevChannelLabel })
+                    : bt("bloem.liveTv.player.prevChannel")
                 }
-                title="Previous channel (ArrowDown / PageDown)"
+                title={bt("bloem.liveTv.player.prevChannelTitle")}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
               >
                 <ChevronDown className="h-4 w-4" aria-hidden />
-                <span>Prev</span>
+                <span>{bt("bloem.liveTv.player.prevShort")}</span>
               </button>
               <button
                 type="button"
                 onClick={onNextChannel}
                 disabled={!onNextChannel}
-                aria-label={nextChannelLabel ? `Next channel: ${nextChannelLabel}` : "Next channel"}
-                title="Next channel (ArrowUp / PageUp)"
+                aria-label={
+                  nextChannelLabel
+                    ? bt("bloem.liveTv.player.nextChannelNamed", { channel: nextChannelLabel })
+                    : bt("bloem.liveTv.player.nextChannel")
+                }
+                title={bt("bloem.liveTv.player.nextChannelTitle")}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
               >
-                <span>Next</span>
+                <span>{bt("bloem.liveTv.player.nextShort")}</span>
                 <ChevronUp className="h-4 w-4" aria-hidden />
               </button>
             </div>

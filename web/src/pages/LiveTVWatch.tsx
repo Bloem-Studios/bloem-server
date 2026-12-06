@@ -128,16 +128,24 @@ function LiveTVWatchContent({
     ? (enabledChannels[(currentIndex + 1) % enabledChannels.length] ?? null)
     : null;
 
-  const zapToPrev = prevChannel
-    ? () => {
-        void navigate(buildLiveWatchHref(prevChannel.id, "/livetv"), { replace: true });
-      }
-    : undefined;
-  const zapToNext = nextChannel
-    ? () => {
-        void navigate(buildLiveWatchHref(nextChannel.id, "/livetv"), { replace: true });
-      }
-    : undefined;
+  const zapToPrev = useMemo(
+    () =>
+      prevChannel
+        ? () => {
+            void navigate(buildLiveWatchHref(prevChannel.id, "/livetv"), { replace: true });
+          }
+        : undefined,
+    [navigate, prevChannel],
+  );
+  const zapToNext = useMemo(
+    () =>
+      nextChannel
+        ? () => {
+            void navigate(buildLiveWatchHref(nextChannel.id, "/livetv"), { replace: true });
+          }
+        : undefined,
+    [navigate, nextChannel],
+  );
 
   useEffect(() => {
     if (!zapToPrev && !zapToNext) return;
@@ -314,11 +322,13 @@ function LiveTVWatchAttempt({
               onClick={onPrevChannel}
               disabled={!onPrevChannel}
               aria-label={
-                prevChannelLabel ? `Previous channel: ${prevChannelLabel}` : "Previous channel"
+                prevChannelLabel
+                  ? bt("bloem.liveTv.player.prevChannelNamed", { channel: prevChannelLabel })
+                  : bt("bloem.liveTv.player.prevChannel")
               }
             >
               <ChevronDown className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">Prev</span>
+              <span className="hidden sm:inline">{bt("bloem.liveTv.player.prevShort")}</span>
             </Button>
             <Button
               type="button"
@@ -326,9 +336,13 @@ function LiveTVWatchAttempt({
               size="sm"
               onClick={onNextChannel}
               disabled={!onNextChannel}
-              aria-label={nextChannelLabel ? `Next channel: ${nextChannelLabel}` : "Next channel"}
+              aria-label={
+                nextChannelLabel
+                  ? bt("bloem.liveTv.player.nextChannelNamed", { channel: nextChannelLabel })
+                  : bt("bloem.liveTv.player.nextChannel")
+              }
             >
-              <span className="hidden sm:inline">Next</span>
+              <span className="hidden sm:inline">{bt("bloem.liveTv.player.nextShort")}</span>
               <ChevronUp className="h-4 w-4" aria-hidden />
             </Button>
           </div>
