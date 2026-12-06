@@ -56,6 +56,7 @@ export default function BloemRequests() {
       ) : (ebook && ebookSupported) || (audio && audioSupported) ? (
         <BookRequests
           ebook={ebook}
+          otherSupported={ebook ? audioSupported : ebookSupported}
           key={JSON.stringify([
             ebook,
             user?.id,
@@ -112,7 +113,7 @@ function canEditAndResubmit(row: BookRequest): boolean {
   );
 }
 
-function BookRequests({ ebook }: { ebook: boolean }) {
+function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupported: boolean }) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
   const cache = ebook ? "bloem-ebook-requests" : "bloem-book-requests";
@@ -141,29 +142,76 @@ function BookRequests({ ebook }: { ebook: boolean }) {
     enabled: !!context,
   });
   const [input, setInput] = useState<BookRequestInput>(emptyInput);
+  const [alsoOther, setAlsoOther] = useState(false);
   const [filter, setFilter] = useState<UserRequestFilter>("all");
   const [search, setSearch] = useState("");
   const titleInputRef = useRef<HTMLInputElement | null>(null);
-  const key = useRef<{ input: string; key: string } | null>(null);
+  const key = useRef<{ input: string; key: string; companionKey: string } | null>(null);
+  const canRequestCompanion = otherSupported && (ebook || input.isbn.trim().length > 0);
   const create = useMutation({
-    mutationFn: () => {
-      const encoded = JSON.stringify(input);
-      if (key.current?.input !== encoded) key.current = { input: encoded, key: randomUUID() };
-      return ebook
-        ? ebookRequestsApi.create(
+    mutationFn: async () => {
+      const encoded = JSON.stringify({ input, alsoOther: alsoOther && canRequestCompanion });
+      if (key.current?.input !== encoded) {
+        key.current = { input: encoded, key: randomUUID(), companionKey: randomUUID() };
+      }
+      const primary = ebook
+        ? await ebookRequestsApi.create(
             { title: input.title, author: input.author, isbn: input.isbn, note: input.note },
             key.current.key,
             context,
           )
-        : bookRequestsApi.create(input, key.current.key, context);
+        : await bookRequestsApi.create(input, key.current.key, context);
+      if (alsoOther && canRequestCompanion) {
+        try {
+          if (ebook) {
+            await bookRequestsApi.create(
+              {
+                title: input.title,
+                author: input.author,
+                isbn: input.isbn,
+                asin: "",
+                note: input.note,
+              },
+              key.current.companionKey,
+              context,
+            );
+          } else {
+            await ebookRequestsApi.create(
+              { title: input.title, author: input.author, isbn: input.isbn, note: input.note },
+              key.current.companionKey,
+              context,
+            );
+          }
+          return { primary, companion: "ok" as const };
+        } catch (err) {
+          return {
+            primary,
+            companion: "error" as const,
+            companionError: err instanceof Error ? err.message : String(err),
+          };
+        }
+      }
+      return { primary, companion: "none" as const };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setInput(emptyInput);
+      setAlsoOther(false);
       key.current = null;
-      toast.success(
-        bt(ebook ? "bloem.requests.ebook.requested" : "bloem.requests.audiobook.requested"),
-      );
-      void qc.invalidateQueries({ queryKey: [cache] });
+      if (result.companion === "ok") {
+        toast.success(bt("bloem.requests.bothRequested"));
+        void qc.invalidateQueries({ queryKey: ["bloem-ebook-requests"] });
+        void qc.invalidateQueries({ queryKey: ["bloem-book-requests"] });
+      } else if (result.companion === "error") {
+        toast.warning(
+          bt("bloem.requests.alsoRequestFailed", { error: result.companionError ?? "" }),
+        );
+        void qc.invalidateQueries({ queryKey: [cache] });
+      } else {
+        toast.success(
+          bt(ebook ? "bloem.requests.ebook.requested" : "bloem.requests.audiobook.requested"),
+        );
+        void qc.invalidateQueries({ queryKey: [cache] });
+      }
     },
     onError: (err) => toast.error(err.message),
   });
@@ -294,6 +342,20 @@ function BookRequests({ ebook }: { ebook: boolean }) {
             <p role="status" className="text-muted-foreground text-sm sm:col-span-2">
               {bt("bloem.requests.ebook.fulfilmentUnconfigured")}
             </p>
+          )}
+          {canRequestCompanion && (
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                className="border-input accent-primary h-4 w-4 rounded"
+                checked={alsoOther}
+                disabled={create.isPending}
+                onChange={(event) => setAlsoOther(event.target.checked)}
+              />
+              {bt(
+                ebook ? "bloem.requests.alsoRequestAudiobook" : "bloem.requests.alsoRequestEbook",
+              )}
+            </label>
           )}
           <Button type="submit" disabled={!canRequest || create.isPending}>
             {create.isPending

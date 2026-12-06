@@ -109,10 +109,12 @@ function BookwarehouseAudioForm({
   const install = useInstallStorageSource();
   const [url, setURL] = useState("");
   const [apiKey, setAPIKey] = useState("");
+  const [alsoEbooks, setAlsoEbooks] = useState(false);
   const ready = url.trim() !== "" && apiKey !== "" && !install.isPending;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!ready) return;
+    const trimmedURL = url.trim();
     const sourceID = `bookwarehouse_audio_${randomUUID().replaceAll("-", "")}`;
     install.mutate(
       {
@@ -121,7 +123,7 @@ function BookwarehouseAudioForm({
         rootEntryId: "audio-root",
         config: {
           connection: {
-            base_url: url.trim(),
+            base_url: trimmedURL,
             api_key: apiKey,
             content: "audiobooks",
             source_id: sourceID,
@@ -129,7 +131,29 @@ function BookwarehouseAudioForm({
           },
         },
       },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          if (!alsoEbooks) {
+            onDone();
+            return;
+          }
+          const ebookSourceID = `bookwarehouse_${randomUUID().replaceAll("-", "")}`;
+          install.mutate(
+            {
+              artifactKey: artifact.artifact_key,
+              providerSourceId: ebookSourceID,
+              rootEntryId: "root",
+              config: {
+                connection: {
+                  base_url: trimmedURL,
+                  api_key: apiKey,
+                },
+              },
+            },
+            { onSuccess: onDone },
+          );
+        },
+      },
     );
   }
   return (
@@ -154,6 +178,16 @@ function BookwarehouseAudioForm({
           onChange={(e) => setAPIKey(e.target.value)}
           autoComplete="new-password"
         />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="border-input accent-primary h-4 w-4 rounded"
+          checked={alsoEbooks}
+          disabled={install.isPending}
+          onChange={(e) => setAlsoEbooks(e.target.checked)}
+        />
+        {bt("bloem.admin.storage.addDialog.alsoInstallEbooks")}
       </label>
       <div className="flex justify-between gap-2">
         <Button type="button" variant="ghost" onClick={onBack} disabled={install.isPending}>

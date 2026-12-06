@@ -727,6 +727,8 @@
   "@bloem.admin.storage.addDialog.retrying": { "description": "Add storage source dialog: text in <Button>." },
   "bloem.admin.storage.addDialog.s3CompatibleStorage": "S3-compatible storage",
   "@bloem.admin.storage.addDialog.s3CompatibleStorage": { "description": "Add storage source dialog: title or tooltip of <PluginRow>." },
+  "bloem.admin.storage.addDialog.alsoInstallEbooks": "Also add Bookwarehouse Ebooks using this URL and API key",
+  "@bloem.admin.storage.addDialog.alsoInstallEbooks": { "description": "Add storage source dialog, Bookwarehouse audiobooks form: optional checkbox to install the companion Bookwarehouse ebooks source in the same step. Bookwarehouse is a product name." },
   "bloem.admin.storage.addDialog.setUpAudiobooks": "Set up audiobooks",
   "@bloem.admin.storage.addDialog.setUpAudiobooks": { "description": "Add storage source dialog: text in <Button>." },
   "bloem.admin.storage.addDialog.setUpInfinidysk": "Set up Infinidysk",

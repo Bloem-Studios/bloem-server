@@ -149,17 +149,17 @@ export default function OrganizationOverviewPage() {
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
-            <Link to="/admin/requests?kind=ebook">
-              {bt("bloem.admin.organization.overview.actionEbookRequests")}
+            <Link to="/admin/organization/access-groups">
+              {bt("bloem.admin.organization.overview.actionAccessGroups")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
-            <Link to="/admin/requests?kind=audiobook">
-              {bt("bloem.admin.organization.overview.actionAudiobookRequests")}
+            <Link to="/admin/organization/invitations">
+              {bt("bloem.admin.organization.overview.actionInvitations")}
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
-            <Link to="/admin/organization/audit">
+            <Link to="/admin/organization/activity">
               {bt("bloem.admin.organization.overview.actionAudit")}
             </Link>
           </Button>

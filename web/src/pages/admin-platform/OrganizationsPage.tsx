@@ -179,7 +179,6 @@ function CreateOrganizationDialog({
 export default function OrganizationsPage() {
   const bt = useBloemT();
   useDocumentTitle(bt("bloem.adminTitle.organizations"));
-  const navigate = useNavigate();
   const adminContext = useOptionalAdminContext();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -325,9 +324,7 @@ export default function OrganizationsPage() {
                               { name: organization.name },
                             )}
                             onClick={() => {
-                              void adminContext.switchContext(targetContext.key).then(() => {
-                                void navigate("/admin/organization/overview");
-                              });
+                              void adminContext.switchContext(targetContext.key);
                             }}
                           >
                             {bt("bloem.admin.platformOrganizations.list.manage")}

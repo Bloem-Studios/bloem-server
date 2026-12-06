@@ -2529,6 +2529,32 @@
       "value": "⟦Öþéñîñĝ ýöûŕ ļîƀŕåŕý þŕéṽîéŵ…~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.requests.alsoRequestAudiobook": [
+    {
+      "type": 0,
+      "value": "⟦Åļšö ŕéǫûéšţ ţĥé åûđîöƀööķ~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.alsoRequestEbook": [
+    {
+      "type": 0,
+      "value": "⟦Åļšö ŕéǫûéšţ ţĥé éƀööķ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.alsoRequestFailed": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîɱåŕý ŕéǫûéšţ šûƀɱîţţéđ, ƀûţ ţĥé çöɱþåñîöñ ƒöŕɱåţ çöûļđ ñöţ ƀé ŕéǫûéšţéđ: "
+    },
+    {
+      "type": 1,
+      "value": "error"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.requests.audiobook.identifierHint": [
     {
       "type": 0,
@@ -2581,6 +2607,12 @@
     {
       "type": 0,
       "value": "⟦Åûđîöƀööķ ŕéǫûéšţš åŕé ûñåṽåîļåƀļé ƒöŕ ţĥîš þŕöƒîļé.~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.bothRequested": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţéđ ƀöţĥ éƀööķ åñđ åûđîöƀööķ.~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.requests.cancel": [

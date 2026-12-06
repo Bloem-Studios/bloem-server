@@ -4931,6 +4931,42 @@
       "value": "‏‮Done‬"
     }
   ],
+  "bloem.admin.liveTv.channels.filter.all": [
+    {
+      "type": 0,
+      "value": "‏‮All‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.disabled": [
+    {
+      "type": 0,
+      "value": "‏‮Disabled‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.enabled": [
+    {
+      "type": 0,
+      "value": "‏‮Enabled‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.label": [
+    {
+      "type": 0,
+      "value": "‏‮Filter channels‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No channels match the current filter.‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.unmapped": [
+    {
+      "type": 0,
+      "value": "‏‮Unmapped‬"
+    }
+  ],
   "bloem.admin.liveTv.channels.fixMatch": [
     {
       "type": 0,
@@ -4971,6 +5007,12 @@
     {
       "type": 0,
       "value": "‏‮No channels yet. Add a tuner on the Tuners tab first.‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search by number, name, or station ID…‬"
     }
   ],
   "bloem.admin.liveTv.channels.showInLiveTv": [
@@ -8597,10 +8639,10 @@
       "value": "‏‮About‬"
     }
   ],
-  "bloem.admin.organization.overview.actionAudiobookRequests": [
+  "bloem.admin.organization.overview.actionAccessGroups": [
     {
       "type": 0,
-      "value": "‏‮Audiobook requests‬"
+      "value": "‏‮Access groups‬"
     }
   ],
   "bloem.admin.organization.overview.actionAudit": [
@@ -8609,10 +8651,10 @@
       "value": "‏‮Activity audit‬"
     }
   ],
-  "bloem.admin.organization.overview.actionEbookRequests": [
+  "bloem.admin.organization.overview.actionInvitations": [
     {
       "type": 0,
-      "value": "‏‮Ebook requests‬"
+      "value": "‏‮Invitations‬"
     }
   ],
   "bloem.admin.organization.overview.actionLibraries": [
@@ -15451,6 +15493,12 @@
     {
       "type": 0,
       "value": "‏‮Add storage source‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.alsoInstallEbooks": [
+    {
+      "type": 0,
+      "value": "‏‮Also add Bookwarehouse Ebooks using this URL and API key‬"
     }
   ],
   "bloem.admin.storage.addDialog.apiKey": [

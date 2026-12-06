@@ -5135,6 +5135,42 @@
       "value": "⟦Đöñé~~⟧"
     }
   ],
+  "bloem.admin.liveTv.channels.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.disabled": [
+    {
+      "type": 0,
+      "value": "⟦Đîšåƀļéđ~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.enabled": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ çĥåññéļš~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö çĥåññéļš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.unmapped": [
+    {
+      "type": 0,
+      "value": "⟦Ûñɱåþþéđ~~~~⟧"
+    }
+  ],
   "bloem.admin.liveTv.channels.fixMatch": [
     {
       "type": 0,
@@ -5175,6 +5211,12 @@
     {
       "type": 0,
       "value": "⟦Ñö çĥåññéļš ýéţ. Åđđ å ţûñéŕ öñ ţĥé Ţûñéŕš ţåƀ ƒîŕšţ.~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀý ñûɱƀéŕ, ñåɱé, öŕ šţåţîöñ ÎĐ…~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.liveTv.channels.showInLiveTv": [
@@ -8957,10 +8999,10 @@
       "value": "⟦Åƀöûţ~~⟧"
     }
   ],
-  "bloem.admin.organization.overview.actionAudiobookRequests": [
+  "bloem.admin.organization.overview.actionAccessGroups": [
     {
       "type": 0,
-      "value": "⟦Åûđîöƀööķ ŕéǫûéšţš~~~~~~~~~⟧"
+      "value": "⟦Åççéšš ĝŕöûþš~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.overview.actionAudit": [
@@ -8969,10 +9011,10 @@
       "value": "⟦Åçţîṽîţý åûđîţ~~~~~~~⟧"
     }
   ],
-  "bloem.admin.organization.overview.actionEbookRequests": [
+  "bloem.admin.organization.overview.actionInvitations": [
     {
       "type": 0,
-      "value": "⟦Éƀööķ ŕéǫûéšţš~~~~~~~⟧"
+      "value": "⟦Îñṽîţåţîöñš~~~~~⟧"
     }
   ],
   "bloem.admin.organization.overview.actionLibraries": [
@@ -16231,6 +16273,12 @@
     {
       "type": 0,
       "value": "⟦Åđđ šţöŕåĝé šöûŕçé~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.alsoInstallEbooks": [
+    {
+      "type": 0,
+      "value": "⟦Åļšö åđđ Ɓööķŵåŕéĥöûšé Éƀööķš ûšîñĝ ţĥîš ÛŔĻ åñđ ÅÞÎ ķéý~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.addDialog.apiKey": [
