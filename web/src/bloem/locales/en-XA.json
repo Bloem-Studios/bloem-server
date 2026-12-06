@@ -2577,6 +2577,12 @@
       "value": "⟦Éƀööķ ŕéǫûéšţš åŕé ûñåṽåîļåƀļé öñ ţĥîš šéŕṽéŕ.~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.requests.editAndResubmit": [
+    {
+      "type": 0,
+      "value": "⟦Éđîţ & ŕéšûƀɱîţ~~~~~~~⟧"
+    }
+  ],
   "bloem.requests.field.asinOptional": [
     {
       "type": 0,
@@ -2617,6 +2623,42 @@
     {
       "type": 0,
       "value": "⟦Ţîţļé~~⟧"
+    }
+  ],
+  "bloem.requests.filter.active": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé~~~⟧"
+    }
+  ],
+  "bloem.requests.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.requests.filter.failed": [
+    {
+      "type": 0,
+      "value": "⟦Ƒåîļéđ~~~⟧"
+    }
+  ],
+  "bloem.requests.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ŕéǫûéšţš~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ŕéǫûéšţš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.filter.ready": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéåđý~~⟧"
     }
   ],
   "bloem.requests.isbnValue": [
@@ -2829,6 +2871,128 @@
     {
       "type": 0,
       "value": "⟦Þŕéṽîöûš~~~~⟧"
+    }
+  ],
+  "bloem.requests.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ƀý ţîţļé, åûţĥöŕ, öŕ ÎŠƁÑ…~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.approvedStage": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽéđ · "
+    },
+    {
+      "type": 1,
+      "value": "stage"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.awaitingApproval": [
+    {
+      "type": 0,
+      "value": "⟦Åŵåîţîñĝ åþþŕöṽåļ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.awaitingFulfilment": [
+    {
+      "type": 0,
+      "value": "⟦åŵåîţîñĝ ƒûļƒîļɱéñţ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.awaitingLibrary": [
+    {
+      "type": 0,
+      "value": "⟦åŵåîţîñĝ ļîƀŕåŕý åṽåîļåƀîļîţý~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.awaitingLibraryHint": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđéđ åñđ ŵåîţîñĝ ƒöŕ ţĥé ñéẋţ ļîƀŕåŕý šçåñ ţö ɱåķé îţ åṽåîļåƀļé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.awaitingLibraryStandalone": [
+    {
+      "type": 0,
+      "value": "⟦Åŵåîţîñĝ ļîƀŕåŕý åṽåîļåƀîļîţý~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.cancelled": [
+    {
+      "type": 0,
+      "value": "⟦Çåñçéļļéđ~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.declined": [
+    {
+      "type": 0,
+      "value": "⟦Đéçļîñéđ~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.downloading": [
+    {
+      "type": 0,
+      "value": "⟦đöŵñļöåđîñĝ~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.failed": [
+    {
+      "type": 0,
+      "value": "⟦ƒûļƒîļɱéñţ ƒåîļéđ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.fulfilledManual": [
+    {
+      "type": 0,
+      "value": "⟦Ƒûļƒîļļéđ ƀý åñ åđɱîñ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.inLibrary": [
+    {
+      "type": 0,
+      "value": "⟦Îñ ýöûŕ ļîƀŕåŕý~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.queued": [
+    {
+      "type": 0,
+      "value": "⟦ǫûéûéđ ƒöŕ ƒûļƒîļɱéñţ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.retrying": [
+    {
+      "type": 0,
+      "value": "⟦ŕéţŕýîñĝ ƒûļƒîļɱéñţ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.review": [
+    {
+      "type": 0,
+      "value": "⟦ŵåîţîñĝ ƒöŕ åđɱîñ ŕéṽîéŵ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.reviewHint": [
+    {
+      "type": 0,
+      "value": "⟦Åñ åđɱîñ ñééđš ţö çöñƒîŕɱ ţĥé ɱåţçĥîñĝ éđîţîöñ ƀéƒöŕé îţ éñţéŕš ýöûŕ ļîƀŕåŕý.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.searchingAudiobook": [
+    {
+      "type": 0,
+      "value": "⟦šéåŕçĥîñĝ ƒöŕ åûđîöƀööķ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.state.searchingEbook": [
+    {
+      "type": 0,
+      "value": "⟦šéåŕçĥîñĝ ƒöŕ éƀööķ~~~~~~~~~⟧"
     }
   ],
   "bloem.requests.submitting": [

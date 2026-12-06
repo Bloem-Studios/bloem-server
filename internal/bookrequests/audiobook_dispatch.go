@@ -449,7 +449,13 @@ func (s *Service) claimAudiobook(ctx context.Context, id string, allowFulfill bo
 		if err != nil {
 			return nil, false, nil, err
 		}
-		return nil, done, notices, tx.Commit(ctx)
+		if err = tx.Commit(ctx); err != nil {
+			return nil, false, nil, err
+		}
+		if !done {
+			s.triggerLibraryScan(ctx, work.input.Integration.LibraryID)
+		}
+		return nil, done, notices, nil
 	}
 	if err = tx.QueryRow(ctx, `SELECT revision FROM bloem_ebook_request_policy_epoch WHERE id FOR SHARE`).Scan(&work.policyEpoch); err != nil {
 		return nil, false, nil, err
@@ -768,7 +774,13 @@ func (s *Service) finishAudiobook(ctx context.Context, work *audiobookWork, outc
 			return false, nil, err
 		}
 	}
-	return newStatus == "completed", notices, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return false, nil, err
+	}
+	if newStatus != "completed" && apply.fulfilment == "awaiting_library" {
+		s.triggerLibraryScan(ctx, work.input.Integration.LibraryID)
+	}
+	return newStatus == "completed", notices, nil
 }
 
 // markAudiobookAttentionTx records that this attempt's admin notice is due,

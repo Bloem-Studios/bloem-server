@@ -20,6 +20,7 @@ export interface StorageSource {
   owner_kind: "platform" | "organization";
   installation_id: number | null;
   plugin_id: string;
+  installed_version?: string;
   provider_source_id: string;
   root_entry_id: string;
   configuration_revision: number;

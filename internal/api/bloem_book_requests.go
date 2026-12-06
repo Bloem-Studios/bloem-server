@@ -3,7 +3,11 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
@@ -15,7 +19,6 @@ import (
 	"github.com/Silo-Server/silo-server/internal/requests"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/go-chi/chi/v5"
 )
 
 // bloemBookRouterResolver routes request_router.v1 lookups to the native
@@ -50,6 +53,24 @@ func BuildBloemBookRequestsService(deps Dependencies) *bookrequests.Service {
 		notifier = n
 	}
 	service := bookrequests.NewService(deps.DB, notifier)
+	if deps.TaskManager != nil {
+		tasks := deps.TaskManager
+		service.SetReconcileTrigger(func() {
+			if _, err := tasks.StartTask("bloem_reconcile_book_requests"); err != nil {
+				slog.Debug("book requests reconcile not started", "component", "api", "error", err)
+			}
+		})
+	}
+	if deps.LibraryScanQueue != nil {
+		scans := deps.LibraryScanQueue
+		service.SetLibraryScanTrigger(func(ctx context.Context, libraryID int) {
+			scanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			if _, err := scans.EnqueueLibraryScan(scanCtx, libraryID, "book_request"); err != nil {
+				slog.Debug("book request library scan not queued", "component", "api", "library_id", libraryID, "error", err)
+			}
+		})
+	}
 	if (deps.PluginService != nil || deps.NativeStorage != nil) && deps.SecretCipher != nil {
 		resolver := bloemBookRouterResolver{plugins: deps.PluginService, native: deps.NativeStorage}
 		composeBloemBookFulfillmentWithNative(service, requests.NewRepository(deps.DB, deps.SecretCipher), resolver, deps.NativeStorage)

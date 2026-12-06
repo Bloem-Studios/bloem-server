@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useBloemT } from "@/bloem/i18n";
+import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
 import AdminRequests from "@/pages/AdminRequests";
 export { REQUEST_SETTINGS_HREF } from "@/pages/AdminRequests";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
@@ -12,11 +12,13 @@ import { nativeApi } from "@/api/bloemClient";
 import {
   bookRequestsApi,
   ebookRequestsApi,
-  bookRequestState,
+  bookRequestStateLabel,
+  bookRequestStateHint,
   type BookRequest,
   type BookRequestAction,
   type EbookRequestAction,
 } from "@/api/bloemBookRequests";
+import { v2, V2ProblemError } from "@/api/v2/request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RequestMediaTabs } from "./RequestMediaTabs";
@@ -71,6 +73,58 @@ export default function BloemAdminRequests() {
     </>
   );
 }
+type AdminQueueFilter =
+  | "all"
+  | "attention"
+  | "pending"
+  | "active"
+  | "awaiting_library"
+  | "ready"
+  | "closed";
+
+const adminQueueFilters: [AdminQueueFilter, BloemMessageKey][] = [
+  ["all", "bloem.admin.bookRequests.queue.filter.all"],
+  ["attention", "bloem.admin.bookRequests.queue.filter.attention"],
+  ["pending", "bloem.admin.bookRequests.queue.filter.pending"],
+  ["active", "bloem.admin.bookRequests.queue.filter.active"],
+  ["awaiting_library", "bloem.admin.bookRequests.queue.filter.awaitingLibrary"],
+  ["ready", "bloem.admin.bookRequests.queue.filter.ready"],
+  ["closed", "bloem.admin.bookRequests.queue.filter.closed"],
+];
+
+function matchesAdminQueueFilter(
+  row: BookRequest,
+  filter: AdminQueueFilter,
+  query: string,
+): boolean {
+  const closed = row.outcome === "declined" || row.outcome === "cancelled";
+  const ready = !closed && row.status === "completed";
+  const pending = !closed && row.status === "pending";
+  const attention =
+    !closed &&
+    row.status === "approved" &&
+    (row.fulfilment === "failed" || row.fulfilment === "review");
+  const awaitingLibrary =
+    !closed && row.status === "approved" && row.fulfilment === "awaiting_library";
+  const active = !closed && row.status === "approved" && !attention && !awaitingLibrary;
+  if (filter === "attention" && !attention) return false;
+  if (filter === "pending" && !pending) return false;
+  if (filter === "active" && !active) return false;
+  if (filter === "awaiting_library" && !awaitingLibrary) return false;
+  if (filter === "ready" && !ready) return false;
+  if (filter === "closed" && !closed) return false;
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    row.title.toLowerCase().includes(q) ||
+    row.author.toLowerCase().includes(q) ||
+    (row.isbn?.toLowerCase().includes(q) ?? false) ||
+    (row.asin?.toLowerCase().includes(q) ?? false) ||
+    String(row.requested_by_user_id).includes(q) ||
+    row.requested_by_profile_id.toLowerCase().includes(q)
+  );
+}
+
 function BookQueue({ ebook }: { ebook: boolean }) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
@@ -81,6 +135,27 @@ function BookQueue({ ebook }: { ebook: boolean }) {
   const qc = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [reason, setReason] = useState<Record<string, string>>({});
+  const [filter, setFilter] = useState<AdminQueueFilter>("all");
+  const [search, setSearch] = useState("");
+  const reconcile = useMutation({
+    retry: false,
+    mutationFn: () =>
+      v2("POST /api/v2/admin/tasks/{key}/run", {
+        path: { key: "bloem_reconcile_book_requests" },
+        retryAuthentication: false,
+      }),
+    onSuccess: () => {
+      toast.success(bt("bloem.admin.bookRequests.queue.reconcileStarted"));
+      void qc.invalidateQueries({ queryKey: [cache] });
+    },
+    onError: (err) => {
+      if (err instanceof V2ProblemError && err.status === 409) {
+        toast.info(bt("bloem.admin.bookRequests.queue.reconcileAlreadyRunning"));
+        return;
+      }
+      toast.error(bt("bloem.admin.bookRequests.queue.reconcileFailed"));
+    },
+  });
   const list = useQuery({
     queryKey: [
       cache,
@@ -118,26 +193,47 @@ function BookQueue({ ebook }: { ebook: boolean }) {
       void qc.invalidateQueries({ queryKey: [cache] });
     },
   });
+  const loadedRequests = list.data?.requests ?? [];
+  const filteredRequests = loadedRequests.filter((row) =>
+    matchesAdminQueueFilter(row, filter, search),
+  );
   return (
     <section className="space-y-6 px-4 py-6 sm:px-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold">
-          {bt(ebook ? "bloem.requests.ebook.title" : "bloem.requests.audiobook.title")}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {active
-            ? bt(
-                ebook ? "bloem.admin.requests.ebook.intro" : "bloem.admin.requests.audiobook.intro",
-                {
-                  organization: active.name,
-                },
-              )
-            : bt(
-                ebook
-                  ? "bloem.admin.requests.ebook.introNoOrganization"
-                  : "bloem.admin.requests.audiobook.introNoOrganization",
-              )}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold">
+            {bt(ebook ? "bloem.requests.ebook.title" : "bloem.requests.audiobook.title")}
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {active
+              ? bt(
+                  ebook
+                    ? "bloem.admin.requests.ebook.intro"
+                    : "bloem.admin.requests.audiobook.intro",
+                  {
+                    organization: active.name,
+                  },
+                )
+              : bt(
+                  ebook
+                    ? "bloem.admin.requests.ebook.introNoOrganization"
+                    : "bloem.admin.requests.audiobook.introNoOrganization",
+                )}
+          </p>
+        </div>
+        {active?.authority === "platform_admin" && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={reconcile.isPending || switching}
+            onClick={() => reconcile.mutate()}
+          >
+            {reconcile.isPending
+              ? bt("bloem.admin.bookRequests.queue.reconciling")
+              : bt("bloem.admin.bookRequests.queue.reconcileNow")}
+          </Button>
+        )}
       </header>
       {ebook && active?.authority === "platform_admin" && <EbookRequestIntegrationPanel />}
       {active?.scope !== "organization" ? (
@@ -165,96 +261,137 @@ function BookQueue({ ebook }: { ebook: boolean }) {
               )}
             </p>
           )}
+          {loadedRequests.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="group"
+                aria-label={bt("bloem.admin.bookRequests.queue.filter.label")}
+                className="flex flex-wrap gap-1.5"
+              >
+                {adminQueueFilters.map(([kind, labelKey]) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    size="sm"
+                    variant={filter === kind ? "default" : "outline"}
+                    aria-pressed={filter === kind}
+                    onClick={() => setFilter(kind)}
+                  >
+                    {bt(labelKey)}
+                  </Button>
+                ))}
+              </div>
+              <Input
+                type="search"
+                className="max-w-xs"
+                value={search}
+                aria-label={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
+                placeholder={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          )}
+          {loadedRequests.length > 0 && filteredRequests.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.admin.bookRequests.queue.filter.noMatches")}
+            </p>
+          )}
           <ul className="divide-y rounded-xl border">
-            {list.data?.requests.map((row) => (
-              <li key={row.id} className="space-y-3 p-4">
-                <div className="flex flex-wrap justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{row.title}</p>
-                    <p className="text-muted-foreground text-sm">{row.author}</p>
+            {filteredRequests.map((row) => {
+              const hint = bookRequestStateHint(row, bt);
+              return (
+                <li key={row.id} className="space-y-3 p-4">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <div>
+                      <p className="font-medium">{row.title}</p>
+                      <p className="text-muted-foreground text-sm">{row.author}</p>
+                    </div>
+                    <div className="text-end">
+                      <p className="text-sm">{bookRequestStateLabel(row, bt)}</p>
+                      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+                    </div>
                   </div>
-                  <p className="text-sm">{bookRequestState(row)}</p>
-                </div>
-                <p className="text-muted-foreground text-xs">
-                  {bt("bloem.admin.requests.requester", {
-                    // The account id is an identifier: Latin digits in every language.
-                    account: String(row.requested_by_user_id),
-                    profile: row.requested_by_profile_id,
-                    identifiers:
-                      row.isbn && row.asin
-                        ? "both"
-                        : row.isbn
-                          ? "isbn"
-                          : row.asin
-                            ? "asin"
-                            : "none",
-                    isbn: row.isbn ?? "",
-                    asin: row.asin ?? "",
-                  })}
-                </p>
-                {row.note && <p className="text-sm">{row.note}</p>}
-                {row.outcome_reason && (
-                  <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>
-                )}
-                {row.outcome === "active" &&
-                  row.status !== "completed" &&
-                  (!ebook || row.status === "pending" || row.fulfilment === "failed") && (
-                    <>
-                      <label className="block space-y-1 text-sm">
-                        {bt("bloem.admin.requests.reasonOptional")}
-                        <Input
-                          maxLength={2000}
-                          value={reason[row.id] ?? ""}
-                          onChange={(event) =>
-                            setReason({ ...reason, [row.id]: event.target.value })
-                          }
-                        />
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        {row.status === "pending" && (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled={action.isPending || switching}
-                              onClick={() => action.mutate({ row, kind: "approve" })}
-                            >
-                              {bt("bloem.admin.requests.approve")}
-                            </Button>
+                  <p className="text-muted-foreground text-xs">
+                    {bt("bloem.admin.requests.requester", {
+                      // The account id is an identifier: Latin digits in every language.
+                      account: String(row.requested_by_user_id),
+                      profile: row.requested_by_profile_id,
+                      identifiers:
+                        row.isbn && row.asin
+                          ? "both"
+                          : row.isbn
+                            ? "isbn"
+                            : row.asin
+                              ? "asin"
+                              : "none",
+                      isbn: row.isbn ?? "",
+                      asin: row.asin ?? "",
+                    })}
+                  </p>
+                  {row.note && <p className="text-sm">{row.note}</p>}
+                  {row.outcome_reason && (
+                    <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>
+                  )}
+                  {row.outcome === "active" &&
+                    row.status !== "completed" &&
+                    (!ebook || row.status === "pending" || row.fulfilment === "failed") && (
+                      <>
+                        <label className="block space-y-1 text-sm">
+                          {bt("bloem.admin.requests.reasonOptional")}
+                          <Input
+                            maxLength={2000}
+                            value={reason[row.id] ?? ""}
+                            onChange={(event) =>
+                              setReason({ ...reason, [row.id]: event.target.value })
+                            }
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {row.status === "pending" && (
+                            <>
+                              <Button
+                                size="sm"
+                                disabled={action.isPending || switching}
+                                onClick={() => action.mutate({ row, kind: "approve" })}
+                              >
+                                {bt("bloem.admin.requests.approve")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={action.isPending || switching}
+                                onClick={() => action.mutate({ row, kind: "decline" })}
+                              >
+                                {bt("bloem.admin.requests.decline")}
+                              </Button>
+                            </>
+                          )}
+                          {!ebook && (
                             <Button
                               size="sm"
                               variant="outline"
                               disabled={action.isPending || switching}
-                              onClick={() => action.mutate({ row, kind: "decline" })}
+                              onClick={() => action.mutate({ row, kind: "fulfil" })}
                             >
-                              {bt("bloem.admin.requests.decline")}
+                              {bt("bloem.admin.requests.markFulfilled")}
                             </Button>
-                          </>
-                        )}
-                        {!ebook && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={action.isPending || switching}
-                            onClick={() => action.mutate({ row, kind: "fulfil" })}
-                          >
-                            {bt("bloem.admin.requests.markFulfilled")}
-                          </Button>
-                        )}
-                        {ebook && row.status === "approved" && row.fulfilment === "failed" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={action.isPending || switching}
-                            onClick={() => action.mutate({ row, kind: "retry" })}
-                          >
-                            {bt("bloem.admin.requests.retryFulfilment")}
-                          </Button>
-                        )}
-                      </div>
-                    </>
-                  )}
-              </li>
-            ))}
+                          )}
+                          {ebook && row.status === "approved" && row.fulfilment === "failed" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={action.isPending || switching}
+                              onClick={() => action.mutate({ row, kind: "retry" })}
+                            >
+                              {bt("bloem.admin.requests.retryFulfilment")}
+                            </Button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                </li>
+              );
+            })}
           </ul>
           <div className="flex gap-2">
             <Button

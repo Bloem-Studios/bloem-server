@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useBloemT } from "@/bloem/i18n";
+import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
 import Requests from "@/pages/Requests";
 import { useAuth } from "@/hooks/useAuth";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -11,7 +11,8 @@ import { nativeApi } from "@/api/bloemClient";
 import {
   bookRequestsApi,
   ebookRequestsApi,
-  bookRequestState,
+  bookRequestStateLabel,
+  bookRequestStateHint,
   type BookRequest,
   type BookRequestInput,
 } from "@/api/bloemBookRequests";
@@ -72,6 +73,44 @@ export default function BloemRequests() {
 }
 
 const emptyInput: BookRequestInput = { title: "", author: "", isbn: "", asin: "", note: "" };
+type UserRequestFilter = "all" | "active" | "ready" | "failed";
+const userRequestFilters: [UserRequestFilter, BloemMessageKey][] = [
+  ["all", "bloem.requests.filter.all"],
+  ["active", "bloem.requests.filter.active"],
+  ["ready", "bloem.requests.filter.ready"],
+  ["failed", "bloem.requests.filter.failed"],
+];
+
+function matchesUserFilter(row: BookRequest, filter: UserRequestFilter, query: string): boolean {
+  const isReady =
+    row.status === "completed" &&
+    row.outcome === "active" &&
+    (row.media_type !== "book" || (row.fulfilment === "library" && !!row.library_content_id));
+  const isFailed =
+    row.outcome === "declined" ||
+    row.outcome === "cancelled" ||
+    (row.outcome === "active" && row.status === "approved" && row.fulfilment === "failed");
+  if (filter === "ready" && !isReady) return false;
+  if (filter === "failed" && !isFailed) return false;
+  if (filter === "active" && (isReady || isFailed)) return false;
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    row.title.toLowerCase().includes(q) ||
+    row.author.toLowerCase().includes(q) ||
+    (row.isbn?.toLowerCase().includes(q) ?? false) ||
+    (row.asin?.toLowerCase().includes(q) ?? false)
+  );
+}
+
+function canEditAndResubmit(row: BookRequest): boolean {
+  return (
+    row.outcome === "declined" ||
+    row.outcome === "cancelled" ||
+    (row.outcome === "active" && row.status === "approved" && row.fulfilment === "failed")
+  );
+}
+
 function BookRequests({ ebook }: { ebook: boolean }) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
@@ -101,6 +140,9 @@ function BookRequests({ ebook }: { ebook: boolean }) {
     enabled: !!context,
   });
   const [input, setInput] = useState<BookRequestInput>(emptyInput);
+  const [filter, setFilter] = useState<UserRequestFilter>("all");
+  const [search, setSearch] = useState("");
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
   const key = useRef<{ input: string; key: string } | null>(null);
   const create = useMutation({
     mutationFn: () => {
@@ -137,6 +179,20 @@ function BookRequests({ ebook }: { ebook: boolean }) {
   const policy = capability.data;
   const filingEnabled = policy?.available && policy.enabled && policy.can_request;
   const canRequest = filingEnabled && (policy.unlimited || policy.remaining > 0);
+  const loadedRequests = mine.data?.requests ?? [];
+  const filteredRequests = loadedRequests.filter((row) => matchesUserFilter(row, filter, search));
+  const handleEditAndResubmit = (row: BookRequest) => {
+    setInput({
+      title: row.title,
+      author: row.author,
+      isbn: row.isbn ?? "",
+      asin: ebook ? "" : (row.asin ?? ""),
+      note: row.note ?? "",
+    });
+    key.current = null;
+    titleInputRef.current?.focus();
+    titleInputRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  };
   return (
     <section className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
       <header className="space-y-2">
@@ -207,6 +263,7 @@ function BookRequests({ ebook }: { ebook: boolean }) {
             <label key={field.key} className="space-y-2 text-sm font-medium">
               {field.label}
               <Input
+                ref={field.key === "title" ? titleInputRef : undefined}
                 value={input[field.key as keyof BookRequestInput]}
                 required={field.required}
                 maxLength={field.max}
@@ -259,45 +316,94 @@ function BookRequests({ ebook }: { ebook: boolean }) {
           {bt(ebook ? "bloem.requests.ebook.mineEmpty" : "bloem.requests.audiobook.mineEmpty")}
         </p>
       )}
-      <ul className="divide-y rounded-xl border">
-        {mine.data?.requests.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">{row.title}</p>
-              <p className="text-muted-foreground text-sm">{row.author}</p>
-              {ebook && row.isbn && (
-                <p className="text-muted-foreground text-xs">
-                  {bt("bloem.requests.isbnValue", { isbn: row.isbn })}
-                </p>
-              )}
-              <p className="text-sm">{bookRequestState(row)}</p>
-              {row.outcome_reason && (
-                <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>
-              )}
-            </div>
-            {row.status === "completed" &&
-            row.library_content_id &&
-            (!ebook || row.fulfilment === "library") ? (
-              <Button asChild size="sm" variant="outline">
-                <Link to={`/item/${encodeURIComponent(row.library_content_id)}`}>
-                  {bt(ebook ? "bloem.requests.ebook.open" : "bloem.requests.audiobook.open")}
-                </Link>
+      {loadedRequests.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label={bt("bloem.requests.filter.label")}
+            className="flex flex-wrap gap-1.5"
+          >
+            {userRequestFilters.map(([kind, labelKey]) => (
+              <Button
+                key={kind}
+                type="button"
+                size="sm"
+                variant={filter === kind ? "default" : "outline"}
+                aria-pressed={filter === kind}
+                onClick={() => setFilter(kind)}
+              >
+                {bt(labelKey)}
               </Button>
-            ) : (
-              row.outcome === "active" &&
-              row.status !== "completed" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={cancel.isPending}
-                  onClick={() => cancel.mutate(row)}
-                >
-                  {bt("bloem.requests.cancel")}
-                </Button>
-              )
-            )}
-          </li>
-        ))}
+            ))}
+          </div>
+          <Input
+            type="search"
+            className="max-w-xs"
+            value={search}
+            aria-label={bt("bloem.requests.searchPlaceholder")}
+            placeholder={bt("bloem.requests.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+      {loadedRequests.length > 0 && filteredRequests.length === 0 && (
+        <p className="text-muted-foreground text-sm">{bt("bloem.requests.filter.noMatches")}</p>
+      )}
+      <ul className="divide-y rounded-xl border">
+        {filteredRequests.map((row) => {
+          const hint = bookRequestStateHint(row, bt);
+          return (
+            <li key={row.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium">{row.title}</p>
+                <p className="text-muted-foreground text-sm">{row.author}</p>
+                {ebook && row.isbn && (
+                  <p className="text-muted-foreground text-xs">
+                    {bt("bloem.requests.isbnValue", { isbn: row.isbn })}
+                  </p>
+                )}
+                <p className="text-sm">{bookRequestStateLabel(row, bt)}</p>
+                {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+                {row.outcome_reason && (
+                  <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {row.status === "completed" &&
+                row.library_content_id &&
+                (!ebook || row.fulfilment === "library") ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={`/item/${encodeURIComponent(row.library_content_id)}`}>
+                      {bt(ebook ? "bloem.requests.ebook.open" : "bloem.requests.audiobook.open")}
+                    </Link>
+                  </Button>
+                ) : (
+                  row.outcome === "active" &&
+                  row.status !== "completed" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={cancel.isPending}
+                      onClick={() => cancel.mutate(row)}
+                    >
+                      {bt("bloem.requests.cancel")}
+                    </Button>
+                  )
+                )}
+                {filingEnabled && canEditAndResubmit(row) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleEditAndResubmit(row)}
+                  >
+                    {bt("bloem.requests.editAndResubmit")}
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <div className="flex gap-2">
         <Button

@@ -1807,6 +1807,26 @@
       "value": "⟦Ţĥé šåṽéđ šéţţîñĝš çöûļđ ñöţ ƀé ŕéåđ. Ŕéļöåđ çöññéçţîöñš ƀéƒöŕé éđîţîñĝ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.bookRequests.audiobookSetup.supersededCallout": [
+    {
+      "type": 0,
+      "value": "⟦Å šţöŕåĝé-ƀåçķéđ Ɓööķŵåŕéĥöûšé çöññéçţîöñ îš åļŕéåđý çöñƒîĝûŕéđ ƒöŕ ţĥîš öŕĝåñîžåţîöñ. Šŵîţçĥ ţö îţ šö çŕéđéñţîåļš šţåý ɱåñåĝéđ öñ ţĥé šţöŕåĝé šöûŕçé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.audiobookSetup.switchToStorage": [
+    {
+      "type": 0,
+      "value": "⟦Šŵîţçĥ ţö "
+    },
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~⟧"
+    }
+  ],
   "bloem.admin.bookRequests.audiobookSetup.title": [
     {
       "type": 0,
@@ -2605,6 +2625,26 @@
       "value": "⟦Ţĥîš Ɓööķŵåŕéĥöûšé šţöŕåĝé þļûĝîñ ûšéš ţĥé šéŕṽéŕ åđđŕéšš åñđ ÅÞÎ ķéý åļŕéåđý çöñƒîĝûŕéđ öñ îţš šţöŕåĝé šöûŕçé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.bookRequests.ebookSetup.supersededCallout": [
+    {
+      "type": 0,
+      "value": "⟦Å šţöŕåĝé-ƀåçķéđ Ɓööķŵåŕéĥöûšé çöññéçţîöñ îš åļŕéåđý çöñƒîĝûŕéđ. Šŵîţçĥ ţö îţ šö çŕéđéñţîåļš šţåý ɱåñåĝéđ öñ ţĥé šţöŕåĝé šöûŕçé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.ebookSetup.switchToStorage": [
+    {
+      "type": 0,
+      "value": "⟦Šŵîţçĥ ţö "
+    },
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~⟧"
+    }
+  ],
   "bloem.admin.bookRequests.ebookSetup.title": [
     {
       "type": 0,
@@ -2615,6 +2655,120 @@
     {
       "type": 0,
       "value": "⟦Ñöţ šţåŕţéđ~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.active": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.attention": [
+    {
+      "type": 0,
+      "value": "⟦Ñééđš åţţéñţîöñ~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.awaitingLibrary": [
+    {
+      "type": 0,
+      "value": "⟦Åŵåîţîñĝ ļîƀŕåŕý~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.closed": [
+    {
+      "type": 0,
+      "value": "⟦Çļöšéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ŕéǫûéšţ ǫûéûé~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ŕéǫûéšţš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.pending": [
+    {
+      "type": 0,
+      "value": "⟦Þéñđîñĝ~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.ready": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéåđý~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileAlreadyRunning": [
+    {
+      "type": 0,
+      "value": "⟦Ɓööķ ŕéǫûéšţ ŕéçöñçîļîåţîöñ îš åļŕéåđý ŕûññîñĝ.~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ šţåŕţ ƀööķ ŕéǫûéšţ ŕéçöñçîļîåţîöñ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileNow": [
+    {
+      "type": 0,
+      "value": "⟦Ŕûñ ŕéçöñçîļé ñöŵ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileStarted": [
+    {
+      "type": 0,
+      "value": "⟦Ɓööķ ŕéǫûéšţ ŕéçöñçîļîåţîöñ šţåŕţéđ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconciling": [
+    {
+      "type": 0,
+      "value": "⟦Šţåŕţîñĝ…~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ šţåŕţ ļîƀŕåŕý šçåñ.~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanLibraryNow": [
+    {
+      "type": 0,
+      "value": "⟦Šçåñ ļîƀŕåŕý ñöŵ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanStarted": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕý šçåñ šţåŕţéđ.~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanning": [
+    {
+      "type": 0,
+      "value": "⟦Šçåññîñĝ…~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀý ţîţļé, åûţĥöŕ, ÎŠƁÑ, öŕ ŕéǫûéšţéŕ…~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.directAccounts.accountNumberNotWhole": [
@@ -17756,6 +17910,20 @@
       "value": "⟦Å ļîƀŕåŕý ûšéš ţĥîš šöûŕçé, šö öñļý îţš ķéýš çåñ ƀé çĥåñĝéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.storage.sourceRow.installedVersion": [
+    {
+      "type": 0,
+      "value": "⟦ṽ"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
   "bloem.admin.storage.sourceRow.keep": [
     {
       "type": 0,
@@ -18030,6 +18198,20 @@
     {
       "type": 0,
       "value": "⟦Ţĥîš ṽéŕšîöñ öƒ ţĥé Š3 þļûĝîñ đöéšñ'ţ đéšçŕîƀé îţš šéţţîñĝš, šö ţĥé šöûŕçé çåñ'ţ ƀé éđîţéđ ĥéŕé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.sourceRow.updateAvailable": [
+    {
+      "type": 0,
+      "value": "⟦Ûþđåţé åṽåîļåƀļé (ṽ"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.sourceRow.upgrade": [

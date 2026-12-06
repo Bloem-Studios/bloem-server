@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,17 +21,68 @@ type Notifier interface {
 	Fulfilled(context.Context, Request) error
 }
 
+const defaultLibraryScanCooldown = 5 * time.Minute
+
 type Service struct {
 	pool                 *pgxpool.Pool
 	notifier             Notifier
 	ebookFulfillment     Fulfillment
 	audiobookFulfillment AudiobookFulfillment
+	reconcileTrigger     func()
+	libraryScanTrigger   func(context.Context, int)
+	scanCooldown         time.Duration
+	scanMu               sync.Mutex
+	scanLastTriggered    map[int]time.Time
 	// audiobookNow overrides the run-budget clock in tests.
 	audiobookNow func() time.Time
 }
 
 func NewService(pool *pgxpool.Pool, notifier Notifier) *Service {
-	return &Service{pool: pool, notifier: notifier}
+	return &Service{pool: pool, notifier: notifier, scanCooldown: defaultLibraryScanCooldown}
+}
+
+// SetReconcileTrigger registers a non-blocking callback that schedules an
+// immediate reconciliation pass after a request is approved or retried.
+func (s *Service) SetReconcileTrigger(fn func()) {
+	if s != nil {
+		s.reconcileTrigger = fn
+	}
+}
+
+// SetLibraryScanTrigger registers a callback invoked (with per-library cooldown
+// deduplication) when a fulfilled download is awaiting library indexing.
+func (s *Service) SetLibraryScanTrigger(fn func(context.Context, int)) {
+	if s != nil {
+		s.libraryScanTrigger = fn
+	}
+}
+
+func (s *Service) triggerReconcile() {
+	if s != nil && s.reconcileTrigger != nil {
+		s.reconcileTrigger()
+	}
+}
+
+func (s *Service) triggerLibraryScan(ctx context.Context, libraryID int) {
+	if s == nil || s.libraryScanTrigger == nil || libraryID <= 0 {
+		return
+	}
+	now := s.audiobookClock()
+	cooldown := s.scanCooldown
+	if cooldown <= 0 {
+		cooldown = defaultLibraryScanCooldown
+	}
+	s.scanMu.Lock()
+	if s.scanLastTriggered == nil {
+		s.scanLastTriggered = map[int]time.Time{}
+	}
+	if last, ok := s.scanLastTriggered[libraryID]; ok && now.Sub(last) < cooldown {
+		s.scanMu.Unlock()
+		return
+	}
+	s.scanLastTriggered[libraryID] = now
+	s.scanMu.Unlock()
+	s.libraryScanTrigger(ctx, libraryID)
 }
 
 type querier interface {
@@ -258,6 +310,9 @@ func (s *Service) create(ctx context.Context, v Viewer, in CreateInput, key, med
 			s.notifier.Lifecycle(ctx, r, "auto_approved")
 		}
 	}
+	if status == "approved" {
+		s.triggerReconcile()
+	}
 	return r, true, nil
 }
 
@@ -354,6 +409,9 @@ func (s *Service) act(ctx context.Context, v Viewer, id, action string, in Actio
 	}
 	if s.notifier != nil && action != "fulfil" {
 		s.notifier.Lifecycle(ctx, r, action)
+	}
+	if action == "approve" || action == "retry" {
+		s.triggerReconcile()
 	}
 	// Fulfilled deliveries are retried by the durable reconciliation task.
 	return r, nil

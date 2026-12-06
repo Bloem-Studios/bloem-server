@@ -6,14 +6,15 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type MutationOutcomeUnknown = catalog.MutationOutcomeUnknown
@@ -24,6 +25,7 @@ type SourceView struct {
 	OrganizationID        *uuid.UUID                `json:"organization_id"`
 	InstallationID        *int64                    `json:"installation_id"`
 	PluginID              string                    `json:"plugin_id"`
+	InstalledVersion      string                    `json:"installed_version,omitempty"`
 	ProviderSourceID      string                    `json:"provider_source_id"`
 	RootEntryID           string                    `json:"root_entry_id"`
 	ConfigurationRevision int64                     `json:"configuration_revision"`
@@ -209,7 +211,7 @@ func (s *SourceManagement) Install(ctx context.Context, actor auth.AdminContextC
 	if !snapshot.Source.Enabled || !snapshot.Installation.Enabled {
 		state = "disabled"
 	}
-	return s.withConnectionSummary(ctx, sourceView(snapshot.Source, owner, state, len(cmd.Config) > 0)), nil
+	return s.withConnectionSummary(ctx, sourceView(snapshot.Source, owner, state, len(cmd.Config) > 0, snapshot.Installation.Version)), nil
 }
 func (s *SourceManagement) ReplaceConfiguration(ctx context.Context, actor auth.AdminContextClaims, key uuid.UUID, expected int64, config map[string]map[string]any) (int64, error) {
 	if key == uuid.Nil || expected <= 0 {

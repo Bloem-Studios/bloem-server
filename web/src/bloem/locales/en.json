@@ -2309,6 +2309,12 @@
       "value": "Ebook requests are unavailable on this server."
     }
   ],
+  "bloem.requests.editAndResubmit": [
+    {
+      "type": 0,
+      "value": "Edit & resubmit"
+    }
+  ],
   "bloem.requests.field.asinOptional": [
     {
       "type": 0,
@@ -2349,6 +2355,42 @@
     {
       "type": 0,
       "value": "Title"
+    }
+  ],
+  "bloem.requests.filter.active": [
+    {
+      "type": 0,
+      "value": "Active"
+    }
+  ],
+  "bloem.requests.filter.all": [
+    {
+      "type": 0,
+      "value": "All"
+    }
+  ],
+  "bloem.requests.filter.failed": [
+    {
+      "type": 0,
+      "value": "Failed"
+    }
+  ],
+  "bloem.requests.filter.label": [
+    {
+      "type": 0,
+      "value": "Filter requests"
+    }
+  ],
+  "bloem.requests.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "No requests match the current filter."
+    }
+  ],
+  "bloem.requests.filter.ready": [
+    {
+      "type": 0,
+      "value": "Ready"
     }
   ],
   "bloem.requests.isbnValue": [
@@ -2529,6 +2571,124 @@
     {
       "type": 0,
       "value": "Previous"
+    }
+  ],
+  "bloem.requests.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Filter by title, author, or ISBN…"
+    }
+  ],
+  "bloem.requests.state.approvedStage": [
+    {
+      "type": 0,
+      "value": "Approved · "
+    },
+    {
+      "type": 1,
+      "value": "stage"
+    }
+  ],
+  "bloem.requests.state.awaitingApproval": [
+    {
+      "type": 0,
+      "value": "Awaiting approval"
+    }
+  ],
+  "bloem.requests.state.awaitingFulfilment": [
+    {
+      "type": 0,
+      "value": "awaiting fulfilment"
+    }
+  ],
+  "bloem.requests.state.awaitingLibrary": [
+    {
+      "type": 0,
+      "value": "awaiting library availability"
+    }
+  ],
+  "bloem.requests.state.awaitingLibraryHint": [
+    {
+      "type": 0,
+      "value": "Downloaded and waiting for the next library scan to make it available."
+    }
+  ],
+  "bloem.requests.state.awaitingLibraryStandalone": [
+    {
+      "type": 0,
+      "value": "Awaiting library availability"
+    }
+  ],
+  "bloem.requests.state.cancelled": [
+    {
+      "type": 0,
+      "value": "Cancelled"
+    }
+  ],
+  "bloem.requests.state.declined": [
+    {
+      "type": 0,
+      "value": "Declined"
+    }
+  ],
+  "bloem.requests.state.downloading": [
+    {
+      "type": 0,
+      "value": "downloading"
+    }
+  ],
+  "bloem.requests.state.failed": [
+    {
+      "type": 0,
+      "value": "fulfilment failed"
+    }
+  ],
+  "bloem.requests.state.fulfilledManual": [
+    {
+      "type": 0,
+      "value": "Fulfilled by an admin"
+    }
+  ],
+  "bloem.requests.state.inLibrary": [
+    {
+      "type": 0,
+      "value": "In your library"
+    }
+  ],
+  "bloem.requests.state.queued": [
+    {
+      "type": 0,
+      "value": "queued for fulfilment"
+    }
+  ],
+  "bloem.requests.state.retrying": [
+    {
+      "type": 0,
+      "value": "retrying fulfilment"
+    }
+  ],
+  "bloem.requests.state.review": [
+    {
+      "type": 0,
+      "value": "waiting for admin review"
+    }
+  ],
+  "bloem.requests.state.reviewHint": [
+    {
+      "type": 0,
+      "value": "An admin needs to confirm the matching edition before it enters your library."
+    }
+  ],
+  "bloem.requests.state.searchingAudiobook": [
+    {
+      "type": 0,
+      "value": "searching for audiobook"
+    }
+  ],
+  "bloem.requests.state.searchingEbook": [
+    {
+      "type": 0,
+      "value": "searching for ebook"
     }
   ],
   "bloem.requests.submitting": [

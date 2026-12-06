@@ -344,4 +344,50 @@ describe("audiobook Requests hub", () => {
       ),
     );
   });
+  it("filters requests by status and search and prefills the form on Edit & resubmit", async () => {
+    mocks.mine.mockResolvedValue({
+      requests: [
+        request("Awaiting scan book", {
+          status: "approved",
+          fulfilment: "awaiting_library",
+        }),
+        request("Failed mystery", {
+          author: "Agatha Author",
+          isbn: "9780140449334",
+          asin: "B001234567",
+          note: "Unabridged please",
+          status: "approved",
+          fulfilment: "failed",
+        }),
+        request("Ready classic", {
+          status: "completed",
+          fulfilment: "library",
+          library_content_id: "audiobook-99",
+        }),
+      ],
+    });
+    open();
+    await screen.findByText("Failed mystery");
+    expect(
+      screen.getByText("Downloaded and waiting for the next library scan to make it available."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Failed" }));
+    expect(screen.getByText("Failed mystery")).toBeInTheDocument();
+    expect(screen.queryByText("Ready classic")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "mystery" } });
+    expect(screen.getByText("Failed mystery")).toBeInTheDocument();
+    expect(screen.queryByText("Awaiting scan book")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit & resubmit" }));
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Failed mystery");
+    expect(screen.getByRole("textbox", { name: "Author" })).toHaveValue("Agatha Author");
+    expect(screen.getByRole("textbox", { name: "ISBN (optional)" })).toHaveValue("9780140449334");
+    expect(screen.getByRole("textbox", { name: "ASIN (optional)" })).toHaveValue("B001234567");
+    expect(screen.getByRole("textbox", { name: "Note (optional)" })).toHaveValue(
+      "Unabridged please",
+    );
+  });
 });

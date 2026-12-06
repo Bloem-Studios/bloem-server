@@ -6,13 +6,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
 	"github.com/Silo-Server/silo-server/internal/storageplugin"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // DiscoverInstallCommand is initial/new-only: the provider owns its root and
@@ -184,5 +185,5 @@ func (s *SourceManagement) DiscoverInstall(ctx context.Context, actor auth.Admin
 	if !published.Source.Enabled || !published.Installation.Enabled {
 		state = "disabled"
 	}
-	return s.withConnectionSummary(ctx, sourceView(published.Source, owner, state, true)), nil
+	return s.withConnectionSummary(ctx, sourceView(published.Source, owner, state, true, published.Installation.Version)), nil
 }

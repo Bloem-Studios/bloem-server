@@ -9,6 +9,7 @@ import {
 } from "@/api/bloemBookRequests";
 import { captureSessionIdentity } from "@/api/client";
 import { captureAdminRequestContext } from "@/api/adminV2Client";
+import { v2 } from "@/api/v2/request";
 import { useBloemT } from "@/bloem/i18n";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { Button } from "@/components/ui/button";
@@ -138,8 +139,27 @@ export function EbookRequestIntegrationPanel() {
     onMutate: () => setTested(null),
     onSuccess: (result, id) => setTested({ id, result }),
   });
+  const scanLibrary = useMutation({
+    retry: false,
+    mutationFn: (libraryId: number) =>
+      v2("POST /api/v2/scan", {
+        body: { library_id: String(libraryId) },
+        retryAuthentication: false,
+      }),
+    onSuccess: () => toast.success(bt("bloem.admin.bookRequests.queue.scanStarted")),
+    onError: () => toast.error(bt("bloem.admin.bookRequests.queue.scanFailed")),
+  });
+  const storageReplacement =
+    integration && !integration.storage_backed
+      ? list.data?.integrations.find((row) => row.storage_backed === true)
+      : undefined;
   const busy =
-    save.isPending || create.isPending || policy.isPending || test.isPending || switching;
+    save.isPending ||
+    create.isPending ||
+    policy.isPending ||
+    test.isPending ||
+    scanLibrary.isPending ||
+    switching;
   if (!allowed) return null;
   return (
     <section
@@ -249,6 +269,48 @@ export function EbookRequestIntegrationPanel() {
                 ? bt("bloem.admin.bookRequests.connectionTest.testing")
                 : bt("bloem.admin.bookRequests.connectionTest.test")}
             </Button>
+            {integration.library_id && integration.library_id > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => scanLibrary.mutate(integration.library_id!)}
+              >
+                {scanLibrary.isPending
+                  ? bt("bloem.admin.bookRequests.queue.scanning")
+                  : bt("bloem.admin.bookRequests.queue.scanLibraryNow")}
+              </Button>
+            ) : null}
+            {storageReplacement && (
+              <div
+                role="note"
+                className="bg-muted/50 flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+              >
+                <p className="text-muted-foreground">
+                  {bt("bloem.admin.bookRequests.ebookSetup.supersededCallout")}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setSelected(storageReplacement.id);
+                    test.reset();
+                    if (!storageReplacement.library_id && integration.library_id) {
+                      setDrafts((current) => ({
+                        ...current,
+                        [storageReplacement.id]: String(integration.library_id),
+                      }));
+                    }
+                  }}
+                >
+                  {bt("bloem.admin.bookRequests.ebookSetup.switchToStorage", {
+                    name: storageReplacement.name,
+                  })}
+                </Button>
+              </div>
+            )}
             {save.isError && <p role="alert">{save.error.message}</p>}
             {tested?.id === integration.id && (
               <p role={tested.result.ok ? "status" : "alert"} className="text-sm">

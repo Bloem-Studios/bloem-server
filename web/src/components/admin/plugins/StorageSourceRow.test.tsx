@@ -905,4 +905,59 @@ describe("StorageSourceRow", () => {
       expect(saved().max_read_mbps).toBe(90);
     });
   });
+
+  describe("catalog update badge", () => {
+    const bwV1: StorageArtifact = {
+      artifact_key: "bw-0.5.1",
+      plugin_id: "bloem.storage.bookwarehouse",
+      version: "0.5.1",
+      os: "linux",
+      arch: "amd64",
+      catalog: true,
+      config_schema: [],
+    };
+    const bwV2: StorageArtifact = {
+      ...bwV1,
+      artifact_key: "bw-0.5.2",
+      version: "0.5.2",
+    };
+
+    it("shows an update badge when a newer catalog release exists", () => {
+      render(
+        <ul>
+          <StorageSourceRow
+            source={{
+              ...s3Source,
+              plugin_id: "bloem.storage.bookwarehouse",
+              installed_version: "0.5.1",
+              state: "attached",
+            }}
+            artifact={bwV2}
+            artifacts={[bwV1, bwV2]}
+          />
+        </ul>,
+      );
+      expect(screen.getByText("v0.5.1")).toBeInTheDocument();
+      expect(screen.getByText("Update available (v0.5.2)")).toBeInTheDocument();
+    });
+
+    it("hides the update badge when already on the newest catalog release", () => {
+      render(
+        <ul>
+          <StorageSourceRow
+            source={{
+              ...s3Source,
+              plugin_id: "bloem.storage.bookwarehouse",
+              installed_version: "0.5.2",
+              state: "attached",
+            }}
+            artifact={bwV2}
+            artifacts={[bwV1, bwV2]}
+          />
+        </ul>,
+      );
+      expect(screen.getByText("v0.5.2")).toBeInTheDocument();
+      expect(screen.queryByText(/Update available/)).not.toBeInTheDocument();
+    });
+  });
 });

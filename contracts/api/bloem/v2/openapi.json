@@ -12801,6 +12801,9 @@
               "null"
             ]
           },
+          "installed_version": {
+            "type": "string"
+          },
           "libraries": {
             "items": {
               "$ref": "#/components/schemas/SourceLibrary"

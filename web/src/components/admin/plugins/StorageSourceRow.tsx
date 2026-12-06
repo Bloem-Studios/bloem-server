@@ -582,6 +582,18 @@ export function StorageSourceRow({
   const canManage = manageable && !sourceDisabled && !platformBlocked;
   // S3 releases are approved and upgraded by the platform; an organization never upgrades them.
   const canUpgrade = !platformBlocked && !(isS3 && scope === "organization");
+  const latestCatalogRelease = artifacts
+    .filter((a) => a.plugin_id === source.plugin_id && a.catalog)
+    .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+    .at(-1);
+  const hasCatalogUpdate =
+    source.state === "attached" &&
+    canUpgrade &&
+    Boolean(source.installed_version) &&
+    Boolean(latestCatalogRelease) &&
+    latestCatalogRelease!.version.localeCompare(source.installed_version!, undefined, {
+      numeric: true,
+    }) > 0;
   // The connection summary omits the plain-http endpoint of such a source, so a whole-configuration
   // replace built from it would silently re-point the source; only its keys can be changed.
   const loopbackLocked = source.connection_summary?.allow_loopback_http === "true";
@@ -602,7 +614,24 @@ export function StorageSourceRow({
               {bt("bloem.admin.storage.sourceRow.kind", { kind })}
             </span>
           ) : null}
+          {source.installed_version ? (
+            <span className="text-muted-foreground ms-1.5 text-xs">
+              {bt("bloem.admin.storage.sourceRow.installedVersion", {
+                version: source.installed_version,
+              })}
+            </span>
+          ) : null}
         </span>
+        {hasCatalogUpdate && latestCatalogRelease ? (
+          <Badge
+            variant="outline"
+            className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+          >
+            {bt("bloem.admin.storage.sourceRow.updateAvailable", {
+              version: latestCatalogRelease.version,
+            })}
+          </Badge>
+        ) : null}
         <Badge variant="outline" className={STATUS_STYLE[status]}>
           {bt(STATUS_LABEL[status])}
         </Badge>

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { toast } from "sonner";
 import { AdminV2ClientError } from "@/api/adminV2Client";
+import { v2 } from "@/api/v2/request";
 import {
   audiobookAcquisitionsApi,
   type AudiobookConnectionInput,
@@ -255,11 +257,26 @@ export function AudiobookRequestIntegrationPanel() {
       if (scope.current()) setTested({ id, result });
     },
   });
+  const scanLibrary = useMutation({
+    retry: false,
+    mutationFn: (libraryId: number) =>
+      v2("POST /api/v2/scan", {
+        body: { library_id: String(libraryId) },
+        retryAuthentication: false,
+      }),
+    onSuccess: () => toast.success(bt("bloem.admin.bookRequests.queue.scanStarted")),
+    onError: () => toast.error(bt("bloem.admin.bookRequests.queue.scanFailed")),
+  });
+  const storageReplacement =
+    integration && integration.bookwarehouse && !integration.storage_backed
+      ? list.data?.integrations.find((row) => row.storage_backed === true)
+      : undefined;
   const busy =
     create.isPending ||
     binding.isPending ||
     update.isPending ||
     test.isPending ||
+    scanLibrary.isPending ||
     scope.switching ||
     list.isError ||
     blocked;
@@ -378,6 +395,50 @@ export function AudiobookRequestIntegrationPanel() {
                 >
                   {bt("bloem.admin.bookRequests.audiobookSetup.edit")}
                 </Button>
+                {integration.library_id && integration.library_id > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => scanLibrary.mutate(integration.library_id!)}
+                  >
+                    {scanLibrary.isPending
+                      ? bt("bloem.admin.bookRequests.queue.scanning")
+                      : bt("bloem.admin.bookRequests.queue.scanLibraryNow")}
+                  </Button>
+                ) : null}
+                {storageReplacement && (
+                  <div
+                    role="note"
+                    className="bg-muted/50 flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+                  >
+                    <p className="text-muted-foreground">
+                      {bt("bloem.admin.bookRequests.audiobookSetup.supersededCallout")}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setSelected(storageReplacement.id);
+                        setEditor(null);
+                        setEditMessage("");
+                        test.reset();
+                        if (!storageReplacement.library_id && integration.library_id) {
+                          setLibraryDraft(String(integration.library_id));
+                        } else {
+                          setLibraryDraft(null);
+                        }
+                        setRootsDraft(null);
+                      }}
+                    >
+                      {bt("bloem.admin.bookRequests.audiobookSetup.switchToStorage", {
+                        name: storageReplacement.name,
+                      })}
+                    </Button>
+                  </div>
+                )}
                 {!integration.plugin_config && (
                   <p role="status" className="text-muted-foreground text-sm">
                     {bt("bloem.admin.bookRequests.audiobookSetup.settingsUnreadable")}

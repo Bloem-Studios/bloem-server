@@ -1,6 +1,7 @@
 import { nativeApiWithProfileRequestContext } from "./bloemClient";
 import { captureProfileRequestContext, type ProfileRequestContextSnapshot } from "./client";
 import { adminV2Api, type AdminRequestContext } from "./adminV2Client";
+import type { BloemMessageKey } from "@/bloem/i18n";
 
 export interface BookRequest {
   id: string;
@@ -66,6 +67,50 @@ export interface EbookRequestIntegrationInput {
   allow_http?: boolean;
 }
 export type BookRequestAction = "approve" | "decline" | "fulfil" | "cancel";
+export type BloemTranslator = (
+  key: BloemMessageKey,
+  values?: Record<string, string | number>,
+) => string;
+
+export function bookRequestStateLabel(row: BookRequest, bt: BloemTranslator): string {
+  if (row.outcome === "declined") return bt("bloem.requests.state.declined");
+  if (row.outcome === "cancelled") return bt("bloem.requests.state.cancelled");
+  if (row.status === "pending") return bt("bloem.requests.state.awaitingApproval");
+  if (row.status === "approved") {
+    const stageKeys: Record<string, BloemMessageKey> = {
+      queued: "bloem.requests.state.queued",
+      searching:
+        row.media_type === "book"
+          ? "bloem.requests.state.searchingEbook"
+          : "bloem.requests.state.searchingAudiobook",
+      downloading: "bloem.requests.state.downloading",
+      retrying: "bloem.requests.state.retrying",
+      review: "bloem.requests.state.review",
+      awaiting_library: "bloem.requests.state.awaitingLibrary",
+      failed: "bloem.requests.state.failed",
+    };
+    const stageKey = Object.hasOwn(stageKeys, row.fulfilment)
+      ? stageKeys[row.fulfilment]
+      : "bloem.requests.state.awaitingFulfilment";
+    return bt("bloem.requests.state.approvedStage", { stage: bt(stageKey) });
+  }
+  if (row.media_type === "book") {
+    return row.fulfilment === "library" && row.library_content_id
+      ? bt("bloem.requests.state.inLibrary")
+      : bt("bloem.requests.state.awaitingLibraryStandalone");
+  }
+  return row.fulfilment === "manual"
+    ? bt("bloem.requests.state.fulfilledManual")
+    : bt("bloem.requests.state.inLibrary");
+}
+
+export function bookRequestStateHint(row: BookRequest, bt: BloemTranslator): string | null {
+  if (row.outcome !== "active" || row.status !== "approved") return null;
+  if (row.fulfilment === "awaiting_library") return bt("bloem.requests.state.awaitingLibraryHint");
+  if (row.fulfilment === "review") return bt("bloem.requests.state.reviewHint");
+  return null;
+}
+
 export function bookRequestState(row: BookRequest): string {
   if (row.outcome === "declined") return "Declined";
   if (row.outcome === "cancelled") return "Cancelled";

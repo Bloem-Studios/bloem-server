@@ -8,10 +8,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Silo-Server/silo-server/internal/config"
-	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Silo-Server/silo-server/internal/config"
+	"github.com/Silo-Server/silo-server/internal/storagesource"
 )
 
 const ebookLeaseSeconds = 90
@@ -478,7 +479,13 @@ func (s *Service) finishEbook(ctx context.Context, work *ebookWork, status Provi
 	if err != nil {
 		return false, err
 	}
-	return done, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	if !done && fulfilment == "awaiting_library" {
+		s.triggerLibraryScan(ctx, work.input.Integration.LibraryID)
+	}
+	return done, nil
 }
 
 func updateEbookState(ctx context.Context, tx pgx.Tx, r Request, status, fulfilment, reason, content string) (Request, error) {

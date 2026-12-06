@@ -420,7 +420,11 @@ func (s *Service) ApproveAudiobookCandidate(ctx context.Context, v Viewer, id st
 	if r, err = updateEbookState(ctx, tx, r, "approved", "queued", "", ""); err != nil {
 		return Request{}, err
 	}
-	return r, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return Request{}, err
+	}
+	s.triggerReconcile()
+	return r, nil
 }
 
 // AcceptAudiobookDownload accepts a download held by verification. Path
@@ -471,5 +475,15 @@ func (s *Service) AcceptAudiobookDownload(ctx context.Context, v Viewer, id stri
 	if r, err = updateEbookState(ctx, tx, r, "approved", "awaiting_library", "", ""); err != nil {
 		return Request{}, err
 	}
-	return r, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return Request{}, err
+	}
+	var desc struct {
+		LibraryID int `json:"LibraryID"`
+	}
+	if json.Unmarshal(st.descriptor, &desc) == nil && desc.LibraryID > 0 {
+		s.triggerLibraryScan(ctx, desc.LibraryID)
+	}
+	s.triggerReconcile()
+	return r, nil
 }

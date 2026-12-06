@@ -526,4 +526,59 @@ describe("organization audiobook queue", () => {
     expect(mocks.list.mock.calls.at(-1)?.[0]?.key).toBe("organization:b");
     expect(mocks.list.mock.calls.at(-1)?.[1]).toBe(0);
   });
+  it("filters admin requests by stage and search query", async () => {
+    mocks.list.mockResolvedValue({
+      requests: [
+        request("Pending pick"),
+        {
+          ...request("Failed pick"),
+          status: "approved",
+          fulfilment: "failed",
+        },
+        {
+          ...request("Awaiting scan pick"),
+          status: "approved",
+          fulfilment: "awaiting_library",
+        },
+      ],
+    });
+    open();
+    await screen.findByText("Pending pick");
+    fireEvent.click(screen.getByRole("button", { name: "Needs attention" }));
+    expect(screen.getByText("Failed pick")).toBeInTheDocument();
+    expect(screen.queryByText("Pending pick")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Awaiting library" }));
+    expect(screen.getByText("Awaiting scan pick")).toBeInTheDocument();
+    expect(screen.queryByText("Failed pick")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Pending" } });
+    expect(screen.getByText("Pending pick")).toBeInTheDocument();
+    expect(screen.queryByText("Awaiting scan pick")).not.toBeInTheDocument();
+  });
+  it("flags a legacy ebook connection when a storage-backed one exists and switches to it", async () => {
+    mocks.ebookSupported = true;
+    mocks.active = { ...org("a"), authority: "platform_admin" };
+    mocks.integrations.mockResolvedValue({
+      available: true,
+      enabled: true,
+      integrations: [
+        { id: "legacy-1", name: "Legacy Bookwarehouse", library_id: 10, storage_backed: false },
+        { id: "bsr-1", name: "Storage Bookwarehouse", library_id: 0, storage_backed: true },
+      ],
+      libraries: [
+        { id: 10, name: "Ebooks" },
+        { id: 11, name: "Reference" },
+      ],
+      installations: [],
+    });
+    open("/admin/requests?kind=ebook");
+    await screen.findByText(
+      "A storage-backed Bookwarehouse connection is already configured. Switch to it so credentials stay managed on the storage source.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Storage Bookwarehouse" }));
+    expect(screen.getByRole("combobox", { name: "Connection" })).toHaveValue("bsr-1");
+    expect(screen.getByRole("combobox", { name: "Library" })).toHaveValue("10");
+  });
 });

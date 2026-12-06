@@ -5,13 +5,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/catalog"
 	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func nativeDomainBegin(ctx context.Context, pool *pgxpool.Pool) (pgx.Tx, error) {
@@ -48,9 +49,9 @@ func nativeSourceRevision(actual, expected int64) error {
 	}
 	return nil
 }
-func sourceView(source storagesource.SourceConfig, owner resourcetenancy.Owner, state string, configured bool) SourceView {
+func sourceView(source storagesource.SourceConfig, owner resourcetenancy.Owner, state string, configured bool, installedVersion string) SourceView {
 	return SourceView{SourceKey: source.Key, OwnerKind: owner.Kind, OrganizationID: owner.OrganizationID, InstallationID: source.InstallationID,
-		PluginID: source.PluginID, ProviderSourceID: source.ProviderSourceID, RootEntryID: source.RootEntryID, ConfigurationRevision: source.ConfigurationRevision,
+		PluginID: source.PluginID, InstalledVersion: installedVersion, ProviderSourceID: source.ProviderSourceID, RootEntryID: source.RootEntryID, ConfigurationRevision: source.ConfigurationRevision,
 		Enabled: source.Enabled, State: state, Configured: configured, ConnectionSummary: map[string]string{}, Libraries: []SourceLibrary{}}
 }
 
@@ -135,9 +136,10 @@ func (s *SourceManagement) sourceViewTx(ctx context.Context, tx pgx.Tx, actor au
 	}
 	state := "detached"
 	configured := false
+	installedVersion := ""
 	if source.InstallationID != nil {
 		var enabled bool
-		err = tx.QueryRow(ctx, "SELECT enabled,EXISTS(SELECT 1 FROM bloem_storage_installation_configs WHERE installation_id=$1) FROM bloem_storage_installations WHERE installation_id=$1", *source.InstallationID).Scan(&enabled, &configured)
+		err = tx.QueryRow(ctx, "SELECT enabled,version,EXISTS(SELECT 1 FROM bloem_storage_installation_configs WHERE installation_id=$1) FROM bloem_storage_installations WHERE installation_id=$1", *source.InstallationID).Scan(&enabled, &installedVersion, &configured)
 		if err != nil {
 			return SourceView{}, nativeDomainMap(err)
 		}
@@ -146,7 +148,7 @@ func (s *SourceManagement) sourceViewTx(ctx context.Context, tx pgx.Tx, actor au
 			state = "disabled"
 		}
 	}
-	view := sourceView(source, owner, state, configured)
+	view := sourceView(source, owner, state, configured, installedVersion)
 	if view.InUse, view.Libraries, err = sourceLibrariesTx(ctx, tx, actor, key); err != nil {
 		return SourceView{}, nativeDomainMap(err)
 	}

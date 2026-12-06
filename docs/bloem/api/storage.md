@@ -1609,6 +1609,7 @@ Requires a current platform administrative context. Reports from memory, without
 | `enabled` | boolean | yes |  |
 | `in_use` | boolean | yes |  |
 | `installation_id` | integer or null (int64) | yes |  |
+| `installed_version` | string |  |  |
 | `libraries` | array of [`SourceLibrary`](#sourcelibrary) | yes |  |
 | `organization_id` | string or null | yes |  |
 | `owner_kind` | string | yes |  |

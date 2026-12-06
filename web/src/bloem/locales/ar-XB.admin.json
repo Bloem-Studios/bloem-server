@@ -1739,6 +1739,22 @@
       "value": "‏‮The saved settings could not be read. Reload connections before editing.‬"
     }
   ],
+  "bloem.admin.bookRequests.audiobookSetup.supersededCallout": [
+    {
+      "type": 0,
+      "value": "‏‮A storage-backed Bookwarehouse connection is already configured for this organization. Switch to it so credentials stay managed on the storage source.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.audiobookSetup.switchToStorage": [
+    {
+      "type": 0,
+      "value": "‏‮Switch to ‬"
+    },
+    {
+      "type": 1,
+      "value": "name"
+    }
+  ],
   "bloem.admin.bookRequests.audiobookSetup.title": [
     {
       "type": 0,
@@ -2497,6 +2513,22 @@
       "value": "‏‮This Bookwarehouse storage plugin uses the server address and API key already configured on its storage source.‬"
     }
   ],
+  "bloem.admin.bookRequests.ebookSetup.supersededCallout": [
+    {
+      "type": 0,
+      "value": "‏‮A storage-backed Bookwarehouse connection is already configured. Switch to it so credentials stay managed on the storage source.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.ebookSetup.switchToStorage": [
+    {
+      "type": 0,
+      "value": "‏‮Switch to ‬"
+    },
+    {
+      "type": 1,
+      "value": "name"
+    }
+  ],
   "bloem.admin.bookRequests.ebookSetup.title": [
     {
       "type": 0,
@@ -2507,6 +2539,120 @@
     {
       "type": 0,
       "value": "‏‮Not started‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.active": [
+    {
+      "type": 0,
+      "value": "‏‮Active‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.all": [
+    {
+      "type": 0,
+      "value": "‏‮All‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.attention": [
+    {
+      "type": 0,
+      "value": "‏‮Needs attention‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.awaitingLibrary": [
+    {
+      "type": 0,
+      "value": "‏‮Awaiting library‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.closed": [
+    {
+      "type": 0,
+      "value": "‏‮Closed‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.label": [
+    {
+      "type": 0,
+      "value": "‏‮Filter request queue‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No requests match the current filter.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.pending": [
+    {
+      "type": 0,
+      "value": "‏‮Pending‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.filter.ready": [
+    {
+      "type": 0,
+      "value": "‏‮Ready‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileAlreadyRunning": [
+    {
+      "type": 0,
+      "value": "‏‮Book request reconciliation is already running.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not start book request reconciliation.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileNow": [
+    {
+      "type": 0,
+      "value": "‏‮Run reconcile now‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconcileStarted": [
+    {
+      "type": 0,
+      "value": "‏‮Book request reconciliation started.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.reconciling": [
+    {
+      "type": 0,
+      "value": "‏‮Starting…‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not start library scan.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanLibraryNow": [
+    {
+      "type": 0,
+      "value": "‏‮Scan library now‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanStarted": [
+    {
+      "type": 0,
+      "value": "‏‮Library scan started.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.scanning": [
+    {
+      "type": 0,
+      "value": "‏‮Scanning…‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search by title, author, ISBN, or requester…‬"
     }
   ],
   "bloem.admin.directAccounts.accountNumberNotWhole": [
@@ -16936,6 +17082,16 @@
       "value": "‏‮A library uses this source, so only its keys can be changed.‬"
     }
   ],
+  "bloem.admin.storage.sourceRow.installedVersion": [
+    {
+      "type": 0,
+      "value": "‏‮v‬"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    }
+  ],
   "bloem.admin.storage.sourceRow.keep": [
     {
       "type": 0,
@@ -17186,6 +17342,20 @@
     {
       "type": 0,
       "value": "‏‮This version of the S3 plugin doesn't describe its settings, so the source can't be edited here.‬"
+    }
+  ],
+  "bloem.admin.storage.sourceRow.updateAvailable": [
+    {
+      "type": 0,
+      "value": "‏‮Update available (v‬"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
     }
   ],
   "bloem.admin.storage.sourceRow.upgrade": [
