@@ -1,7 +1,9 @@
 import { Building2, Library, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Link } from "react-router";
 
 import { useBloemT } from "@/bloem/i18n";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { useOrganizationOverview } from "@/hooks/queries/admin/organizationPeople";
@@ -126,6 +128,42 @@ export default function OrganizationOverviewPage() {
             <dd className="mt-1 tabular-nums">{organization.policy_revision}</dd>
           </div>
         </dl>
+      </div>
+
+      <div className="surface-panel rounded-2xl p-5">
+        <h2 className="font-medium">{bt("bloem.admin.organization.overview.quickActions")}</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/organization/people">
+              {bt("bloem.admin.organization.overview.actionPeople")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/organization/libraries">
+              {bt("bloem.admin.organization.overview.actionLibraries")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/organization/storage">
+              {bt("bloem.admin.organization.overview.actionStorage")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/requests?kind=ebook">
+              {bt("bloem.admin.organization.overview.actionEbookRequests")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/requests?kind=audiobook">
+              {bt("bloem.admin.organization.overview.actionAudiobookRequests")}
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/admin/organization/audit">
+              {bt("bloem.admin.organization.overview.actionAudit")}
+            </Link>
+          </Button>
+        </div>
       </div>
     </section>
   );

@@ -581,4 +581,22 @@ describe("organization audiobook queue", () => {
     expect(screen.getByRole("combobox", { name: "Connection" })).toHaveValue("bsr-1");
     expect(screen.getByRole("combobox", { name: "Library" })).toHaveValue("10");
   });
+  it("expands secret-free diagnostics for a request row", async () => {
+    mocks.list.mockResolvedValue({
+      requests: [
+        {
+          ...request("Diagnostic book"),
+          id: "req-diag-42",
+          status: "approved",
+          fulfilment: "awaiting_library",
+        },
+      ],
+    });
+    open();
+    await screen.findByText("Diagnostic book");
+    expect(screen.queryByText("req-diag-42")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
+    expect(screen.getByText("req-diag-42")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy diagnostics" })).toBeInTheDocument();
+  });
 });

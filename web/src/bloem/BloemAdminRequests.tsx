@@ -136,6 +136,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
   const qc = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [reason, setReason] = useState<Record<string, string>>({});
+  const [openDiagnostics, setOpenDiagnostics] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState<AdminQueueFilter>("all");
   const [search, setSearch] = useState("");
   const reconcile = useMutation({
@@ -300,6 +301,12 @@ function BookQueue({ ebook }: { ebook: boolean }) {
           <ul className="divide-y rounded-xl border">
             {filteredRequests.map((row) => {
               const hint = bookRequestStateHint(row, bt);
+              const stageSummary = [
+                row.status,
+                row.outcome,
+                row.fulfilment || "-",
+                `r${row.revision}`,
+              ].join(" / ");
               return (
                 <li key={row.id} className="space-y-3 p-4">
                   <div className="flex flex-wrap justify-between gap-2">
@@ -334,6 +341,99 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                   {row.outcome_reason && (
                     <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>
                   )}
+                  <div className="space-y-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={Boolean(openDiagnostics[row.id])}
+                      onClick={() =>
+                        setOpenDiagnostics((current) => ({
+                          ...current,
+                          [row.id]: !current[row.id],
+                        }))
+                      }
+                    >
+                      {bt("bloem.admin.bookRequests.queue.diagnostics")}
+                    </Button>
+                    {openDiagnostics[row.id] && (
+                      <div className="bg-muted/30 space-y-2 rounded-lg border px-3 py-2 text-xs">
+                        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {bt("bloem.admin.bookRequests.queue.diagnosticsId")}
+                            </dt>
+                            <dd className="font-mono break-all">{row.id}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {bt("bloem.admin.bookRequests.queue.diagnosticsStage")}
+                            </dt>
+                            <dd className="font-mono">{stageSummary}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {bt("bloem.admin.bookRequests.queue.diagnosticsCreated")}
+                            </dt>
+                            <dd className="font-mono">{row.created_at}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {bt("bloem.admin.bookRequests.queue.diagnosticsUpdated")}
+                            </dt>
+                            <dd className="font-mono">{row.updated_at}</dd>
+                          </div>
+                          {row.library_content_id && (
+                            <div>
+                              <dt className="text-muted-foreground">
+                                {bt("bloem.admin.bookRequests.queue.diagnosticsLibraryItem")}
+                              </dt>
+                              <dd className="font-mono break-all">{row.library_content_id}</dd>
+                            </div>
+                          )}
+                        </dl>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            const summary = JSON.stringify(
+                              {
+                                id: row.id,
+                                media_type: row.media_type,
+                                status: row.status,
+                                outcome: row.outcome,
+                                fulfilment: row.fulfilment,
+                                revision: row.revision,
+                                isbn: row.isbn ?? null,
+                                asin: row.asin ?? null,
+                                library_content_id: row.library_content_id ?? null,
+                                outcome_reason: row.outcome_reason ?? null,
+                                created_at: row.created_at,
+                                updated_at: row.updated_at,
+                              },
+                              null,
+                              2,
+                            );
+                            void navigator.clipboard
+                              ?.writeText(summary)
+                              .then(() =>
+                                toast.success(
+                                  bt("bloem.admin.bookRequests.queue.diagnosticsCopied"),
+                                ),
+                              )
+                              .catch(() =>
+                                toast.error(
+                                  bt("bloem.admin.bookRequests.queue.diagnosticsCopyFailed"),
+                                ),
+                              );
+                          }}
+                        >
+                          {bt("bloem.admin.bookRequests.queue.diagnosticsCopy")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                   {row.outcome === "active" &&
                     row.status !== "completed" &&
                     (!ebook || row.status === "pending" || row.fulfilment === "failed") && (

@@ -439,6 +439,33 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
             </label>
           </div>
         </details>
+        {(title.trim() || message.trim()) && (
+          <div
+            aria-label={bt("bloem.admin.announcements.livePreview")}
+            className={
+              severity === "critical"
+                ? "border-destructive/40 bg-destructive/10 space-y-2 rounded-lg border p-4"
+                : severity === "warning"
+                  ? "space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4"
+                  : "bg-muted/40 space-y-2 rounded-lg border p-4"
+            }
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium uppercase">
+                <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+                {bt("bloem.admin.announcements.livePreview")}
+              </span>
+              <span className="text-muted-foreground text-xs uppercase">
+                {bt("bloem.admin.announcements.severityName", { severity })}
+              </span>
+            </div>
+            {title.trim() && <p className="font-semibold">{title}</p>}
+            {message.trim() && <p className="text-sm whitespace-pre-wrap">{message}</p>}
+            {ctaLabel.trim() && (
+              <span className="inline-block text-sm font-medium">{ctaLabel}</span>
+            )}
+          </div>
+        )}
         {validation && (
           <p role="alert" className="text-destructive text-sm">
             {validation}

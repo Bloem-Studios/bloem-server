@@ -309,6 +309,12 @@
       "value": "⟦Ļîñķš, åŕţŵöŕķ åñđ éẋþîŕý~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.announcements.livePreview": [
+    {
+      "type": 0,
+      "value": "⟦Ļîṽé ṽîéŵéŕ þŕéṽîéŵ~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.announcements.loadingAnnouncements": [
     {
       "type": 0,
@@ -2655,6 +2661,60 @@
     {
       "type": 0,
       "value": "⟦Ñöţ šţåŕţéđ~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnostics": [
+    {
+      "type": 0,
+      "value": "⟦Đîåĝñöšţîçš~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopied": [
+    {
+      "type": 0,
+      "value": "⟦Đîåĝñöšţîçš çöþîéđ ţö çļîþƀöåŕđ.~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopy": [
+    {
+      "type": 0,
+      "value": "⟦Çöþý đîåĝñöšţîçš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopyFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ çöþý đîåĝñöšţîçš.~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCreated": [
+    {
+      "type": 0,
+      "value": "⟦Çŕéåţéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsId": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţ ÎĐ~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsLibraryItem": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕý îţéɱ~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsStage": [
+    {
+      "type": 0,
+      "value": "⟦Šţåĝé~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsUpdated": [
+    {
+      "type": 0,
+      "value": "⟦Ûþđåţéđ~~~⟧"
     }
   ],
   "bloem.admin.bookRequests.queue.filter.active": [
@@ -8897,6 +8957,42 @@
       "value": "⟦Åƀöûţ~~⟧"
     }
   ],
+  "bloem.admin.organization.overview.actionAudiobookRequests": [
+    {
+      "type": 0,
+      "value": "⟦Åûđîöƀööķ ŕéǫûéšţš~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.actionAudit": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽîţý åûđîţ~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.actionEbookRequests": [
+    {
+      "type": 0,
+      "value": "⟦Éƀööķ ŕéǫûéšţš~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.actionLibraries": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕîéš & åççéšš~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.actionPeople": [
+    {
+      "type": 0,
+      "value": "⟦Þéöþļé~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.actionStorage": [
+    {
+      "type": 0,
+      "value": "⟦Šţöŕåĝé šöûŕçéš~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.organization.overview.loadFailed": [
     {
       "type": 0,
@@ -8937,6 +9033,12 @@
     {
       "type": 0,
       "value": "⟦Þŕöƒîļéš~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.overview.quickActions": [
+    {
+      "type": 0,
+      "value": "⟦Ǫûîçķ åçţîöñš~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.overview.settingsRevision": [
@@ -12389,6 +12491,12 @@
       "value": "⟦Îššûé ŕéþöŕţîñĝ~~~~~~~⟧"
     }
   ],
+  "bloem.admin.platformOrganizations.list.actions": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîöñš~~~⟧"
+    }
+  ],
   "bloem.admin.platformOrganizations.list.active": [
     {
       "type": 0,
@@ -12423,6 +12531,26 @@
     {
       "type": 0,
       "value": "⟦Ļöåđîñĝ öŕĝåñîžåţîöñš~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.list.manage": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåñåĝé~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.list.manageOrganization": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåñåĝé "
+    },
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
     }
   ],
   "bloem.admin.platformOrganizations.list.nextPage": [

@@ -281,6 +281,12 @@
       "value": "‏‮Links, artwork and expiry‬"
     }
   ],
+  "bloem.admin.announcements.livePreview": [
+    {
+      "type": 0,
+      "value": "‏‮Live viewer preview‬"
+    }
+  ],
   "bloem.admin.announcements.loadingAnnouncements": [
     {
       "type": 0,
@@ -2539,6 +2545,60 @@
     {
       "type": 0,
       "value": "‏‮Not started‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnostics": [
+    {
+      "type": 0,
+      "value": "‏‮Diagnostics‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopied": [
+    {
+      "type": 0,
+      "value": "‏‮Diagnostics copied to clipboard.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopy": [
+    {
+      "type": 0,
+      "value": "‏‮Copy diagnostics‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCopyFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not copy diagnostics.‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsCreated": [
+    {
+      "type": 0,
+      "value": "‏‮Created‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsId": [
+    {
+      "type": 0,
+      "value": "‏‮Request ID‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsLibraryItem": [
+    {
+      "type": 0,
+      "value": "‏‮Library item‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsStage": [
+    {
+      "type": 0,
+      "value": "‏‮Stage‬"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.diagnosticsUpdated": [
+    {
+      "type": 0,
+      "value": "‏‮Updated‬"
     }
   ],
   "bloem.admin.bookRequests.queue.filter.active": [
@@ -8537,6 +8597,42 @@
       "value": "‏‮About‬"
     }
   ],
+  "bloem.admin.organization.overview.actionAudiobookRequests": [
+    {
+      "type": 0,
+      "value": "‏‮Audiobook requests‬"
+    }
+  ],
+  "bloem.admin.organization.overview.actionAudit": [
+    {
+      "type": 0,
+      "value": "‏‮Activity audit‬"
+    }
+  ],
+  "bloem.admin.organization.overview.actionEbookRequests": [
+    {
+      "type": 0,
+      "value": "‏‮Ebook requests‬"
+    }
+  ],
+  "bloem.admin.organization.overview.actionLibraries": [
+    {
+      "type": 0,
+      "value": "‏‮Libraries & access‬"
+    }
+  ],
+  "bloem.admin.organization.overview.actionPeople": [
+    {
+      "type": 0,
+      "value": "‏‮People‬"
+    }
+  ],
+  "bloem.admin.organization.overview.actionStorage": [
+    {
+      "type": 0,
+      "value": "‏‮Storage sources‬"
+    }
+  ],
   "bloem.admin.organization.overview.loadFailed": [
     {
       "type": 0,
@@ -8577,6 +8673,12 @@
     {
       "type": 0,
       "value": "‏‮Profiles‬"
+    }
+  ],
+  "bloem.admin.organization.overview.quickActions": [
+    {
+      "type": 0,
+      "value": "‏‮Quick actions‬"
     }
   ],
   "bloem.admin.organization.overview.settingsRevision": [
@@ -11829,6 +11931,12 @@
       "value": "‏‮Issue reporting‬"
     }
   ],
+  "bloem.admin.platformOrganizations.list.actions": [
+    {
+      "type": 0,
+      "value": "‏‮Actions‬"
+    }
+  ],
   "bloem.admin.platformOrganizations.list.active": [
     {
       "type": 0,
@@ -11863,6 +11971,22 @@
     {
       "type": 0,
       "value": "‏‮Loading organizations‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.list.manage": [
+    {
+      "type": 0,
+      "value": "‏‮Manage‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.list.manageOrganization": [
+    {
+      "type": 0,
+      "value": "‏‮Manage ‬"
+    },
+    {
+      "type": 1,
+      "value": "name"
     }
   ],
   "bloem.admin.platformOrganizations.list.nextPage": [

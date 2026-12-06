@@ -113,6 +113,8 @@
   "@bloem.admin.announcements.viewersWithLibraryAccess": { "description": "Announcements settings page: text in <option>." },
   "bloem.admin.announcements.warning": "Warning",
   "@bloem.admin.announcements.warning": { "description": "Announcements settings page: text in <option>." },
+  "bloem.admin.announcements.livePreview": "Live viewer preview",
+  "@bloem.admin.announcements.livePreview": { "description": "Announcements settings page: heading of the live inline banner preview card shown while composing." },
   "bloem.admin.announcements.withdraw": "Withdraw {title}",
   "@bloem.admin.announcements.withdraw": { "description": "Announcements settings page: accessible name (aria-label) of <Button>. {title} is item.body.title." },
   "bloem.admin.announcements.withdraw2": "Withdraw",

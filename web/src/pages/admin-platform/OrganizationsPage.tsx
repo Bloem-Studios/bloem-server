@@ -30,6 +30,7 @@ import {
   type OrganizationStatus,
 } from "@/hooks/queries/admin/organizations";
 import { AccountPicker } from "@/components/admin/policy/AccountPicker";
+import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -178,6 +179,8 @@ function CreateOrganizationDialog({
 export default function OrganizationsPage() {
   const bt = useBloemT();
   useDocumentTitle(bt("bloem.adminTitle.organizations"));
+  const navigate = useNavigate();
+  const adminContext = useOptionalAdminContext();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<OrganizationStatus | "all">("all");
@@ -276,34 +279,65 @@ export default function OrganizationsPage() {
                 <TableHead>{bt("bloem.admin.platformOrganizations.list.people")}</TableHead>
                 <TableHead>{bt("bloem.admin.platformOrganizations.list.profiles")}</TableHead>
                 <TableHead>{bt("bloem.admin.platformOrganizations.list.libraries")}</TableHead>
+                {adminContext ? (
+                  <TableHead>{bt("bloem.admin.platformOrganizations.list.actions")}</TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {organizations.data?.organizations.map((organization) => (
-                <TableRow key={organization.id}>
-                  <TableCell>
-                    <Link
-                      className="font-medium hover:underline"
-                      to={`/admin/platform/organizations/${organization.id}`}
-                    >
-                      {organization.name}
-                      <span className="text-muted-foreground block text-xs">
-                        {organization.slug}
-                      </span>
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={organization.status === "active" ? "default" : "secondary"}>
-                      {bt("bloem.admin.platformOrganizations.status.organization", {
-                        status: organization.status,
-                      })}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{organization.membership_count ?? 0}</TableCell>
-                  <TableCell>{organization.profile_count ?? 0}</TableCell>
-                  <TableCell>{organization.library_count ?? 0}</TableCell>
-                </TableRow>
-              ))}
+              {organizations.data?.organizations.map((organization) => {
+                const targetContext = adminContext?.available.find(
+                  (ctx) => ctx.key === `organization:${organization.id}`,
+                );
+                return (
+                  <TableRow key={organization.id}>
+                    <TableCell>
+                      <Link
+                        className="font-medium hover:underline"
+                        to={`/admin/platform/organizations/${organization.id}`}
+                      >
+                        {organization.name}
+                        <span className="text-muted-foreground block text-xs">
+                          {organization.slug}
+                        </span>
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={organization.status === "active" ? "default" : "secondary"}>
+                        {bt("bloem.admin.platformOrganizations.status.organization", {
+                          status: organization.status,
+                        })}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{organization.membership_count ?? 0}</TableCell>
+                    <TableCell>{organization.profile_count ?? 0}</TableCell>
+                    <TableCell>{organization.library_count ?? 0}</TableCell>
+                    {adminContext ? (
+                      <TableCell>
+                        {targetContext ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={adminContext.switching}
+                            aria-label={bt(
+                              "bloem.admin.platformOrganizations.list.manageOrganization",
+                              { name: organization.name },
+                            )}
+                            onClick={() => {
+                              void adminContext.switchContext(targetContext.key).then(() => {
+                                void navigate("/admin/organization/overview");
+                              });
+                            }}
+                          >
+                            {bt("bloem.admin.platformOrganizations.list.manage")}
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
