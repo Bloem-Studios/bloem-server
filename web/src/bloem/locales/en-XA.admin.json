@@ -5135,6 +5135,42 @@
       "value": "⟦Đöñé~~⟧"
     }
   ],
+  "bloem.admin.liveTv.channels.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.disabled": [
+    {
+      "type": 0,
+      "value": "⟦Đîšåƀļéđ~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.enabled": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ çĥåññéļš~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö çĥåññéļš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.unmapped": [
+    {
+      "type": 0,
+      "value": "⟦Ûñɱåþþéđ~~~~⟧"
+    }
+  ],
   "bloem.admin.liveTv.channels.fixMatch": [
     {
       "type": 0,
@@ -5175,6 +5211,12 @@
     {
       "type": 0,
       "value": "⟦Ñö çĥåññéļš ýéţ. Åđđ å ţûñéŕ öñ ţĥé Ţûñéŕš ţåƀ ƒîŕšţ.~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀý ñûɱƀéŕ, ñåɱé, öŕ šţåţîöñ ÎĐ…~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.liveTv.channels.showInLiveTv": [
@@ -8117,6 +8159,30 @@
       "value": "⟦Ñöţĥîñĝ ĥåš çĥåñĝéđ ýéţ.~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.organization.activity.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ éṽéñţš~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.issues": [
+    {
+      "type": 0,
+      "value": "⟦Îššûéš öñļý~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åçţîṽîţý~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åçţîṽîţý éṽéñţš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.organization.activity.invitations": [
     {
       "type": 0,
@@ -8163,6 +8229,12 @@
     {
       "type": 0,
       "value": "⟦Šķîþþéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.activity.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ƀý åçţîöñ, ţåŕĝéţ, öŕ åçţöŕ…~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.activity.showOlder": [
@@ -8601,6 +8673,36 @@
       "value": "⟦Ñöţĥîñĝ ĥåš ƀééñ çĥéçķéđ ýéţ.~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.organization.decisions.filter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.allowed": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åççéšš çĥéçķš~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åççéšš çĥéçķš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.refused": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéƒûšéđ~~~⟧"
+    }
+  ],
   "bloem.admin.organization.decisions.groupNumber": [
     {
       "type": 0,
@@ -8767,6 +8869,12 @@
     {
       "type": 0,
       "value": "⟦Ŕûļéš çĥéçķéđ~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.decisions.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀý åçţîöñ, ŕéåšöñ, öŕ åççöûñţ…~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.decisions.sensitiveHidden": [
@@ -8957,10 +9065,10 @@
       "value": "⟦Åƀöûţ~~⟧"
     }
   ],
-  "bloem.admin.organization.overview.actionAudiobookRequests": [
+  "bloem.admin.organization.overview.actionAccessGroups": [
     {
       "type": 0,
-      "value": "⟦Åûđîöƀööķ ŕéǫûéšţš~~~~~~~~~⟧"
+      "value": "⟦Åççéšš ĝŕöûþš~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.overview.actionAudit": [
@@ -8969,10 +9077,10 @@
       "value": "⟦Åçţîṽîţý åûđîţ~~~~~~~⟧"
     }
   ],
-  "bloem.admin.organization.overview.actionEbookRequests": [
+  "bloem.admin.organization.overview.actionInvitations": [
     {
       "type": 0,
-      "value": "⟦Éƀööķ ŕéǫûéšţš~~~~~~~⟧"
+      "value": "⟦Îñṽîţåţîöñš~~~~~⟧"
     }
   ],
   "bloem.admin.organization.overview.actionLibraries": [
@@ -12079,6 +12187,18 @@
     {
       "type": 0,
       "value": "⟦Þîçķ ţĥé åççéñţ çöļöûŕ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ļöĝîñ çåŕđ þŕéṽîéŵ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewSignIn": [
+    {
+      "type": 0,
+      "value": "⟦Šîĝñ îñ~~~⟧"
     }
   ],
   "bloem.admin.platformOrganizations.branding.remove": [
@@ -16231,6 +16351,12 @@
     {
       "type": 0,
       "value": "⟦Åđđ šţöŕåĝé šöûŕçé~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.addDialog.alsoInstallEbooks": [
+    {
+      "type": 0,
+      "value": "⟦Åļšö åđđ Ɓööķŵåŕéĥöûšé Éƀööķš ûšîñĝ ţĥîš ÛŔĻ åñđ ÅÞÎ ķéý~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.addDialog.apiKey": [

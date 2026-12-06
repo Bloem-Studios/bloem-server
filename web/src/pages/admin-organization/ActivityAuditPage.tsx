@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { adminV2Api, adminV2QueryKey, captureAdminRequestContext } from "@/api/adminV2Client";
@@ -8,6 +9,7 @@ import { useAccountNames } from "@/components/admin/policy/useAccountNames";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/datetime";
 
 interface AuditEvent {
@@ -32,10 +34,18 @@ export default function ActivityAuditPage() {
     return <p role="alert">{bt("bloem.admin.organization.activity.chooseOrganization")}</p>;
   return <OrganizationAudit key={active.key} context={active} />;
 }
+type ActivityFilter = "all" | "issues";
+const activityFilters: [ActivityFilter, BloemMessageKey][] = [
+  ["all", "bloem.admin.organization.activity.filter.all"],
+  ["issues", "bloem.admin.organization.activity.filter.issues"],
+];
+
 function OrganizationAudit({ context }: { context: AdminContextSummary }) {
   const bt = useBloemT();
   const authority = captureAdminRequestContext(context.key);
   const accountName = useAccountNames();
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [search, setSearch] = useState("");
   const query = useInfiniteQuery({
     queryKey: adminV2QueryKey(context.key, "organization", "activity", authority?.generation),
     initialPageParam: "",
@@ -49,6 +59,28 @@ function OrganizationAudit({ context }: { context: AdminContextSummary }) {
     getNextPageParam: (last) => last.next_cursor || undefined,
     retry: false,
   });
+  const allEvents = useMemo(
+    () => query.data?.pages.flatMap((page) => page.events) ?? [],
+    [query.data],
+  );
+  const filteredEvents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allEvents.filter((event) => {
+      const isOk = event.outcome === "success" || event.outcome === "succeeded";
+      if (filter === "issues" && isOk) return false;
+      if (!q) return true;
+      const hay = [
+        event.action,
+        activityLabel(event.action, bt),
+        event.target_id,
+        event.actor_account_id ? accountName(event.actor_account_id) : "",
+        event.outcome,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [allEvents, filter, search, bt, accountName]);
   return (
     <section className="admin-page space-y-6">
       <header className="space-y-2">
@@ -79,46 +111,79 @@ function OrganizationAudit({ context }: { context: AdminContextSummary }) {
       {query.isSuccess && query.data.pages[0]?.events.length === 0 && (
         <p className="text-muted-foreground">{bt("bloem.admin.organization.activity.empty")}</p>
       )}
-      {query.data && (
+      {allEvents.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label={bt("bloem.admin.organization.activity.filter.label")}
+            className="flex flex-wrap gap-1.5"
+          >
+            {activityFilters.map(([kind, labelKey]) => (
+              <Button
+                key={kind}
+                type="button"
+                size="sm"
+                variant={filter === kind ? "default" : "outline"}
+                aria-pressed={filter === kind}
+                onClick={() => setFilter(kind)}
+              >
+                {bt(labelKey)}
+              </Button>
+            ))}
+          </div>
+          <Input
+            type="search"
+            className="max-w-xs"
+            value={search}
+            aria-label={bt("bloem.admin.organization.activity.searchPlaceholder")}
+            placeholder={bt("bloem.admin.organization.activity.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+      {allEvents.length > 0 && filteredEvents.length === 0 && (
+        <p className="text-muted-foreground text-sm">
+          {bt("bloem.admin.organization.activity.filter.noMatches")}
+        </p>
+      )}
+      {filteredEvents.length > 0 && (
         <ol
           className="divide-border divide-y border-y"
           aria-label={bt("bloem.admin.organization.activity.title")}
         >
-          {query.data.pages
-            .flatMap((page) => page.events)
-            .map((event) => (
-              <li key={`${event.source}:${event.id}`} className="space-y-2 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="font-medium">{activityLabel(event.action, bt)}</h2>
-                  {event.outcome !== "success" && event.outcome !== "succeeded" ? (
-                    <Badge variant="outline">{outcomeLabel(event.outcome, bt)}</Badge>
-                  ) : null}
-                </div>
-                <p className="text-muted-foreground text-sm">
-                  {event.actor_account_id
-                    ? bt("bloem.admin.organization.activity.byAccount", {
-                        date: formatDate(event.created_at),
-                        actor: accountName(event.actor_account_id),
-                        time: (chunks) => <time dateTime={event.created_at}>{chunks}</time>,
-                      })
-                    : bt("bloem.admin.organization.activity.byBloem", {
-                        date: formatDate(event.created_at),
-                        time: (chunks) => <time dateTime={event.created_at}>{chunks}</time>,
-                      })}
-                </p>
-                <details className="text-muted-foreground text-xs">
-                  <summary className="hover:text-foreground cursor-pointer transition-colors">
-                    {bt("bloem.admin.organization.activity.details")}
-                  </summary>
-                  <p className="mt-1 font-mono break-all">
-                    {bt("bloem.admin.organization.activity.technical", {
-                      action: event.action,
-                      targetId: event.target_id,
+          {filteredEvents.map((event) => (
+            <li key={`${event.source}:${event.id}`} className="space-y-2 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-medium">{activityLabel(event.action, bt)}</h2>
+                {event.outcome !== "success" && event.outcome !== "succeeded" ? (
+                  <Badge variant="outline">{outcomeLabel(event.outcome, bt)}</Badge>
+                ) : null}
+              </div>
+              <p className="text-muted-foreground text-sm">
+                {event.actor_account_id
+                  ? bt("bloem.admin.organization.activity.byAccount", {
+                      date: formatDate(event.created_at),
+                      actor: accountName(event.actor_account_id),
+                      time: (chunks) => <time dateTime={event.created_at}>{chunks}</time>,
+                    })
+                  : bt("bloem.admin.organization.activity.byBloem", {
+                      date: formatDate(event.created_at),
+                      time: (chunks) => <time dateTime={event.created_at}>{chunks}</time>,
                     })}
-                  </p>
-                </details>
-              </li>
-            ))}
+              </p>
+              <details className="text-muted-foreground text-xs">
+                <summary className="hover:text-foreground cursor-pointer transition-colors">
+                  {bt("bloem.admin.organization.activity.details")}
+                </summary>
+                <p className="mt-1 font-mono break-all">
+                  {bt("bloem.admin.organization.activity.technical", {
+                    action: event.action,
+                    targetId: event.target_id,
+                  })}
+                </p>
+              </details>
+            </li>
+          ))}
         </ol>
       )}
       {query.hasNextPage && (

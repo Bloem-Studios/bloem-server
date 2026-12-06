@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Plus, Radar, RefreshCw, Trash2, X } from "lucide-react";
 import type { LiveTVDiscoveredTuner } from "@/api/bloemTypes";
-import { useBloemT, type BloemTranslate } from "@/bloem/i18n";
+import { useBloemT, type BloemMessageKey, type BloemTranslate } from "@/bloem/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -357,12 +357,22 @@ function TunersTab() {
   );
 }
 
+type AdminChannelFilter = "all" | "enabled" | "disabled" | "unmapped";
+const adminChannelFilters: [AdminChannelFilter, BloemMessageKey][] = [
+  ["all", "bloem.admin.liveTv.channels.filter.all"],
+  ["enabled", "bloem.admin.liveTv.channels.filter.enabled"],
+  ["disabled", "bloem.admin.liveTv.channels.filter.disabled"],
+  ["unmapped", "bloem.admin.liveTv.channels.filter.unmapped"],
+];
+
 function ChannelsTab() {
   const bt = useBloemT();
   const channels = useLiveTVChannels();
   const patchChannel = usePatchLiveTVChannel();
   const [editingStation, setEditingStation] = useState<string | null>(null);
   const [stationDrafts, setStationDrafts] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<AdminChannelFilter>("all");
 
   const sorted = useMemo(
     () =>
@@ -374,28 +384,75 @@ function ChannelsTab() {
     [channels.data],
   );
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sorted.filter((ch) => {
+      if (filter === "enabled" && !ch.enabled) return false;
+      if (filter === "disabled" && ch.enabled) return false;
+      if (filter === "unmapped" && ch.guide_station_id) return false;
+      if (!q) return true;
+      const hay =
+        `${ch.number_override || ch.number} ${ch.callsign} ${ch.name} ${ch.guide_station_id}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [sorted, search, filter]);
+
   const mappedCount = sorted.filter((ch) => Boolean(ch.guide_station_id)).length;
 
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">{bt("bloem.admin.liveTv.channels.intro")}</p>
       {sorted.length > 0 ? (
-        <p className="text-muted-foreground text-xs">
-          {bt(
-            mappedCount < sorted.length
-              ? "bloem.admin.liveTv.channels.coverage"
-              : "bloem.admin.liveTv.channels.coverageComplete",
-            { mapped: mappedCount, total: sorted.length, totalShown: sorted.length },
-          )}
-        </p>
+        <>
+          <p className="text-muted-foreground text-xs">
+            {bt(
+              mappedCount < sorted.length
+                ? "bloem.admin.liveTv.channels.coverage"
+                : "bloem.admin.liveTv.channels.coverageComplete",
+              { mapped: mappedCount, total: sorted.length, totalShown: filtered.length },
+            )}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label={bt("bloem.admin.liveTv.channels.filter.label")}
+              className="flex flex-wrap gap-1.5"
+            >
+              {adminChannelFilters.map(([kind, labelKey]) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  size="sm"
+                  variant={filter === kind ? "default" : "outline"}
+                  aria-pressed={filter === kind}
+                  onClick={() => setFilter(kind)}
+                >
+                  {bt(labelKey)}
+                </Button>
+              ))}
+            </div>
+            <Input
+              type="search"
+              className="max-w-xs"
+              value={search}
+              aria-label={bt("bloem.admin.liveTv.channels.searchPlaceholder")}
+              placeholder={bt("bloem.admin.liveTv.channels.searchPlaceholder")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+        </>
       ) : null}
       {channels.isLoading ? (
         <p className="text-muted-foreground text-sm">{bt("bloem.admin.liveTv.loading")}</p>
       ) : sorted.length === 0 ? (
         <p className="text-muted-foreground text-sm">{bt("bloem.admin.liveTv.channels.none")}</p>
+      ) : filtered.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          {bt("bloem.admin.liveTv.channels.filter.noMatches")}
+        </p>
       ) : (
         <ul className="divide-border divide-y border-y">
-          {sorted.map((channel) => {
+          {filtered.map((channel) => {
             const mapped = Boolean(channel.guide_station_id);
             const editing = editingStation === channel.id;
             const stationValue = stationDrafts[channel.id] ?? channel.guide_station_id ?? "";

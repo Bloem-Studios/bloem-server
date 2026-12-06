@@ -2257,6 +2257,28 @@
       "value": "Opening your library preview…"
     }
   ],
+  "bloem.requests.alsoRequestAudiobook": [
+    {
+      "type": 0,
+      "value": "Also request the audiobook"
+    }
+  ],
+  "bloem.requests.alsoRequestEbook": [
+    {
+      "type": 0,
+      "value": "Also request the ebook"
+    }
+  ],
+  "bloem.requests.alsoRequestFailed": [
+    {
+      "type": 0,
+      "value": "Primary request submitted, but the companion format could not be requested: "
+    },
+    {
+      "type": 1,
+      "value": "error"
+    }
+  ],
   "bloem.requests.audiobook.identifierHint": [
     {
       "type": 0,
@@ -2309,6 +2331,12 @@
     {
       "type": 0,
       "value": "Audiobook requests are unavailable for this profile."
+    }
+  ],
+  "bloem.requests.bothRequested": [
+    {
+      "type": 0,
+      "value": "Requested both ebook and audiobook."
     }
   ],
   "bloem.requests.cancel": [

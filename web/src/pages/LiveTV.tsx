@@ -285,11 +285,43 @@ function LiveTVContent() {
         </TabsList>
 
         <TabsContent value="guide" className="space-y-4">
+          {channels.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Input
+                value={channelFilter}
+                onChange={(e) => setChannelFilter(e.target.value)}
+                placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
+                className="max-w-sm"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant={favoritesOnly ? "default" : "outline"}
+                aria-pressed={favoritesOnly}
+                onClick={() => setFavoritesOnly((prev) => !prev)}
+              >
+                <Star className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")} aria-hidden />
+                {bt("bloem.liveTv.page.favoritesOnly")}
+              </Button>
+              {(channelFilter.trim() || favoritesOnly) && (
+                <p className="text-muted-foreground text-xs">
+                  {bt("bloem.liveTv.page.filterCount", {
+                    shown: filteredChannels.length,
+                    total: channels.length,
+                  })}
+                </p>
+              )}
+            </div>
+          )}
           {guide.isLoading ? (
             <p className="text-muted-foreground text-sm">{bt("bloem.liveTv.page.loadingGuide")}</p>
+          ) : (channelFilter.trim() || favoritesOnly) && filteredChannels.length === 0 ? (
+            <p className="text-muted-foreground py-6 text-sm">
+              {bt("bloem.liveTv.page.noFilterMatches")}
+            </p>
           ) : (
             <LiveTVGuideGrid
-              channels={channels}
+              channels={filteredChannels}
               programs={programs}
               selectedChannelId={selected?.id ?? null}
               now={now}

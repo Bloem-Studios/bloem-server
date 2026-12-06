@@ -51,9 +51,9 @@ it("renders organization-scoped health and revision counts", async () => {
   expect(screen.getByText("4,200")).toBeInTheDocument();
   expect(screen.getByText("6,500")).toBeInTheDocument();
   expect(screen.getByText("Settings revision").nextSibling).toHaveTextContent("12");
-  expect(screen.getByRole("link", { name: "Ebook requests" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Activity audit" })).toHaveAttribute(
     "href",
-    "/admin/requests?kind=ebook",
+    "/admin/organization/activity",
   );
   expect(screen.getByRole("link", { name: "Storage sources" })).toHaveAttribute(
     "href",

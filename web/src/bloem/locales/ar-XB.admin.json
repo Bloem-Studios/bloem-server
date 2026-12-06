@@ -4931,6 +4931,42 @@
       "value": "‏‮Done‬"
     }
   ],
+  "bloem.admin.liveTv.channels.filter.all": [
+    {
+      "type": 0,
+      "value": "‏‮All‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.disabled": [
+    {
+      "type": 0,
+      "value": "‏‮Disabled‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.enabled": [
+    {
+      "type": 0,
+      "value": "‏‮Enabled‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.label": [
+    {
+      "type": 0,
+      "value": "‏‮Filter channels‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No channels match the current filter.‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.filter.unmapped": [
+    {
+      "type": 0,
+      "value": "‏‮Unmapped‬"
+    }
+  ],
   "bloem.admin.liveTv.channels.fixMatch": [
     {
       "type": 0,
@@ -4971,6 +5007,12 @@
     {
       "type": 0,
       "value": "‏‮No channels yet. Add a tuner on the Tuners tab first.‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search by number, name, or station ID…‬"
     }
   ],
   "bloem.admin.liveTv.channels.showInLiveTv": [
@@ -7817,6 +7859,30 @@
       "value": "‏‮Nothing has changed yet.‬"
     }
   ],
+  "bloem.admin.organization.activity.filter.all": [
+    {
+      "type": 0,
+      "value": "‏‮All events‬"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.issues": [
+    {
+      "type": 0,
+      "value": "‏‮Issues only‬"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.label": [
+    {
+      "type": 0,
+      "value": "‏‮Filter activity‬"
+    }
+  ],
+  "bloem.admin.organization.activity.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No activity events match the current filter.‬"
+    }
+  ],
   "bloem.admin.organization.activity.invitations": [
     {
       "type": 0,
@@ -7863,6 +7929,12 @@
     {
       "type": 0,
       "value": "‏‮Skipped‬"
+    }
+  ],
+  "bloem.admin.organization.activity.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Filter by action, target, or actor…‬"
     }
   ],
   "bloem.admin.organization.activity.showOlder": [
@@ -8269,6 +8341,36 @@
       "value": "‏‮Nothing has been checked yet.‬"
     }
   ],
+  "bloem.admin.organization.decisions.filter.all": [
+    {
+      "type": 0,
+      "value": "‏‮All‬"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.allowed": [
+    {
+      "type": 0,
+      "value": "‏‮Allowed‬"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.label": [
+    {
+      "type": 0,
+      "value": "‏‮Filter access checks‬"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No access checks match the current filter.‬"
+    }
+  ],
+  "bloem.admin.organization.decisions.filter.refused": [
+    {
+      "type": 0,
+      "value": "‏‮Refused‬"
+    }
+  ],
   "bloem.admin.organization.decisions.groupNumber": [
     {
       "type": 0,
@@ -8419,6 +8521,12 @@
     {
       "type": 0,
       "value": "‏‮Rules checked‬"
+    }
+  ],
+  "bloem.admin.organization.decisions.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Search by action, reason, or account…‬"
     }
   ],
   "bloem.admin.organization.decisions.sensitiveHidden": [
@@ -8597,10 +8705,10 @@
       "value": "‏‮About‬"
     }
   ],
-  "bloem.admin.organization.overview.actionAudiobookRequests": [
+  "bloem.admin.organization.overview.actionAccessGroups": [
     {
       "type": 0,
-      "value": "‏‮Audiobook requests‬"
+      "value": "‏‮Access groups‬"
     }
   ],
   "bloem.admin.organization.overview.actionAudit": [
@@ -8609,10 +8717,10 @@
       "value": "‏‮Activity audit‬"
     }
   ],
-  "bloem.admin.organization.overview.actionEbookRequests": [
+  "bloem.admin.organization.overview.actionInvitations": [
     {
       "type": 0,
-      "value": "‏‮Ebook requests‬"
+      "value": "‏‮Invitations‬"
     }
   ],
   "bloem.admin.organization.overview.actionLibraries": [
@@ -11547,6 +11655,18 @@
     {
       "type": 0,
       "value": "‏‮Pick the accent colour‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Login card preview‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.branding.previewSignIn": [
+    {
+      "type": 0,
+      "value": "‏‮Sign in‬"
     }
   ],
   "bloem.admin.platformOrganizations.branding.remove": [
@@ -15451,6 +15571,12 @@
     {
       "type": 0,
       "value": "‏‮Add storage source‬"
+    }
+  ],
+  "bloem.admin.storage.addDialog.alsoInstallEbooks": [
+    {
+      "type": 0,
+      "value": "‏‮Also add Bookwarehouse Ebooks using this URL and API key‬"
     }
   ],
   "bloem.admin.storage.addDialog.apiKey": [

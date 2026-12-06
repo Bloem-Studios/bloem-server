@@ -3,7 +3,9 @@ import { ChevronRight, ShieldCheck, ShieldX } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { adminV2Api, adminV2QueryKey } from "@/api/adminV2Client";
-import { useBloemT } from "@/bloem/i18n";
+import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   accessActionLabel,
   accessReasonLabel,
@@ -29,11 +31,20 @@ interface DecisionExplanation {
   policy_versions: Array<{ kind: string; name?: string; version: number }>;
 }
 
+type DecisionFilter = "all" | "allowed" | "refused";
+const decisionFilters: [DecisionFilter, BloemMessageKey][] = [
+  ["all", "bloem.admin.organization.decisions.filter.all"],
+  ["refused", "bloem.admin.organization.decisions.filter.refused"],
+  ["allowed", "bloem.admin.organization.decisions.filter.allowed"],
+];
+
 export default function PolicyDecisionsPage() {
   const bt = useBloemT();
   const { active } = useAdminContext();
   const contextKey = active?.key ?? "organization:unavailable";
   const [selectedID, setSelectedID] = useState<number>();
+  const [filter, setFilter] = useState<DecisionFilter>("all");
+  const [search, setSearch] = useState("");
   const decisions = useInfiniteQuery({
     queryKey: adminV2QueryKey(contextKey, "organization", "policy-decisions", "list"),
     queryFn: ({ pageParam }) =>
@@ -60,7 +71,29 @@ export default function PolicyDecisionsPage() {
     [libraryQuery.data],
   );
   useDocumentTitle(bt("bloem.admin.organization.decisions.title"));
-  const rows = decisions.data?.pages.flatMap((page) => page.decisions) ?? [];
+  const rows = useMemo(
+    () => decisions.data?.pages.flatMap((page) => page.decisions) ?? [],
+    [decisions.data],
+  );
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((decision) => {
+      if (filter === "allowed" && !decision.allowed) return false;
+      if (filter === "refused" && decision.allowed) return false;
+      if (!q) return true;
+      const hay = [
+        decision.action,
+        accessActionLabel(decision.action),
+        decision.reason_code,
+        accessReasonLabel(decision.reason_code),
+        decision.subject.account_id ? String(decision.subject.account_id) : "",
+        decision.group.name ?? "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [rows, filter, search]);
 
   return (
     <section className="admin-page space-y-6">
@@ -93,74 +126,110 @@ export default function PolicyDecisionsPage() {
         </p>
       ) : null}
       {rows.length ? (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="space-y-2">
-            {rows.map((decision) => (
-              <button
-                key={decision.id}
-                type="button"
-                aria-pressed={decision.id === selectedID}
-                onClick={() => setSelectedID(decision.id)}
-                className="surface-panel focus-visible:ring-ring hover:bg-muted/40 aria-pressed:border-primary flex w-full items-center gap-3 rounded-xl border border-transparent p-4 text-start transition-colors outline-none focus-visible:ring-2"
-              >
-                {decision.allowed ? (
-                  <ShieldCheck className="size-5 shrink-0 text-emerald-600" aria-hidden />
-                ) : (
-                  <ShieldX className="text-destructive size-5 shrink-0" aria-hidden />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">
-                    {bt(
-                      decision.allowed
-                        ? "bloem.admin.organization.decisions.allowed"
-                        : "bloem.admin.organization.decisions.refused",
-                      {
-                        action: accessActionLabel(decision.action),
-                      },
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label={bt("bloem.admin.organization.decisions.filter.label")}
+              className="flex flex-wrap gap-1.5"
+            >
+              {decisionFilters.map(([kind, labelKey]) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  size="sm"
+                  variant={filter === kind ? "default" : "outline"}
+                  aria-pressed={filter === kind}
+                  onClick={() => setFilter(kind)}
+                >
+                  {bt(labelKey)}
+                </Button>
+              ))}
+            </div>
+            <Input
+              type="search"
+              className="max-w-xs"
+              value={search}
+              aria-label={bt("bloem.admin.organization.decisions.searchPlaceholder")}
+              placeholder={bt("bloem.admin.organization.decisions.searchPlaceholder")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          {filteredRows.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.admin.organization.decisions.filter.noMatches")}
+            </p>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <div className="space-y-2">
+                {filteredRows.map((decision) => (
+                  <button
+                    key={decision.id}
+                    type="button"
+                    aria-pressed={decision.id === selectedID}
+                    onClick={() => setSelectedID(decision.id)}
+                    className="surface-panel focus-visible:ring-ring hover:bg-muted/40 aria-pressed:border-primary flex w-full items-center gap-3 rounded-xl border border-transparent p-4 text-start transition-colors outline-none focus-visible:ring-2"
+                  >
+                    {decision.allowed ? (
+                      <ShieldCheck className="size-5 shrink-0 text-emerald-600" aria-hidden />
+                    ) : (
+                      <ShieldX className="text-destructive size-5 shrink-0" aria-hidden />
                     )}
-                  </span>
-                  <span className="text-muted-foreground block truncate text-sm">
-                    {decision.allowed
-                      ? formatDateTime(decision.timestamp)
-                      : bt("bloem.admin.organization.decisions.reasonAndTime", {
-                          reason: accessReasonLabel(decision.reason_code),
-                          time: formatDateTime(decision.timestamp),
-                        })}
-                  </span>
-                </span>
-                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              </button>
-            ))}
-            {decisions.hasNextPage ? (
-              <button
-                type="button"
-                className="border-border hover:bg-muted w-full rounded-lg border px-3 py-2 text-sm font-medium transition-colors"
-                onClick={() => void decisions.fetchNextPage()}
-                disabled={decisions.isFetchingNextPage}
-              >
-                {decisions.isFetchingNextPage
-                  ? bt("bloem.admin.organization.decisions.loading")
-                  : bt("bloem.admin.organization.decisions.showMore")}
-              </button>
-            ) : null}
-          </div>
-          <div className="surface-panel min-h-48 rounded-2xl p-5 lg:sticky lg:top-4 lg:self-start">
-            {selectedID === undefined ? (
-              <p className="text-muted-foreground text-sm">
-                {bt("bloem.admin.organization.decisions.pickOne")}
-              </p>
-            ) : selected.isLoading ? (
-              <p className="text-muted-foreground text-sm">
-                {bt("bloem.admin.organization.decisions.loading")}
-              </p>
-            ) : selected.isError ? (
-              <p className="text-destructive text-sm" role="alert">
-                {bt("bloem.admin.organization.decisions.detailLoadFailed")}
-              </p>
-            ) : selected.data ? (
-              <DecisionDetails decision={selected.data} libraries={libraries} />
-            ) : null}
-          </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">
+                        {bt(
+                          decision.allowed
+                            ? "bloem.admin.organization.decisions.allowed"
+                            : "bloem.admin.organization.decisions.refused",
+                          {
+                            action: accessActionLabel(decision.action),
+                          },
+                        )}
+                      </span>
+                      <span className="text-muted-foreground block truncate text-sm">
+                        {decision.allowed
+                          ? formatDateTime(decision.timestamp)
+                          : bt("bloem.admin.organization.decisions.reasonAndTime", {
+                              reason: accessReasonLabel(decision.reason_code),
+                              time: formatDateTime(decision.timestamp),
+                            })}
+                      </span>
+                    </span>
+                    <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                  </button>
+                ))}
+                {decisions.hasNextPage ? (
+                  <button
+                    type="button"
+                    className="border-border hover:bg-muted w-full rounded-lg border px-3 py-2 text-sm font-medium transition-colors"
+                    onClick={() => void decisions.fetchNextPage()}
+                    disabled={decisions.isFetchingNextPage}
+                  >
+                    {decisions.isFetchingNextPage
+                      ? bt("bloem.admin.organization.decisions.loading")
+                      : bt("bloem.admin.organization.decisions.showMore")}
+                  </button>
+                ) : null}
+              </div>
+              <div className="surface-panel min-h-48 rounded-2xl p-5 lg:sticky lg:top-4 lg:self-start">
+                {selectedID === undefined ? (
+                  <p className="text-muted-foreground text-sm">
+                    {bt("bloem.admin.organization.decisions.pickOne")}
+                  </p>
+                ) : selected.isLoading ? (
+                  <p className="text-muted-foreground text-sm">
+                    {bt("bloem.admin.organization.decisions.loading")}
+                  </p>
+                ) : selected.isError ? (
+                  <p className="text-destructive text-sm" role="alert">
+                    {bt("bloem.admin.organization.decisions.detailLoadFailed")}
+                  </p>
+                ) : selected.data ? (
+                  <DecisionDetails decision={selected.data} libraries={libraries} />
+                ) : null}
+              </div>
+            </div>
+          )}
         </div>
       ) : null}
     </section>
