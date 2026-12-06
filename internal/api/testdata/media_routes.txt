@@ -1524,6 +1524,7 @@ POST /api/bloem/v2/admin/platform/promotions/	non-media
 DELETE /api/bloem/v2/admin/platform/promotions/{id}	non-media
 PUT /api/bloem/v2/admin/platform/promotions/{id}	non-media
 GET /api/bloem/v2/admin/platform/storage/status	non-media
+GET /api/bloem/v2/admin/platform/storage/support-bundle	non-media
 GET /api/bloem/v2/admin/platform/tenants	non-media
 POST /api/bloem/v2/admin/platform/tenants	non-media
 DELETE /api/bloem/v2/admin/platform/tenants/{id}	non-media

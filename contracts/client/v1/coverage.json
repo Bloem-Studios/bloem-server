@@ -2390,6 +2390,10 @@
       "reason": "Internal abr1 provider receipt envelope decoded and validated by the host, never returned by HTTP. Admin acquisition responses expose sanitized status and validated acquisition decisions instead."
     },
     {
+      "type": "internal/bookrequests.BookRequestEvent",
+      "reason": "WebSocket user-state notification payload emitted on book_request.updated to trigger live queue refreshes in the embedded web app; native clients refresh requests via the registered HTTP endpoints."
+    },
+    {
       "type": "internal/models.Episode",
       "reason": "Internal catalog record; native clients decode the registered API v2 episode and season projections."
     },
@@ -2892,6 +2896,14 @@
     {
       "type": "internal/api/handlers.BloemOrganizationDomainsResponse",
       "reason": "Platform-administration list of an organization's domains, read by the embedded web app's platform pages and the storefront; no native client manages domains."
+    },
+    {
+      "type": "internal/api/handlers.BloemSupportBundle",
+      "reason": "Platform-administration redacted diagnostics export returned by /api/bloem/v2/admin/platform/storage/support-bundle for the embedded web admin UI; no native client decodes support bundles."
+    },
+    {
+      "type": "internal/api/handlers.BloemSupportRuntime",
+      "reason": "Runtime metadata nested inside BloemSupportBundle for the embedded web admin diagnostics export; no native client decodes support bundles."
     },
     {
       "type": "internal/api/handlers.BloemPlatformAccountCreateRequest",
