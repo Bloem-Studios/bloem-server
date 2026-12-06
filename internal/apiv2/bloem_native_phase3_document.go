@@ -57,12 +57,13 @@ func registerBloemLiveTVWave2Document(reg *Registry) {
 }
 
 func registerBloemCanonicalOrganizationStorefrontDocument(reg *Registry) {
+	const invalidJSON = "invalid_json: the body is not valid JSON."
 	notFound := "not_found: no such organization (a malformed ID answers the same)."
 	defaultOrg := "default_organization: the default organization uses the server's branding settings."
 
 	limits := bloemStorefrontOp(reg, http.MethodPatch, "/organizations/{id}/limits", "updateBloemPlatformOrganizationLimits",
 		"Change seats and shared conversions for any organization.", http.StatusOK, map[int]string{
-			400: "invalid_json: the body is not valid JSON.",
+			400: invalidJSON,
 			404: notFound,
 			422: "validation: slots must be at least 1 and transcodes 0 or more.",
 		})
@@ -74,7 +75,7 @@ func registerBloemCanonicalOrganizationStorefrontDocument(reg *Registry) {
 
 	add := bloemStorefrontOp(reg, http.MethodPost, "/organizations/{id}/domains", "addBloemPlatformOrganizationDomain",
 		"Register a domain to an organization.", http.StatusCreated, map[int]string{
-			400: "invalid_json: the body is not valid JSON.", 404: notFound,
+			400: invalidJSON, 404: notFound,
 			409: "domain_taken: the host is already registered.",
 			422: "invalid_host: a host is a lower-case name with at least one dot, without scheme, port or path.",
 		})
@@ -94,7 +95,7 @@ func registerBloemCanonicalOrganizationStorefrontDocument(reg *Registry) {
 
 	update := bloemStorefrontOp(reg, http.MethodPut, "/organizations/{id}/branding", "updateBloemPlatformOrganizationBranding",
 		"Change an organization's branding.", http.StatusOK, map[int]string{
-			400: "invalid_json: the body is not valid JSON.", 404: notFound, 409: defaultOrg,
+			400: invalidJSON, 404: notFound, 409: defaultOrg,
 			422: "validation: invalid branding fields.",
 		})
 	registerBloemChiDocument[BloemTenantBrandingUpdateInput, BloemTenantBrandingOutput](reg, update)

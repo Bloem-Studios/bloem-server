@@ -130,7 +130,9 @@ func (t *ChannelHealthTracker) Get(channelID string) ChannelHealth {
 	defer t.mu.Unlock()
 
 	if elem, ok := t.entries[channelID]; ok {
-		return cloneChannelHealth(elem.Value.(*channelHealthNode).state)
+		if node, ok := elem.Value.(*channelHealthNode); ok {
+			return cloneChannelHealth(node.state)
+		}
 	}
 	return ChannelHealth{ChannelID: channelID, Status: ChannelHealthStatusUnknown}
 }
@@ -146,7 +148,9 @@ func (t *ChannelHealthTracker) Snapshot() map[string]ChannelHealth {
 
 	out = make(map[string]ChannelHealth, len(t.entries))
 	for id, elem := range t.entries {
-		out[id] = cloneChannelHealth(elem.Value.(*channelHealthNode).state)
+		if node, ok := elem.Value.(*channelHealthNode); ok {
+			out[id] = cloneChannelHealth(node.state)
+		}
 	}
 	return out
 }
@@ -170,8 +174,10 @@ func (t *ChannelHealthTracker) clock() time.Time {
 
 func (t *ChannelHealthTracker) touchLocked(channelID string) *channelHealthNode {
 	if elem, ok := t.entries[channelID]; ok {
-		t.order.MoveToFront(elem)
-		return elem.Value.(*channelHealthNode)
+		if node, ok := elem.Value.(*channelHealthNode); ok {
+			t.order.MoveToFront(elem)
+			return node
+		}
 	}
 	for len(t.entries) >= t.maxSize {
 		oldest := t.order.Back()
@@ -179,7 +185,9 @@ func (t *ChannelHealthTracker) touchLocked(channelID string) *channelHealthNode 
 			break
 		}
 		t.order.Remove(oldest)
-		delete(t.entries, oldest.Value.(*channelHealthNode).channelID)
+		if node, ok := oldest.Value.(*channelHealthNode); ok {
+			delete(t.entries, node.channelID)
+		}
 	}
 	node := &channelHealthNode{
 		channelID: channelID,
@@ -337,45 +345,54 @@ func (s *Service) ProbeChannel(ctx context.Context, channelID string) (ChannelPr
 	}, nil
 }
 
+func (s *Service) acquireXtreamProbeClient(ctx context.Context, tuner *Tuner) (*xtreamClient, func(), string, error) {
+	if s.xtreamProbeClientFn != nil {
+		client, err := s.xtreamProbeClientFn(ctx, tuner)
+		if err != nil {
+			return nil, nil, classifyProbeError(ctx, err), nil
+		}
+		return client, func() {}, "", nil
+	}
+	store, storeErr := s.xtreamStore()
+	if storeErr != nil {
+		return nil, nil, "", storeErr
+	}
+	leaseID := uuid.NewString()
+	claimCtx, cancelClaim := context.WithTimeout(ctx, 5*time.Second)
+	claimErr := store.claimXtreamLease(claimCtx, tuner.ID, leaseID)
+	cancelClaim()
+	if claimErr != nil {
+		cleanupCtx, stopCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_ = store.releaseXtreamLease(cleanupCtx, tuner.ID, leaseID)
+		stopCleanup()
+		if errors.Is(claimErr, ErrLimitExceeded) {
+			return nil, nil, "", claimErr
+		}
+		return nil, nil, "xtream provider lease failed", nil
+	}
+	release := func() {
+		cleanupCtx, stopCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer stopCleanup()
+		_ = store.releaseXtreamLease(cleanupCtx, tuner.ID, leaseID)
+	}
+	client, err := s.xtreamClientForTuner(ctx, tuner)
+	if err != nil {
+		release()
+		return nil, nil, "xtream provider credentials unavailable", nil
+	}
+	return client, release, "", nil
+}
+
 func (s *Service) probeXtreamChannel(ctx context.Context, channel *Channel, tuner *Tuner) (string, string, error) {
 	streamID, err := xtreamStreamID(channel)
 	if err != nil {
 		return "", "invalid Xtream channel source", nil
 	}
-	var client *xtreamClient
-	if s.xtreamProbeClientFn != nil {
-		client, err = s.xtreamProbeClientFn(ctx, tuner)
-		if err != nil {
-			return "", classifyProbeError(ctx, err), nil
-		}
-	} else {
-		store, storeErr := s.xtreamStore()
-		if storeErr != nil {
-			return "", "", storeErr
-		}
-		leaseID := uuid.NewString()
-		claimCtx, cancelClaim := context.WithTimeout(ctx, 5*time.Second)
-		claimErr := store.claimXtreamLease(claimCtx, tuner.ID, leaseID)
-		cancelClaim()
-		if claimErr != nil {
-			cleanupCtx, stopCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_ = store.releaseXtreamLease(cleanupCtx, tuner.ID, leaseID)
-			stopCleanup()
-			if errors.Is(claimErr, ErrLimitExceeded) {
-				return "", "", claimErr
-			}
-			return "", "xtream provider lease failed", nil
-		}
-		defer func() {
-			cleanupCtx, stopCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer stopCleanup()
-			_ = store.releaseXtreamLease(cleanupCtx, tuner.ID, leaseID)
-		}()
-		client, err = s.xtreamClientForTuner(ctx, tuner)
-		if err != nil {
-			return "", "xtream provider credentials unavailable", nil
-		}
+	client, release, probeErr, err := s.acquireXtreamProbeClient(ctx, tuner)
+	if err != nil || probeErr != "" {
+		return "", probeErr, err
 	}
+	defer release()
 	contentType, err := client.probeLive(ctx, streamID)
 	if err != nil {
 		return contentType, classifyProbeError(ctx, err), nil
