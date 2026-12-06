@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -114,5 +114,68 @@ describe("EntitlementCohortsPage", () => {
     );
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("Cohorts couldn’t be loaded");
+  });
+
+  it("filters active cohorts by search query", async () => {
+    vi.mocked(adminV2Api).mockResolvedValueOnce({
+      cohorts: [
+        {
+          cohort_id: "c-1",
+          name: "Standard Family",
+          revision: 1,
+          archived: false,
+          derivation_kind: "template",
+          source_template_key: "standard",
+          account_count: 10,
+          created_at: "2026-10-01T00:00:00Z",
+          policy: {
+            library_ids: null,
+            playback_allowed: true,
+            max_streams: 2,
+            max_profiles: 4,
+            transcode_allowed: true,
+            max_transcodes: 1,
+            download_allowed: false,
+            download_transcode_allowed: false,
+            max_playback_quality: "1080p",
+            requests_allowed: true,
+            allowed_permissions: null,
+          },
+        },
+        {
+          cohort_id: "c-2",
+          name: "VIP Cinema",
+          revision: 1,
+          archived: false,
+          derivation_kind: "template",
+          source_template_key: "vip",
+          account_count: 3,
+          created_at: "2026-10-02T00:00:00Z",
+          policy: {
+            library_ids: null,
+            playback_allowed: true,
+            max_streams: 4,
+            max_profiles: 6,
+            transcode_allowed: true,
+            max_transcodes: 2,
+            download_allowed: true,
+            download_transcode_allowed: true,
+            max_playback_quality: "original",
+            requests_allowed: true,
+            allowed_permissions: null,
+          },
+        },
+      ],
+    } as never);
+
+    renderPage();
+    expect(await screen.findByText("Standard Family")).toBeInTheDocument();
+    expect(screen.getByText("VIP Cinema")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search cohorts…" }), {
+      target: { value: "vip" },
+    });
+    expect(screen.getByText("VIP Cinema")).toBeInTheDocument();
+    expect(screen.queryByText("Standard Family")).not.toBeInTheDocument();
   });
 });

@@ -41,6 +41,7 @@ import {
 } from "@/hooks/queries/admin/organizations";
 import { AccountPicker } from "@/components/admin/policy/AccountPicker";
 import { useAccountNames } from "@/components/admin/policy/useAccountNames";
+import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 function mono(chunks: ReactNode[]) {
@@ -289,6 +290,7 @@ export default function OrganizationDetailPage() {
   const membershipCursor = membershipCursors[membershipCursors.length - 1] ?? "";
   const memberships = useOrganizationMemberships(id, membershipCursor);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const adminContext = useOptionalAdminContext();
   const bt = useBloemT();
   useDocumentTitle(organization.data?.name ?? bt("bloem.adminTitle.organization"));
   const accountName = useAccountNames();
@@ -313,6 +315,9 @@ export default function OrganizationDetailPage() {
   const current = organization.data;
   const items = memberships.data?.memberships ?? [];
   const activeMemberships = current.active_membership_count ?? 0;
+  const targetOrgContext = adminContext?.available.find(
+    (entry) => entry.key === `organization:${current.id}`,
+  );
   return (
     <section className="admin-page space-y-6">
       <div>
@@ -348,6 +353,19 @@ export default function OrganizationDetailPage() {
                 })}
           </p>
         </div>
+        {targetOrgContext && adminContext ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={adminContext.switching}
+            aria-label={bt("bloem.admin.platformOrganizations.list.manageOrganization", {
+              name: current.name,
+            })}
+            onClick={() => void adminContext.switchContext(targetOrgContext.key)}
+          >
+            {bt("bloem.admin.platformOrganizations.list.manage")}
+          </Button>
+        ) : null}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

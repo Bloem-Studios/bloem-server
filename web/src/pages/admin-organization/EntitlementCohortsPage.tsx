@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { GitBranch } from "lucide-react";
 import { Link } from "react-router";
 
@@ -10,6 +10,7 @@ import {
   type NamedLibrary,
 } from "@/components/admin/policy/policyVocabulary";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import {
@@ -31,8 +32,26 @@ export default function EntitlementCohortsPage() {
     [libraryQuery.data],
   );
   useDocumentTitle(bt("bloem.admin.organization.cohorts.title"));
-  const activeCohorts = cohorts.data?.filter((cohort) => !cohort.archived) ?? [];
-  const archivedCohorts = cohorts.data?.filter((cohort) => cohort.archived) ?? [];
+  const [search, setSearch] = useState("");
+  const activeCohorts = useMemo(
+    () => cohorts.data?.filter((cohort) => !cohort.archived) ?? [],
+    [cohorts.data],
+  );
+  const archivedCohorts = useMemo(
+    () => cohorts.data?.filter((cohort) => cohort.archived) ?? [],
+    [cohorts.data],
+  );
+  const filteredActiveCohorts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return activeCohorts;
+    return activeCohorts.filter((cohort) =>
+      [cohort.name, cohort.source_template_key, derivationLabel(cohort.derivation_kind)]
+        .filter((value): value is string => Boolean(value))
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [activeCohorts, search]);
 
   return (
     <section className="admin-page space-y-6">
@@ -77,11 +96,27 @@ export default function EntitlementCohortsPage() {
         </div>
       ) : (
         <>
-          <div className="grid items-start gap-5 xl:grid-cols-2">
-            {activeCohorts.map((cohort) => (
-              <CohortCard key={cohort.cohort_id} cohort={cohort} libraries={libraries} />
-            ))}
-          </div>
+          {activeCohorts.length > 1 ? (
+            <Input
+              type="search"
+              className="h-8 max-w-xs text-sm"
+              value={search}
+              aria-label={bt("bloem.admin.organization.cohorts.searchPlaceholder")}
+              placeholder={bt("bloem.admin.organization.cohorts.searchPlaceholder")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          ) : null}
+          {activeCohorts.length > 0 && filteredActiveCohorts.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.admin.organization.cohorts.noSearchMatches")}
+            </p>
+          ) : (
+            <div className="grid items-start gap-5 xl:grid-cols-2">
+              {filteredActiveCohorts.map((cohort) => (
+                <CohortCard key={cohort.cohort_id} cohort={cohort} libraries={libraries} />
+              ))}
+            </div>
+          )}
           {archivedCohorts.length ? (
             <details className="space-y-4">
               <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-sm transition-colors">

@@ -601,4 +601,60 @@ describe("organization audiobook queue", () => {
     expect(screen.getByText("req-diag-42")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy diagnostics" })).toBeInTheDocument();
   });
+  it("supports bulk Retry all failed and Approve all pending actions on the ebook queue", async () => {
+    mocks.ebookSupported = true;
+    const failed1 = {
+      ...request("Failed One"),
+      id: "fail-1",
+      media_type: "book" as const,
+      status: "approved" as const,
+      fulfilment: "failed",
+    };
+    const failed2 = {
+      ...request("Failed Two"),
+      id: "fail-2",
+      media_type: "book" as const,
+      status: "approved" as const,
+      fulfilment: "failed",
+    };
+    const pending1 = {
+      ...request("Pending One"),
+      id: "pend-1",
+      media_type: "book" as const,
+      status: "pending" as const,
+    };
+    const pending2 = {
+      ...request("Pending Two"),
+      id: "pend-2",
+      media_type: "book" as const,
+      status: "pending" as const,
+    };
+    mocks.ebookList.mockResolvedValue({ requests: [failed1, failed2, pending1, pending2] });
+    mocks.ebookAction.mockResolvedValue(failed1);
+    open("/admin/requests?kind=ebook");
+    await screen.findByText("Failed One");
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry all failed (2)" }));
+    await waitFor(() => expect(mocks.ebookAction).toHaveBeenCalledTimes(2));
+    expect(mocks.ebookAction).toHaveBeenNthCalledWith(1, failed1, "retry", "", expect.any(Object));
+    expect(mocks.ebookAction).toHaveBeenNthCalledWith(2, failed2, "retry", "", expect.any(Object));
+
+    mocks.ebookAction.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Approve all pending (2)" }));
+    await waitFor(() => expect(mocks.ebookAction).toHaveBeenCalledTimes(2));
+    expect(mocks.ebookAction).toHaveBeenNthCalledWith(
+      1,
+      pending1,
+      "approve",
+      "",
+      expect.any(Object),
+    );
+    expect(mocks.ebookAction).toHaveBeenNthCalledWith(
+      2,
+      pending2,
+      "approve",
+      "",
+      expect.any(Object),
+    );
+  });
 });

@@ -2675,6 +2675,90 @@
       "value": "⟦Ñöţ šţåŕţéđ~~~~~⟧"
     }
   ],
+  "bloem.admin.bookRequests.queue.approveAllPending": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽé åļļ þéñđîñĝ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.approvedBatchToast": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽéđ "
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ŕéǫûéšţ~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ŕéǫûéšţš~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": ".~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.approvingBatch": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽîñĝ "
+    },
+    {
+      "type": 1,
+      "value": "done"
+    },
+    {
+      "type": 0,
+      "value": " öƒ "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "…~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.bookRequests.queue.diagnostics": [
     {
       "type": 0,
@@ -2811,6 +2895,90 @@
     {
       "type": 0,
       "value": "⟦Šţåŕţîñĝ…~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retriedBatchToast": [
+    {
+      "type": 0,
+      "value": "⟦Ǫûéûéđ ŕéţŕý ƒöŕ "
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒåîļéđ ŕéǫûéšţ~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒåîļéđ ŕéǫûéšţš~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": ".~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retryAllFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéţŕý åļļ ƒåîļéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retryingBatch": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéţŕýîñĝ "
+    },
+    {
+      "type": 1,
+      "value": "done"
+    },
+    {
+      "type": 0,
+      "value": " öƒ "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "…~~~~~~~⟧"
     }
   ],
   "bloem.admin.bookRequests.queue.scanFailed": [
@@ -8679,6 +8847,18 @@
     {
       "type": 0,
       "value": "~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.cohorts.noSearchMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åçţîṽé çöĥöŕţš ɱåţçĥ ýöûŕ šéåŕçĥ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.organization.cohorts.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ çöĥöŕţš…~~~~~~~⟧"
     }
   ],
   "bloem.admin.organization.cohorts.settings": [

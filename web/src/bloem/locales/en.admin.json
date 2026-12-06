@@ -2487,6 +2487,82 @@
       "value": "Not started"
     }
   ],
+  "bloem.admin.bookRequests.queue.approveAllPending": [
+    {
+      "type": 0,
+      "value": "Approve all pending ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.approvedBatchToast": [
+    {
+      "type": 0,
+      "value": "Approved "
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " request"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " requests"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "."
+    }
+  ],
+  "bloem.admin.bookRequests.queue.approvingBatch": [
+    {
+      "type": 0,
+      "value": "Approving "
+    },
+    {
+      "type": 1,
+      "value": "done"
+    },
+    {
+      "type": 0,
+      "value": " of "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "…"
+    }
+  ],
   "bloem.admin.bookRequests.queue.diagnostics": [
     {
       "type": 0,
@@ -2623,6 +2699,82 @@
     {
       "type": 0,
       "value": "Starting…"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retriedBatchToast": [
+    {
+      "type": 0,
+      "value": "Queued retry for "
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " failed request"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " failed requests"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "."
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retryAllFailed": [
+    {
+      "type": 0,
+      "value": "Retry all failed ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.bookRequests.queue.retryingBatch": [
+    {
+      "type": 0,
+      "value": "Retrying "
+    },
+    {
+      "type": 1,
+      "value": "done"
+    },
+    {
+      "type": 0,
+      "value": " of "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "…"
     }
   ],
   "bloem.admin.bookRequests.queue.scanFailed": [
@@ -7931,6 +8083,18 @@
     {
       "type": 1,
       "value": "name"
+    }
+  ],
+  "bloem.admin.organization.cohorts.noSearchMatches": [
+    {
+      "type": 0,
+      "value": "No active cohorts match your search."
+    }
+  ],
+  "bloem.admin.organization.cohorts.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search cohorts…"
     }
   ],
   "bloem.admin.organization.cohorts.settings": [

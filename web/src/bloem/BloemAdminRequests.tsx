@@ -139,6 +139,11 @@ function BookQueue({ ebook }: { ebook: boolean }) {
   const [openDiagnostics, setOpenDiagnostics] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState<AdminQueueFilter>("all");
   const [search, setSearch] = useState("");
+  const [batchAction, setBatchAction] = useState<{
+    kind: "approve" | "retry";
+    done: number;
+    total: number;
+  } | null>(null);
   const reconcile = useMutation({
     retry: false,
     mutationFn: () =>
@@ -199,6 +204,46 @@ function BookQueue({ ebook }: { ebook: boolean }) {
   const filteredRequests = loadedRequests.filter((row) =>
     matchesAdminQueueFilter(row, filter, search),
   );
+  const pendingApprovable = loadedRequests.filter(
+    (row) => row.outcome === "active" && row.status === "pending",
+  );
+  const failedRetryable = ebook
+    ? loadedRequests.filter(
+        (row) =>
+          row.outcome === "active" && row.status === "approved" && row.fulfilment === "failed",
+      )
+    : [];
+  const runBatch = async (kind: "approve" | "retry", rows: BookRequest[]) => {
+    if (batchAction || rows.length === 0) return;
+    setBatchAction({ kind, done: 0, total: rows.length });
+    let completed = 0;
+    try {
+      for (const row of rows) {
+        if (ebook) {
+          await ebookRequestsApi.adminAction(row, kind, reason[row.id] ?? "", context);
+        } else if (kind === "approve") {
+          await bookRequestsApi.adminAction(row, "approve", reason[row.id] ?? "", context);
+        }
+        completed += 1;
+        setBatchAction({ kind, done: completed, total: rows.length });
+      }
+      toast.success(
+        bt(
+          kind === "approve"
+            ? "bloem.admin.bookRequests.queue.approvedBatchToast"
+            : "bloem.admin.bookRequests.queue.retriedBatchToast",
+          { count: completed },
+        ),
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : bt("bloem.admin.requests.actionUnavailable"),
+      );
+    } finally {
+      setBatchAction(null);
+      void qc.invalidateQueries({ queryKey: [cache] });
+    }
+  };
   return (
     <section className="space-y-6 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -283,14 +328,52 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                   </Button>
                 ))}
               </div>
-              <Input
-                type="search"
-                className="max-w-xs"
-                value={search}
-                aria-label={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
-                placeholder={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                {pendingApprovable.length > 1 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={batchAction !== null || action.isPending || switching}
+                    onClick={() => void runBatch("approve", pendingApprovable)}
+                  >
+                    {batchAction?.kind === "approve"
+                      ? bt("bloem.admin.bookRequests.queue.approvingBatch", {
+                          done: batchAction.done,
+                          total: batchAction.total,
+                        })
+                      : bt("bloem.admin.bookRequests.queue.approveAllPending", {
+                          count: pendingApprovable.length,
+                        })}
+                  </Button>
+                )}
+                {failedRetryable.length > 1 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={batchAction !== null || action.isPending || switching}
+                    onClick={() => void runBatch("retry", failedRetryable)}
+                  >
+                    {batchAction?.kind === "retry"
+                      ? bt("bloem.admin.bookRequests.queue.retryingBatch", {
+                          done: batchAction.done,
+                          total: batchAction.total,
+                        })
+                      : bt("bloem.admin.bookRequests.queue.retryAllFailed", {
+                          count: failedRetryable.length,
+                        })}
+                  </Button>
+                )}
+                <Input
+                  type="search"
+                  className="max-w-xs"
+                  value={search}
+                  aria-label={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
+                  placeholder={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
             </div>
           )}
           {loadedRequests.length > 0 && filteredRequests.length === 0 && (
