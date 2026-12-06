@@ -14,10 +14,16 @@ For the plain-language picture, read the [Apps and clients explainer](../../arch
 - [Protocol compatibility](../../architecture/bloem-protocol-compatibility.md)
 - [How the source code offer works](../../architecture/bloem-source-code-offer.md)
 
-## Operations (11)
+## Operations (17)
 
 | Method and path | Summary |
 | --- | --- |
+| [`GET /api/bloem/v2/adult/capability`](#get-apibloemv2adultcapability) | Check whether the selected viewer profile may access the federated adult sidecar. |
+| [`POST /api/bloem/v2/adult/internal/exchange`](#post-apibloemv2adultinternalexchange) | Exchange a single-use federated launch ticket for a verified viewer identity. |
+| [`POST /api/bloem/v2/adult/internal/introspect`](#post-apibloemv2adultinternalintrospect) | Live four-tier authorization and unlocked_rev check for an active federated adult session. |
+| [`POST /api/bloem/v2/adult/internal/revoke`](#post-apibloemv2adultinternalrevoke) | Bump unlocked_rev for a viewer profile to immediately revoke federated adult sessions. |
+| [`POST /api/bloem/v2/adult/launch`](#post-apibloemv2adultlaunch) | Verify interactive PIN proof and mint a short-lived single-use federated adult launch URL. |
+| [`PUT /api/bloem/v2/adult/profile-access`](#put-apibloemv2adultprofile-access) | Update the selected viewer profile's opt-in and age confirmation for the federated adult sidecar. |
 | [`GET /api/bloem/v2/capabilities`](#get-apibloemv2capabilities) | What this build supports, for a client deciding which surfaces to use. |
 | [`GET /api/bloem/v2/catalog/items/{content_id}/collections`](#get-apibloemv2catalogitemscontent_idcollections) | The visible server collections that contain one item. Visibility matches the server collection list; smart collections are evaluated lazily and are not included. An item the viewer may not see answers 404. |
 | [`GET /api/bloem/v2/ebooks/{content_id}/export`](#get-apibloemv2ebookscontent_idexport) | Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics. |
@@ -31,6 +37,142 @@ For the plain-language picture, read the [Apps and clients explainer](../../arch
 | [`GET /api/bloem/v2/watch/search`](#get-apibloemv2watchsearch) | A composed document for a search query. |
 
 ## Reference
+
+### `GET /api/bloem/v2/adult/capability`
+
+Check whether the selected viewer profile may access the federated adult sidecar.
+
+Operation ID: `getBloemAdultCapability`.
+Credentials: `bearerAuth`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultCapabilityResponse`](#bloemadultcapabilityresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `POST /api/bloem/v2/adult/internal/exchange`
+
+Exchange a single-use federated launch ticket for a verified viewer identity.
+
+Operation ID: `exchangeBloemAdultBridgeTicket`.
+Credentials: ``.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Bloem-Adult-Bridge-Secret` | header | string | yes | Shared server-to-server bridge secret verified in constant time. |
+
+Request body (required, `application/json`): [`BloemAdultInternalExchangeRequest`](#bloemadultinternalexchangerequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultInternalExchangeResponse`](#bloemadultinternalexchangeresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: malformed JSON or blank ticket. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: bridge secret missing/invalid or ticket unknown/expired. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | The authenticated caller lacks the required authority or profile verification. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | adult_bridge_unavailable: bridge is not configured. |
+
+### `POST /api/bloem/v2/adult/internal/introspect`
+
+Live four-tier authorization and unlocked_rev check for an active federated adult session.
+
+Operation ID: `introspectBloemAdultBridgeSession`.
+Credentials: ``.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Bloem-Adult-Bridge-Secret` | header | string | yes | Shared server-to-server bridge secret verified in constant time. |
+
+Request body (required, `application/json`): [`BloemAdultInternalIntrospectRequest`](#bloemadultinternalintrospectrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultInternalIntrospectResponse`](#bloemadultinternalintrospectresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: malformed JSON or missing subject fields. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: bridge secret missing or invalid. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | The authenticated caller lacks the required authority or profile verification. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | adult_bridge_unavailable: bridge is not configured. |
+
+### `POST /api/bloem/v2/adult/internal/revoke`
+
+Bump unlocked_rev for a viewer profile to immediately revoke federated adult sessions.
+
+Operation ID: `revokeBloemAdultBridgeSession`.
+Credentials: ``.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Bloem-Adult-Bridge-Secret` | header | string | yes | Shared server-to-server bridge secret verified in constant time. |
+
+Request body (required, `application/json`): [`BloemAdultInternalRevokeRequest`](#bloemadultinternalrevokerequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultInternalRevokeResponse`](#bloemadultinternalrevokeresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: malformed JSON or missing subject fields. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: bridge secret missing or invalid. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | The authenticated caller lacks the required authority or profile verification. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | adult_bridge_unavailable: bridge is not configured. |
+
+### `POST /api/bloem/v2/adult/launch`
+
+Verify interactive PIN proof and mint a short-lived single-use federated adult launch URL.
+
+Operation ID: `launchBloemAdultBridge`.
+Credentials: `bearerAuth`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+
+Request body (required, `application/json`): [`BloemAdultLaunchRequest`](#bloemadultlaunchrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultLaunchResponse`](#bloemadultlaunchresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `PUT /api/bloem/v2/adult/profile-access`
+
+Update the selected viewer profile's opt-in and age confirmation for the federated adult sidecar.
+
+Operation ID: `updateBloemAdultProfileAccess`.
+Credentials: `bearerAuth`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+
+Request body (required, `application/json`): [`BloemAdultProfileAccessRequest`](#bloemadultprofileaccessrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultProfileAccessResponse`](#bloemadultprofileaccessresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
 
 ### `GET /api/bloem/v2/capabilities`
 
@@ -271,6 +413,93 @@ Searches the movies and series the selected profile may see and composes at most
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
 
 ## Schemas
+
+### BloemAdultCapabilityResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `available` | boolean | yes |  |
+| `enabled` | boolean | yes |  |
+| `opted_in` | boolean | yes |  |
+| `pin_configured` | boolean | yes |  |
+| `pin_required` | boolean | yes |  |
+| `reason` | string |  |  |
+
+### BloemAdultInternalExchangeRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ticket` | string | yes |  |
+
+### BloemAdultInternalExchangeResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `display_name` | string |  |  |
+| `issued_at` | string (date-time) | yes |  |
+| `organization_id` | string | yes |  |
+| `profile_id` | string | yes |  |
+| `unlocked_rev` | integer (int64) | yes |  |
+| `user_id` | integer (int64) | yes |  |
+
+### BloemAdultInternalIntrospectRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `organization_id` | string | yes |  |
+| `profile_id` | string | yes |  |
+| `unlocked_rev` | integer (int64) | yes |  |
+| `user_id` | integer (int64) | yes |  |
+
+### BloemAdultInternalIntrospectResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `active` | boolean | yes |  |
+| `reason` | string |  |  |
+
+### BloemAdultInternalRevokeRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `profile_id` | string | yes |  |
+| `user_id` | integer (int64) | yes |  |
+
+### BloemAdultInternalRevokeResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `revoked` | boolean | yes |  |
+| `unlocked_rev` | integer (int64) | yes |  |
+
+### BloemAdultLaunchRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `pin` | string |  |  |
+
+### BloemAdultLaunchResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `expires_at` | string (date-time) | yes |  |
+| `launch_url` | string | yes |  |
+
+### BloemAdultProfileAccessRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `confirm_age` | boolean |  |  |
+| `opted_in` | boolean or null | yes |  |
+
+### BloemAdultProfileAccessResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `age_confirmed` | boolean | yes |  |
+| `age_confirmed_at` | string (date-time) |  |  |
+| `opted_in` | boolean | yes |  |
+| `unlocked_rev` | integer (int64) | yes |  |
 
 ### BloemCapabilities
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Silo-Server/silo-server/internal/auth"
+	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/google/uuid"
 )
@@ -16,6 +17,12 @@ import (
 // continuing to use an already-minted token after a role change.
 type AdminContextMembershipStore interface {
 	GetMembership(context.Context, int, uuid.UUID) (tenancy.Membership, error)
+}
+
+// AdminContextAuthorizer loads live login session, account, organization, and
+// membership authorization state in one database round-trip.
+type AdminContextAuthorizer interface {
+	AuthorizeAdminContext(ctx context.Context, accountID int, sessionID string, scope string, orgID uuid.UUID) (tenancy.AdminContextAuthorization, error)
 }
 
 type adminContextClaimsKey struct{}
@@ -52,6 +59,9 @@ type AdminContextMiddleware struct {
 	resolver    TenantResolver
 	memberships AdminContextMembershipStore
 	platform    auth.PlatformAdminAuthorizer
+	// authorizer collapses session, account, organization, and membership
+	// checks into a single SQL round-trip when backed by the shared database.
+	authorizer AdminContextAuthorizer
 	// sessions revalidates the login session each context was exchanged
 	// from. Nil denies every request: an unwired validator must not mean a
 	// context survives the revocation of the session behind it.
@@ -68,6 +78,20 @@ func (m *AdminContextMiddleware) SetSupportAccess(validator SupportAccessValidat
 	}
 }
 
+// SetAuthorizer installs a single-query AdminContextAuthorizer directly.
+// NewAdminContextMiddleware auto-wires this when given the standard database
+// tenancy store, session repository, and platform authorizer.
+func (m *AdminContextMiddleware) SetAuthorizer(authorizer AdminContextAuthorizer) {
+	if m != nil {
+		m.authorizer = authorizer
+	}
+}
+
+func isDatabaseSessionValidator(sessions SessionValidator) bool {
+	_, ok := sessions.(*auth.SessionRepository)
+	return ok
+}
+
 // LoginSessions returns the validator this middleware checks login sessions
 // with, so a credential derived from a login session (an administrative
 // context) is revoked by exactly the same check. Nil when unwired.
@@ -79,7 +103,13 @@ func (am *AuthMiddleware) LoginSessions() SessionValidator {
 }
 
 func NewAdminContextMiddleware(tokens auth.AdminContextTokenService, resolver TenantResolver, memberships AdminContextMembershipStore, platform auth.PlatformAdminAuthorizer, sessions SessionValidator) *AdminContextMiddleware {
-	return &AdminContextMiddleware{tokens: tokens, resolver: resolver, memberships: memberships, platform: platform, sessions: sessions}
+	m := &AdminContextMiddleware{tokens: tokens, resolver: resolver, memberships: memberships, platform: platform, sessions: sessions}
+	if authz, ok := memberships.(AdminContextAuthorizer); ok &&
+		isDatabaseSessionValidator(sessions) &&
+		auth.IsDatabasePlatformAdminAuthorizer(platform) {
+		m.authorizer = authz
+	}
+	return m
 }
 
 func (m *AdminContextMiddleware) Require(next http.Handler) http.Handler {
@@ -134,6 +164,9 @@ func (m *AdminContextMiddleware) Authorize(ctx context.Context, claims auth.Admi
 	if m == nil || m.sessions == nil {
 		return ctx, refuse(http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
 	}
+	if m.authorizer != nil {
+		return m.authorizeSingleQuery(ctx, claims)
+	}
 	if authority, valid, err := m.sessions.ActiveSession(ctx, claims.SessionID, claims.AccountID); err != nil {
 		return ctx, refuse(http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
 	} else if !valid || authority.IsRemotePlayback() {
@@ -162,9 +195,11 @@ func (m *AdminContextMiddleware) Authorize(ctx context.Context, claims auth.Admi
 		if err != nil {
 			return ctx, tenantResolveRefusal(err)
 		}
+		// Coarse organizations.policy_revision is intentionally decoupled from
+		// session validity so routine org edits do not invalidate active admin
+		// sessions; membership.security_revision still triggers instant 401.
 		if resolved.AccountID != claims.AccountID || resolved.OrganizationID != claims.OrganizationID ||
-			resolved.MembershipID != claims.MembershipID || resolved.PolicyRevision != claims.PolicyRevision ||
-			resolved.SecurityRevision != claims.SecurityRevision {
+			resolved.MembershipID != claims.MembershipID || resolved.SecurityRevision != claims.SecurityRevision {
 			return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
 		}
 
@@ -186,6 +221,93 @@ func (m *AdminContextMiddleware) Authorize(ctx context.Context, claims auth.Admi
 	default:
 		return ctx, refuse(http.StatusUnauthorized, "tenant_session_required", "Valid administrative context required")
 	}
+}
+
+func (m *AdminContextMiddleware) authorizeSingleQuery(ctx context.Context, claims auth.AdminContextClaims) (context.Context, *AdminContextRefusal) {
+	queryOrgID := uuid.Nil
+	if claims.Scope == auth.AdminScopeOrganization && claims.SupportAccessID == uuid.Nil {
+		queryOrgID = claims.OrganizationID
+	}
+	state, err := m.authorizer.AuthorizeAdminContext(ctx, claims.AccountID, claims.SessionID, string(claims.Scope), queryOrgID)
+	if err != nil {
+		return ctx, refuse(http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+	}
+	if !state.SessionActive || state.SessionPurpose == models.SessionPurposeRemotePlayback {
+		return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+	}
+	if !state.AccountFound || !state.AccountEnabled || state.AccountIncarnationID != claims.AccountIncarnationID {
+		return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+	}
+	operator := auth.OperatorAuthority{
+		AccountID:            claims.AccountID,
+		AccountIncarnationID: state.AccountIncarnationID,
+		PlatformAdmin:        state.PlatformAdmin,
+	}
+
+	switch claims.Scope {
+	case auth.AdminScopePlatform:
+		if !operator.PlatformAdmin {
+			return ctx, refuse(http.StatusForbidden, "insufficient_platform_authority", "Platform administrator authority required")
+		}
+		return SetAdminContextClaims(ctx, claims), nil
+	case auth.AdminScopeOrganization:
+		if claims.SupportAccessID != uuid.Nil {
+			return m.authorizeSupportAccess(ctx, claims, operator)
+		}
+		return authorizeSingleQueryOrganization(ctx, claims, operator, state)
+	default:
+		return ctx, refuse(http.StatusUnauthorized, "tenant_session_required", "Valid administrative context required")
+	}
+}
+
+func authorizeSingleQueryOrganization(
+	ctx context.Context,
+	claims auth.AdminContextClaims,
+	operator auth.OperatorAuthority,
+	state tenancy.AdminContextAuthorization,
+) (context.Context, *AdminContextRefusal) {
+	if !state.OrganizationFound {
+		return ctx, refuse(http.StatusUnauthorized, "tenant_session_required", "Valid tenant session required")
+	}
+	if state.OrganizationStatus == tenancy.OrganizationSuspended {
+		return ctx, refuse(http.StatusForbidden, "organization_suspended", "Tenant access is suspended")
+	}
+	if state.OrganizationStatus != tenancy.OrganizationActive || state.OrganizationOwnerID == nil {
+		return ctx, refuse(http.StatusUnauthorized, "tenant_session_required", "Valid tenant session required")
+	}
+	if !state.MembershipFound || state.MembershipOrganizationID != state.OrganizationID ||
+		state.MembershipAccountID != claims.AccountID || state.MembershipStatus == tenancy.MembershipInvited {
+		return ctx, refuse(http.StatusUnauthorized, "tenant_session_required", "Valid tenant session required")
+	}
+	if state.MembershipStatus == tenancy.MembershipSuspended {
+		return ctx, refuse(http.StatusForbidden, "organization_suspended", "Tenant access is suspended")
+	}
+	if state.MembershipStatus != tenancy.MembershipActive {
+		return ctx, refuse(http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+	}
+	if state.OrganizationID != claims.OrganizationID || state.MembershipID != claims.MembershipID ||
+		state.SecurityRevision != claims.SecurityRevision {
+		return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+	}
+	if claims.EffectiveAuthority == "platform_admin" {
+		if !operator.PlatformAdmin {
+			return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+		}
+	} else if claims.EffectiveAuthority != "organization_admin" || state.LegacyRole != "admin" {
+		return ctx, refuse(http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+	}
+	resolved := tenancy.Context{
+		OrganizationID:      state.OrganizationID,
+		MembershipID:        state.MembershipID,
+		AccountID:           claims.AccountID,
+		OrganizationStatus:  state.OrganizationStatus,
+		OrganizationDefault: state.OrganizationDefault,
+		MembershipStatus:    state.MembershipStatus,
+		PolicyRevision:      state.PolicyRevision,
+		SecurityRevision:    state.SecurityRevision,
+		Legacy:              false,
+	}
+	return tenancy.WithContext(SetAdminContextClaims(ctx, claims), resolved), nil
 }
 
 func (m *AdminContextMiddleware) parse(header string) (auth.AdminContextClaims, error) {

@@ -347,7 +347,6 @@ func (s *MemberService) Create(
 	if err = tx.Commit(ctx); err != nil {
 		return models.User{}, false, fmt.Errorf("tenancy: commit member create: %w", err)
 	}
-	s.store.invalidateTenantLimitsCache()
 	return *created, false, nil
 }
 
@@ -414,12 +413,9 @@ func (s *MemberService) CreateInTransaction(ctx context.Context, tx pgx.Tx, tena
 	return *created, membershipID, nil
 }
 
-// CompleteCreateAfterCommit invalidates quota reads after a coordinated create.
-func (s *MemberService) CompleteCreateAfterCommit() {
-	if s != nil && s.store != nil {
-		s.store.invalidateTenantLimitsCache()
-	}
-}
+// CompleteCreateAfterCommit is kept as a post-commit hook for coordinated
+// member creates; TenantLimitsForUser reads directly without a process-local cache.
+func (s *MemberService) CompleteCreateAfterCommit() {}
 
 // List returns only users with a membership in the asserted live tenant.
 func (s *MemberService) List(ctx context.Context, tenantID uuid.UUID) ([]models.User, error) {
@@ -750,12 +746,11 @@ func (s *MemberService) DeleteInTransaction(ctx context.Context, tx pgx.Tx, tena
 	return nil
 }
 
-// CompleteDeleteAfterCommit performs cache and external resource effects only
+// CompleteDeleteAfterCommit performs external resource cleanup only
 // after the durable delete transaction has committed. A surviving account
 // means the delete removed one membership and its organization-scoped
 // resources still need purging.
 func (s *MemberService) CompleteDeleteAfterCommit(ctx context.Context, tenantID uuid.UUID, userID int) error {
-	s.store.invalidateTenantLimitsCache()
 	if s.resources == nil {
 		return nil
 	}

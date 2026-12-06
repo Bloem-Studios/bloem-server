@@ -69,7 +69,7 @@ var bloemRestoredDataTables = strings.Fields(`
 	entitlement_bundles entitlement_bundle_versions entitlement_bundle_members
 	entitlement_templates entitlement_template_revisions entitlement_policy_cohorts entitlement_policy_cohort_revisions
 	bloem_support_access admin_audit_events entitlement_audit_events
-	bloem_organization_branding bloem_organization_domains bloem_organization_issue_reporting ambience_packs ambience_assets promotions
+	bloem_organization_branding bloem_organization_domains bloem_organization_issue_reporting bloem_organization_adult_entitlements bloem_profile_adult_access ambience_packs ambience_assets promotions
 	notification_announcements bloem_upgrade_prompt
 	bloem_book_requests bloem_audiobook_request_integrations bloem_ebook_request_integrations bloem_storage_request_integrations
 	bloem_fallback_root_paths bloem_fallback_storage_locations
@@ -184,6 +184,12 @@ func bloemStricterFlags() []stricterFlag {
 		// off, as issue_settings.enabled does for the server.
 		{table: "bloem_organization_issue_reporting", column: columnEnabled, stricter: false, id: "t.organization_id::text", key: noKey, scope: everyRow,
 			describe: `format('issue reporting of organization %s kept off', t.organization_id)`},
+		// Adult bridge organization entitlement and profile opt-in stay off
+		// (default-deny) when switched off or removed since the backup.
+		{table: "bloem_organization_adult_entitlements", column: columnEnabled, stricter: false, id: "t.organization_id::text", key: noKey, scope: everyRow,
+			describe: `format('adult entitlement of organization %s kept off', t.organization_id)`},
+		{table: "bloem_profile_adult_access", column: "opted_in", stricter: false, id: "t.user_id::text || ':' || t.profile_id", key: noKey, scope: everyRow,
+			describe: `format('adult access opt-in of profile %s (account %s) kept off', t.profile_id, t.user_id)`},
 	}
 	for i := range flags {
 		f := &flags[i]
@@ -254,6 +260,7 @@ var bloemExcludedUserTables = map[string]string{
 	"bloem_stream_records":           "stream insights log, kept 90 days",
 	"bloem_limit_refusals":           "stream and transcode limit refusals, kept 90 days",
 	"bloem_household_silo_holds":     "household logins held while stock Silo serves; Bloem releases them when it starts",
+	"bloem_profile_adult_access":     "adult bridge profile opt-in and unlock state; never copied across profile exports or selective restores",
 	"livetv_recordings":              "Live TV recordings, restored with the server's Live TV setup",
 	"livetv_series_rules":            "Live TV recording rules, restored with the server's Live TV setup",
 	"livetv_sessions":                "Live TV tuner sessions in progress",

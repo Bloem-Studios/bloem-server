@@ -23,7 +23,7 @@ const (
 
 	envInternalURL  = "BLOEM_ADULT_INTERNAL_URL"
 	envPublicOrigin = "BLOEM_ADULT_PUBLIC_ORIGIN"
-	envBridgeSecret = "BLOEM_ADULT_BRIDGE_SECRET"
+	envBridgeSecret = "BLOEM_ADULT_BRIDGE_SECRET" //nolint:gosec // environment variable name, not a credential
 )
 
 var (
@@ -127,7 +127,7 @@ func normalizePublicOrigin(raw string) (string, error) {
 		return "", ErrInvalidPublicOrigin
 	}
 	scheme := strings.ToLower(u.Scheme)
-	if scheme != "https" && !(scheme == "http" && isLocalDevHost(host)) {
+	if scheme != "https" && (scheme != "http" || !isLocalDevHost(host)) {
 		return "", ErrInvalidPublicOrigin
 	}
 	return scheme + "://" + u.Host, nil

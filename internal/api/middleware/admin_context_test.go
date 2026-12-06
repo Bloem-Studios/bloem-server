@@ -136,21 +136,53 @@ func TestAdminContextMiddlewareInjectsOnlyResolvedOrganizationContext(t *testing
 	}
 }
 
-func TestAdminContextMiddlewareRejectsStaleOrganizationRevision(t *testing.T) {
+func TestAdminContextMiddlewareAllowsPolicyRevisionDriftAndRejectsSecurityRevisionDrift(t *testing.T) {
 	organizationID := uuid.MustParse("10000000-0000-0000-0000-000000000001")
 	membershipID := uuid.MustParse("20000000-0000-0000-0000-000000000002")
 	claims := auth.AdminContextClaims{
-		AccountID: 41, AccountIncarnationID: uuid.MustParse("11111111-2222-4333-8444-555555555555"), Scope: auth.AdminScopeOrganization,
+		AccountID: 41, AccountIncarnationID: uuid.MustParse("11111111-2222-4333-8444-555555555555"),
+		SessionID: "login-session", Scope: auth.AdminScopeOrganization,
 		OrganizationID: organizationID, MembershipID: membershipID,
 		PolicyRevision: 7, SecurityRevision: 11,
+	}
+
+	// Coarse organizations.policy_revision drift must NOT invalidate the admin session;
+	// the live PolicyRevision is injected into tenancy.Context.
+	tokens := auth.NewAdminContextTokenService("admin-context-middleware-test-secret")
+	token, err := tokens.Mint(claims)
+	if err != nil {
+		t.Fatalf("Mint() error = %v", err)
 	}
 	resolver := &adminContextResolverStub{tenant: tenancy.Context{
 		AccountID: 41, OrganizationID: organizationID, MembershipID: membershipID,
 		PolicyRevision: 8, SecurityRevision: 11,
 	}}
-	rec := performAdminContextRequest(t, claims, resolver, adminContextPlatformAuthorizerStub{})
+	membership := &adminContextMembershipStoreStub{membership: tenancy.Membership{
+		ID: membershipID, OrganizationID: organizationID, AccountID: 41,
+		Status: tenancy.MembershipActive, LegacyRole: "admin", SecurityRevision: 11,
+	}}
+	mw := NewAdminContextMiddleware(tokens, resolver, membership, adminContextPlatformAuthorizerStub{}, fixedSessionValidator{valid: true})
+	req := httptest.NewRequest(http.MethodGet, "/api/bloem/v2/admin/organization/overview", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	var gotPolicyRevision int64
+	mw.Require(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tenant, _ := tenancy.FromContext(r.Context())
+		gotPolicyRevision = tenant.PolicyRevision
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent || gotPolicyRevision != 8 {
+		t.Fatalf("policy drift response = %d policy_revision=%d body=%s", rec.Code, gotPolicyRevision, rec.Body.String())
+	}
+
+	// membership.security_revision drift MUST still trigger immediate 401.
+	staleSecurity := &adminContextResolverStub{tenant: tenancy.Context{
+		AccountID: 41, OrganizationID: organizationID, MembershipID: membershipID,
+		PolicyRevision: 7, SecurityRevision: 12,
+	}}
+	rec = performAdminContextRequest(t, claims, staleSecurity, adminContextPlatformAuthorizerStub{})
 	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "authorization_state_stale") {
-		t.Fatalf("response = %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("security drift response = %d %s", rec.Code, rec.Body.String())
 	}
 }
 

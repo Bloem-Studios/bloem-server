@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -483,12 +484,12 @@ func TestStoreOrganizationMembershipResolvesNonDefaultAccountOrganization(t *tes
 	}
 
 	gotOrg, gotMembership, err := store.OrganizationMembership(fixture.ctx, memberID, nil)
-	if err != nil || gotOrg != nonDefaultOrg || gotMembership != wantMembership {
+	if err != nil || !reflect.DeepEqual(gotOrg, nonDefaultOrg) || gotMembership != wantMembership {
 		t.Fatalf("nil orgID = %#v, %#v, %v; want %#v, %#v", gotOrg, gotMembership, err, nonDefaultOrg, wantMembership)
 	}
 
 	gotOrg, _, err = store.OrganizationMembership(fixture.ctx, memberID, &defaultOrganization.ID)
-	if !errors.Is(err, ErrMembershipNotFound) || gotOrg != defaultOrganization {
+	if !errors.Is(err, ErrMembershipNotFound) || !reflect.DeepEqual(gotOrg, defaultOrganization) {
 		t.Fatalf("explicit default orgID = %#v, %v; want default org and ErrMembershipNotFound", gotOrg, err)
 	}
 }

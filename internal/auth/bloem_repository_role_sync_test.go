@@ -71,19 +71,6 @@ func TestSyncMembershipRolePreservesNonDefaultOrganizationAdminDB(t *testing.T) 
 	if err := pool.QueryRow(ctx, `SELECT id FROM organizations WHERE is_default`).Scan(&defaultOrgID); err != nil {
 		t.Fatalf("load default organization: %v", err)
 	}
-	nonDefaultOrgID := uuid.New()
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO organizations (id, slug, name, status)
-		VALUES ($1, $2, 'Non-default Role Sync Org', 'active')`,
-		nonDefaultOrgID, "role-sync-"+nonDefaultOrgID.String()[:8]); err != nil {
-		t.Fatalf("insert non-default organization: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO access_groups (organization_id, name, is_default)
-		VALUES ($1, 'Default Group', true)`, nonDefaultOrgID); err != nil {
-		t.Fatalf("insert non-default access group: %v", err)
-	}
-
 	defaultAccount, err := users.Create(ctx, models.CreateUserInput{
 		Username: "default-admin-" + uuid.NewString()[:8],
 		Email:    "default-admin-" + uuid.NewString()[:8] + "@example.test",
@@ -92,6 +79,19 @@ func TestSyncMembershipRolePreservesNonDefaultOrganizationAdminDB(t *testing.T) 
 	})
 	if err != nil {
 		t.Fatalf("create default org admin: %v", err)
+	}
+
+	nonDefaultOrgID := uuid.New()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO organizations (id, slug, name, status, owner_account_id)
+		VALUES ($1, $2, 'Non-default Role Sync Org', 'active', $3)`,
+		nonDefaultOrgID, "role-sync-"+nonDefaultOrgID.String()[:8], defaultAccount.ID); err != nil {
+		t.Fatalf("insert non-default organization: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO access_groups (organization_id, name, is_default)
+		VALUES ($1, 'Default Group', true)`, nonDefaultOrgID); err != nil {
+		t.Fatalf("insert non-default access group: %v", err)
 	}
 
 	nonDefaultCtx := withAccountCreationOrganization(ctx, nonDefaultOrgID)

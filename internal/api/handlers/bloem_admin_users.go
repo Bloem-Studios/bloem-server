@@ -17,6 +17,7 @@ import (
 
 type DirectEntitlementProvisioner interface {
 	ApplyDefaultAccountTemplate(context.Context, int, int, string, int64, bool) (entitlements.ApplyResult, error)
+	ApplyDefaultAccountTemplateInTransaction(context.Context, pgx.Tx, int, int, string, int64, bool) (entitlements.ApplyResult, error)
 }
 
 // AccountPolicyReader exposes only authoritative Server-side policy state.

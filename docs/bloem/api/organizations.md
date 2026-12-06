@@ -14,7 +14,7 @@ For the plain-language picture, read the [Organizations and administration expla
 - [OPA tenant authorization](../../architecture/opa-tenant-authorization.md)
 - [Lifecycle safety](../../architecture/bloem-lifecycle-safety.md)
 
-## Operations (126)
+## Operations (133)
 
 | Method and path | Summary |
 | --- | --- |
@@ -88,12 +88,17 @@ For the plain-language picture, read the [Organizations and administration expla
 | [`POST /api/bloem/v2/admin/platform/organizations/`](#post-apibloemv2adminplatformorganizations) | Create an organization for an existing owner account. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/`](#get-apibloemv2adminplatformorganizationsid) | Read an organization summary. |
 | [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/`](#patch-apibloemv2adminplatformorganizationsid) | Change organization name or slug. |
+| [`GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`](#get-apibloemv2adminplatformorganizationsidadult-entitlement) | Read whether an organization is entitled to the federated adult bridge. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`](#put-apibloemv2adminplatformorganizationsidadult-entitlement) | Enable or disable an organization's federated adult bridge entitlement. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement`](#get-apibloemv2adminplatformorganizationsidentitlement) | Read the managed organization entitlement. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply`](#post-apibloemv2adminplatformorganizationsidentitlementapply) | Apply a pinned entitlement template. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit`](#get-apibloemv2adminplatformorganizationsidentitlementaudit) | Read organization entitlement audit history. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/dry-run`](#post-apibloemv2adminplatformorganizationsidentitlementdry-run) | Preview a pinned entitlement template. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`](#get-apibloemv2adminplatformorganizationsidissue-reporting) | Read whether an organization's viewers may report issues. |
 | [`PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting`](#put-apibloemv2adminplatformorganizationsidissue-reporting) | Turn an organization's issue reporting on or off. |
+| [`GET /api/bloem/v2/admin/platform/organizations/{id}/libraries`](#get-apibloemv2adminplatformorganizationsidlibraries) | List platform libraries and their grant status for an organization. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`](#put-apibloemv2adminplatformorganizationsidlibrariesfolder_id) | Grant a platform-owned library to an organization. |
+| [`DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`](#delete-apibloemv2adminplatformorganizationsidlibrariesfolder_id) | Revoke a platform-owned library from an organization. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#get-apibloemv2adminplatformorganizationsidmemberships) | Page an organization membership directory. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#post-apibloemv2adminplatformorganizationsidmemberships) | Create an organization membership for an existing account. |
 | [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}`](#patch-apibloemv2adminplatformorganizationsidmembershipsmembership_id) | Change a membership role or status. |
@@ -142,6 +147,8 @@ For the plain-language picture, read the [Organizations and administration expla
 | [`POST /api/bloem/v2/admin/platform/tenants/{tenant_id}/members/{user_id}/suspend`](#post-apibloemv2adminplatformtenantstenant_idmembersuser_idsuspend) | Suspend a member's account. |
 | [`GET /api/bloem/v2/admin/search/mirror`](#get-apibloemv2adminsearchmirror) | Read the search mirror's status. |
 | [`POST /api/bloem/v2/admin/session`](#post-apibloemv2adminsession) | Exchange a login session for a scoped administrative context. |
+| [`DELETE /api/bloem/v2/admin/session`](#delete-apibloemv2adminsession) | Clear the caller's administrative context session cookie. |
+| [`POST /api/bloem/v2/admin/session/refresh`](#post-apibloemv2adminsessionrefresh) | Refresh an active scoped administrative context token. |
 | [`GET /api/bloem/v2/organization/live/ws`](#get-apibloemv2organizationlivews) | Open the organization live socket with a ticket. |
 | [`GET /api/bloem/v2/organizations`](#get-apibloemv2organizations) | The organizations this account belongs to. |
 
@@ -1795,6 +1802,46 @@ Request body (required, `application/json`): [`BloemPlatformOrganizationUpdate`]
 | 422 | [`BloemNativeValidationError`](#bloemnativevalidationerror) | validation_failed: expected_revision is not positive, neither name nor slug is present, or a value is invalid. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
 
+### `GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`
+
+Read whether an organization is entitled to the federated adult bridge.
+
+Operation ID: `getBloemPlatformOrganizationAdultEntitlement`.
+Credentials: `bloemPlatformContext`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultOrgEntitlementResponse`](#bloemadultorgentitlementresponse) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`
+
+Enable or disable an organization's federated adult bridge entitlement.
+
+Operation ID: `setBloemPlatformOrganizationAdultEntitlement`.
+Credentials: `bloemPlatformContext`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+Request body (required, `application/json`): [`BloemAdultOrgEntitlementRequest`](#bloemadultorgentitlementrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdultOrgEntitlementResponse`](#bloemadultorgentitlementresponse) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
 ### `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement`
 
 Read the managed organization entitlement.
@@ -1934,6 +1981,73 @@ Request body (required, `application/json`): [`BloemPlatformIssueReporting`](#bl
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the organization ID is malformed or the organization does not exist. |
 | 422 | [`BloemNativeValidationError`](#bloemnativevalidationerror) | validation_failed: enabled is missing. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `GET /api/bloem/v2/admin/platform/organizations/{id}/libraries`
+
+List platform libraries and their grant status for an organization.
+
+Operation ID: `listBloemPlatformOrganizationLibraries`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context, except where the security alternatives explicitly admit a scoped API key. Originating login session and live platform authority are revalidated. Returns only platform-owned libraries; private organization libraries are excluded.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemPlatformOrgLibrariesOutput`](#bloemplatformorglibrariesoutput) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`
+
+Grant a platform-owned library to an organization.
+
+Operation ID: `grantBloemPlatformOrganizationLibrary`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context, except where the security alternatives explicitly admit a scoped API key. Originating login session and live platform authority are revalidated. Idempotently creates or reactivates the organization entitlement and bumps policy_revision.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+| `folder_id` | path | integer (int64) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`PlatformLibraryGrantResult`](#platformlibrarygrantresult) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: folder_id is not a positive integer or is not a platform library. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`
+
+Revoke a platform-owned library from an organization.
+
+Operation ID: `revokeBloemPlatformOrganizationLibrary`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context, except where the security alternatives explicitly admit a scoped API key. Originating login session and live platform authority are revalidated. Idempotently revokes the entitlement, prunes the folder from organization-scoped access groups and overrides, and bumps policy_revision.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+| `folder_id` | path | integer (int64) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`PlatformLibraryRevokeResult`](#platformlibraryrevokeresult) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: folder_id is not a positive integer or is not a platform library. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
 
 ### `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`
@@ -3121,6 +3235,42 @@ Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloem
 | 429 | [`BloemNativeError`](README.md#bloemnativeerror) | rate_limited: the operator opened 20 support accesses in the last hour; Retry-After says when to retry. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization is unavailable; service_unavailable: the login session could not be checked, retry after Retry-After. |
 
+### `DELETE /api/bloem/v2/admin/session`
+
+Clear the caller's administrative context session cookie.
+
+Operation ID: `deleteBloemAdminSession`.
+Credentials: `bloemAdminLoginSession`.
+
+Clears the bloem_admin_session cookie with Cache-Control: no-store. Rejects impersonated and remote-playback sessions.
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 204 |  | No Content |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | Authentication or a current session of the required token type is missing; administrative routes require an administrative-context token. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | impersonation_forbidden or session_purpose_forbidden. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | The feature or its authority dependencies are unavailable. |
+
+### `POST /api/bloem/v2/admin/session/refresh`
+
+Refresh an active scoped administrative context token.
+
+Operation ID: `refreshBloemAdminSession`.
+Credentials: `bloemAdminLoginSession`.
+
+Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token.
+
+Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloemadminsessionrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemAdminSessionResponse`](#bloemadminsessionresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: scope or organization_id could not be resolved. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | Authentication or a current session of the required token type is missing; administrative routes require an administrative-context token. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the target organization or support access is unavailable. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | The feature or its authority dependencies are unavailable. |
+
 ### `GET /api/bloem/v2/organization/live/ws`
 
 Open the organization live socket with a ticket.
@@ -3385,6 +3535,21 @@ Requires an account bearer token or API key; no profile or organization needs to
 | --- | --- | --- | --- |
 | `access_id` | string (uuid) |  | The support_access_id of an access this login session opened and that is still open. The access never lasts longer than four hours from opening. |
 | `reason` | string |  | Why the organization is being opened, shown to its administrators in Activity. Required to open; send access_id instead to renew. |
+
+### BloemAdultOrgEntitlementRequest
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean or null | yes |  |
+
+### BloemAdultOrgEntitlementResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean | yes |  |
+| `organization_id` | string | yes |  |
+| `updated_at` | string (date-time) |  |  |
+| `updated_by_user_id` | integer (int64) |  |  |
 
 ### BloemEntitlementApplyRequest
 
@@ -4042,6 +4207,12 @@ Type: object.
 | `memberships` | array of [`MembershipSummary`](#membershipsummary) | yes |  |
 | `next_cursor` | string |  |  |
 
+### BloemPlatformOrgLibrariesOutput
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `libraries` | array of [`PlatformLibraryGrant`](#platformlibrarygrant) | yes |  |
+
 ### BloemPlatformOrganizationCreate
 
 | Field | Type | Required | Description |
@@ -4529,6 +4700,34 @@ Type: object.
 | `organization_id` | string | yes |  |
 | `profiles` | array of [`ProfileSummary`](#profilesummary) | yes |  |
 | `security_revision` | integer (int64) | yes |  |
+
+### PlatformLibraryGrant
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entitlement` | [`LibraryEntitlement`](#libraryentitlement) |  |  |
+| `folder_id` | integer (int64) | yes |  |
+| `granted` | boolean | yes |  |
+| `name` | string | yes |  |
+| `type` | string | yes |  |
+
+### PlatformLibraryGrantResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `library` | [`PlatformLibraryGrant`](#platformlibrarygrant) | yes |  |
+| `policy_revision` | integer (int64) | yes |  |
+
+### PlatformLibraryRevokeResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `access_groups_pruned` | integer (int64) | yes |  |
+| `folder_id` | integer (int64) | yes |  |
+| `invitations_pruned` | integer (int64) | yes |  |
+| `policy_revision` | integer (int64) | yes |  |
+| `revoked` | boolean | yes |  |
+| `users_pruned` | integer (int64) | yes |  |
 
 ### PolicyDecisionExplanation
 

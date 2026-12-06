@@ -5,12 +5,13 @@ package permissioncatalog
 import "slices"
 
 const (
+	AccessAdult      = "access_adult"
 	WatchLiveTV      = "watch_live_tv"
 	MarkerEdit       = "marker_edit"
 	MetadataCuration = "metadata_curation"
 )
 
-var assignable = []string{MarkerEdit, MetadataCuration, WatchLiveTV}
+var assignable = []string{AccessAdult, MarkerEdit, MetadataCuration, WatchLiveTV}
 
 // Assignable returns the complete canonical permission set in stable order.
 func Assignable() []string {

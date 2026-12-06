@@ -146,6 +146,7 @@ var bloemProfileMoveTables = map[string]profileMoveRule{
 	"abs_sessions":                 {Kind: profileMoveEnd, UserColumn: "user_id", ProfileColumn: "profile_id", Revoke: true, Reason: "Audiobookshelf-compatible sign-ins of the old account as the profile"},
 	"abs_playback_sessions":        moveEnd("Audiobookshelf-compatible playback of the old account's sign-ins"),
 	"jellycompat_sessions":         moveColumns(moveEnd("Jellyfin-compatible sign-ins of the old account as the profile (deleted, as a profile deletion does)"), "streamapp_user_id", "profile_id"),
+	"bloem_profile_adult_access":   moveEnd("adult bridge opt-in and unlock state belong to the profile under the old account"),
 	"api_keys":                     moveEnd("the old account's API keys bound to the profile (a key's owner cannot change)"),
 	"push_devices":                 moveEnd("push registrations of the old account's devices"),
 	"android_push_installations":   moveEnd("push registrations of the old account's devices"),

@@ -73,7 +73,7 @@ TOPICS = [
       ("SDK compatibility and contract generation", "bloem-sdk-compatibility.md"),
       ("Protocol compatibility", "bloem-protocol-compatibility.md"),
       ("How the source code offer works", "bloem-source-code-offer.md")],
-     [r"^/(capabilities|server|watch|sync|persons|catalog|profile-credentials|source-code|opds|ebooks)(/|$)"],
+     [r"^/(capabilities|server|watch|sync|persons|catalog|profile-credentials|source-code|opds|ebooks|adult)(/|$)"],
      "What Bloem's own apps read beyond Silo's API: capabilities, server identity, the composed Watch "
      "documents, progress sync, people, item collections, personal OPDS 1.2 ebook feeds and exports, profile sign-in credentials and the running "
      "version's source code."),

@@ -2382,6 +2382,10 @@
       "reason": "OpenAPI-only organization create shape, which rejects platform organization_id. Runtime clients use the registered BloemLibraryLocationsCreateRequest with scoped handler validation."
     },
     {
+      "type": "internal/apiv2.BloemPlatformOrgLibrariesOutput",
+      "reason": "Platform-administration OpenAPI wrapper listing platform libraries and grant state for an organization; native clients never administer platform library grants."
+    },
+    {
       "type": "internal/bookrequests.AudiobookIntegration",
       "reason": "Internal frozen acquisition identity serialized into the durable dispatch descriptor, never returned by HTTP. Admin responses expose AudiobookIntegrationSummary and selected acquisition fields instead."
     },
@@ -2904,6 +2908,58 @@
     {
       "type": "internal/api/handlers.BloemSupportRuntime",
       "reason": "Runtime metadata nested inside BloemSupportBundle for the embedded web admin diagnostics export; no native client decodes support bundles."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultCapabilityResponse",
+      "reason": "Web-only federated adult bridge capability response; native mobile and TV apps remain SFW and never call /api/bloem/v2/adult/*."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalExchangeRequest",
+      "reason": "Server-to-server bridge ticket exchange request sent by the federated adult sidecar; no client app decodes or constructs it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalExchangeResponse",
+      "reason": "Server-to-server bridge ticket exchange response consumed by the federated adult sidecar; no client app decodes it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalIntrospectRequest",
+      "reason": "Server-to-server bridge live introspection request sent by the federated adult sidecar; no client app constructs it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalIntrospectResponse",
+      "reason": "Server-to-server bridge live introspection response consumed by the federated adult sidecar; no client app decodes it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalRevokeRequest",
+      "reason": "Server-to-server bridge revocation request sent by the federated adult sidecar on logout; no client app constructs it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultInternalRevokeResponse",
+      "reason": "Server-to-server bridge revocation response consumed by the federated adult sidecar; no client app decodes it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultLaunchRequest",
+      "reason": "Web-only PIN-verified federated adult bridge launch request; native mobile and TV apps never launch the adult sidecar."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultLaunchResponse",
+      "reason": "Web-only federated adult bridge launch response carrying a fragment-only SSO URL; native mobile and TV apps never launch the adult sidecar."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultOrgEntitlementRequest",
+      "reason": "Platform-administration request toggling an organization's adult bridge entitlement in the embedded web admin UI; no native client decodes it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultOrgEntitlementResponse",
+      "reason": "Platform-administration response reporting an organization's adult bridge entitlement in the embedded web admin UI; no native client decodes it."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultProfileAccessRequest",
+      "reason": "Web-only profile opt-in and age confirmation request for the federated adult bridge; native mobile and TV apps never expose adult profile opt-in."
+    },
+    {
+      "type": "internal/api/handlers.BloemAdultProfileAccessResponse",
+      "reason": "Web-only profile adult access state response for the embedded web profile settings UI; native mobile and TV apps never decode it."
     },
     {
       "type": "internal/api/handlers.BloemPlatformAccountCreateRequest",

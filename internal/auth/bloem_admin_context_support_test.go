@@ -69,7 +69,7 @@ func TestSupportAccessPassShape(t *testing.T) {
 		EffectiveAuthority: "platform_admin", SessionID: "session-1", TokenType: "admin_context",
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)), IssuedAt: jwt.NewNumericDate(time.Now())},
 	}
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, forged).SignedString([]byte("support-access-test-secret"))
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, forged).SignedString(DeriveAdminContextSigningKey([]byte("support-access-test-secret")))
 	if err != nil {
 		t.Fatal(err)
 	}

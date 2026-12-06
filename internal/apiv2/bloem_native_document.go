@@ -112,6 +112,7 @@ func registerBloemAll(reg *Registry) {
 	registerBloemPersons(reg)
 	registerBloemItemCollections(reg)
 	registerBloemOPDS(reg)
+	registerBloemPhase2Document(reg)
 	registerBloemOrganizationWorkflowDocument(reg)
 	registerBloemOrganizationAdministrationDocument(reg)
 	registerBloemOrganizationSupportDocument(reg)

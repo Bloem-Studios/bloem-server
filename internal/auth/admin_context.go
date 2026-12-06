@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -11,7 +13,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const AdminContextTokenLifetime = 15 * time.Minute
+const (
+	AdminContextTokenLifetime = 15 * time.Minute
+	adminContextKeyDomain     = "bloem:admin-context:v1"
+)
 
 var ErrInvalidAdminContext = errors.New("invalid administrative context")
 
@@ -52,7 +57,7 @@ type AdminContextTokenService interface {
 }
 
 type adminContextTokenService struct {
-	secret []byte
+	signingKey []byte
 }
 
 type adminContextJWTClaims struct {
@@ -70,11 +75,21 @@ type adminContextJWTClaims struct {
 	jwt.RegisteredClaims
 }
 
+// DeriveAdminContextSigningKey derives a domain-separated HS256 signing key
+// for administrative context tokens from the base JWT secret using HMAC-SHA256.
+// Rotating the base JWT secret still invalidates all administrative context
+// tokens, while preventing cross-domain token confusion with account JWTs.
+func DeriveAdminContextSigningKey(secret []byte) []byte {
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write([]byte(adminContextKeyDomain))
+	return mac.Sum(nil)
+}
+
 // NewAdminContextTokenService constructs a signed token service with a fixed,
-// maximum 15-minute lifetime. The JWT secret deliberately follows the account
-// JWT secret so rotating it also invalidates context sessions.
+// maximum 15-minute lifetime using a domain-separated key derived from secret.
+// Rotating the account JWT secret also invalidates context sessions.
 func NewAdminContextTokenService(secret string) AdminContextTokenService {
-	return &adminContextTokenService{secret: []byte(secret)}
+	return &adminContextTokenService{signingKey: DeriveAdminContextSigningKey([]byte(secret))}
 }
 
 func (s *adminContextTokenService) Mint(claims AdminContextClaims) (string, error) {
@@ -118,7 +133,7 @@ func (s *adminContextTokenService) Mint(claims AdminContextClaims) (string, erro
 			jwtClaims.SupportAccessID = claims.SupportAccessID.String()
 		}
 	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtClaims).SignedString(s.secret)
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtClaims).SignedString(s.signingKey)
 	if err != nil {
 		return "", fmt.Errorf("sign administrative context: %w", err)
 	}
@@ -134,7 +149,7 @@ func (s *adminContextTokenService) Parse(tokenStr string) (AdminContextClaims, e
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return s.secret, nil
+		return s.signingKey, nil
 	}, jwt.WithIssuedAt())
 	if err != nil || !token.Valid || jwtClaims.TokenType != "admin_context" || jwtClaims.ExpiresAt == nil || jwtClaims.IssuedAt == nil {
 		return AdminContextClaims{}, fmt.Errorf("%w: token validation failed", ErrInvalidAdminContext)
@@ -234,6 +249,17 @@ type platformAdminAuthorizer struct {
 
 func NewPlatformAdminAuthorizer(accounts platformAdminAccountStore) PlatformAdminAuthorizer {
 	return &platformAdminAuthorizer{accounts: accounts}
+}
+
+// IsDatabasePlatformAdminAuthorizer reports whether authorizer is the standard
+// PostgreSQL-backed PlatformAdminAuthorizer wrapping *UserRepository.
+func IsDatabasePlatformAdminAuthorizer(authorizer PlatformAdminAuthorizer) bool {
+	pa, ok := authorizer.(*platformAdminAuthorizer)
+	if !ok || pa == nil {
+		return false
+	}
+	_, isDBRepo := pa.accounts.(*UserRepository)
+	return isDBRepo
 }
 
 func (a *platformAdminAuthorizer) IsPlatformAdmin(ctx context.Context, accountID int) (bool, error) {

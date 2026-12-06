@@ -13,7 +13,7 @@ package tenancy
 // lifecycle. Enforcement lives at the two natural chokepoints: creating a
 // membership checks the slot quota (ProvisionTenantMembership /
 // TenantSlotFree / TenantOverQuota), and playback admission checks the
-// transcode pool and the frozen flag (TenantLimitsForUser, cached).
+// transcode pool and the frozen flag (TenantLimitsForUser, direct indexed lookup).
 //
 // Deliberately independent of organizationColumns/scanOrganization and the
 // AdminMutationActor-audited mutation path admin_store.go uses for the
@@ -27,7 +27,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -523,11 +522,11 @@ func tenantMemberAccountIDs(ctx context.Context, querier tenantMemberQuerier, id
 	return ids, rows.Err()
 }
 
-// CompleteTenantOrganizationMutationAfterCommit invalidates process-local
-// admission state after a caller-owned transaction commits.
-func (s *Store) CompleteTenantOrganizationMutationAfterCommit() {
-	s.invalidateTenantLimitsCache()
-}
+// CompleteTenantOrganizationMutationAfterCommit is kept as a post-commit hook
+// for caller-owned transactions. TenantLimitsForUser queries PostgreSQL
+// directly via indexed lookup with no process-local cache, so no local
+// invalidation is needed.
+func (s *Store) CompleteTenantOrganizationMutationAfterCommit() {}
 
 // TenantSlotFree reports whether a tenant organization can take one more
 // member. Refuses a frozen tenant outright, regardless of slot count — a
@@ -590,7 +589,6 @@ func (s *Store) ProvisionTenantMembership(ctx context.Context, organizationID uu
 	if err = tx.Commit(ctx); err != nil {
 		return Membership{}, fmt.Errorf("tenancy: commit tenant membership provisioning: %w", err)
 	}
-	s.invalidateTenantLimitsCache()
 	return membership, nil
 }
 
@@ -706,37 +704,34 @@ type TenantUserLimits struct {
 	Frozen        bool
 }
 
-const tenantLimitsCacheTTL = 15 * time.Second
-
-type tenantLimitsCacheEntry struct {
-	limits  TenantUserLimits
-	expires time.Time
-}
-
-var (
-	tenantLimitsCacheMu sync.Mutex
-	tenantLimitsCache   = map[int]tenantLimitsCacheEntry{}
-)
-
 // TenantLimitsForUser answers playback admission's question — which park
 // tenant does this account belong to (if any), how many transcodes may that
-// tenant's SHARED pool run, and is it frozen — cached for
-// tenantLimitsCacheTTL so a freeze or a plan change reaches the stream
-// scheduler within the same freshness window the prototype used. An account
-// with no tenant organization membership, or one in more than one
-// organization (a platform admin who also happens to own a tenant),
-// answers the zero value: tenant enforcement is unambiguous only for an
-// account whose SOLE organization is a park tenant.
+// tenant's SHARED pool run, and is it frozen — via a direct indexed lookup
+// (unique index on organization_memberships.account_id joined to the
+// organizations PK) with no process-local cache, so limit updates, freezes,
+// and membership changes from any admin path or server instance take effect
+// immediately. An account with no tenant organization membership, or one in
+// more than one organization (a platform admin who also happens to own a
+// tenant), answers the zero value: tenant enforcement is unambiguous only for
+// an account whose SOLE organization is a park tenant.
 func (s *Store) TenantLimitsForUser(ctx context.Context, accountID int) (TenantUserLimits, error) {
-	tenantLimitsCacheMu.Lock()
-	if cached, ok := tenantLimitsCache[accountID]; ok && time.Now().Before(cached.expires) {
-		limits := cached.limits
-		tenantLimitsCacheMu.Unlock()
-		return limits, nil
+	if s == nil || s.pool == nil {
+		return TenantUserLimits{}, fmt.Errorf("tenancy: tenant limits for user: store unavailable")
 	}
-	tenantLimitsCacheMu.Unlock()
+	return tenantLimitsForUser(ctx, s.pool, accountID)
+}
 
-	rows, err := s.pool.Query(ctx, `
+// TenantLimitsForUserInTransaction executes TenantLimitsForUser through a
+// caller-owned transaction.
+func (s *Store) TenantLimitsForUserInTransaction(ctx context.Context, tx pgx.Tx, accountID int) (TenantUserLimits, error) {
+	if tx == nil {
+		return TenantUserLimits{}, fmt.Errorf("tenancy: tenant limits for user: transaction unavailable")
+	}
+	return tenantLimitsForUser(ctx, tx, accountID)
+}
+
+func tenantLimitsForUser(ctx context.Context, querier tenantMemberQuerier, accountID int) (TenantUserLimits, error) {
+	rows, err := querier.Query(ctx, `
 		SELECT o.id, o.transcodes, o.status
 		FROM organization_memberships m
 		JOIN organizations o ON o.id = m.organization_id
@@ -770,23 +765,7 @@ func (s *Store) TenantLimitsForUser(ctx context.Context, accountID int) (TenantU
 	if count != 1 {
 		// No tenant, or ambiguous membership in more than one: answer the
 		// zero value rather than guess which organization's pool applies.
-		limits = TenantUserLimits{}
+		return TenantUserLimits{}, nil
 	}
-
-	tenantLimitsCacheMu.Lock()
-	if len(tenantLimitsCache) > 4096 {
-		clear(tenantLimitsCache)
-	}
-	tenantLimitsCache[accountID] = tenantLimitsCacheEntry{limits: limits, expires: time.Now().Add(tenantLimitsCacheTTL)}
-	tenantLimitsCacheMu.Unlock()
 	return limits, nil
-}
-
-// invalidateTenantLimitsCache drops every cached lookup so a freeze, a plan
-// change or a membership change reaches admission on the next lookup
-// instead of after the TTL.
-func (s *Store) invalidateTenantLimitsCache() {
-	tenantLimitsCacheMu.Lock()
-	clear(tenantLimitsCache)
-	tenantLimitsCacheMu.Unlock()
 }

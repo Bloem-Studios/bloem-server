@@ -9,7 +9,7 @@ artifacts; it is not a complete router inventory or evidence of live deployment.
 | Surface | Typed operations | Contract and usage |
 | --- | ---: | --- |
 | Silo native `/api/v2` | 1088 | [OpenAPI](../../contracts/api/v2/openapi.json); [interactive viewer](overlays/api-docs.md) |
-| Bloem extensions `/api/bloem/v2` | 329 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
+| Bloem extensions `/api/bloem/v2` | 342 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
 
 OpenAPI documents typed operations, including separately described raw transports.
 The inventory also observes mount adapters and all-method chi handlers. A dispatcher
@@ -196,12 +196,17 @@ security declaration and the wire reference before sending credentials or mutati
 | `POST /api/bloem/v2/admin/platform/organizations/` | `createBloemPlatformOrganization` | Create an organization for an existing owner account. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/` | `getBloemPlatformOrganization` | Read an organization summary. |
 | `PATCH /api/bloem/v2/admin/platform/organizations/{id}/` | `updateBloemPlatformOrganization` | Change organization name or slug. |
+| `GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement` | `getBloemPlatformOrganizationAdultEntitlement` | Read whether an organization is entitled to the federated adult bridge. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement` | `setBloemPlatformOrganizationAdultEntitlement` | Enable or disable an organization's federated adult bridge entitlement. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement` | `getBloemPlatformOrganizationEntitlement` | Read the managed organization entitlement. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply` | `applyBloemOrganizationEntitlement` | Apply a pinned entitlement template. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit` | `listBloemPlatformOrganizationEntitlementAudit` | Read organization entitlement audit history. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/dry-run` | `previewBloemOrganizationEntitlement` | Preview a pinned entitlement template. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting` | `getBloemPlatformOrganizationIssueReporting` | Read whether an organization's viewers may report issues. |
 | `PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting` | `setBloemPlatformOrganizationIssueReporting` | Turn an organization's issue reporting on or off. |
+| `GET /api/bloem/v2/admin/platform/organizations/{id}/libraries` | `listBloemPlatformOrganizationLibraries` | List platform libraries and their grant status for an organization. |
+| `DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}` | `revokeBloemPlatformOrganizationLibrary` | Revoke a platform-owned library from an organization. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}` | `grantBloemPlatformOrganizationLibrary` | Grant a platform-owned library to an organization. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `listBloemPlatformOrganizationMemberships` | Page an organization membership directory. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `createBloemPlatformOrganizationMembership` | Create an organization membership for an existing account. |
 | `PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}` | `updateBloemPlatformOrganizationMembership` | Change a membership role or status. |
@@ -285,7 +290,15 @@ security declaration and the wire reference before sending credentials or mutati
 | `POST /api/bloem/v2/admin/push/devices/{device_id}/retire` | `retireBloemAdminPushDevice` | Stop pushes to a device using its display token. |
 | `PUT /api/bloem/v2/admin/push/devices/{device_id}/widgets` | `setBloemAdminPushWidgets` | Report the widgets the app has placed. |
 | `GET /api/bloem/v2/admin/search/mirror` | `getBloemSearchMirrorStatus` | Read the search mirror's status. |
+| `DELETE /api/bloem/v2/admin/session` | `deleteBloemAdminSession` | Clear the caller's administrative context session cookie. |
 | `POST /api/bloem/v2/admin/session` | `createBloemAdminSession` | Exchange a login session for a scoped administrative context. |
+| `POST /api/bloem/v2/admin/session/refresh` | `refreshBloemAdminSession` | Refresh an active scoped administrative context token. |
+| `GET /api/bloem/v2/adult/capability` | `getBloemAdultCapability` | Check whether the selected viewer profile may access the federated adult sidecar. |
+| `POST /api/bloem/v2/adult/internal/exchange` | `exchangeBloemAdultBridgeTicket` | Exchange a single-use federated launch ticket for a verified viewer identity. |
+| `POST /api/bloem/v2/adult/internal/introspect` | `introspectBloemAdultBridgeSession` | Live four-tier authorization and unlocked_rev check for an active federated adult session. |
+| `POST /api/bloem/v2/adult/internal/revoke` | `revokeBloemAdultBridgeSession` | Bump unlocked_rev for a viewer profile to immediately revoke federated adult sessions. |
+| `POST /api/bloem/v2/adult/launch` | `launchBloemAdultBridge` | Verify interactive PIN proof and mint a short-lived single-use federated adult launch URL. |
+| `PUT /api/bloem/v2/adult/profile-access` | `updateBloemAdultProfileAccess` | Update the selected viewer profile's opt-in and age confirmation for the federated adult sidecar. |
 | `GET /api/bloem/v2/ambience` | `getBloemSeasonalViewer` | Read seasonal presentation for the current verified tenant viewer. |
 | `GET /api/bloem/v2/ambience/assets/{ref}` | `getBloemAmbienceAsset` | Serve uploaded seasonal and campaign artwork. |
 | `GET /api/bloem/v2/ambience/public` | `getBloemPublicAmbience` | List the active deployment-wide seasonal packs. |

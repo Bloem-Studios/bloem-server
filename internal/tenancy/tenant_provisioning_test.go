@@ -4,8 +4,8 @@ package tenancy_test
 // idempotent on the park claim, limits changes freeze/thaw per the product
 // ruling (a quota freeze lifts itself, an admin freeze never does), the
 // slot gate refuses a full or frozen tenant, and the playback limits lookup
-// sees a freeze immediately (the cache is invalidated by every state
-// change).
+// sees freezes and limit updates immediately via a direct indexed lookup
+// with no process-local cache.
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -329,8 +330,8 @@ func TestTenantLimitsForUserSeesFreezesImmediately(t *testing.T) {
 	if err != nil || limits.TenantID == "" || limits.MaxTranscodes != 4 || limits.Frozen {
 		t.Fatalf("limits = (%+v, %v)", limits, err)
 	}
-	// The lookup is cached, but a freeze invalidates: playback admission
-	// must not serve a frozen tenant for another TTL.
+	// The lookup queries PostgreSQL directly with no process-local cache, so a
+	// freeze reaches playback admission immediately.
 	if _, err := store.SetTenantOrganizationFrozen(ctx, created.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -339,10 +340,117 @@ func TestTenantLimitsForUserSeesFreezesImmediately(t *testing.T) {
 		t.Fatalf("limits after freeze = (%+v, %v), want frozen NOW", limits, err)
 	}
 
+	// Unfreeze and update transcode limit through UpdateTenantOrganizationLimits.
+	if _, err := store.SetTenantOrganizationFrozen(ctx, created.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpdateTenantOrganizationLimits(ctx, created.ID, 3, 9); err != nil {
+		t.Fatal(err)
+	}
+	limits, err = store.TenantLimitsForUser(ctx, accountID)
+	if err != nil || limits.Frozen || limits.MaxTranscodes != 9 {
+		t.Fatalf("limits after update = (%+v, %v), want max_transcodes=9 unfrozen", limits, err)
+	}
+
+	// Simulate an out-of-band update (another replica or admin store updating
+	// the organization row directly without any process-local invalidation).
+	if _, err := pool.Exec(ctx, `UPDATE organizations SET transcodes = 2, status = 'suspended' WHERE id = $1`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	limits, err = store.TenantLimitsForUser(ctx, accountID)
+	if err != nil || !limits.Frozen || limits.MaxTranscodes != 2 {
+		t.Fatalf("limits after out-of-band update = (%+v, %v), want max_transcodes=2 frozen NOW", limits, err)
+	}
+
 	// An account with no tenant organization membership answers the zero value.
 	plainID := seedTenantAccount(t, ctx, pool, "plain-user")
 	limits, err = store.TenantLimitsForUser(ctx, plainID)
 	if err != nil || limits.TenantID != "" {
 		t.Fatalf("untenanted limits = (%+v, %v)", limits, err)
+	}
+}
+
+type fakeLimitRow struct {
+	id         uuid.UUID
+	transcodes int
+	status     tenancy.OrganizationStatus
+}
+
+type fakeLimitRows struct {
+	pgx.Rows
+	items []fakeLimitRow
+	index int
+}
+
+func (r *fakeLimitRows) Next() bool {
+	if r.index >= len(r.items) {
+		return false
+	}
+	r.index++
+	return true
+}
+
+func (r *fakeLimitRows) Scan(dest ...any) error {
+	row := r.items[r.index-1]
+	*(dest[0].(*uuid.UUID)) = row.id
+	*(dest[1].(*int)) = row.transcodes
+	*(dest[2].(*tenancy.OrganizationStatus)) = row.status
+	return nil
+}
+
+func (r *fakeLimitRows) Err() error { return nil }
+func (r *fakeLimitRows) Close()     {}
+
+type fakeLimitTx struct {
+	pgx.Tx
+	queries int
+	rows    []fakeLimitRow
+}
+
+func (tx *fakeLimitTx) Query(_ context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	tx.queries++
+	copied := append([]fakeLimitRow(nil), tx.rows...)
+	return &fakeLimitRows{items: copied}, nil
+}
+
+func TestTenantLimitsForUserReadsLiveUpdatesWithoutCache(t *testing.T) {
+	ctx := context.Background()
+	store := tenancy.NewStore(nil)
+	orgID := uuid.New()
+	tx := &fakeLimitTx{
+		rows: []fakeLimitRow{{id: orgID, transcodes: 4, status: tenancy.OrganizationActive}},
+	}
+
+	limits, err := store.TenantLimitsForUserInTransaction(ctx, tx, 42)
+	if err != nil || limits.TenantID != orgID.String() || limits.MaxTranscodes != 4 || limits.Frozen {
+		t.Fatalf("initial limits = (%+v, %v)", limits, err)
+	}
+
+	// Update organization limits out of band — the very next lookup must read
+	// fresh state rather than serving a cached entry.
+	tx.rows = []fakeLimitRow{{id: orgID, transcodes: 12, status: tenancy.OrganizationSuspended}}
+	limits, err = store.TenantLimitsForUserInTransaction(ctx, tx, 42)
+	if err != nil || limits.TenantID != orgID.String() || limits.MaxTranscodes != 12 || !limits.Frozen {
+		t.Fatalf("updated limits = (%+v, %v), want transcodes=12 frozen=true", limits, err)
+	}
+	if tx.queries != 2 {
+		t.Fatalf("query count = %d, want 2 (no stale cache)", tx.queries)
+	}
+
+	// Ambiguous multi-tenant membership yields the zero value.
+	tx.rows = []fakeLimitRow{
+		{id: orgID, transcodes: 12, status: tenancy.OrganizationActive},
+		{id: uuid.New(), transcodes: 3, status: tenancy.OrganizationActive},
+	}
+	limits, err = store.TenantLimitsForUserInTransaction(ctx, tx, 42)
+	if err != nil || limits != (tenancy.TenantUserLimits{}) {
+		t.Fatalf("ambiguous limits = (%+v, %v), want zero value", limits, err)
+	}
+
+	// No tenant membership yields the zero value.
+	tx.rows = nil
+	limits, err = store.TenantLimitsForUserInTransaction(ctx, tx, 42)
+	if err != nil || limits != (tenancy.TenantUserLimits{}) {
+		t.Fatalf("empty limits = (%+v, %v), want zero value", limits, err)
 	}
 }

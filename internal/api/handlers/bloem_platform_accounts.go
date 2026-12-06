@@ -9,9 +9,15 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/Silo-Server/silo-server/internal/access"
+	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
+	"github.com/Silo-Server/silo-server/internal/auditmutation"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/auth/passwordhash"
+	"github.com/Silo-Server/silo-server/internal/cache"
 	"github.com/Silo-Server/silo-server/internal/entitlements"
 	"github.com/Silo-Server/silo-server/internal/models"
 )
@@ -96,6 +102,9 @@ func (o *bloemOptionalField[T]) UnmarshalJSON(data []byte) error {
 }
 
 // HandleBloemPlatformAccountCreate serves POST /api/bloem/v2/admin/platform/accounts.
+// Account creation, optional default profile creation, entitlement template
+// materialization, initial disabled state, and audit recording execute in one
+// database transaction so a plan failure leaves zero orphaned rows.
 func (h *AdminHandler) HandleBloemPlatformAccountCreate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req BloemPlatformAccountCreateRequest
@@ -107,13 +116,45 @@ func (h *AdminHandler) HandleBloemPlatformAccountCreate(w http.ResponseWriter, r
 	if !ok {
 		return
 	}
+	id, applied, err := h.createBloemPlatformAccount(ctx, requestAccountID(r), req, planned)
+	if err != nil {
+		var planErr bloemPlatformPlanError
+		if errors.As(err, &planErr) {
+			writeBloemPlatformPlanError(w, planErr.err)
+			return
+		}
+		writeBloemPlatformAccountError(w, err)
+		return
+	}
+	h.writeBloemPlatformAccount(w, ctx, id, applied, http.StatusCreated)
+}
+
+type bloemPlatformTxBeginner interface {
+	Begin(context.Context) (pgx.Tx, error)
+}
+
+type bloemPlatformAccountProvisioner interface {
+	CreateAccountInTransaction(context.Context, pgx.Tx, auth.CreateAccountInput) (*models.User, error)
+}
+
+type bloemPlatformPlanError struct {
+	err error
+}
+
+func (e bloemPlatformPlanError) Error() string { return e.err.Error() }
+func (e bloemPlatformPlanError) Unwrap() error { return e.err }
+
+func (h *AdminHandler) createBloemPlatformAccount(ctx context.Context, actorID int, req BloemPlatformAccountCreateRequest, planned bool) (int, int64, error) {
+	if ready, _ := h.AdminAccountCapabilities(); !ready {
+		return 0, 0, apiError(http.StatusNotImplemented, "capability_unsupported", "Transactional account management is unavailable")
+	}
 	role := req.Role
 	if role == "" {
 		role = models.RoleUser
 	}
 	input := auth.CreateAccountInput{
 		User: models.CreateUserInput{
-			Username: req.Username, Email: req.Email, Password: req.Password,
+			Username: auth.NormalizeUsername(req.Username), Email: auth.NormalizeEmail(req.Email), Password: req.Password,
 			PasswordChangeRequired: req.RequirePasswordChange, Role: role, Permissions: req.Permissions,
 			LibraryIDs: req.LibraryIDs, AccessGroupID: req.AccessGroupID, MaxProfiles: req.MaxProfiles,
 			MaxPlaybackQuality: req.MaxPlaybackQuality, MaxStreams: req.MaxStreams, MaxTranscodes: req.MaxTranscodes,
@@ -121,50 +162,139 @@ func (h *AdminHandler) HandleBloemPlatformAccountCreate(w http.ResponseWriter, r
 			DownloadAllowed: req.DownloadAllowed, DownloadTranscodeAllowed: req.DownloadTranscodeAllowed,
 			RequestsAllowed: req.RequestsAllowed,
 		},
-		// On a plan the default profile follows the plan, as on /api/v1.
-		DefaultProfile: auth.DefaultProfileOptions{Enabled: req.CreateDefaultProfile && !planned, Name: req.DefaultProfileName},
+		DefaultProfile: auth.DefaultProfileOptions{Enabled: req.CreateDefaultProfile, Name: req.DefaultProfileName},
 	}
-	id, err := h.CreateAdminAccount(ctx, input)
-	if err != nil {
-		writeBloemPlatformAccountError(w, err)
-		return
+	if err := validateAdminIdentity(input.User.Username, input.User.Email, input.User.Role); err != nil {
+		return 0, 0, err
 	}
-	var applied int64
-	if planned {
-		if applied, ok = h.putNewBloemPlatformAccountOnPlan(w, r, id, req, input); !ok {
-			return
+	if err := h.validateAdminPassword(ctx, input.User.Password); err != nil {
+		return 0, 0, err
+	}
+	if apimw.IsScopedAPIKey(ctx) && input.User.Role == roleAdmin {
+		return 0, 0, apiError(http.StatusForbidden, "insufficient_scope", "A scoped API key may not create an admin account")
+	}
+	if input.User.Role == roleAdmin {
+		actor, err := requestOwnerActor(ctx, h.userRepo)
+		if err != nil {
+			return 0, 0, err
+		}
+		if err := auth.CheckGrantAdmin(actor, input.User.Role); err != nil {
+			return 0, 0, ownerError(err)
 		}
 	}
-	if req.Enabled != nil && !*req.Enabled {
-		if _, err := h.UpdateAdminAccount(ctx, id, -1, 0, models.UpdateUserInput{Enabled: req.Enabled}); err != nil {
-			h.discardBloemPlatformAccount(ctx, id)
-			writeBloemPlatformAccountError(w, err)
-			return
-		}
+	if input.User.MaxProfiles != nil && *input.User.MaxProfiles < 1 {
+		return 0, 0, fieldError("max_profiles", "Must be at least 1")
 	}
-	h.writeBloemPlatformAccount(w, ctx, id, applied, http.StatusCreated)
+	if err := validateStreamLimits(input.User.MaxStreams, input.User.MaxTranscodes); err != nil {
+		return 0, 0, fieldError("max_streams", err.Error())
+	}
+	if input.User.MaxPlaybackQuality != nil {
+		value, ok := access.ParsePlaybackQualityPreset(*input.User.MaxPlaybackQuality)
+		if !ok {
+			return 0, 0, fieldError("max_playback_quality", "Invalid playback quality")
+		}
+		input.User.MaxPlaybackQuality = new(value)
+	}
+	return h.createBloemPlatformAccountInTx(
+		ctx,
+		h.pool,
+		h.accountProvisioner,
+		actorID,
+		input,
+		req,
+		planned,
+		func(ctx context.Context, tx pgx.Tx, user *models.User) (*auditmutation.Entry, error) {
+			return auditmutation.RecordUserMutation(ctx, tx, nil, user, true)
+		},
+	)
 }
 
-// putNewBloemPlatformAccountOnPlan puts an account this request created on its
-// plan, then creates its default profile if asked. On failure it deletes the
-// account again and writes the response.
-func (h *AdminHandler) putNewBloemPlatformAccountOnPlan(w http.ResponseWriter, r *http.Request, id int, req BloemPlatformAccountCreateRequest, input auth.CreateAccountInput) (int64, bool) {
-	ctx := r.Context()
-	result, err := h.directEntitlements.ApplyDefaultAccountTemplate(ctx, requestAccountID(r), id, req.EntitlementTemplateKey, req.EntitlementTemplateRevision, false)
+func (h *AdminHandler) createBloemPlatformAccountInTx(
+	ctx context.Context,
+	beginner bloemPlatformTxBeginner,
+	provisioner bloemPlatformAccountProvisioner,
+	actorID int,
+	input auth.CreateAccountInput,
+	req BloemPlatformAccountCreateRequest,
+	planned bool,
+	recordAudit func(context.Context, pgx.Tx, *models.User) (*auditmutation.Entry, error),
+) (int, int64, error) {
+	tx, err := beginner.Begin(ctx)
 	if err != nil {
-		h.discardBloemPlatformAccount(ctx, id)
-		writeBloemPlatformPlanError(w, err)
-		return 0, false
+		return 0, 0, err
 	}
-	if req.CreateDefaultProfile {
-		input.DefaultProfile.Enabled = true
-		if err := h.accountProvisioner.CreateDefaultProfile(ctx, id, input); err != nil {
-			h.discardBloemPlatformAccount(ctx, id)
-			writeError(w, http.StatusInternalServerError, "internal_error", "Failed to create default profile")
-			return 0, false
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	if planned {
+		// Serialize planned creates on the default organization row before
+		// touching access_groups so concurrent template materializations never
+		// upgrade a table-level SHARE lock into ROW EXCLUSIVE and deadlock.
+		var defaultOrgID uuid.UUID
+		if err = tx.QueryRow(ctx, `SELECT id FROM organizations WHERE is_default FOR UPDATE`).Scan(&defaultOrgID); err != nil {
+			return 0, 0, err
+		}
+		if err = h.validateAdminGroup(ctx, tx, input.User.AccessGroupID, input.User.Role); err != nil {
+			return 0, 0, err
+		}
+	} else {
+		if _, err = tx.Exec(ctx, `LOCK TABLE access_groups IN SHARE MODE`); err != nil {
+			return 0, 0, err
+		}
+		if err = h.validateAdminGroup(ctx, tx, input.User.AccessGroupID, input.User.Role); err != nil {
+			return 0, 0, err
 		}
 	}
-	return result.TemplateRevision, true
+
+	user, err := provisioner.CreateAccountInTransaction(ctx, tx, input)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	var applied int64
+	if planned {
+		result, err := h.directEntitlements.ApplyDefaultAccountTemplateInTransaction(
+			ctx, tx, actorID, user.ID, req.EntitlementTemplateKey, req.EntitlementTemplateRevision, false,
+		)
+		if err != nil {
+			return 0, 0, bloemPlatformPlanError{err: err}
+		}
+		applied = result.TemplateRevision
+		if result.GroupID > 0 {
+			gid := result.GroupID
+			user.AccessGroupID = &gid
+			// On a plan, the newly created default profile follows the plan's
+			// access group even if an initial access_group_id was supplied.
+			if req.CreateDefaultProfile {
+				if _, err = tx.Exec(ctx, `
+					UPDATE user_profiles
+					SET access_group_id = $2, updated_at = now()
+					WHERE user_id = $1 AND access_group_id IS DISTINCT FROM $2`, user.ID, result.GroupID); err != nil {
+					return 0, 0, err
+				}
+			}
+		}
+	}
+
+	if req.Enabled != nil && !*req.Enabled {
+		if _, err = tx.Exec(ctx, `UPDATE users SET enabled = false, updated_at = now() WHERE id = $1`, user.ID); err != nil {
+			return 0, 0, err
+		}
+		user.Enabled = false
+	}
+
+	var audit *auditmutation.Entry
+	if recordAudit != nil {
+		audit, err = recordAudit(ctx, tx, user)
+		if err != nil {
+			return 0, 0, err
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return 0, 0, err
+	}
+	auditmutation.CommitMutation(ctx, audit)
+	h.invalidateStats(ctx, cache.ChannelAdmin, cache.EventAdminStatsInvalidated, strconv.Itoa(user.ID))
+	return user.ID, applied, nil
 }
 
 // HandleBloemPlatformAccountUpdate serves PUT /api/bloem/v2/admin/platform/accounts/{account_id}.
@@ -238,16 +368,6 @@ func (h *AdminHandler) writeBloemPlatformAccount(w http.ResponseWriter, ctx cont
 	writeJSON(w, status, withAppliedEntitlementRevision(view.User, applied))
 }
 
-// discardBloemPlatformAccount deletes an account created by this request whose
-// plan could not be applied, so a retry can create it again.
-func (h *AdminHandler) discardBloemPlatformAccount(ctx context.Context, id int) {
-	ctx = context.WithoutCancel(ctx)
-	view, err := h.GetAdminAccount(ctx, id)
-	if err != nil {
-		return
-	}
-	_ = h.DeleteAdminAccount(ctx, id, view.Revision, view.GroupRevision)
-}
 
 func writeBloemPlatformAccountError(w http.ResponseWriter, err error) {
 	if writeBloemPasswordRuleError(w, err) {

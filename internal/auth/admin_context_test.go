@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -186,9 +187,58 @@ func TestPlatformAdminAuthorizerRejectsMissingDisabledAndNonAdminAccounts(t *tes
 	}
 }
 
+func TestAdminContextTokenServiceUsesDomainSeparatedSigningKey(t *testing.T) {
+	const baseSecret = "admin-context-domain-test-secret"
+	derived := auth.DeriveAdminContextSigningKey([]byte(baseSecret))
+	if len(derived) != 32 {
+		t.Fatalf("derived key len = %d, want 32", len(derived))
+	}
+	if bytes.Equal(derived, []byte(baseSecret)) {
+		t.Fatal("derived key equals raw secret; expected domain separation")
+	}
+	if !bytes.Equal(derived, auth.DeriveAdminContextSigningKey([]byte(baseSecret))) {
+		t.Fatal("DeriveAdminContextSigningKey is not deterministic")
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	incarnation := uuid.MustParse("11111111-2222-4333-8444-555555555555")
+	validPayload := jwt.MapClaims{
+		"account_id":             41,
+		"account_incarnation_id": incarnation.String(),
+		"scope":                  string(auth.AdminScopePlatform),
+		"session_id":             "login-session-1",
+		"token_type":             "admin_context",
+		"iat":                    now.Unix(),
+		"exp":                    now.Add(5 * time.Minute).Unix(),
+	}
+
+	rawSigned, err := jwt.NewWithClaims(jwt.SigningMethodHS256, validPayload).SignedString([]byte(baseSecret))
+	if err != nil {
+		t.Fatalf("sign raw token: %v", err)
+	}
+	service := auth.NewAdminContextTokenService(baseSecret)
+	if _, err := service.Parse(rawSigned); !errors.Is(err, auth.ErrInvalidAdminContext) {
+		t.Fatalf("Parse(raw-signed) error = %v, want ErrInvalidAdminContext", err)
+	}
+
+	derivedSigned := signedAdminContextToken(t, baseSecret, validPayload)
+	parsed, err := service.Parse(derivedSigned)
+	if err != nil {
+		t.Fatalf("Parse(domain-separated) error = %v", err)
+	}
+	if parsed.AccountID != 41 || parsed.AccountIncarnationID != incarnation || parsed.Scope != auth.AdminScopePlatform {
+		t.Fatalf("parsed = %#v", parsed)
+	}
+
+	otherService := auth.NewAdminContextTokenService("different-secret")
+	if _, err := otherService.Parse(derivedSigned); !errors.Is(err, auth.ErrInvalidAdminContext) {
+		t.Fatalf("Parse(other-secret) error = %v, want ErrInvalidAdminContext", err)
+	}
+}
+
 func signedAdminContextToken(t *testing.T, secret string, claims jwt.MapClaims) string {
 	t.Helper()
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(auth.DeriveAdminContextSigningKey([]byte(secret)))
 	if err != nil {
 		t.Fatalf("sign token: %v", err)
 	}

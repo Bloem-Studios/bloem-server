@@ -1,11 +1,13 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +15,14 @@ import (
 	"github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
+)
+
+const (
+	// AdminContextCookieName is the HTTP cookie name cleared by HandleDelete
+	// and optionally read by HandleRefresh when clients persist the
+	// administrative context in a cookie.
+	AdminContextCookieName = "bloem_admin_session"
+	adminContextHeaderName = "X-Admin-Context-Token"
 )
 
 type adminContextSessionRequest struct {
@@ -109,6 +119,138 @@ func (h *AdminContextSessionHandler) HandleSession(w http.ResponseWriter, r *htt
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_request", "Unknown administrative context scope")
 	}
+}
+
+// HandleRefresh handles POST /api/bloem/v2/admin/session/refresh.
+// It applies the same login-session, impersonation, and remote-playback guards
+// as HandleSession, re-validates live platform/organization/membership
+// eligibility, and mints a fresh administrative context token.
+func (h *AdminContextSessionHandler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
+	claims, actorIncarnation, ok := validateAdminSessionClaims(w, r)
+	if !ok {
+		return
+	}
+	if h == nil || h.tokens == nil || h.resolver == nil || h.memberships == nil {
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return
+	}
+	request, ok := h.resolveRefreshRequest(w, r, claims, actorIncarnation)
+	if !ok {
+		return
+	}
+	if request.Support != nil && request.Support.AccessID == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Support session refresh requires an existing access_id")
+		return
+	}
+	switch request.Scope {
+	case auth.AdminScopePlatform:
+		h.handlePlatformScope(w, r, claims, actorIncarnation, request)
+	case auth.AdminScopeOrganization:
+		h.handleOrganizationScope(w, r, claims, actorIncarnation, request)
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_request", "Unknown administrative context scope")
+	}
+}
+
+// HandleDelete handles DELETE /api/bloem/v2/admin/session.
+// It applies the same login-session, impersonation, and remote-playback guards
+// as HandleSession, clears any administrative session cookie, and returns 204.
+func (h *AdminContextSessionHandler) HandleDelete(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := validateAdminSessionClaims(w, r); !ok {
+		return
+	}
+	clearAdminContextCookie(w, r)
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *AdminContextSessionHandler) resolveRefreshRequest(
+	w http.ResponseWriter,
+	r *http.Request,
+	claims *auth.Claims,
+	actorIncarnation uuid.UUID,
+) (adminContextSessionRequest, bool) {
+	if r.Body != nil {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_request", "Invalid administrative context request")
+			return adminContextSessionRequest{}, false
+		}
+		if len(bytes.TrimSpace(body)) > 0 {
+			var request adminContextSessionRequest
+			decoder := json.NewDecoder(bytes.NewReader(body))
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&request); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid_request", "Invalid administrative context request")
+				return adminContextSessionRequest{}, false
+			}
+			if err := decoder.Decode(&struct{}{}); err != io.EOF {
+				writeError(w, http.StatusBadRequest, "invalid_request", "Invalid administrative context request")
+				return adminContextSessionRequest{}, false
+			}
+			if request.Scope != "" {
+				return request, true
+			}
+		}
+	}
+
+	existing, found, ok := h.extractExistingAdminContext(w, r)
+	if !ok {
+		return adminContextSessionRequest{}, false
+	}
+	if !found {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Invalid administrative context request")
+		return adminContextSessionRequest{}, false
+	}
+	if existing.AccountID != claims.UserID || existing.AccountIncarnationID != actorIncarnation || existing.SessionID != claims.SessionID {
+		writeError(w, http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+		return adminContextSessionRequest{}, false
+	}
+	request := adminContextSessionRequest{Scope: existing.Scope}
+	if existing.Scope == auth.AdminScopeOrganization {
+		request.OrganizationID = existing.OrganizationID.String()
+		if existing.SupportAccessID != uuid.Nil {
+			request.Support = &adminContextSupportRequest{AccessID: existing.SupportAccessID.String()}
+		}
+	}
+	return request, true
+}
+
+func (h *AdminContextSessionHandler) extractExistingAdminContext(w http.ResponseWriter, r *http.Request) (auth.AdminContextClaims, bool, bool) {
+	if existing, ok := middleware.GetAdminContextClaims(r.Context()); ok {
+		return existing, true, true
+	}
+	raw := strings.TrimSpace(r.Header.Get(adminContextHeaderName))
+	if parts := strings.Fields(raw); len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
+		raw = parts[1]
+	}
+	if raw == "" {
+		if cookie, err := r.Cookie(AdminContextCookieName); err == nil {
+			raw = strings.TrimSpace(cookie.Value)
+		}
+	}
+	if raw == "" {
+		return auth.AdminContextClaims{}, false, true
+	}
+	parsed, err := h.tokens.Parse(raw)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "tenant_session_required", "Valid administrative context required")
+		return auth.AdminContextClaims{}, false, false
+	}
+	return parsed, true, true
+}
+
+func clearAdminContextCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     AdminContextCookieName,
+		Value:    "",
+		Path:     "/api/bloem/v2/admin",
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0).UTC(),
+		HttpOnly: true,
+		Secure:   r != nil && (r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")),
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 // validateAdminSessionClaims verifies the caller presents its own account login
@@ -242,6 +384,7 @@ func (h *AdminContextSessionHandler) mint(w http.ResponseWriter, claims auth.Adm
 		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, adminContextSessionResponse{AccessToken: token, ExpiresAt: parsed.ExpiresAt, Context: summary})
 }
 

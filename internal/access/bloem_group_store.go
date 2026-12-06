@@ -566,7 +566,7 @@ func (s *TenantGroupStore) Get(ctx context.Context, organizationID uuid.UUID, id
 	return getTenantGroup(ctx, s.pool, organizationID, id)
 }
 
-const tenantGroupWritersLockPrefix = "bloem:access_groups:"
+const tenantGroupWritersLockPrefix = "bloem:access_groups:" //nolint:gosec // Postgres advisory lock namespace prefix, not a credential.
 
 // Serialize the small administrator-maintained configuration set per
 // organization before row locks. Default promotion edits a sibling, so

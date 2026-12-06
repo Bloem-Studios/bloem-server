@@ -82,7 +82,7 @@ func resolveTenant(accountID int, organization Organization, membership Membersh
 	if organization.Status == OrganizationSuspended {
 		return Context{}, ErrTenantSuspended
 	}
-	if !(legacy && organization.Default) && (organization.Status != OrganizationActive || organization.OwnerAccountID == nil) {
+	if (!legacy || !organization.Default) && (organization.Status != OrganizationActive || organization.OwnerAccountID == nil) {
 		return Context{}, ErrOwnershipResolutionRequired
 	}
 	if !member {

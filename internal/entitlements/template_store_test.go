@@ -794,13 +794,20 @@ func TestRegularOrganizationEntitlementReadAndApply(t *testing.T) {
 	ctx, pool, store := entitlementTestStore(t)
 	suffix := entitlementTestKey(t, "regular-org")
 
+	var ownerID int
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO users (email, username, password_hash, role)
+		VALUES ($1, $2, 'test-hash', 'user') RETURNING id`,
+		"regular-"+suffix+"@example.test", "regular-"+suffix).Scan(&ownerID))
+
 	var orgID uuid.UUID
 	require.NoError(t, pool.QueryRow(ctx, `
-		INSERT INTO organizations (slug, name, status)
-		VALUES ($1, $2, 'active') RETURNING id`, "regular-"+suffix, "Regular "+suffix).Scan(&orgID))
+		INSERT INTO organizations (slug, name, status, owner_account_id)
+		VALUES ($1, $2, 'active', $3) RETURNING id`, "regular-"+suffix, "Regular "+suffix, ownerID).Scan(&orgID))
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM access_groups WHERE organization_id=$1`, orgID)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM organizations WHERE id=$1`, orgID)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, ownerID)
 	})
 
 	before, err := store.GetOrganizationEntitlement(ctx, orgID)

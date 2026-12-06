@@ -125,6 +125,11 @@ func mountBloem(r chi.Router, deps Dependencies, authMW *apimw.AuthMiddleware, t
 		}
 	}
 	system.SetPlaybackOverlaysAvailable(deps.Promotions != nil)
+	var orgLibrariesHandler *handlers.BloemPlatformOrgLibrariesHandler
+	if deps.DB != nil {
+		orgLibrariesHandler = handlers.NewBloemPlatformOrgLibrariesHandler(resourcetenancy.NewStore(deps.DB))
+	}
+	adultBridgeHandler := newBloemAdultBridgeHandler(deps, tenants)
 	mountBloemRoutes(r, system, session, authMW, adminMW,
 		bloemRouteSurfaces{
 			Preview:        bloemPreviewHandler(deps),
@@ -134,7 +139,8 @@ func mountBloem(r chi.Router, deps Dependencies, authMW *apimw.AuthMiddleware, t
 			UpgradePrompt:  bloemUpgradePromptHandler(deps),
 			NewArrivals:    bloemNewArrivalsHandler(deps),
 			Client:         newBloemClientSurface(deps, authMW, tenantMW, searchProvider, liveTVAdmin),
-			Platform:       platformHandler, People: peopleHandler, Support: supportHandler, OrgLive: orgLive, Organization: organizationHandler,
+			Platform:       platformHandler, OrgLibraries: orgLibrariesHandler, AdultBridge: adultBridgeHandler,
+			People: peopleHandler, Support: supportHandler, OrgLive: orgLive, Organization: organizationHandler,
 			Explain:     explainHandler,
 			Entitlement: entitlementHandler, AccountPolicy: accountPolicyHandler,
 			Storefront: newBloemPlatformStorefrontHandlers(deps, accountPolicyHandler,
@@ -163,6 +169,8 @@ type bloemRouteSurfaces struct {
 	BookRequests     *handlers.BloemBookRequestsHandler
 	Client           bloemClientSurface
 	Platform         *handlers.BloemAdminPlatformHandler
+	OrgLibraries     *handlers.BloemPlatformOrgLibrariesHandler
+	AdultBridge      *handlers.BloemAdultBridgeHandler
 	People           *handlers.BloemAdminPeopleHandler
 	Support          *handlers.BloemOrganizationSupportHandler
 	OrgLive          *handlers.BloemOrganizationLive
@@ -210,6 +218,7 @@ func mountBloemRoutes(r chi.Router, system *handlers.BloemSystemHandler, session
 		mountBloemSeasonalViewer(r, surfaces.SeasonalViewer, client, system)
 		mountBloemPromotionsViewer(r, surfaces.PromotionsViewer, client, system)
 		mountBloemBookRequests(r, surfaces.BookRequests, client, system)
+		mountBloemAdultBridge(r, surfaces.AdultBridge, client)
 		if authMW == nil {
 			r.Get("/organizations", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
@@ -217,12 +226,18 @@ func mountBloemRoutes(r chi.Router, system *handlers.BloemSystemHandler, session
 				_, _ = w.Write([]byte("{\"error\":\"tenant_unavailable\",\"message\":\"Tenant authorization is unavailable\"}\n"))
 			})
 			r.Post("/admin/session", unavailableAdminContextSession)
+			r.Post("/admin/session/refresh", unavailableAdminContextSession)
+			r.Delete("/admin/session", unavailableAdminContextSession)
 		} else {
 			r.With(authMW.RequireAuth).Get("/organizations", system.HandleOrganizations)
 			if session == nil {
 				r.With(authMW.RequireAuth).Post("/admin/session", unavailableAdminContextSession)
+				r.With(authMW.RequireAuth).Post("/admin/session/refresh", unavailableAdminContextSession)
+				r.With(authMW.RequireAuth).Delete("/admin/session", unavailableAdminContextSession)
 			} else {
 				r.With(authMW.RequireAuth).Post("/admin/session", session.HandleSession)
+				r.With(authMW.RequireAuth).Post("/admin/session/refresh", session.HandleRefresh)
+				r.With(authMW.RequireAuth).Delete("/admin/session", session.HandleDelete)
 			}
 		}
 		if system != nil {
@@ -318,6 +333,15 @@ func mountBloemRoutes(r chi.Router, system *handlers.BloemSystemHandler, session
 						r.Patch("/memberships/{membership_id}", platform.HandleUpdateMembership)
 						r.Get("/issue-reporting", platform.HandleGetOrganizationIssueReporting)
 						r.Put("/issue-reporting", platform.HandleSetOrganizationIssueReporting)
+						if surfaces.OrgLibraries != nil {
+							r.Get("/libraries", surfaces.OrgLibraries.HandleList)
+							r.Put("/libraries/{folder_id}", surfaces.OrgLibraries.HandleGrant)
+							r.Delete("/libraries/{folder_id}", surfaces.OrgLibraries.HandleRevoke)
+						}
+						if surfaces.AdultBridge != nil {
+							r.Get("/adult-entitlement", surfaces.AdultBridge.HandleGetOrgEntitlement)
+							r.Put("/adult-entitlement", surfaces.AdultBridge.HandleSetOrgEntitlement)
+						}
 					})
 				})
 			}
