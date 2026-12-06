@@ -79,6 +79,23 @@ with only the default organization can register its public address as that organ
 Bloem's phone and TV apps keep using the server's public address for their device
 sign-in page.
 
+## E-readers and ebook export
+
+Viewers whose plan and profile permit downloads can also read ebooks in any **OPDS 1.2**
+e-reader app or save a clean copy directly:
+
+- **Personal OPDS 1.2 feed (`/api/bloem/v2/opds`).** Returns an Atom acquisition catalog of
+  the selected profile's accessible ebooks (local and native-storage), complete with cover
+  artwork, pagination and literal title search (`q`). It enforces the profile's organization,
+  library scope, maturity limits and download permission on every request.
+- **Clean-filename ebook export (`/api/bloem/v2/ebooks/{content_id}/export`).** Downloads an
+  accessible ebook as an attachment with a sanitized title-based filename (preferring EPUB
+  when multiple files exist, or taking a specific `file_id`), supporting `HEAD` and `Range`
+  requests across both local and native-storage ebooks.
+
+In the web app, fulfilled ebook requests offer a **Copy OPDS URL** action and a one-click
+download copy.
+
 ## Remote control
 
 Remote control is dormant: it has no routes, so nothing can send a command and the
@@ -113,15 +130,37 @@ also end a session, with a reason.
 | Refused on another organization's domain | `409 wrong_organization_domain` |
 | A sign-in that has ended | `401` with reason `session_invalid` (`session_expired` on `/api/v2`) |
 | Local network announcement | `_bloem._tcp` (`internal/lanadvert`), setting `lan.advertisement_enabled` |
+| Personal OPDS 1.2 feed | `GET /api/bloem/v2/opds` (`BloemOPDSHandler.HandleOPDSFeed`, `internal/api/handlers/bloem_opds.go`) |
+| Clean-filename ebook export | `GET` and `HEAD /api/bloem/v2/ebooks/{content_id}/export` (`BloemOPDSHandler.HandleExportEbook`, `internal/api/handlers/bloem_opds.go`) |
 | Remote control | `internal/remote` |
 
 ## For developers
 
 - **API:** [apps and clients](../bloem/api/apps.md): capabilities, server
-  identity, Watch documents, people, item collections and profile
-  credentials. Domains and branding are on the
+  identity, Watch documents, people, item collections, personal OPDS 1.2 feed
+  ([`GET /api/bloem/v2/opds`](../bloem/api/apps.md#get-apibloemv2opds)), clean-filename
+  ebook export
+  ([`GET /api/bloem/v2/ebooks/{content_id}/export`](../bloem/api/apps.md#get-apibloemv2ebookscontent_idexport)),
+  federated adult bridge routes, and profile credentials. Domains and branding are on the
   [organizations API](../bloem/api/organizations.md) page. Remote control and profile
   sign-in have no routes.
+- **Personal OPDS 1.2 feed and ebook export:** mounted on the native client surface
+  (`internal/api/router_bloem_client.go`, handler `internal/api/handlers/bloem_opds.go`,
+  OpenAPI declarations `internal/apiv2/bloem_native_opds.go`). Both routes enforce
+  `BloemContentAccessFilter` (profile library scope, disabled libraries, maturity limits,
+  playback and download permissions, returning `403 download_forbidden` when export is
+  disallowed) and `Cache-Control: private, no-store` on the feed. Feed entries order EPUB
+  acquisition links first and resolve cover URLs via `catalog.ImageResolver`; export serves
+  local and native-storage ebooks with `Content-Disposition: attachment` and a sanitized
+  title-derived filename (`sanitizeExportStem`, max 120 runes). Tests:
+  `TestBloemOPDSFeedListsAccessibleEbooksAndPrefersEPUB`,
+  `TestBloemOPDSFeedOmitsCoverAndLanguageWhenAbsentAndPaginatesStartIndex`,
+  `TestBloemOPDSFeedDeniesWhenDownloadForbidden`,
+  `TestBloemExportEbookUsesPreferredEPUBAndCleanAttachmentFilename`,
+  `TestBloemExportEbookRejectsInvalidFileIDAndDownloadDenied`
+  (`internal/api/handlers/bloem_opds_test.go`).
+- [How the federated adult bridge works](bloem-adult-bridge.md): the optional isolated adult
+  sidecar, four-tier default-deny funnel, and `#ticket=` SSO launch flow.
 - [Organization domains and branding](bloem-organization-domains.md): host
   resolution, the sign-in check (`409 wrong_organization_domain`, "This account signs
   in at https://<primary domain>."), the OAuth callbacks and post-logout `/login` each

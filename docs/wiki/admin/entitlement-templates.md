@@ -9,7 +9,7 @@ tags:
   - organizations
 audience:
   - operator
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-06
 related:
   - /admin/platform/entitlement-templates
   - ../admin-guide.md
@@ -67,8 +67,13 @@ no other plan can take its key. See
 
 ![Revisions 1 to 4 of a plan, accounts staying on revision 3, and four steps to move them](../../architecture/images/plans/revisions.svg)
 
-1. Create or select a plan.
-2. Check its policy and whether it is enabled.
+1. Create or select a plan. When you have multiple plans, use the counted status
+   pills (**All**, **Offered**, **Not offered**, **Archived**) and search box to
+   find the plan you want.
+2. Check its policy and whether it is enabled. As you edit, the live
+   **Effective member access preview** card summarises the exact libraries,
+   playback and transcoding caps, download rules, profile/request limits and
+   permissions a member will receive before you save.
 3. Create a **new revision** for every change. Old revisions are never rewritten.
 4. On the organization's page (**Plan**) or the **Direct Accounts**
    page, select the exact revision and run the preview.

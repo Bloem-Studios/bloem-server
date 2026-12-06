@@ -74,6 +74,14 @@ encrypted and never shown again.
 Good to know:
 
 - Keys can be replaced later without touching the libraries.
+- Testing a source reports whether the connection succeeded alongside its
+  round-trip latency in milliseconds (`ms`).
+- When more than one source is configured, the **Storage sources** panel offers
+  counted status pills (**All**, **Live**, **Needs setup**, **Off**) and a
+  search box matching source name, bucket, endpoint, plugin ID and attached
+  libraries. In the Platform context, the panel also shows a **Storage &
+  fallback health** card with a **Download support bundle** button for a
+  redacted diagnostic JSON snapshot.
 - An organization's administrator can add sources only for their own
   organization, and only at public internet addresses on a short list of ports.
 - If one source fails during a scan, the library's other folders and sources are
@@ -101,12 +109,38 @@ Good to know:
 | A library's folders on a source | `library_storage_locations` and `bloem_storage_selected_roots` |
 | A file from a source | `bloem_storage_file_refs`; its catalog path starts with `bloem-storage:` and is never a real path |
 | What a source can hold | `supported_source_media` in the native-storage capability document |
+| Lease pre-warming | `LeasePrewarmer` (`internal/nativestorage/prewarm.go`) |
+| Health card & support bundle | `StorageHealthCard.tsx`, `GET /api/bloem/v2/admin/platform/storage/support-bundle` |
 
 ## For developers
 
 - **API:** [storage sources](../bloem/api/storage.md): plugins, sources,
   credential rotation, bucket and folder browsing and library locations, in the
   platform scope and in an organization's scope.
+- **Lease pre-warming (`internal/nativestorage/prewarm.go`):** `LeasePrewarmer`
+  performs best-effort, non-blocking asynchronous open+close warming of
+  native-storage file leases and remote metadata/headers. Defaults bound
+  concurrency to 2 (`DefaultPrewarmMaxConcurrency`), enforce a 5-minute
+  per-`(fileID, location)` cooldown (`DefaultPrewarmCooldown`, pruning expired
+  keys above `maxPrewarmTrackedKeys = 4096`), and cap each open at 5 seconds
+  (`DefaultPrewarmTimeout`). When all slots are busy or a key is within its
+  cooldown window, `Prewarm` skips immediately without blocking callers.
+  `Coordinator.OpenForPrewarm` and `PlaybackPrewarmOpener` adapt ebook and
+  playback authority openers to `PrewarmOpener`.
+- **Platform health card, support bundle and panel controls:**
+  - `StorageHealthCard` (`web/src/components/admin/plugins/StorageHealthCard.tsx`)
+    renders inside `StorageSourcesPanel` in the Platform context, polling
+    `GET /api/bloem/v2/admin/platform/storage/status` and downloading a
+    redacted diagnostic bundle from
+    `GET /api/bloem/v2/admin/platform/storage/support-bundle`
+    (`?download=1` / `?download=true` sets `Content-Disposition: attachment; filename="bloem-support-bundle.json"`).
+  - `StorageSourcesPanel` (`web/src/components/admin/plugins/StorageSourcesPanel.tsx`)
+    adds counted status filter pills (`all`, `live`, `setup`, `off`) and search
+    across source name, bucket, endpoint, provider source ID, plugin ID and
+    attached library names when more than one active source exists.
+  - `StorageSourceRow` (`web/src/components/admin/plugins/StorageSourceRow.tsx`)
+    measures and displays connection test round-trip latency (`ms`) beside the
+    test verdict.
 - [How native storage works](bloem-native-storage.md): the model, scanning,
   covers, reading, the plugin protocol and operations, including the
   organization-scope address guard, bucket browsing limits and the

@@ -18,9 +18,15 @@ Bloem takes a provider's **live channels** and its **programme guide**, and noth
 else:
 
 - **No films or series.** Bloem doesn't import a provider's on-demand catalog.
-- **No addresses from the provider.** Bloem asks for each live stream itself, at a fixed
-  address, and ignores any other stream or artwork address the provider suggests.
-- **No redirects.** If the provider answers "look elsewhere", Bloem refuses.
+- **Fixed stream requests and validated artwork.** Bloem asks for each live
+  stream itself, at a fixed address, and ignores provider `direct_source` URLs.
+  Guide programme and channel `<icon>` artwork is accepted only from public
+  HTTP(S) addresses that pass Bloem's SSRF and private-network checks.
+- **Bounded load-balancer redirects only.** When a provider redirects through a
+  load balancer or CDN (`301`, `302`, `307`, `308`), Bloem follows at most
+  three hops, validates every hop's scheme and destination address (blocking
+  loopback, link-local, cloud-metadata and private/CGNAT addresses on
+  cross-host hops), and strips sensitive authorization headers across origins.
 - **No pasted web addresses.** Live TV never plays a stream someone types in. It is not
   an Xtream server for other apps either. (Library `.strm` files are a separate feature;
   see [Bloem's non-goals](../bloem/overlays/non-goals.md#strm-files-are-in-scope).)
@@ -56,7 +62,13 @@ a stream dies, the viewer opens a new stream; it doesn't move to another server.
 
 An administrator attaches the provider's guide by picking the saved provider, without
 typing the password again, then presses **Sync**. Bloem keeps the programmes from six
-hours ago to two days ahead, for the provider's enabled channels.
+hours ago to two days ahead, for the provider's enabled channels. Feeds delivered with
+gzip compression are decompressed transparently within the same 64 MiB size limit.
+
+Bloem extracts validated programme artwork and fills missing channel logos from `<icon>`
+tags, and derives stable series identities for episodic and recurring shows (excluding
+movies, news and live events) so viewers can attach series recording rules directly from
+an Xtream guide.
 
 A single broken programme in the guide is skipped and counted, not allowed to fail the
 whole sync. A guide that is broken as a whole fails, and the previous guide stays. A
@@ -159,8 +171,18 @@ across tabs or page reloads.
   encryption binds the envelope to the tuner ID and canonical base URL. Missing
   encryption wiring fails closed before contacting the provider.
 - Only fixed `player_api.php`, `get_live_streams`, `xmltv.php` and live `.ts` requests
-  are made. All redirects are refused, including redirects to another path on the same
-  host. Provider `direct_source` and artwork URLs are not adopted.
+  are made. Provider `direct_source` URLs are never adopted.
+- Bounded load-balancer and CDN redirects are allowed by `xtreamCheckRedirect`
+  (`internal/livetv/bloem_xtream_guide_http.go`, wired onto metadata, stream and guide
+  clients in `internal/livetv/bloem_xtream_client.go`): at most 3 hops
+  (`xtreamMaxRedirects`), restricted to HTTP `301`, `302`, `307` and `308`. Every hop is
+  checked by `ValidateMediaRedirectURL` (`internal/livetv/fetch_url.go`), which enforces
+  `http`/`https`, blocks credentialed URLs, loopback, link-local, unspecified and cloud
+  metadata destinations, and on cross-host hops additionally applies
+  `ValidatePublicMediaFetchURL` to reject RFC 1918 private networks, IPv6 ULA, CGNAT
+  (`100.64.0.0/10`) and mapped NAT64/6to4 ranges. When a hop changes normalized origin
+  (scheme, host or effective port), `Authorization`, `Cookie` and `Proxy-Authorization`
+  headers are stripped.
 - Validation and dial-time checks reject loopback, unspecified addresses and the
   reviewed cloud metadata destinations while retaining ordinary LAN tuner support.
 - Credentials necessarily appear in the provider's authenticated HTTP requests, but not
@@ -172,8 +194,15 @@ across tabs or page reloads.
 - Playback requires direct MPEG-TS. The server checks the initial TS packet framing;
   this is not a codec/decoding guarantee. Playlist, text and JSON responses are
   refused. FFmpeg receives `-protocol_whitelist pipe -f mpegts -i pipe:0`
-  (`internal/playback/bloem_live_input.go`), never an authenticated network URL. IPTV
-  does not assume an OTA MPEG-2 hardware decoder.
+  (`internal/playback/bloem_live_input.go`), never an authenticated network URL.
+- **Copy-first HLS planning:** `Service.StartChannelSession` (`internal/livetv/service.go`)
+  plans unprobed Xtream streams against `IPTVSourceCodecs` (`h264` / stereo `aac` in
+  `internal/livetv/stream_plan.go`) rather than `BroadcastSourceCodecs`. Capable clients
+  therefore remux copy-first instead of forcing a software video transcode, while client
+  or operator downscale caps (`MaxResolution`), unsupported client codecs and operator
+  `PlayMethod` settings (`internal/livetv/transcode_settings.go`) remain enforced. The
+  HLS bridge sets `hwDecode = "off"` for Xtream inputs so an OTA MPEG-2 hardware decoder
+  is never forced onto an IPTV feed.
 
 Each physical upstream stream claims a durable, unpredictable-ID-fenced connection
 lease. Raw proxying, HLS encoders and recordings share the provider budget across
@@ -200,13 +229,30 @@ captures profile/PIN authority and confirms creation with a fresh source read. A
 response or failed readback blocks further creation across remounts until an explicit
 reload succeeds; background refreshes do not clear that guard.
 
-XMLTV is limited to 64 MiB, one million input programme entries and 250,000 retained
-programmes. Import keeps overlapping listings from six hours ago through the next 48
-hours, restricted to enabled channels of the selected provider. Channel EPG IDs match
-first; the provider stream ID is the fallback. Programme timestamps require seconds,
-with an optional numeric timezone (UTC when omitted). `xmltv_ns` episode numbers become
-one-based. Artwork URLs are ignored. Simple external DTD declarations are accepted
-without fetching them; internal entity declarations are refused.
+XMLTV is limited to 64 MiB (`xtreamXMLLimit`), one million input entries and 250,000
+retained programmes (`xtreamProgramLimit`). `openXtreamXMLReader`
+(`internal/livetv/bloem_xtream_guide.go`) detects gzip magic bytes (`0x1f 0x8b`) and
+decompresses transparently while bounding both the raw compressed stream and the
+decompressed XML stream to 64 MiB to protect against zip bombs. Import keeps overlapping
+listings from six hours ago through the next 48 hours, restricted to enabled channels of
+the selected provider. Channel EPG IDs match first; the provider stream ID is the
+fallback. Programme timestamps require seconds, with an optional numeric timezone (UTC
+when omitted). `xmltv_ns` episode numbers become one-based. Simple external DTD
+declarations are accepted without fetching them; internal entity declarations are refused.
+
+Validated `<icon src="...">` artwork is parsed by `xtreamSafeIconURL` (max 2048 bytes,
+validated with `ValidatePublicMediaFetchURL`): valid programme icons populate
+`Program.ImageURL`, and valid `<channel><icon>` URLs backfill empty `LogoURL` fields on
+enabled channels after guide publication.
+
+Episodic `SeriesID` derivation (`xtream-series:<normalized-title>` via
+`xtreamNormalizeSeriesID` and `assignRecurringXtreamSeriesIDs`) assigns stable series
+identities for DVR series rules when a programme carries `xmltv_ns` season/episode
+numbers, title/subtitle/episode markers (`S01E02`, `1x02`, `Episode N`, `Season N`),
+`dd_progid` values starting with `EP` or `SH`, a subtitle on a non-excluded programme,
+or two or more airings of the same normalized title on the same channel. Movies
+(including `(YYYY)` year-suffixed titles), news, weather and live-event categories are
+excluded from heuristic series grouping.
 
 Only structural problems fail a sync: a response that is not XMLTV, a malformed or
 oversized document, entity declarations or a hard limit. An individual programme with an invalid timestamp or duration, a missing

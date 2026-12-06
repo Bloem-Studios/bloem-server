@@ -31,19 +31,25 @@ lists and searches show only that context's data.
 1. **Sign in** with the account's email and password, as anywhere in Bloem.
 2. **Choose a context:** Platform, or the organization the account administers.
 3. **Get a pass.** Bloem gives the console a short-lived pass for that context. It
-   lasts at most 15 minutes and is tied to the sign-in it came from, so an API key,
-   which has no sign-in, cannot open one.
-4. **Every request checks again.** Bloem looks at the sign-in, the account, the
-   organization and the membership each time, not only when the pass was made.
+   lasts at most 15 minutes, is signed with a key separate from account sign-ins,
+   and is tied to the sign-in it came from. An API key, an impersonated ("view-as")
+   session, or a remote-playback session cannot open, renew or clear a pass.
+4. **Every request checks again.** Bloem checks the sign-in, the account, the
+   organization and the membership together in one database lookup each time, not
+   only when the pass was made.
 
 A pass stops working at once when the sign-in ends, expires or is revoked, when the
 organization or the membership is suspended, when the account is disabled or
-replaced, when ownership changes, or when the organization's settings move on. The
-context then has to be opened again.
+replaced, or when the account's administrative role or membership security standing
+changes. Routine organization edits (such as renaming or library changes) do not
+drop an active pass; each write checks its own revision. The console can renew a
+live pass without making the administrator pick a context again, and clearing the
+context signs out the pass.
 
 The web app keeps the pass in memory only and remembers just which context was
 chosen. When you switch context, it forgets the old context's data before showing
-the new one.
+the new one. When organizations are created or changed in the console, the list of
+available contexts refreshes quietly in the background.
 
 A sign-in that started before its organization revoked the account can no longer
 reach any of the account's profiles. Bloem ends that sign-in, and the app asks the
@@ -55,12 +61,15 @@ There is one organization administrator role. Within their own organization, the
 can:
 
 - **People:** find people with filters, page through them, select a set and change
-  it in bulk. Bulk changes report exactly what changed, what was skipped and what
-  failed. A confirmation names the organization and how many people it affects.
+  it in bulk (including applying a plan chosen from the organization's cohorts).
+  Bulk changes report exactly what changed, what was skipped and what failed. A
+  confirmation names the organization and how many people it affects.
 - **Profiles and access groups:** move a profile to another group, and create,
   change and delete groups.
 - **Library grants:** suspend, restore or withdraw a library the platform granted.
   Withdrawing cannot be undone from the console, and it cannot add new grants.
+- **Book request queues:** review their organization's ebook and audiobook request
+  queues without switching to the Platform context.
 - **Invitations:** create an invitation, make a new link for one that is pending or
   expired, or revoke it. The console shows the link once, for the administrator to
   pass on; it sends no email.
@@ -121,21 +130,23 @@ Silo-style connections work as they do in Silo.
 
 | On this page | In the code and database |
 | --- | --- |
-| Context, pass | an administrative context token from `POST /api/bloem/v2/admin/session` (`internal/auth/admin_context.go`, `AdminContextTokenLifetime`) |
-| Every request checks again | `internal/api/middleware/admin_context.go` |
+| Context, pass | an administrative context token (`bloem:admin-context:v1`) from `POST /api/bloem/v2/admin/session` and `POST /api/bloem/v2/admin/session/refresh`, cleared by `DELETE /api/bloem/v2/admin/session` (`internal/auth/admin_context.go`, `internal/api/handlers/bloem_admin_session.go`, `AdminContextTokenLifetime`) |
+| Every request checks again | `AdminContextMiddleware.Authorize` (`internal/api/middleware/admin_context.go`) via single-query `Store.AuthorizeAdminContext` (`internal/tenancy/admin_auth.go`) |
 | Platform context | `/api/bloem/v2/admin/platform/...` |
 | Organization context | `/api/bloem/v2/admin/organization/...` |
 | Organization administrator | the `organization_admin` membership role |
 | Membership | `organization_memberships`, at most one per account |
-| Organization settings moving on | the membership's and organization's policy and security revisions |
-| Access group, default group | `access_groups`; deletion is `TenantGroupStore.DeleteWithImpact` |
-| The account's one organization | `Store.AccountOrganization` (`internal/tenancy`) |
+| Membership security standing | `organization_memberships.security_revision` (decoupled from coarse `organizations.policy_revision` for pass validity) |
+| Access group, default group | `access_groups`; per-organization advisory lock `lockTenantGroupWriters` (`pg_advisory_xact_lock`); deletion is `TenantGroupStore.DeleteWithImpact` |
+| The account's one organization | `Store.AccountOrganization` / `Store.OrganizationMembership` (`internal/tenancy`) |
 | Live connection tickets | Silo's socket tickets with `internal/api/handlers/bloem_socket_authority.go` |
 
 ## For developers
 
 - **API:** [organizations and administration](../bloem/api/organizations.md):
   [exchanging a session for a context](../bloem/api/organizations.md#post-apibloemv2adminsession),
+  [refreshing a context](../bloem/api/organizations.md#post-apibloemv2adminsessionrefresh),
+  [clearing a context](../bloem/api/organizations.md#delete-apibloemv2adminsession),
   the Organization context routes (`/api/bloem/v2/admin/organization/...`) and the
   Platform context routes (`/api/bloem/v2/admin/platform/...`).
 
@@ -144,28 +155,68 @@ Silo-style connections work as they do in Silo.
 Bloem has one administration shell with two explicit authority contexts. A Platform
 context manages organizations and platform-wide operations. An Organization context
 manages only the selected tenant's people, profiles, groups, libraries,
-entitlements, invitations, and policy-decision evidence. Navigation never mixes
+entitlements, invitations, book request queues (`/admin/requests?kind=ebook` and
+`?kind=audiobook`, allowed through `adminPathRequiresPlatform` in
+`web/src/bloem/adminScope.ts`), and policy-decision evidence. Navigation never mixes
 those scopes.
 
-The Silo-compatible account session remains the authentication root. An
-authenticated caller exchanges it at `POST /api/bloem/v2/admin/session` for a signed
-administrative context token lasting no more than 15 minutes. The token contains
-either Platform authority or one exact organization membership plus current policy
-and security revisions. Organization authority never comes from a path, query,
-request body, or caller-selected membership ID.
+The Silo-compatible account session remains the authentication root. Administrative
+context tokens use an HS256 signing key derived from the base JWT secret via
+HMAC-SHA256 with domain separator `bloem:admin-context:v1`
+(`DeriveAdminContextSigningKey`, `internal/auth/admin_context.go`), preventing
+cross-domain token confusion with account JWTs while keeping base-secret rotation
+effective for both. The lifecycle surface (`internal/api/handlers/bloem_admin_session.go`)
+has three endpoints, all returning `Cache-Control: no-store`:
 
-The token is bound to the login session it was exchanged from, so a credential
-without a login session (an API key) cannot open a context. The
-context middleware also requires that login session to belong to the account the
-token names (Silo's `ActiveSession` account binding).
+- `POST /api/bloem/v2/admin/session`: exchanges the caller's own login session for a
+  signed administrative context token lasting at most 15 minutes
+  (`AdminContextTokenLifetime`), binding either Platform authority or one exact
+  organization membership (or break-glass support access) plus current revisions.
+  Organization authority never comes from a path, query, or caller-selected
+  membership ID.
+- `POST /api/bloem/v2/admin/session/refresh`: revalidates live platform, organization
+  and membership eligibility and mints a fresh token. Target scope may be given in
+  the request body or read from an existing pass in context, `X-Admin-Context-Token`,
+  or the `bloem_admin_session` cookie (matching the caller's account, incarnation
+  and login session); renewing break-glass support access requires an existing
+  `access_id` and cannot open a new support grant.
+- `DELETE /api/bloem/v2/admin/session`: clears the `HttpOnly` `bloem_admin_session`
+  cookie scoped to `/api/bloem/v2/admin` and responds `204 No Content`.
 
-Every request revalidates durable authority. A revoked or expired login session,
-suspended organization or membership, disabled or replaced account (a different
-account incarnation), ownership change, or revision mismatch therefore rejects an
-already-minted context. Foreign IDs receive non-disclosing responses. The web client
-keeps the token in memory, qualifies cache keys with `platform` or
+All three endpoints pass through `validateAdminSessionClaims`, which requires the
+caller's own live login session: credentials without a login session (API keys) are
+refused with `401`, impersonated ("view-as") sessions are refused with
+`403 impersonation_forbidden`, and remote-playback handoff sessions are refused with
+`403 session_purpose_forbidden` (`TestAdminContextSessionRejectsImpersonatedAndRemotePlaybackTokens`,
+`TestAdminContextSessionRefreshRejectsImpersonatedAndRemotePlaybackTokens`,
+`TestAdminContextSessionDeleteGuardsAndClearsCookie`).
+
+Every request revalidates durable authority in `AdminContextMiddleware.Authorize`
+(`internal/api/middleware/admin_context.go`). When backed by PostgreSQL,
+`NewAdminContextMiddleware` auto-wires the single-query authorizer
+`Store.AuthorizeAdminContext` (`internal/tenancy/admin_auth.go`), which loads
+`users`, `auth_sessions` (requiring `revoked_at IS NULL`, `expires_at > NOW()`, and
+`impersonator_user_id IS NULL`), `organizations`, and `organization_memberships` in
+one joined SQL round-trip. A revoked, expired, impersonated, or remote-playback login
+session, suspended organization or membership, disabled or replaced account
+(different `account_incarnation_id`), lost platform/organization admin role, or
+membership `security_revision` mismatch immediately rejects an already-minted pass
+(`401 authorization_state_stale` or `403 organization_suspended` /
+`insufficient_platform_authority`). Coarse `organizations.policy_revision` is
+intentionally decoupled from pass validity so routine organization edits do not
+drop active admin passes; write routes still enforce their own revision checks, and
+`security_revision` changes continue to revoke passes immediately
+(`TestAdminContextAuthorizeSingleQuerySuccessAndDecoupledPolicyRevision`,
+`TestAdminContextAuthorizeSingleQueryEnforcesLiveInvariants`). Foreign IDs receive
+non-disclosing responses.
+
+The web client keeps the token in memory, qualifies cache keys with `platform` or
 `organization:<uuid>`, removes the old context's queries before switching, and
-persists only the non-secret context key.
+persists only the non-secret context key. Platform organization mutations invalidate
+`ADMIN_CONTEXTS_QUERY_KEY` (`web/src/hooks/queries/admin/organizations.ts`), which
+triggers `AdminContextProvider.refreshContexts`
+(`web/src/contexts/AdminContextProvider.tsx`) to refresh available contexts silently
+without interrupting the active session.
 
 An account-login session that started before its organization revoked the account
 cannot select any of the account's profiles. The viewer-access gate ends that session
@@ -281,7 +332,20 @@ that browses before the viewer picks a profile must resolve its subject through 
 account's own tenant, not the deployment default organization, or a tenant's end user is
 told its tenant does not exist. `TestSiloClientSubjectResolutionMatrix` above guards that.
 
-### Access group deletion
+### Access group mutations and role synchronization
+
+Access group writes (`CreatePolicy`, `UpdatePolicyConditional`, and
+`DeleteWithImpact` in `internal/access/bloem_group_mutation.go` and
+`internal/access/bloem_group_store.go`) serialize per organization with a
+transaction-scoped advisory lock:
+`SELECT pg_advisory_xact_lock(hashtextextended('bloem:access_groups:' || organization_id, 0))`
+(`lockTenantGroupWriters`). Default-group promotion edits a sibling row, so
+per-organization serialization prevents target-first deadlocks without blocking
+concurrent group writes in unrelated organizations. When an access group update
+changes authorization fields, `bumpGroupMemberPolicyRevisions` increments
+`users.access_policy_revision` for every account in that organization linked to the
+group either via `users.access_group_id` or via any profile's
+`user_profiles.access_group_id`.
 
 Deleting an access group reassigns its profiles (`user_profiles`) and its
 organization's accounts (`users.access_group_id`) to the organization's default group
@@ -304,6 +368,14 @@ never be a privilege grant, which is why the reassign-to-default behaviour is ke
 even though it costs a divergence from upstream. Do not resolve a future upstream
 conflict here by taking Silo's `SET NULL`. The account reassignment is in
 `internal/access/bloem_group_store.go`.
+
+When a platform account update changes `users.role`, `syncMembershipRole`
+(`internal/auth/bloem_repository.go`) synchronizes `organization_memberships.legacy_role`
+strictly for memberships in the default organization (`organizations.is_default = TRUE`).
+Non-default organizations manage their own membership roles independently, so
+updating a user's platform role never silently demotes a non-default organization's
+administrator (`TestSyncMembershipRoleScopesToDefaultOrganization`,
+`TestSyncMembershipRolePreservesNonDefaultOrganizationAdminDB`).
 
 ### Silo switching
 

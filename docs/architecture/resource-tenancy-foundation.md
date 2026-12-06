@@ -23,11 +23,18 @@ something.
    never granted to anyone else.
 4. **A grant** is active, suspended or revoked. Only an active grant lets the
    organization use the library. A revoked grant stays on record as history, and an
-   organization holds at most one live grant per library.
+   organization holds at most one live grant per library. A platform administrator
+   can list all platform libraries with each organization's grant state, grant a
+   platform library to an organization, or revoke one from it. Revoking a grant
+   also clears stale references to that library from that organization's groups,
+   member overrides, invitations and profiles without widening anyone's access.
 
 The libraries an organization owns plus the platform libraries it holds active
 grants for are its **ceiling**. A plan, a group or a profile can narrow it but never
-reach past it ([how organizations work](bloem-organizations.md)).
+reach past it ([how organizations work](bloem-organizations.md)). When a plan that
+selects "all libraries" dynamically is applied to an organization, Bloem resolves it
+only to that organization's own enabled libraries and the enabled platform libraries
+it is entitled to, never another organization's private libraries.
 
 Organizations come by their own libraries through native storage: an organization
 administrator adds a storage source and creates a library there, and the library
@@ -82,7 +89,7 @@ together with the database snapshot taken before the deployment.
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Platform libraries and plugins, and which organizations hold grants for them. |
+| Platform administrator | Platform libraries and plugins, and granting or revoking platform libraries for any organization. |
 | Organization administrator | Their organization's own libraries, through native storage. Suspending, restoring or withdrawing grants already made to their organization. |
 | Bloem itself | Granting the starting set to a new organization. Granting a new platform library to the default organization and adding it to the active version of the starting set. Taking a deleted library out of every version. |
 | Whoever runs the database | A new version of the starting set, and making it active. Taking a library out of the starting set without deleting it. There is no console screen for either. |
@@ -94,9 +101,11 @@ together with the database snapshot taken before the deployment.
 | Owner | a `resource_owners` row, of kind `platform` or `organization` |
 | Library, plugin | `media_folders`, `plugin_installations` (each a "root"), with `owner_id` |
 | Grant | an `organization_entitlements` row: `active`, `suspended` or `revoked` |
+| Platform grant and revoke | `ListPlatformLibrariesForOrganization`, `GrantPlatformLibrary`, `RevokePlatformLibrary` (`internal/resourcetenancy/platform_org_libraries.go`), served on `/api/bloem/v2/admin/platform/organizations/{id}/libraries` and `/{folder_id}` |
 | Starting set | the organization-creation default bundle, `entitlement_bundles` with `is_organization_creation_default`, named `default-platform-catalog` |
 | Version of the starting set | a bundle revision: `entitlement_bundle_versions`, members in `entitlement_bundle_members`, `active_revision` |
 | Granting the starting set | `tenancy.GrantDefaultBundleInTransaction`; `resourcetenancy.Materializer.MaterializeDefaultBundle` for an existing organization |
+| Dynamic plan libraries | `resolveMaterializedPolicyForOrganization` (`internal/entitlements/template_store.go`), scoped to the target organization's owned and entitled enabled libraries |
 | Added through Silo's API | a compatibility-created root, granted by trigger with `granted_by_service='resource-root-compatibility'` |
 | Joining the starting set | the deferred constraint trigger `media_folders_join_starting_set` (`bloem_add_media_folder_to_starting_set()`) |
 | Leaving it on deletion | `entitlement_bundle_members_media_folder_fkey`, `ON DELETE CASCADE` |
@@ -106,8 +115,10 @@ together with the database snapshot taken before the deployment.
 
 - **API:** organizations' libraries and grants are on the
   [organizations and administration](../bloem/api/organizations.md) page
-  (`/api/bloem/v2/admin/organization/libraries` and `/entitlements/{folder_id}`). The
-  policy side is in [OPA tenant authorization](opa-tenant-authorization.md).
+  (`/api/bloem/v2/admin/organization/libraries`, `/entitlements/{folder_id}`, and
+  the platform grant/revoke routes
+  `/api/bloem/v2/admin/platform/organizations/{id}/libraries` and `/{folder_id}`).
+  The policy side is in [OPA tenant authorization](opa-tenant-authorization.md).
 
 Migration `20260813090000_resource_tenancy_roots.sql` establishes Bloem's first
 resource-isolation boundary. The migration itself does not enable
@@ -179,6 +190,63 @@ would also grant the libraries that joined the revision since.
 
 No Go code writes bundle revisions or changes `active_revision`; a new revision and
 its activation are a reviewed database change.
+
+### Platform library grant and revoke
+
+Platform administrators manage per-organization grants of platform-owned libraries
+through `/api/bloem/v2/admin/platform/organizations/{id}/libraries` and
+`/{folder_id}` (`internal/api/handlers/bloem_platform_org_libraries.go`), backed by
+`internal/resourcetenancy/platform_org_libraries.go`:
+
+- `ListPlatformLibrariesForOrganization` (`GET .../libraries`) verifies the
+  organization exists and lists every platform-owned media folder
+  (`resource_owners.kind = 'platform'`) alongside any live (`active` or
+  `suspended`) `organization_entitlements` row for that organization.
+  Organization-owned private libraries are never returned.
+- `GrantPlatformLibrary` (`PUT .../libraries/{folder_id}`) locks the organization
+  (`FOR UPDATE`) and the media folder (`FOR KEY SHARE`), rejects non-platform
+  libraries with `ErrNotPlatformLibrary` (422 validation error on `folder_id`),
+  returns an already-active grant idempotently without changing revisions,
+  reactivates a `suspended` grant (bumping the entitlement's `security_revision`),
+  or inserts a new `active` `library_access` entitlement, and increments
+  `organizations.policy_revision`.
+- `RevokePlatformLibrary` (`DELETE .../libraries/{folder_id}`) locks the
+  organization and folder, rejects non-platform libraries with
+  `ErrNotPlatformLibrary`, marks any live (`active` or `suspended`) entitlement
+  `revoked` (recording `revoked_at` and incrementing the entitlement's
+  `security_revision`), prunes `folder_id` strictly within that organization from
+  `access_groups.library_ids`, member `users.library_ids`,
+  `invitations.library_ids`, and `user_profile_allowed_libraries`, and increments
+  `organizations.policy_revision`. Array pruning uses `array_remove`, which turns a
+  single-element array into `'{}'` rather than `NULL` so revoking a library never
+  widens access to "all libraries". Calling revoke when no live grant exists is an
+  idempotent no-op (`revoked: false`). The response reports `access_groups_pruned`,
+  `users_pruned`, `invitations_pruned`, and `policy_revision`.
+
+Tests: `TestPlatformLibraryListAndValidationUnit`, `TestGrantPlatformLibraryInTxUnit`,
+`TestRevokePlatformLibraryInTxUnit`, `TestPlatformLibraryGrantAndRevokeLifecycleDB`.
+
+### Organization-scoped dynamic library materialization
+
+When an entitlement template leaves `LibraryIDs` as `nil` (dynamic selection) and
+is materialized into an organization's managed access group,
+`resolveMaterializedPolicyForOrganization`
+(`internal/entitlements/template_store.go`) resolves the library list strictly to
+enabled `media_folders` that either:
+
+1. are owned by that exact organization
+   (`resource_owners.kind = 'organization' AND resource_owners.organization_id = $1`); or
+2. are platform-owned (`resource_owners.kind = 'platform'`) and either have an
+   `active` `organization_entitlements` row for that organization or belong to the
+   active organization-creation default bundle when no `organization_entitlements`
+   row exists yet for `(organization_id, media_folder_id)`.
+
+When no target organization is supplied, `resolveMaterializedPolicy` resolves
+dynamic `LibraryIDs` exclusively to enabled platform-owned folders. Private
+libraries belonging to another organization never enter a materialized access
+group. `GetOrganizationEntitlement` and `applyTemplateInTx` operate on any
+organization (`WHERE id = $1`), whether or not it carries a reseller
+`external_service_id`.
 
 ### Compatibility-created roots
 

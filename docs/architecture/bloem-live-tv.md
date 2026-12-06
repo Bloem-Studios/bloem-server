@@ -55,6 +55,17 @@ While the channel plays, the app checks in every 30 seconds to keep its
 connection. Leaving the channel frees the connection for someone else. Bloem
 checks both permissions again as it sends the video.
 
+For unprobed Xtream and IPTV streams, Bloem plans a copy-first HLS stream when
+the viewer's device can decode H.264 video and stereo AAC audio, avoiding
+unnecessary software conversion while still honouring client or administrator
+resolution caps and transcode policy.
+
+While watching in the web player, a localized **zapping overlay** shows the
+channel number and name, what is on now with a progress bar, what is on next,
+and **Previous** / **Next** channel controls. Keyboard shortcuts (`ArrowUp` or
+`PageUp` for the next enabled channel, `ArrowDown` or `PageDown` for the
+previous one) switch channels smoothly without leaving the player.
+
 ## How a recording works
 
 ![Three ways to ask for a recording lead to the recorder, a file, and a library scan](images/live-tv/recording.svg)
@@ -68,6 +79,11 @@ At the time, Bloem records the programme using one of the source's connections
 and writes a file to the recordings folder on the server's disk. **The recording
 does not appear in the catalog by itself.** An administrator adds the recordings
 folder to a library and scans it; then the recording plays like any other video.
+
+Viewers with multiple recording rules can search them by title, series or
+channel on the **Recording rules** tab. Platform administrators can filter the
+**Recordings** list by status (scheduled, recording, completed or failed) and
+search by title, status or error text.
 
 Good to know:
 
@@ -95,12 +111,44 @@ Good to know:
 | Source, tuner | a tuner row; an Xtream provider is a tuner of type `xtream` |
 | Connections | the tuner's connection budget; Xtream uses durable connection leases |
 | Programme guide | guide sources (EPG); an Xtream guide is a source of type `xtream` |
+| Zapping overlay | in-player Now & Next EPG HUD and channel switching (`web/src/pages/LiveTVWatch.tsx`, `web/src/components/livetv/LiveTVPlayer.tsx`) |
 | Recording, recording rule | DVR entries and DVR rules |
 
 ## For developers
 
 - **API:** [Live TV](../bloem/api/live-tv.md): every route under
   `/api/bloem/v2/livetv`, with its credentials, fields and error codes.
+
+### Stream planning, guide scaling and player controls
+
+- **Copy-first IPTV stream planning:** `PlanLiveStream`
+  (`internal/livetv/stream_plan.go`, called from `internal/livetv/service.go`)
+  uses `BroadcastSourceCodecs` (`mpeg2video` / `ac3` 5.1) for broadcast tuners
+  and `IPTVSourceCodecs` (`h264` / `aac` stereo) for unprobed Xtream/IPTV
+  streams. When a client reports codec capabilities that include H.264 and AAC
+  and requests no downscale, the HLS bridge remuxes copy-first instead of
+  forcing a software video transcode. Operator policy
+  (`TranscodeSettings.applyTo` in `internal/livetv/transcode_settings.go`) still
+  applies `PlayMethod` (`auto`, `copy`, `transcode`), `MaxResolution` downscale
+  caps, frame-rate caps and `MaxTranscodes` concurrency limits.
+- **Guide query scaling:** `useLiveTVGuide` (`web/src/hooks/queries/useLiveTV.ts`,
+  `MAX_GUIDE_CHANNEL_QUERY_IDS = 100`) and `web/src/pages/LiveTV.tsx` omit
+  `?channels=` when requesting all enabled channels or more than 100 channel
+  IDs so large IPTV lineups never trigger `414 URI Too Long`. On the server,
+  `PgStore.ListGuide` (`internal/livetv/store.go`) scopes an omitted `channels`
+  filter to enabled channels (`livetv_channels.enabled`).
+- **In-player Zapping HUD:** `LiveTVWatch` (`web/src/pages/LiveTVWatch.tsx`)
+  and `LiveTVPlayer` (`web/src/components/livetv/LiveTVPlayer.tsx`) render a
+  localized Now & Next overlay with programme progress bar, Prev/Next channel
+  buttons and `ArrowUp`/`PageUp` (next) and `ArrowDown`/`PageDown` (previous)
+  keyboard shortcuts that cycle enabled channels and ignore events originating
+  from editable inputs.
+- **DVR filtering and rule search:** `RecordingsTab` in
+  `web/src/pages/AdminLiveTV.tsx` provides counted status filter pills
+  (`all`, `scheduled`, `recording`, `completed`, `failed`) and inline search
+  when more than one recording exists. `LiveTVSeriesRules`
+  (`web/src/components/livetv/LiveTVSeriesRules.tsx`) provides inline search by
+  title, `series_id` or channel label when more than one rule exists.
 
 Technical pages, each with pictures of its own:
 

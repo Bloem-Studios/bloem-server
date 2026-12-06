@@ -63,6 +63,13 @@ Good to know:
   retry after a lost answer returns the first request instead of filing a second.
 - Book titles never go into announcements for the whole server; notices go only
   to the requester and the organization's administrators.
+- Book request state changes emit live `book_request.updated` updates, and
+  viewer and organization queues auto-refresh every 15 seconds while requests
+  are in flight. Administrators can approve all pending requests (or, for
+  ebooks, retry all failed requests) on the current page in one action.
+- Fulfilled ebooks can be downloaded directly with a clean title filename from
+  the **Ebooks** tab or browsed in compatible reader apps via the personal
+  OPDS 1.2 feed (`/api/bloem/v2/opds`).
 
 ## Who can change what
 
@@ -90,6 +97,18 @@ Good to know:
 - Capabilities: `audiobook_requests_v1`, `ebook_requests_v1` and
   `book_request_connection_admin_v1`, each
   advertised only when its routes are mounted.
+- Live book request state transitions (`internal/bookrequests/events.go`,
+  published on `evt.ChannelUserState` as `book_request.updated` in
+  `internal/api/bloem_book_requests.go`), smart 15-second auto-refresh on
+  active queues, and bulk **Approve all pending** / **Retry all failed**
+  actions (`web/src/bloem/BloemAdminRequests.tsx`).
+- First-pass subtitle-stripped audiobook retry
+  (`internal/bookrequests/audiobook_dispatch.go`) and stranded failed dispatch
+  reassignment onto active integrations
+  (`internal/bookrequests/reconcile_stranded.go`).
+- Personal OPDS 1.2 feed (`GET /api/bloem/v2/opds`) and clean-filename ebook
+  export (`GET`/`HEAD /api/bloem/v2/ebooks/{content_id}/export`,
+  `internal/api/handlers/bloem_opds.go`).
 - [How request rules apply](bloem-request-policy.md): profile-verified quotas and
   organization scope on Silo's request service.
 - [How audiobook requests work](bloem-audiobook-requests.md) and

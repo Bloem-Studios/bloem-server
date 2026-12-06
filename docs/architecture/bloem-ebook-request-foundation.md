@@ -43,10 +43,19 @@ Jellyfin and Audiobookshelf apps never see this lane.
 5. **Wait for the library.** When Bookwarehouse says it is done, the request waits
    for the library scan.
 6. **Done.** The request is fulfilled when an EPUB or PDF with that ISBN appears
-   in the linked library. The requester gets a notice.
+   in the linked library. The requester gets a notice, can open the book or
+   download a clean-filename copy directly from their requests list, and can
+   browse their accessible ebooks in a compatible reader app through their
+   personal **OPDS 1.2** feed (`/api/bloem/v2/opds`).
 
 A similar title, an audiobook with the same ISBN, or a book in another library
 never completes the request. There is no "mark fulfilled by hand" for ebooks.
+
+Both the viewer and administrator ebook queues refresh automatically every
+15 seconds while requests are in flight, alongside live `book_request.updated`
+updates. Administrators can use **Approve all pending** and **Retry all
+failed** on the queue page to act on every matching request on the current page
+in sequence.
 
 ## When Bloem is not sure
 
@@ -67,7 +76,10 @@ it sends again later:
 
 After five failures the request stops as **failed**. An administrator's retry
 then sends again if nothing was ever sent, or checks the existing order if
-something might have been.
+something might have been. If a retired connection is replaced by an active
+one, stranded failed requests targeting the retired connection can be
+reassigned onto the active connection without carrying over the old failure
+count.
 
 Withdrawing a request, or switching the lane off, only affects Bloem.
 Bookwarehouse may finish work it already started.
@@ -92,6 +104,9 @@ Bookwarehouse may finish work it already started.
 | Hand over | a dispatch in `bloem_ebook_request_dispatches` |
 | Checking every five minutes | the hidden `bloem_reconcile_book_requests` task |
 | Waiting for the library | fulfilment `awaiting_library` |
+| Live status event | `book_request.updated` on `user_state` (`internal/bookrequests/events.go`) |
+| Personal OPDS feed | `GET /api/bloem/v2/opds` (`internal/api/handlers/bloem_opds.go`) |
+| Ebook copy export | `GET` and `HEAD /api/bloem/v2/ebooks/{content_id}/export` |
 
 ## For developers
 
@@ -212,6 +227,22 @@ started. Disabling acquisition blocks new provider work; it does not promise
 provider cancellation. Provider errors exposed to clients exclude credentials
 and raw backend responses.
 
+When a retired integration leaves failed or retry-exhausted dispatches behind,
+`Service.ReassignStrandedFailed` (`internal/bookrequests/reconcile_stranded.go`,
+using `IsStrandedDispatch`) deletes the retired dispatch rows for approved
+active requests whose `integration_id` is absent from the active integration
+set, resets `fulfilment` to `awaiting_fulfilment`, increments `revision` and
+triggers an immediate reconciliation pass onto the live integration.
+
+State transitions emit secret-free `book_request.updated` events on
+`evt.ChannelUserState` scoped to `UserID` and `ProfileID`
+(`internal/bookrequests/events.go`, `publishBookRequestEvent` in
+`internal/api/bloem_book_requests.go`). Both `BloemRequests.tsx` and
+`BloemAdminRequests.tsx` run a 15-second `refetchInterval` whenever loaded
+requests are in flight, and `BloemAdminRequests.tsx` provides bulk **Approve
+all pending** and **Retry all failed** buttons on the current page when more
+than one matching request is present.
+
 ### Completion and notifications
 
 Provider completion means awaiting a library scan. Fulfillment requires an
@@ -231,6 +262,35 @@ Submitted notices go to current organization administrators; approval, decline
 and completion go to the current requester. Kind-aware lifecycle notices link
 to the ebook lane. Library-completion delivery checks current catalog access
 and retries durably. No tenant book titles go to deployment-wide broadcasts.
+
+### Personal OPDS feed and ebook export
+
+Bloem's native client surface exposes two viewer-authenticated endpoints
+(`internal/api/handlers/bloem_opds.go`, mounted in
+`internal/api/router_bloem_client.go`, OpenAPI declared in
+`internal/apiv2/bloem_native_opds.go`) for reading and exporting accessible
+ebooks outside the web reader:
+
+- `GET /api/bloem/v2/opds` returns an OPDS 1.2 acquisition feed
+  (`application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8`,
+  `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`) scoped
+  to the viewer's organization, profile libraries and maturity limits. It
+  supports `?q=`, `?limit=` (default 50, max 100) and `?offset=`, and includes
+  the Atom feed `<author>` (`Bloem`), OpenSearch pagination counts
+  (`opensearch:totalResults`, `opensearch:itemsPerPage`,
+  `opensearch:startIndex`), `self`/`start`/`sort/new`/`previous`/`next` links,
+  `<dc:language>`, `<dc:issued>`, genre categories, acquisition links (EPUB
+  files ordered first) and resolved cover/thumbnail links
+  (`http://opds-spec.org/image` and `http://opds-spec.org/image/thumbnail`).
+- `GET` and `HEAD /api/bloem/v2/ebooks/{content_id}/export` (optional positive
+  integer `?file_id=`) stream the authorized local or native-storage ebook file
+  with `Content-Disposition: attachment` and a sanitized title-based filename
+  (up to 120 runes plus format extension).
+- Both routes enforce the profile's content access filter and refuse profiles
+  whose plan denies playback or downloads with `403 download_forbidden`.
+- On the web **Ebooks** request tab (`web/src/bloem/BloemRequests.tsx`),
+  viewers can copy their personal `/api/bloem/v2/opds` feed URL and trigger a
+  clean-filename download on fulfilled ebook requests.
 
 ### Client scope
 

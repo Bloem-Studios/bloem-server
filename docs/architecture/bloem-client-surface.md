@@ -112,6 +112,8 @@ field, value or route.
 | `GET /api/bloem/v2/watch/search` | account + profile | Profile-scoped Watch search. |
 | `GET /api/bloem/v2/persons/{person_id}` | account + profile | Profile-scoped person detail and visible filmography. |
 | `GET /api/bloem/v2/catalog/items/{content_id}/collections` | account + profile | The visible server collections that contain the item. |
+| `GET /api/bloem/v2/opds` | account + profile | Personal OPDS 1.2 acquisition feed for accessible ebooks (Atom `<author>`, OpenSearch pagination counts, `<dc:language>`, signed cover/thumbnail links). Refuses download- or playback-denied profiles with `403 download_forbidden`. |
+| `GET`, `HEAD /api/bloem/v2/ebooks/{content_id}/export` | account + profile | Clean-filename attachment download of an accessible ebook file (optional `?file_id=`). Refuses download- or playback-denied profiles with `403 download_forbidden`. |
 | `GET /api/bloem/v2/notifications`, `/notifications/sync`, `/notifications/{id}` | account + profile | The profile's inbox, with the alert fields Silo's `/api/v2` projection drops. |
 
 The viewer route group uses `RequireAuth`, `optionalLegacyTenant`/`ResolveLegacy`, rate
@@ -163,6 +165,36 @@ Silo's health probe answers `server_name` and `server_id` from the Jellyfin comp
 configuration, as upstream does. Health fields are not a scope key; the native identity
 endpoint is authoritative for that purpose. See
 [protocol compatibility](bloem-protocol-compatibility.md).
+
+### OPDS 1.2 feed and ebook export
+
+`BloemOPDSHandler` (`internal/api/handlers/bloem_opds.go`, mounted on the
+viewer group in `internal/api/router_bloem_client.go`, OpenAPI declared in
+`internal/apiv2/bloem_native_opds.go`) serves two ebook acquisition routes:
+
+- `GET /api/bloem/v2/opds` returns an Atom/OPDS 1.2 acquisition feed
+  (`application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8`,
+  `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`)
+  filtered by the profile's organization, allowed libraries and maturity limits.
+  Query parameters are `q` (search term), `limit` (default 50, max 100) and
+  `offset`. The feed includes `<author><name>Bloem</name></author>`,
+  OpenSearch counts (`opensearch:totalResults`, `opensearch:itemsPerPage`,
+  `opensearch:startIndex`), pagination links, `<dc:language>`, `<dc:issued>`,
+  EPUB-first acquisition links pointing at `/api/bloem/v2/ebooks/{content_id}/export`,
+  and resolved signed cover/thumbnail links (`http://opds-spec.org/image` and
+  `http://opds-spec.org/image/thumbnail`).
+- `GET` and `HEAD /api/bloem/v2/ebooks/{content_id}/export` stream an
+  accessible local or native-storage ebook file (selected by optional positive
+  integer `?file_id=`, defaulting to the preferred readable file) with
+  `Content-Disposition: attachment` and a sanitized title-based filename (up to
+  120 runes plus format extension).
+- Both endpoints enforce `BloemContentAccessFilter` and return
+  `403 download_forbidden` when `DownloadDenied` or `PlaybackDenied` is set.
+
+On the real-time event stream (`evt.ChannelUserState`), book request state
+transitions also emit secret-free `book_request.updated` events scoped to the
+requester's `UserID` and `ProfileID` (`internal/bookrequests/events.go`,
+`internal/api/bloem_book_requests.go`).
 
 ### Progress sync
 

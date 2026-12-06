@@ -9,7 +9,7 @@ tags:
   - profiles
 audience:
   - end-user
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-06
 related:
   - admin-guide.md
   - ../architecture/bloem-apps.md
@@ -43,9 +43,10 @@ not need to know how the server works. If a word is new, the [glossary](#glossar
 
 The person running the server may give you a **Browse the library** link. Open it in your
 browser to explore descriptions, series, seasons, episodes and collections. When you try to
-watch, listen or read, the preview shows subscription options. Downloads and personal actions
-are not available in a preview. Previews are a Bloem addition, and the wording of these buttons
-can be changed by the person running the server.
+watch, listen or read, the preview shows subscription options; if you follow a subscription link
+from a title you are exploring, Bloem carries that title through to the signup page. Downloads
+and personal actions are not available in a preview. Previews are a Bloem addition, and the
+wording of these buttons can be changed by the person running the server.
 
 A guest preview ends after a limited time. Use **Keep browsing** to go back to the launch page,
 or follow its subscription link. If you already subscribe, your own login is kept separately.
@@ -272,8 +273,10 @@ highlights, text search and read-aloud.
 
 Reading EPUB and PDF books straight from a storage provider is experimental. It needs a source
 that is switched on and allowed. Switching that source off or uninstalling it stops access but
-keeps the library and your reading progress. These books cannot be downloaded or converted for
-offline use; being able to read one online does not mean you can download it.
+keeps the library and your reading progress. These books do not use the mobile app's offline
+download queue; when your plan permits downloads, you can export a clean-filename copy from the
+web **Ebooks** request tab or read through your personal **OPDS 1.2** catalog feed
+(`/api/bloem/v2/opds`) in a compatible ebook reader app.
 
 ### Watching together
 
@@ -298,11 +301,16 @@ refused while they are all in use.
 
 The Live TV page has **Guide**, **Channels**, **My recordings** and **Recording rules**:
 
-- **Watch:** open a channel from the guide.
+- **Watch and zap:** open a channel from the guide or channel list. While watching in the web
+  player, a **zapping overlay** shows the channel number and name, what is on now (with a
+  progress bar) and what is on next, plus **Previous** and **Next** channel buttons. On a
+  keyboard, press `ArrowUp` or `PageUp` to zap to the next enabled channel and `ArrowDown` or
+  `PageDown` to zap to the previous one.
 - **Record once:** schedule a programme from the guide, or a channel and time with **Schedule by
   channel and time**. **My recordings** shows each one's status and lets you cancel it.
 - **Record regularly:** a **recording rule** matches titles that contain some text, or one series
   chosen from the guide (**Match guide series**), optionally on one channel or only new episodes.
+  When you have more than one rule, a search box filters your rules by title, series or channel.
   Removing a rule asks you to confirm and leaves its recordings in place. You cannot edit rules,
   and old recordings are not deleted for you.
 
@@ -345,7 +353,10 @@ watchlist request it too.
 Bloem adds **Audiobooks** and **Ebooks** tabs beside **Movies & series** when the server supports
 them. An audiobook request takes a title and, if you like, an author, ISBN or ASIN. An ebook
 request takes the ISBN of the edition you want; ebook requests are open only to accounts in the
-server's default organization.
+server's default organization. Your book request list refreshes automatically while requests are
+in progress. On the **Ebooks** tab, you can also copy your personal **OPDS 1.2** catalog URL
+(`/api/bloem/v2/opds`) for compatible ebook reader apps and download a clean-filename copy of
+fulfilled ebooks when your plan permits downloads.
 
 ---
 
@@ -508,14 +519,19 @@ closely. Silo's labels stay, for example "Silo app or website" on the Connect Ap
 - Watch Party rooms end two minutes after the host disconnects (`internal/watchtogether`).
 - Provider-backed native EPUB/PDF reading is experimental and requires an enabled, authorized
   source. Disabling or uninstalling the source prevents access while keeping library and
-  reading-progress identities. Native offline downloads and conversion are not supported; an
-  online reader capability is not an offline-download guarantee.
+  reading-progress identities. Native mobile offline downloads and conversion are not supported;
+  when the profile's plan permits playback and downloads, viewers can browse accessible ebooks
+  via the personal OPDS 1.2 feed (`GET /api/bloem/v2/opds`) and download clean-filename copies
+  via `GET`/`HEAD /api/bloem/v2/ebooks/{content_id}/export` (`internal/api/handlers/bloem_opds.go`).
 - Downloads: season and series requests may queue beyond the concurrent preparation limit; an
   account-wide download is checked against the profile's access before it is served; local-media
   download paths do not support native provider-backed ebook locations.
 - Live TV: Xtream VOD and series are not imported; watching and recording share the provider's
-  configured connection budget. Reloading recordings does not resend the previous write. A
-  completed recording without a library link needs its folder scanned into a library.
+  configured connection budget. The web player Zapping HUD (`web/src/pages/LiveTVWatch.tsx`,
+  `web/src/components/livetv/LiveTVPlayer.tsx`) displays Now & Next EPG progress and supports
+  Prev/Next buttons plus `ArrowUp`/`PageUp` and `ArrowDown`/`PageDown` shortcuts across enabled
+  channels. Reloading recordings does not resend the previous write. A completed recording
+  without a library link needs its folder scanned into a library.
 - Signed-out seasonal packs come from `GET /api/bloem/v2/ambience/public`.
 - Compatibility apps sign in with `account#profile` and `#PIN` after the password, on ports `8096`
   (Jellyfin) and `13378` (Audiobookshelf) by default.

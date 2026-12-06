@@ -9,7 +9,7 @@ tags:
   - deployment
 audience:
   - operator
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-06
 related:
   - ../bloem/overlays/wiki/deployment/docker.md
   - ../architecture/media-naming.md
@@ -73,8 +73,8 @@ Each of these is covered below:
 - **Campaigns, seasonal packs and announcements** ([2.16](#216-campaigns-and-seasonal-packs)).
 - **Browse-only previews** for people thinking of subscribing ([2.6](#browse-only-previews)).
 - **Audiobook and ebook requests**, beside Silo's movie and series requests ([2.9](#29-requests)).
-- **Storage sources.** Libraries that read from S3 or Bookwarehouse buckets as well as local
-  folders ([2.2](#22-libraries)).
+- **Storage sources.** Libraries that read from S3, Bookwarehouse or Infinidysk sources as well
+  as local folders ([2.2](#22-libraries)).
 - **Separate sign-in for a profile** in the Bloem apps ([user guide](user-guide.md#2-profiles)).
 - **A native API** for Bloem's own apps, `/api/bloem/v2` ([reference](../bloem-api-reference.md)).
 
@@ -378,8 +378,18 @@ delivery services are ready. Enter credentials through the protected source cont
 organization, its **Storage sources** page), never by pasting provider URLs into media paths.
 Installing the provider, configuring the source, admitting it to a library and actually playing
 from it are four separate checks. An unavailable source can be kept for recovery without
-publishing media nobody has verified. See [How storage sources work](../architecture/bloem-storage-sources.md)
-and [native storage](../architecture/bloem-native-storage.md).
+publishing media nobody has verified.
+
+On the **Storage sources** panel, administrators with multiple sources can filter by status
+(**All**, **Live**, **Needs setup**, **Off**, each pill showing its count) and search by source
+name, bucket, endpoint, plugin or attached library. Testing a source reports its round-trip
+latency in milliseconds beside the result. In the **Platform** context, the panel also shows a
+live **Storage & fallback health** card summarising troubled folders, troubled files and
+configured fallback roots, with a **Download support bundle** button that saves a redacted,
+secret-free diagnostic snapshot (`bloem-support-bundle.json`). See
+[How storage sources work](../architecture/bloem-storage-sources.md),
+[Storage trouble and fallback copies](../architecture/bloem-storage-fallback.md) and
+[native storage](../architecture/bloem-native-storage.md).
 
 ### 2.3 Autoscan
 
@@ -467,11 +477,14 @@ an account given revision 3 keeps revision 3 until you deliberately move it. See
 
 To change what accounts get, safely:
 
-1. Create or pick a plan.
-2. Create a new revision for each change.
-3. On the organization or account page, choose the exact revision.
-4. Choose **Preview** and read what will change.
-5. **Confirm** within ten minutes.
+1. Create or pick a plan (use the counted status pills and search box on **Entitlement
+   Templates** to narrow long lists).
+2. Review the live **Effective member access preview** card in the editor as you adjust
+   libraries, playback, transcoding, downloads, profiles, requests and permissions.
+3. Create a new revision for each change.
+4. On the organization or account page, choose the exact revision.
+5. Choose **Preview** and read what will change.
+6. **Confirm** within ten minutes.
 
 The full guide is [Entitlement Templates](admin/entitlement-templates.md).
 
@@ -499,7 +512,9 @@ catalog responses.
 For a public web preview, set up the library preview in the storefront (Bloem HQ, Bloem's
 companion application, outside this repository) with a separate preview address. Keep the normal
 subscriber address separate. The storefront hands out short-lived launch links, and the server
-exchanges each one once for a time-limited guest session. Setting up the server side uses the
+exchanges each one once for a time-limited guest session. When a preview visitor clicks a
+subscription link or prompt from a title page, Bloem carries that title through to the signup
+link so the storefront knows what prompted them to subscribe. Setting up the server side uses the
 scoped preview administration API. Publishing a source alone does not set up addresses or switch
 the preview on. See [How plans work](../architecture/bloem-plans.md)
 and the [security contract](../architecture/bloem-browse-only-content-policy.md).
@@ -570,7 +585,10 @@ group limits.
 Bloem adds **Audiobooks** and **Ebooks** tabs beside **Movies & series**, on both the queue and the
 viewer's Requests page, when the server supports them. Each has its own connection setup on the
 queue page and is off until configured. Only people in the default organization can ask for
-ebooks. See [audiobook requests](../architecture/bloem-audiobook-requests.md)
+ebooks. Active book queues update automatically every 15 seconds while requests are in flight
+(alongside live `book_request.updated` updates), and administrators can use **Approve all
+pending** (and, on the ebook queue, **Retry all failed**) to act on every matching request on the
+current page at once. See [audiobook requests](../architecture/bloem-audiobook-requests.md)
 and [ebook requests](../architecture/bloem-ebook-request-foundation.md).
 
 ### 2.10 Live TV
@@ -600,15 +618,22 @@ What each part does:
   can add it.
 - **Xtream providers.** In **Tuners → Xtream live TV provider**, enter a base URL without
   credentials, the provider's username and password, and an optional display name. Prefer HTTPS:
-  HTTP sends the provider's credentials without encryption. The provider must offer direct MPEG-TS
-  without redirects. Only live channels are imported, never films or series.
+  HTTP sends the provider's credentials without encryption. The provider must offer direct MPEG-TS;
+  Bloem follows up to three validated load-balancer or CDN redirects (`301`/`302`/`307`/`308`)
+  while blocking loopback, link-local, cloud-metadata and private-network pivots. Unprobed Xtream
+  streams plan copy-first HLS when the viewer's device supports H.264 and AAC, avoiding needless
+  software transcoding. Only live channels are imported, never films or series.
 - **Guide sources (EPG).** Programme listings from Schedules Direct, an XML sync (Gracenote)
   lineup, or an Xtream provider's XMLTV guide. For Xtream, select the saved provider in **Xtream
   XMLTV guide**, choose **Add Xtream guide**, then use the source's **Sync** button. Never paste an
-  authenticated guide URL or another password. Each provider has one Xtream guide, and at most
-  three guide sources can be switched on across all types.
+  authenticated guide URL or another password. Bloem decompresses gzip XMLTV feeds transparently
+  within the 64 MiB limit, imports validated public `<icon>` artwork and derives series identities
+  for recurring and episodic shows so series recording rules work on Xtream guides. Each provider
+  has one Xtream guide, and at most three guide sources can be switched on across all types.
 - **Recordings (DVR)** and **Transcoding** for live streams, which cannot be prepared in advance
-  the way a file can.
+  the way a file can. When multiple recordings exist, the **Recordings** tab provides counted
+  status filter pills (**All**, **Scheduled**, **Recording**, **Completed**, **Failed**) and
+  search by title, status or error text.
 
 **Before adding an Xtream provider:** this server build must advertise support, and the server's
 existing `SECRET_KEY` must be available to encrypt the credentials. Upgrade every API and worker
@@ -760,6 +785,9 @@ For the picture of where viewers see each kind of message, read
 1. Choose the **Platform** context and open **Campaigns & Seasonal Packs**.
 2. Create, review, publish, edit or delete a campaign or seasonal pack.
 3. Choose the audience, placements and dates. Use yearly repeat only when the server offers it.
+4. On the **Campaigns** tab, each campaign shows its schedule state (**Active**, **Upcoming**,
+   **Ended**), with counted filter pills and a search box; the **Seasonal packs** tab includes
+   inline search.
 
 The storefront is not needed for this. Organization administrators cannot publish here.
 
@@ -782,7 +810,8 @@ verified workflows and what still needs browser and media testing.
 
 **Integrations → Announcements** is the simpler, separate tool for publishing a message to
 viewers' notifications and withdrawing it later. It needs the **Platform** context; in any other
-context it asks you to select it.
+context it asks you to select it. Published announcements include counted status filter pills
+(**All**, **Active**, **Expired**, **Withdrawn**) and search.
 
 ### 2.17 AI Services and recommendation embeddings
 
@@ -953,8 +982,10 @@ preparation for each release.
 | The log warns "postgres restart required" on every start | The server could not read `pg_file_settings`, or PostgreSQL's configuration files have errors, so it lists every restart-only setting it tuned; the warning then does not prove a restart is needed. Otherwise it names only settings PostgreSQL has yet to apply, so restart PostgreSQL and Bloem once. See [the restart warning](../bloem/overlays/wiki/deployment/docker.md#the-restart-required-warning). With a PostgreSQL you manage yourself, set `POSTGRES_TUNE=off`. |
 | The update did not bring a new version | `latest` moves at most once a day, and Compose reuses the image it already has until you run `docker compose pull`. Or pin `SILO_IMAGE` to a dated tag ([image selection](../bloem/overlays/wiki/deployment/docker.md#container-image-selection)). |
 
-When you ask for help, give the image tag you run, the steps that fail, and a filtered extract of
-**Monitor → Logs → Server Log** around the failure.
+When you ask for help, give the image tag you run, the steps that fail, a filtered extract of
+**Monitor → Logs → Server Log** around the failure, and (for storage or fallback issues) the
+redacted `bloem-support-bundle.json` downloaded from the **Storage & fallback health** card on
+the Platform **Storage sources** panel.
 
 ---
 
@@ -1210,7 +1241,8 @@ Technical pages:
   [browse-only content policy](../architecture/bloem-browse-only-content-policy.md).
 - [How Live TV works](../architecture/bloem-live-tv.md), [Xtream live providers](../architecture/xtream-live-tv.md)
   and [Live TV tuner discovery](../livetv-tuner-discovery.md).
-- [How storage sources work](../architecture/bloem-storage-sources.md) and
+- [How storage sources work](../architecture/bloem-storage-sources.md),
+  [Storage trouble and fallback copies](../architecture/bloem-storage-fallback.md) and
   [native storage](../architecture/bloem-native-storage.md).
 - [How apps connect](../architecture/bloem-apps.md) and
   [protocol compatibility](../architecture/bloem-protocol-compatibility.md).

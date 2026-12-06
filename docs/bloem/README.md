@@ -40,6 +40,7 @@ more detailed pages of its area, and ends with a "For developers" section.
 - [How organization support works](../architecture/bloem-organization-support.md) — what an organization's administrators can do for their members (reset links, sign-outs, profiles, streams), who may act on whom, and the operator's break-glass access with a stated reason.
 - [How household logins work](../architecture/bloem-household-logins.md) — accounts of their own that belong to a main account: enabled only with it, in its group with their own limits, deleted with it; and moving a person between a profile and a login of their own.
 - [How plans, previews and upgrades work](../architecture/bloem-plans.md) — the built-in plans, how a plan combines with an account and its profiles, changing a plan safely, the storefront preview, the upgrade prompt.
+- [How the federated adult bridge works](../architecture/bloem-adult-bridge.md) — the four-tier default-deny gatekeeper, 30-second `#ticket=` SSO launch, server-to-server exchange/introspect/revoke and process isolation for the optional adult sidecar.
 - [How Live TV works](../architecture/bloem-live-tv.md) — sources, tuning in, recordings.
 - [How storage sources work](../architecture/bloem-storage-sources.md) — libraries read from S3 and Bookwarehouse.
 - [How requests work](../architecture/bloem-requests.md) — movie and series, audiobook and ebook requests.
@@ -51,7 +52,7 @@ more detailed pages of its area, and ends with a "For developers" section.
 - [How push notifications reach each app](../architecture/bloem-push-relays.md) — Silo's apps through Silo's relay and Bloem's apps through Bloem's, each with its own credential; what each relay sees, when the server signs up with each, and how a restore keeps both credentials.
 - [Silo fixes Bloem carries until they go upstream](../architecture/bloem-silo-fixes-pending-upstream.md) — sign-in permissions for every sign-in method, no framing by other sites, the phone sign-in layout, quiet cancelled requests, scan history pruning and a resting artwork sweep, each an upstream candidate.
 - [How Bloem's Discord channel posts look](../architecture/bloem-discord-posts.md) — the compact layout Bloem gives Silo's new-content posts (logo, large backdrop or episode still, one synopsis, a facts line, an "Open in Silo" link, the library in the footer), and which poster setting decides the images.
-- [How apps connect](../architecture/bloem-apps.md) — the three entrances, signing in, remote control.
+- [How apps connect](../architecture/bloem-apps.md) — the three entrances, signing in, e-reader OPDS 1.2 feed and ebook export, remote control.
 - [Switching between Silo and Bloem](../architecture/bloem-silo-switching-explained.md) — one database, two servers taking turns, both install layouts.
 - [How Bloem keeps up with Silo](../architecture/bloem-following-silo.md) — the merge bot and each Silo batch, its deploy, "Silo wins", where Bloem keeps its own work.
 - [How backups work in Bloem](../architecture/bloem-backup.md) — what a restore brings back of Bloem's data, credentials kept from the live server, what selective restore does not cover yet.
@@ -114,6 +115,7 @@ same path. Read the upstream document together with its overlay.
 - [How request rules apply to organizations and profiles](../architecture/bloem-request-policy.md) — verified profile quotas, scoped administrative usage and group limits on Silo's request service.
 - [How retiring an organization and deleting a library stay safe](../architecture/bloem-lifecycle-safety.md) — atomic tenant retirement and library deletion.
 - [How Bloem's security foundation works](../architecture/bloem-security-foundation.md) — the `/api/bloem/v2` discovery and administration boundary beside Silo's `/api/v2` login.
+- [How the federated adult bridge works](../architecture/bloem-adult-bridge.md) — four-tier default-deny access funnel, single-use `#ticket=` SSO launch, constant-time secret introspection/revocation, and fail-closed backup/profile-move rules.
 - [How Bloem's adapters over Silo work](../architecture/bloem-upstream-adapters.md) — migration filesystem, profile-aware interfaces and embedded-web boundaries over Silo's code.
 
 ### Native storage and media delivery

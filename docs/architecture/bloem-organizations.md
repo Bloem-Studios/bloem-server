@@ -174,8 +174,8 @@ not only when the title is listed.
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Every organization: create, suspend, reactivate, transfer ownership, its domains and branding. Platform libraries and which organization gets them. Plans (entitlement templates). |
-| Organization administrator | Their own organization only: people, profiles, groups, invitations, its own libraries, and grants already made to it. |
+| Platform administrator | Every organization: create, suspend, reactivate, transfer ownership, its domains and branding, and its adult-bridge entitlement. Platform libraries and which organization gets or loses them. Plans (entitlement templates). |
+| Organization administrator | Their own organization only: people, profiles, groups, invitations, its own libraries, grants already made to it, and its ebook and audiobook request queues. |
 | The storefront (Bloem HQ) | Creating and retiring reseller organizations, their seats, conversions, domains and branding. Putting an account on a plan. It uses a platform administrator's API key. |
 | An account's main profile | The household's profiles: who they are, PINs, age limits and libraries. |
 
@@ -199,10 +199,13 @@ it.
 | Shared video conversions | `organizations.transcodes`, a pool shared by every member |
 | Getting ready, active, suspended | `organizations.status`: `initializing`, `active`, `suspended`, with `suspension_reason` `quota` or `admin` |
 | Retired | suspended, with the external service identity cleared and the memberships removed |
-| Membership | `organization_memberships`, at most one per account |
-| Library grant | an `organization_entitlements` row for a platform library or plugin |
+| Membership | `organization_memberships`, at most one per account (`organization_memberships_one_per_account`) |
+| Account's organization | `Store.AccountOrganization` / `Store.OrganizationMembership` (`internal/tenancy`), resolved from the account's single active membership |
+| Library grant | an `organization_entitlements` row for a platform library or plugin, managed per organization via `/api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}` |
+| Shared video conversion limits | `Store.TenantLimitsForUser` (`internal/tenancy/tenant_provisioning.go`), read directly from PostgreSQL by indexed lookup |
 | Starting set | the organization-creation default bundle (`entitlement_bundles`) |
 | Plan | an entitlement template, applied to an access group (`access_groups.managed_template_key`) |
+| Administrator pass | domain-separated HS256 token (`bloem:admin-context:v1`) from `POST /api/bloem/v2/admin/session` and `/session/refresh`, cleared by `DELETE /api/bloem/v2/admin/session` |
 | Account settings | the policy columns on Silo's `users` row, which override the plan's values |
 | Profile limits | `user_profiles`: PIN, child flag, age limit and library restrictions |
 | Domains, primary domain | `bloem_organization_domains`, with one `is_primary` row per organization (`internal/orgdomains`) |
@@ -213,12 +216,100 @@ it.
 ## For developers
 
 - **API:** [organizations and administration](../bloem/api/organizations.md):
-  administrative contexts, organization administration, the platform's
-  organization lifecycle, and the storefront's reseller organizations
+  administrative contexts (`POST /api/bloem/v2/admin/session`,
+  `POST /api/bloem/v2/admin/session/refresh`, `DELETE /api/bloem/v2/admin/session`),
+  organization administration, the platform's organization lifecycle, platform
+  library grants
+  (`/api/bloem/v2/admin/platform/organizations/{id}/libraries` and `/{folder_id}`),
+  and the storefront's reseller organizations
   (`/api/bloem/v2/admin/platform/tenants`), their domains and branding
   (`/api/bloem/v2/admin/platform/tenants/{id}/domains` and `/branding`, capability
   `organization_domains_v1`), member accounts and account create and update. Plans
   are on the [plans and preview](../bloem/api/plans.md) page.
+
+- **Viewer resolution across organizations:** Every account holds at most one
+  membership (`organization_memberships_one_per_account`). Both Silo-compatible
+  and native viewer requests resolve the account's single active membership
+  through `Store.AccountOrganization` / `Store.OrganizationMembership`
+  (`internal/tenancy/store.go`, `internal/tenancy/resolver.go`), falling back to
+  the deployment default organization only when the account holds no membership.
+  The same single-organization projection governs profile-less browsing, password
+  login policy (`bloemLoginPolicyContext`,
+  `internal/api/handlers/bloem_login_policy.go`), profile creation
+  (`ProfileIdentityResolver`, `internal/tenancy/profile_identity.go`), WebSocket
+  authority (`bloemSocketAuthority`,
+  `internal/api/handlers/bloem_socket_authority.go`), and request policy
+  (`tenantRequestPolicyProvider`, `internal/requests/bloem_request_policy.go`).
+
+- **Administrative context sessions and single-query authorization:**
+  Administrative context tokens are signed with a domain-separated HS256 key
+  derived from the base JWT secret using HMAC-SHA256 with domain
+  `bloem:admin-context:v1` (`DeriveAdminContextSigningKey` in
+  `internal/auth/admin_context.go`). `POST /api/bloem/v2/admin/session`,
+  `POST /api/bloem/v2/admin/session/refresh`, and
+  `DELETE /api/bloem/v2/admin/session` (`internal/api/handlers/bloem_admin_session.go`)
+  all require the caller's own live login session and reject API keys (`401`),
+  impersonated sessions (`403 impersonation_forbidden`), and remote-playback
+  sessions (`403 session_purpose_forbidden`). On each admin request,
+  `AdminContextMiddleware.Authorize` (`internal/api/middleware/admin_context.go`)
+  uses a single joined SQL query (`Store.AuthorizeAdminContext` in
+  `internal/tenancy/admin_auth.go`) to verify the live login session, account
+  standing and incarnation, live platform authority, active organization and
+  membership status, and `organization_memberships.security_revision`. Coarse
+  `organizations.policy_revision` is decoupled from pass validity so routine
+  organization edits do not invalidate active admin sessions, while individual
+  mutations still enforce their expected revisions and `security_revision` changes
+  trigger immediate `401 authorization_state_stale`.
+
+- **Atomic direct account and plan creation:**
+  `POST /api/bloem/v2/admin/platform/accounts`
+  (`internal/api/handlers/bloem_platform_accounts.go`) executes account creation,
+  optional default profile creation, entitlement template materialization
+  (`ApplyDefaultAccountTemplateInTransaction`), initial disabled state, and audit
+  recording in a single PostgreSQL transaction (serializing planned creates on the
+  default organization row `FOR UPDATE`), so a plan assignment or disable failure
+  rolls back cleanly with zero orphaned rows
+  (`TestBloemPlatformAccountCreateAtomicCommitSingleTx`,
+  `TestBloemPlatformAccountCreateRollsBackOrphanAccountOnPlanFailureDB`).
+
+- **Direct indexed tenant limits lookups:** `Store.TenantLimitsForUser` and
+  `Store.TenantLimitsForUserInTransaction`
+  (`internal/tenancy/tenant_provisioning.go`) query PostgreSQL directly via the
+  unique index on `organization_memberships.account_id` joined to
+  `organizations`, with no process-local cache. Transcode-pool changes,
+  suspensions and membership updates take effect immediately across every server
+  instance.
+
+- **Platform library grants and cross-organization isolation:** Platform
+  administrators manage which platform-owned libraries an organization may use
+  through `GET/PUT/DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries`
+  and `/{folder_id}` (`internal/api/handlers/bloem_platform_org_libraries.go`,
+  `internal/resourcetenancy/platform_org_libraries.go`). Organization-owned
+  private libraries are excluded from listing and refused on grant or revoke
+  (`ErrNotPlatformLibrary`). Revoking a platform library prunes stale references
+  strictly within that organization from `access_groups.library_ids`, member
+  `users.library_ids`, `invitations.library_ids` (using `array_remove` so an
+  empty array stays `{}` and never widens access to `NULL`), and
+  `user_profile_allowed_libraries`, and bumps `organizations.policy_revision`.
+  When a plan with dynamic (`nil`) `LibraryIDs` is materialized for an
+  organization, `resolveMaterializedPolicyForOrganization`
+  (`internal/entitlements/template_store.go`) resolves strictly to enabled
+  libraries owned by that organization plus enabled platform libraries actively
+  entitled to it (or in the active creation-default starting set when no explicit
+  entitlement row exists yet), keeping every other organization's private
+  libraries isolated.
+
+- **Organization console workflows:** The embedded admin shell keeps
+  organization-scoped ebook and audiobook request queues
+  (`/admin/requests?kind=ebook` and `?kind=audiobook`) accessible inside an
+  Organization context (`adminPathRequiresPlatform` in
+  `web/src/bloem/adminScope.ts`). Platform organization mutations invalidate
+  `ADMIN_CONTEXTS_QUERY_KEY` (`web/src/hooks/queries/admin/organizations.ts`) so
+  `AdminContextProvider` (`web/src/contexts/AdminContextProvider.tsx`) silently
+  refreshes the available contexts list without dropping the active session. The
+  Bulk Policy Drawer (`web/src/components/admin/people/BulkPolicyDrawer.tsx`)
+  derives selectable plans from the organization's cohorts (`plansFromCohorts`),
+  with an optional toggle for manual plan-key entry.
 
 - **Organization invitations:** `POST /api/bloem/v2/admin/organization/invitations`
   takes Silo's optional `delivery` field (Silo #1788), advertised by
@@ -257,6 +348,8 @@ Technical pages:
 - [How retiring an organization and deleting a library stay safe](bloem-lifecycle-safety.md).
 - [How organization domains and branding work](bloem-organization-domains.md): each
   organization's own addresses, branding and email links, and the sign-in check.
+- [How the federated adult bridge works](bloem-adult-bridge.md): the four-tier
+  default-deny gatekeeper for the isolated adult sidecar.
 - [Delivery boundary enforcement](delivery-boundary-enforcement.md): access rechecked
   when video and rows leave the server.
 - [How plans work](bloem-plans.md) and the [entitlement templates guide](../wiki/admin/entitlement-templates.md).

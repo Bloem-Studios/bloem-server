@@ -74,9 +74,14 @@ book by hand.
 
 What can hold it up:
 
-- **Nothing suitable found.** The service searches again every six hours and
-  gives up after seven days.
+- **Nothing suitable found.** On the first search pass, if the requested title
+  contains a subtitle (separated by a colon or dash), Bloem immediately retries
+  once with the subtitle stripped before backing off. If still nothing matches,
+  the service searches again every six hours and gives up after seven days.
 - **A source is down.** Bloem tries again after 30 minutes.
+- **A connection is replaced.** Failed or retry-exhausted requests left behind
+  by a retired connection can be reassigned onto an active connection without
+  carrying over the old failure count.
 - **A person needs to look.** When the service is unsure about a release or a
   download, it holds the request for an administrator, who can approve a
   different candidate (a fresh attempt) or accept the download.
@@ -117,6 +122,10 @@ decision; it doesn't claim the book is playable.
 
 - A new request goes to the organization's administrators.
 - Approval, decline and completion go to the person who asked.
+- State changes also publish live `book_request.updated` events to the
+  requester's active sessions, and open viewer and admin queues refresh every
+  15 seconds while requests are in flight. When an administrator has multiple
+  pending requests on a page, **Approve all pending** approves them in sequence.
 - Bloem checks again, just before sending, that each recipient still belongs:
   an account that was switched off, a profile that was removed or a suspended
   organization gets nothing.
@@ -180,6 +189,7 @@ the download folder with Ana's ISBN, Bloem matches it, and Ana gets a notice.
 | Checking every five minutes | the hidden `bloem_reconcile_book_requests` task |
 | Waiting for the library | fulfilment `awaiting_library` |
 | Mark fulfilled by hand | `fulfilment=manual` |
+| Live status event | `book_request.updated` on `user_state` (`internal/bookrequests/events.go`) |
 | Idempotency key | the `Idempotency-Key` header |
 
 ## For developers
@@ -347,10 +357,36 @@ this contract against the real plugin executable when
 `BLOEM_AUDIOBOOK_REQUEST_PLUGIN_BINARY` is set.
 
 No-match searches wait six hours and stop after seven days; unavailable sources
-wait thirty minutes. Uncertain checks back off and stop after five failures.
+wait thirty minutes. On the initial search pass (`SearchPass == 0`, with no
+`ApprovedCandidate`), `fulfillAudiobookWithSubtitleFallback`
+(`internal/bookrequests/audiobook_dispatch.go`) handles `AudiobookNoMatch` by
+stripping colon or dash subtitles (`:`, ` — `, ` – `, ` - `) via
+`stripAudiobookSubtitle` (requiring at least 3 runes in the remaining base
+title) and retrying `Fulfill` once immediately before backing off. Uncertain
+checks back off and stop after five failures.
 Selections or downloads needing review wait for an administrator. An approved
 candidate starts a fresh attempt; accepting a download permits catalog matching
 without marking the request fulfilled. Manual fulfilment remains available.
+
+When an integration is retired and replaced, `Service.ReassignStrandedFailed`
+(`internal/bookrequests/reconcile_stranded.go`, guarded by `IsStrandedDispatch`)
+locates approved, active requests whose failed or retry-exhausted dispatch
+points at an integration ID absent from the active integration list, deletes
+the retired dispatch row (cascading `bloem_audiobook_request_acquisitions`),
+resets fulfilment to `awaiting_fulfilment`, increments `revision` and triggers
+immediate reconciliation onto the active integration. Reassignment is a no-op
+when no active integration IDs are supplied.
+
+After each committed state transition, `Service.emitEvent`
+(`internal/bookrequests/events.go`) invokes the registered observer, and
+`publishBookRequestEvent` (`internal/api/bloem_book_requests.go`) publishes a
+secret-free `book_request.updated` JSON payload (`request_id`,
+`organization_id`, `media_type`, `status`, `outcome`, `fulfilment`, `user_id`,
+`profile_id`, `revision`) on `evt.ChannelUserState` scoped to the requester's
+`UserID` and `ProfileID`. In the web app, `BloemRequests.tsx` and
+`BloemAdminRequests.tsx` also enable a 15-second `refetchInterval` whenever any
+loaded request is in flight, and `BloemAdminRequests.tsx` exposes a bulk
+**Approve all pending** action when more than one pending request is loaded.
 Review/failure notices go only to current organization administrators and use
 stable attempt-scoped delivery identities. The admin view retains the newest
 50 validated decisions; requesters receive only safe progress and reason text.

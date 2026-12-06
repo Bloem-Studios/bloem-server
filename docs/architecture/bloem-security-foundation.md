@@ -19,9 +19,12 @@ an organization's own web address, and how a server gets its first owner.
   request, and enters the profile's PIN where it has one. A profile has no sign-in of its
   own: every profile on an account is reached through the account's sign-in.
 - **An administrator pass** is a separate key for running things. An administrator swaps an
-  account sign-in for one, and it lasts at most 15 minutes. A **platform pass** runs the whole
-  platform; an **organization pass** runs one organization. A pass is never both, and it ends
-  as soon as the sign-in it came from ends. The browser keeps it in memory only.
+  account sign-in for one, and it lasts at most 15 minutes. It is signed with its own key
+  separate from account sign-ins, can be renewed while live, and can be cleared on sign-out.
+  A **platform pass** runs the whole platform; an **organization pass** runs one
+  organization. A pass is never both, and it ends as soon as the sign-in it came from ends.
+  Impersonated ("view-as") and remote-playback sessions cannot open, renew or clear a pass.
+  The browser keeps it in memory only.
 - **An API key** is for programs such as the storefront (Bloem HQ). A key owned by a
   platform administrator opens the storefront's platform routes. It cannot sign in or out,
   and it never opens an organization's administration.
@@ -49,6 +52,18 @@ Bloem cannot work out that organization, the answer offers nothing, and the sign
 **Anything missing, stale or unclear is a no.** A refusal never says whether a hidden
 organization, profile or title exists. A playing profile also owns its own playback: another
 profile on the same account cannot stop it or move its position.
+
+## The federated adult bridge boundary
+
+Bloem supports an optional, separately run sidecar for adult media. It stays off by default
+and sits behind four independent default-deny tiers: platform bridge configuration, an
+explicit organization entitlement, the `access_adult` account/plan permission (excluded from
+defaults, preview and browse-only plans), and per-profile opt-in with age confirmation and
+interactive PIN proof. Child profiles, maturity-capped profiles, PIN-less profiles, API keys,
+impersonated sessions and remote-playback sessions are always refused. Launch tickets last 30
+seconds, work once, travel only in a URL fragment (`#ticket=`), and are exchanged and
+re-checked server-to-server using a shared bridge secret. See
+[How the federated adult bridge works](bloem-adult-bridge.md).
 
 ## When an organization revokes a sign-in
 
@@ -133,14 +148,15 @@ Riverside Club is a reseller organization served on its own address, `watch.rive
 | On this page | In the code and database |
 | --- | --- |
 | Account sign-in | an account login session (`auth_sessions` row) and its access token |
-| Administrator pass | an administrative context token (`auth.AdminContextClaims`, `internal/auth/admin_context.go`) from `POST /api/bloem/v2/admin/session` |
+| Administrator pass | an administrative context token (`auth.AdminContextClaims`, `internal/auth/admin_context.go`), domain-separated HMAC-SHA256 key (`bloem:admin-context:v1`), from `POST /api/bloem/v2/admin/session` and `/session/refresh`, cleared by `DELETE /api/bloem/v2/admin/session` |
 | Platform pass, organization pass | scope `platform` (`AdminScopePlatform`) or `organization` (`AdminScopeOrganization`) |
 | API key | an `sa_` bearer key |
-| Membership unchanged | the organization's `policy_revision` and the membership's `security_revision` |
+| Membership unchanged | the membership's `security_revision` (checked on every pass request in one joined SQL query; coarse `organizations.policy_revision` is checked per mutation) |
 | Owner | `platform_security.owner_account_id` and `organizations.owner_account_id` |
 | Ownership waits | `platform_security.ownership_resolution_required` |
 | Signing members out everywhere | a `security_revision` bump, recorded by migration `20260923160000_bloem_org_session_revocations` |
 | Organization's own address | `bloem_organization_domains` (`internal/orgdomains`) |
+| Federated adult bridge | `internal/adultbridge`, `X-Bloem-Adult-Bridge-Secret`, `access_adult` (`internal/permissioncatalog/catalog.go`), `bloem_organization_adult_entitlements`, `bloem_profile_adult_access` |
 | Capabilities | `GET /api/bloem/v2/capabilities` |
 
 ## For developers
@@ -245,10 +261,26 @@ Clients must not infer features from version strings. `/api/v10/*` is not an ali
   accounts.
 - Administrative context JWTs live separately from account sessions, expire within 15 minutes
   (`auth.AdminContextTokenLifetime`), and bind exactly one Platform or Organization authority.
+  They are signed with a domain-separated HS256 key derived from the base JWT secret using
+  HMAC-SHA256 over `"bloem:admin-context:v1"` (`DeriveAdminContextSigningKey` in
+  `internal/auth/admin_context.go`), so an account JWT can never validate as an administrative
+  context token (or vice versa) while rotating the base JWT secret invalidates both.
   Browsers retain the token in memory only; persistent storage contains at most the selected
-  non-secret context key. A context requires a login session: a token without one is
-  `401 tenant_session_required`, and a session that is revoked, expired, another account's or
-  a remote-playback handoff is `401 authorization_state_stale`.
+  non-secret context key. All three session lifecycle routes (`POST /api/bloem/v2/admin/session`,
+  `POST /api/bloem/v2/admin/session/refresh`, and `DELETE /api/bloem/v2/admin/session` in
+  `internal/api/handlers/bloem_admin_session.go`) require the caller's own live login session:
+  API keys or sessionless credentials receive `401`, impersonated ("view-as") sessions receive
+  `403 impersonation_forbidden`, and remote-playback handoff sessions receive
+  `403 session_purpose_forbidden`. On each request, `AdminContextMiddleware.Authorize`
+  (`internal/api/middleware/admin_context.go`) revalidates the login session, account standing
+  and incarnation, live platform authority, active organization and membership status, and
+  membership `security_revision` in one joined SQL round-trip (`Store.AuthorizeAdminContext` in
+  `internal/tenancy/admin_auth.go`); a token without a login session is
+  `401 tenant_session_required`, and a session that is revoked, expired, impersonated, another
+  account's, or a remote-playback handoff is `401 authorization_state_stale`. Coarse
+  `organizations.policy_revision` is decoupled from pass staleness so routine organization edits
+  do not churn active passes, while `organization_memberships.security_revision` revokes passes
+  immediately.
 - Session checks are bound to the account the credential names. Since Silo #3140,
   Silo's `ActiveSession` takes that account, and so do
   Bloem's preview-aware lookups (`ActivePreviewSession`, `ActiveSessionAuthority` in
@@ -262,8 +294,8 @@ Clients must not infer features from version strings. `/api/v10/*` is not an ali
   on the same account cannot stop another profile's playback
   (`TestBloemBridgeStopRefusesASiblingProfile`).
 - Native organization-bound middleware takes selection only from validated session claims,
-  then rechecks the current organization, membership, policy revision and security revision
-  before attaching tenant context.
+  then rechecks the current organization, membership, and security revision (plus policy
+  revision where bound) before attaching tenant context.
 - Missing, suspended, hidden, ambiguous, foreign or stale tenant state fails closed without
   disclosing whether a hidden organization exists.
 - Organization listing occurs before selection. It returns only the account's active
@@ -341,8 +373,9 @@ foreign-key `KEY SHARE` locks, so upgrading both to `FOR UPDATE` would deadlock.
 does not change organization keys, and competing organization updates remain serialized. No
 transaction retry substitutes for that lock compatibility.
 
-Password-login responses resolve the authenticated account's default-organization viewer
-policy before reporting `download_allowed` and the group-masked permissions (v2
+Password-login responses resolve the authenticated account's own organization viewer
+policy (its active organization, or the initializing default organization under legacy
+compatibility) before reporting `download_allowed` and the group-masked permissions (v2
 `Account.permissions`), which Silo's `effectiveAccountPolicy` computes.
 The login request cannot select a tenant through headers or an ambient profile context: two
 Bloem lines in Silo's `AuthHandler.Login` bind the account's own tenant
@@ -523,6 +556,40 @@ Before enabling native tenant administration in an environment:
 The OPA composition, database acceptance, exact local commands and failure response guidance
 are in [OPA tenant authorization](opa-tenant-authorization.md).
 
+### Federated adult bridge boundary
+
+The federated adult bridge (`internal/adultbridge`, `internal/api/handlers/bloem_adult_bridge.go`,
+migration `20261209000000_bloem_adult_bridge.sql`) enforces a strict four-tier default-deny
+boundary in order (`EvaluateAccess` in `internal/adultbridge/gate.go`):
+
+1. **Tier 1 (platform):** `BLOEM_ADULT_INTERNAL_URL`, `BLOEM_ADULT_PUBLIC_ORIGIN` (`https://`,
+   or `http://localhost` / `http://127.0.0.1` for local development, with no path, query,
+   fragment or credentials), and `BLOEM_ADULT_BRIDGE_SECRET` (at least 32 bytes) must all be
+   valid.
+2. **Tier 2 (organization):** `bloem_organization_adult_entitlements.enabled = true`, managed
+   exclusively by platform administrators on
+   `/api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`. Absent rows fail closed.
+3. **Tier 3 (account/plan):** the account's effective policy must include `access_adult`
+   (`internal/permissioncatalog/catalog.go`, excluded from `DefaultUserPermissions`, preview
+   policies, and browse-only policies) and must not be preview-only or playback-denied.
+4. **Tier 4 (profile):** the caller must hold an interactive account access token
+   (`TokenTypeAccess` and `IsOwnLoginSession()`, rejecting API keys, impersonation and
+   remote-playback sessions), on a non-child profile with no `MaxContentRating` or
+   `MaxAdvisoryAge`, with a PIN configured, interactive PIN proof (`X-Profile-Token`, verified
+   non-skipped PIN scope, or rate-limited PIN submission on launch), explicit opt-in, and
+   recorded age confirmation in `bloem_profile_adult_access`.
+
+Launches issue a single-use 30-second (max 60-second) 32-byte base64url ticket in a URL
+fragment (`{public_origin}/sso#ticket=<token>`) so tickets stay out of query strings and proxy
+logs. Server-to-server routes `/api/bloem/v2/adult/internal/{exchange,introspect,revoke}`
+authenticate exclusively via constant-time `X-Bloem-Adult-Bridge-Secret` verification,
+re-evaluate all four tiers live, and enforce `unlocked_rev` matching for instant revocation on
+opt-out or explicit lock. Both database tables carry fail-closed backup/restore rules
+(`internal/backup/bloem_classification.go`), and profile moves delete
+`bloem_profile_adult_access` (`internal/userstore/pgstore/bloem_profile_move.go`). See
+[How the federated adult bridge works](bloem-adult-bridge.md) for the complete protocol and
+test matrix.
+
 ### Native Live TV and Xtream authority
 
 Live TV administration is distinct from organization/platform administrative context. It
@@ -594,6 +661,8 @@ Technical pages:
 - [Organization domains and branding](bloem-organization-domains.md).
 - [How organizations work](bloem-organizations.md) and
   [how Bloem's native API is organized](bloem-client-surface.md).
+- [How the federated adult bridge works](bloem-adult-bridge.md): the four-tier
+  default-deny gatekeeper, `#ticket=` SSO launch, and `unlocked_rev` revocation.
 
 The pictures are SVG files under `images/security-foundation/`, drawn by
 `scripts/bloem/draw-pictures.py`. Redraw them there, not by hand.

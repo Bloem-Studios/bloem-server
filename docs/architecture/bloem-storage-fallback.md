@@ -322,6 +322,25 @@ reads memory and never touches the storage, so an alert can poll it:
 Without a running tracker it answers healthy with empty lists. It reports what the node that
 answers has learned, not the whole cluster (see Known gaps).
 
+In the Platform administrative context, the **Storage sources** panel renders a live **Storage &
+fallback health** card (`StorageHealthCard.tsx`) backed by this endpoint. It shows the overall
+status badge, counts of troubled folders, troubled files and fallback roots, details of any
+troubled folders, an expandable list of configured fallback roots, a refresh control and a
+**Download support bundle** button.
+
+### Redacted platform support bundle
+
+`GET /api/bloem/v2/admin/platform/storage/support-bundle` is open to platform administrators only
+(`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`). Passing `?download=1` or
+`?download=true` sets `Content-Disposition: attachment; filename="bloem-support-bundle.json"`. It
+returns a secret-free JSON snapshot combining:
+
+- `generated_at` (UTC timestamp) and `redacted: true` (secrets, credentials and environment values
+  are always excluded);
+- `runtime`: non-sensitive Go process telemetry (`go_version`, `goos`, `goarch`, `num_cpu`,
+  `num_goroutine`); and
+- `storage`: the same in-memory `BloemStorageStatus` report returned by `/storage/status`.
+
 ## Monitoring
 
 The same status is served as Prometheus gauges on the operator metrics listener, the opt-in
@@ -487,5 +506,10 @@ A root that was already the administrator's own library path stays one, with its
   `FallbackScoped` in `nativeAggregateLocations` (`bloem_storage_management.go` /
   `storage_scan.go`), and `nativestorage/library_mutations.go` preserves active fallback
   locations during admin UI library edits.
-- **Endpoint:** `internal/api/handlers/bloem_storage_status.go`; the same status as Prometheus
-  gauges: `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).
+- **Endpoint and support bundle:** `internal/api/handlers/bloem_storage_status.go`
+  (`GET /api/bloem/v2/admin/platform/storage/status`),
+  `internal/api/handlers/bloem_support_bundle.go` (`HandleBloemSupportBundle`,
+  `BloemSupportBundle`, `BloemSupportRuntime` at
+  `GET /api/bloem/v2/admin/platform/storage/support-bundle`),
+  `web/src/components/admin/plugins/StorageHealthCard.tsx`, and the same status as Prometheus
+  gauges in `internal/api/handlers/bloem_storage_metrics.go` (see [Monitoring](#monitoring)).
