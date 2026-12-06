@@ -305,6 +305,12 @@
       "value": "Ця електронна адреса вже використовується."
     }
   ],
+  "error.field.collection_not_live": [
+    {
+      "type": 0,
+      "value": "Дозволити разом з усіма майбутніми змінами можна лише ручну колекцію, яку створили ви. Натомість скопіюйте її фільми й серіали."
+    }
+  ],
   "error.field.duplicate": [
     {
       "type": 0,
@@ -369,6 +375,24 @@
     {
       "type": 0,
       "value": "Це значення відсутнє."
+    }
+  ],
+  "error.field.no_library_access": [
+    {
+      "type": 0,
+      "value": "Цей профіль не бачить бібліотеку, у якій міститься цей фільм чи серіал."
+    }
+  ],
+  "error.field.no_maturity_limits": [
+    {
+      "type": 0,
+      "value": "Цей профіль не має обмежень за віковим рейтингом чи віком, для яких можна зробити виняток."
+    }
+  ],
+  "error.field.not_a_title": [
+    {
+      "type": 0,
+      "value": "Дозволити можна лише фільми й серіали. Дозвольте серіал, щоб охопити його сезони й епізоди."
     }
   ],
   "error.field.out_of_range": [
@@ -81870,7 +81894,7 @@
   "web.admin.settings.autoscan.polling.debounce.description": [
     {
       "type": 0,
-      "value": "Ігнорує повторні повідомлення про незмінений файл у межах цього вікна. Змінені або видалені файли все одно скануються."
+      "value": "Ігнорує повторні повідомлення в межах цього вікна для файлу, розмір і час зміни якого залишилися тими самими. Видалені файли, а також файли з новим розміром або часом зміни все одно скануються."
     }
   ],
   "web.admin.settings.autoscan.polling.debounce.label": [
@@ -137619,6 +137643,32 @@
       "value": "episode"
     }
   ],
+  "web.detail.episodeRangeCode": [
+    {
+      "type": 0,
+      "value": "С"
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": "Е"
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–Е"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.heading": [
     {
       "type": 0,
@@ -137643,6 +137693,20 @@
       "value": "Зараз переглядаєте"
     }
   ],
+  "web.detail.episodes.numberRange": [
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.numbered": [
     {
       "type": 0,
@@ -137651,6 +137715,116 @@
     {
       "type": 1,
       "value": "episode"
+    }
+  ],
+  "web.detail.episodes.numberedRange": [
+    {
+      "type": 0,
+      "value": "Епізоди "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
+  "web.detail.episodes.partCode": [
+    {
+      "type": 0,
+      "value": "Е"
+    },
+    {
+      "type": 1,
+      "value": "episode"
+    }
+  ],
+  "web.detail.episodes.partOf": [
+    {
+      "type": 0,
+      "value": "Входить до "
+    },
+    {
+      "type": 1,
+      "value": "code"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "web.detail.episodes.partsHeading": [
+    {
+      "type": 0,
+      "value": "У цьому відео"
+    }
+  ],
+  "web.detail.episodes.rangeBadge": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " епізод"
+            }
+          ]
+        },
+        "few": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " епізоди"
+            }
+          ]
+        },
+        "many": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " епізодів"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " епізоду"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
     }
   ],
   "web.detail.episodes.runtimeMinutes": [
@@ -137679,6 +137853,66 @@
     {
       "type": 1,
       "value": "episode"
+    }
+  ],
+  "web.detail.episodes.spokenRange": [
+    {
+      "type": 0,
+      "value": "Сезон "
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": ", епізоди з "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " по "
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
+  "web.detail.episodes.spokenRangeTitled": [
+    {
+      "type": 0,
+      "value": "Сезон "
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": ", епізоди з "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " по "
+    },
+    {
+      "type": 1,
+      "value": "end"
+    },
+    {
+      "type": 0,
+      "value": ", "
+    },
+    {
+      "type": 1,
+      "value": "title"
     }
   ],
   "web.detail.episodes.spokenSpecial": [

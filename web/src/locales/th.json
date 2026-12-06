@@ -305,6 +305,12 @@
       "value": "อีเมลนี้มีผู้ใช้อยู่แล้ว"
     }
   ],
+  "error.field.collection_not_live": [
+    {
+      "type": 0,
+      "value": "อนุญาตคอลเลกชันให้มีผลตามการเปลี่ยนแปลงได้เฉพาะคอลเลกชันแบบจัดเองที่คุณสร้างเท่านั้น โปรดคัดลอกเรื่องทั้งหมดในคอลเลกชันนี้แทน"
+    }
+  ],
   "error.field.duplicate": [
     {
       "type": 0,
@@ -369,6 +375,24 @@
     {
       "type": 0,
       "value": "ไม่มีค่านี้"
+    }
+  ],
+  "error.field.no_library_access": [
+    {
+      "type": 0,
+      "value": "โปรไฟล์นี้มองไม่เห็นคลังที่มีเรื่องนี้อยู่"
+    }
+  ],
+  "error.field.no_maturity_limits": [
+    {
+      "type": 0,
+      "value": "โปรไฟล์นี้ไม่มีขีดจำกัดเรตหรืออายุให้ยกเว้น"
+    }
+  ],
+  "error.field.not_a_title": [
+    {
+      "type": 0,
+      "value": "อนุญาตได้เฉพาะภาพยนตร์และซีรีส์เท่านั้น โปรดอนุญาตซีรีส์เพื่อให้ครอบคลุมซีซั่นและตอนของซีรีส์นั้น"
     }
   ],
   "error.field.out_of_range": [
@@ -61220,7 +61244,7 @@
   "web.admin.settings.autoscan.polling.debounce.description": [
     {
       "type": 0,
-      "value": "ข้ามรายงานซ้ำของไฟล์ที่ไม่เปลี่ยนแปลงภายในช่วงเวลานี้ แต่ยังคงสแกนไฟล์ที่เปลี่ยนแปลงหรือลบไปแล้วตามปกติ"
+      "value": "ข้ามรายงานซ้ำภายในช่วงเวลานี้สำหรับไฟล์ที่ขนาดและเวลาแก้ไขไม่เปลี่ยนแปลง ระบบยังคงสแกนไฟล์ที่ลบไปแล้วและไฟล์ที่ขนาดหรือเวลาแก้ไขเปลี่ยนไป"
     }
   ],
   "web.admin.settings.autoscan.polling.debounce.label": [
@@ -107427,6 +107451,32 @@
       "value": "episode"
     }
   ],
+  "web.detail.episodeRangeCode": [
+    {
+      "type": 0,
+      "value": "S"
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": "E"
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–E"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.heading": [
     {
       "type": 0,
@@ -107451,6 +107501,20 @@
       "value": "กำลังดู"
     }
   ],
+  "web.detail.episodes.numberRange": [
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.numbered": [
     {
       "type": 0,
@@ -107459,6 +107523,80 @@
     {
       "type": 1,
       "value": "episode"
+    }
+  ],
+  "web.detail.episodes.numberedRange": [
+    {
+      "type": 0,
+      "value": "ตอนที่ "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
+  "web.detail.episodes.partCode": [
+    {
+      "type": 0,
+      "value": "E"
+    },
+    {
+      "type": 1,
+      "value": "episode"
+    }
+  ],
+  "web.detail.episodes.partOf": [
+    {
+      "type": 0,
+      "value": "อยู่ใน "
+    },
+    {
+      "type": 1,
+      "value": "code"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "web.detail.episodes.partsHeading": [
+    {
+      "type": 0,
+      "value": "ในวิดีโอนี้"
+    }
+  ],
+  "web.detail.episodes.rangeBadge": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "other": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " ตอน"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
     }
   ],
   "web.detail.episodes.runtimeMinutes": [
@@ -107487,6 +107625,66 @@
     {
       "type": 1,
       "value": "episode"
+    }
+  ],
+  "web.detail.episodes.spokenRange": [
+    {
+      "type": 0,
+      "value": "ซีซั่น "
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": " ตอนที่ "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " ถึง "
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
+  "web.detail.episodes.spokenRangeTitled": [
+    {
+      "type": 0,
+      "value": "ซีซั่น "
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": " ตอนที่ "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " ถึง "
+    },
+    {
+      "type": 1,
+      "value": "end"
+    },
+    {
+      "type": 0,
+      "value": " "
+    },
+    {
+      "type": 1,
+      "value": "title"
     }
   ],
   "web.detail.episodes.spokenSpecial": [

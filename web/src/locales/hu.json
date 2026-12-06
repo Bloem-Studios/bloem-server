@@ -305,6 +305,12 @@
       "value": "Ez az e-mail-cím már használatban van."
     }
   ],
+  "error.field.collection_not_live": [
+    {
+      "type": 0,
+      "value": "A változásaival együtt csak olyan kézi gyűjtemény engedélyezhető, amelyet Ön hozott létre. Helyette másolja át a benne lévő címeket."
+    }
+  ],
   "error.field.duplicate": [
     {
       "type": 0,
@@ -369,6 +375,24 @@
     {
       "type": 0,
       "value": "Ez az érték hiányzik."
+    }
+  ],
+  "error.field.no_library_access": [
+    {
+      "type": 0,
+      "value": "Ez a profil nem látja azt a könyvtárat, amelyben ez a cím található."
+    }
+  ],
+  "error.field.no_maturity_limits": [
+    {
+      "type": 0,
+      "value": "Ennél a profilnál nincs korhatár-besorolási vagy életkori korlátozás, amely alól kivételt lehetne tenni."
+    }
+  ],
+  "error.field.not_a_title": [
+    {
+      "type": 0,
+      "value": "Csak filmek és sorozatok engedélyezhetők. Az évadokra és epizódokra kiterjedő engedélyhez a sorozatot engedélyezze."
     }
   ],
   "error.field.out_of_range": [
@@ -67091,7 +67115,7 @@
   "web.admin.settings.autoscan.polling.debounce.description": [
     {
       "type": 0,
-      "value": "Ezen az időablakon belül figyelmen kívül hagyja a változatlan fájlról érkező ismételt jelentéseket. A módosított vagy törölt fájlok átvizsgálása továbbra is megtörténik."
+      "value": "Ezen az időablakon belül figyelmen kívül hagyja az ismételt jelentéseket olyan fájl esetén, amelynek mérete és módosítási ideje nem változott. A törölt fájlokat, valamint az új méretű vagy új módosítási idejű fájlokat továbbra is átvizsgálja."
     }
   ],
   "web.admin.settings.autoscan.polling.debounce.label": [
@@ -116183,6 +116207,32 @@
       "value": "episode"
     }
   ],
+  "web.detail.episodeRangeCode": [
+    {
+      "type": 0,
+      "value": "É"
+    },
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": "E"
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–E"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.heading": [
     {
       "type": 0,
@@ -116207,6 +116257,20 @@
       "value": "Jelenlegi"
     }
   ],
+  "web.detail.episodes.numberRange": [
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    }
+  ],
   "web.detail.episodes.numbered": [
     {
       "type": 1,
@@ -116215,6 +116279,92 @@
     {
       "type": 0,
       "value": ". epizód"
+    }
+  ],
+  "web.detail.episodes.numberedRange": [
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    },
+    {
+      "type": 0,
+      "value": ". epizód"
+    }
+  ],
+  "web.detail.episodes.partCode": [
+    {
+      "type": 0,
+      "value": "E"
+    },
+    {
+      "type": 1,
+      "value": "episode"
+    }
+  ],
+  "web.detail.episodes.partOf": [
+    {
+      "type": 0,
+      "value": "Része a következőnek: "
+    },
+    {
+      "type": 1,
+      "value": "code"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "web.detail.episodes.partsHeading": [
+    {
+      "type": 0,
+      "value": "Ebben a videóban"
+    }
+  ],
+  "web.detail.episodes.rangeBadge": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " epizód"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " epizód"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
     }
   ],
   "web.detail.episodes.runtimeMinutes": [
@@ -116243,6 +116393,62 @@
     {
       "type": 0,
       "value": ". epizód"
+    }
+  ],
+  "web.detail.episodes.spokenRange": [
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": ". évad, "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    },
+    {
+      "type": 0,
+      "value": ". epizód"
+    }
+  ],
+  "web.detail.episodes.spokenRangeTitled": [
+    {
+      "type": 1,
+      "value": "season"
+    },
+    {
+      "type": 0,
+      "value": ". évad, "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": "–"
+    },
+    {
+      "type": 1,
+      "value": "end"
+    },
+    {
+      "type": 0,
+      "value": ". epizód, "
+    },
+    {
+      "type": 1,
+      "value": "title"
     }
   ],
   "web.detail.episodes.spokenSpecial": [

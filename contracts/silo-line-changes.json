@@ -754,16 +754,12 @@
     "\t\t\"UPDATE media_files SET missing_since = $1, updated_at = NOW() WHERE id = $2 AND file_path = $3\",",
     "\t\tDELETE FROM media_files WHERE id = ANY($1) RETURNING id, extra_id",
     "\t\tLIMIT $1`, limit, currentSuffix, afterID, skipHDR)",
-    "\t\treturn []any{&f.ID, &f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt}",
     "\t\trows, err := r.pool.Query(ctx, `SELECT id FROM media_files WHERE media_folder_id = $1`, folderID)",
     "\t\tvar audioChannels *int",
-    "\tmf.id, mf.file_size, mf.probe_updated_at, mf.probe_failed_at`",
     "\tmf.video_tracks, mf.audio_tracks, mf.subtitle_tracks, mf.external_subtitles, mf.edition_key`",
     "\tquery := `SELECT id FROM media_files WHERE media_folder_id = $1 AND NOT (` + strings.Join(coveredClauses, \" OR \") + `)`",
     "\trows, err := r.pool.Query(ctx, query, limit, currentSuffix)",
     "\tvideo_tracks, audio_tracks, subtitle_tracks, external_subtitles, edition_key`",
-    "// timestamps MediaFile.ProbeRejected reads.",
-    "// version beyond its overlay badges: the file ID, the size, and the probe",
     "const mfOverlayFileColumns = `mf.content_id, mf.episode_id, mf.media_folder_id, mf.file_path,",
     "const overlayFileColumns = `content_id, episode_id, media_folder_id, file_path,"
    ]
@@ -1229,7 +1225,7 @@
    "func ResolveCopySeekAnchor(": "39333036b2a37d5c"
   },
   "internal/playback/directplay.go": {
-   "func ServeDirectPlay(w http.ResponseWriter, r *http.Request, filePath string) er": "ad2f249ecb891fc8"
+   "func ServeDirectPlay(w http.ResponseWriter, r *http.Request, filePath string) er": "601979bbdbcf490f"
   },
   "internal/playback/gpudetect.go": {
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
@@ -1323,9 +1319,6 @@
   },
   "internal/scanner/ebook_scan.go": {
    "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "962f506afac7bab8"
-  },
-  "internal/scanner/file_repo.go": {
-   "func scanEpisodeListMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {": "8b4c52fae43cdc6b"
   },
   "internal/scanner/probe.go": {
    "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "8b202a6f9c3ab285"
@@ -1424,5 +1417,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "cdf344f9d238ee5e11e04a581538ab14f85b96c8"
+ "silo": "580cc9005f6b45633f0bba42c7fe967ebc8bb59e"
 }

@@ -105,10 +105,12 @@ const mfOverlayFileColumns = `mf.id, mf.content_id, mf.episode_id, mf.media_fold
 	mf.presentation_part_index, mf.presentation_part_total`
 
 // mfEpisodeListFileColumns adds what a season's episode list shows for each
-// version beyond its overlay badges: the size, and the probe timestamps
-// MediaFile.ProbeRejected reads.
+// version beyond its overlay badges: the file ID, the size, the probe
+// timestamps MediaFile.ProbeRejected reads, and the episode range that folds
+// a multi-episode file's later episodes into its row.
 const mfEpisodeListFileColumns = mfOverlayFileColumns + `,
-	mf.file_size, mf.probe_updated_at, mf.probe_failed_at`
+	mf.id, mf.file_size, mf.probe_updated_at, mf.probe_failed_at,
+	COALESCE(mf.multi_episode_start, 0), COALESCE(mf.multi_episode_end, 0)`
 
 // mfFileColumns qualifies every column with the "mf" alias for use in JOIN queries
 // where unqualified "id" would be ambiguous.
@@ -332,7 +334,7 @@ func scanOverlayMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {
 // scanEpisodeListMediaFiles scans rows selected with mfEpisodeListFileColumns.
 func scanEpisodeListMediaFiles(rows pgx.Rows) ([]*models.MediaFile, error) {
 	return scanOverlayMediaFilesWith(rows, func(f *models.MediaFile) []any {
-		return []any{&f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt}
+		return []any{&f.ID, &f.FileSize, &f.ProbeUpdatedAt, &f.ProbeFailedAt, &f.MultiEpisodeStart, &f.MultiEpisodeEnd}
 	})
 }
 
