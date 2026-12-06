@@ -2457,6 +2457,12 @@
       "value": "‏‮Audiobook requests are unavailable for this profile.‬"
     }
   ],
+  "bloem.requests.autoRefreshing": [
+    {
+      "type": 0,
+      "value": "‏‮Auto-refreshing‬"
+    }
+  ],
   "bloem.requests.bothRequested": [
     {
       "type": 0,

@@ -30,6 +30,8 @@ type Service struct {
 	audiobookFulfillment AudiobookFulfillment
 	reconcileTrigger     func()
 	libraryScanTrigger   func(context.Context, int)
+	eventObserver        BookRequestEventObserver
+	eventMu              sync.RWMutex
 	scanCooldown         time.Duration
 	scanMu               sync.Mutex
 	scanLastTriggered    map[int]time.Time
@@ -313,6 +315,7 @@ func (s *Service) create(ctx context.Context, v Viewer, in CreateInput, key, med
 	if status == "approved" {
 		s.triggerReconcile()
 	}
+	s.emitEvent(r)
 	return r, true, nil
 }
 
@@ -413,6 +416,7 @@ func (s *Service) act(ctx context.Context, v Viewer, id, action string, in Actio
 	if action == "approve" || action == "retry" {
 		s.triggerReconcile()
 	}
+	s.emitEvent(r)
 	// Fulfilled deliveries are retried by the durable reconciliation task.
 	return r, nil
 }

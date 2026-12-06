@@ -36,7 +36,7 @@ TOPICS = [
      [("Native storage", "bloem-native-storage.md"), ("Native video playback", "bloem-native-video-playback.md"),
       ("Native audiobook presentations", "bloem-native-audio-playback.md")],
      [r"^/admin/(platform|organization)/(native-storage|library-locations)(/|$)",
-      r"^/admin/platform/storage/status$"],
+      r"^/admin/platform/storage/(status|support-bundle)$"],
      "Storage plugins, sources, credential rotation, bucket and folder browsing, and library locations, in the "
      "platform scope and in an organization's own scope, and the platform report of storage trouble and fallback roots."),
     ("requests", "Requests", "bloem-requests.md",

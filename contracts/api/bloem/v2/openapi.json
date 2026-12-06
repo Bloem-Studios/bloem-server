@@ -8001,6 +8001,35 @@
         ],
         "type": "object"
       },
+      "BloemSupportBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "generated_at": {
+            "description": "UTC timestamp when the bundle was generated.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "redacted": {
+            "description": "Always true; secrets, credentials and environment values are excluded.",
+            "type": "boolean"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/BloemSupportRuntime",
+            "description": "Non-sensitive Go runtime summary for the running process."
+          },
+          "storage": {
+            "$ref": "#/components/schemas/BloemStorageStatus",
+            "description": "In-memory storage trouble and fallback root report."
+          }
+        },
+        "required": [
+          "generated_at",
+          "redacted",
+          "runtime",
+          "storage"
+        ],
+        "type": "object"
+      },
       "BloemSupportConflict": {
         "additionalProperties": false,
         "properties": {
@@ -8226,6 +8255,41 @@
         },
         "required": [
           "sessions"
+        ],
+        "type": "object"
+      },
+      "BloemSupportRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "go_version": {
+            "description": "Go toolchain version that built the running server.",
+            "type": "string"
+          },
+          "goarch": {
+            "description": "Target architecture of the running binary.",
+            "type": "string"
+          },
+          "goos": {
+            "description": "Target operating system of the running binary.",
+            "type": "string"
+          },
+          "num_cpu": {
+            "description": "Number of logical CPUs usable by the running process.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "num_goroutine": {
+            "description": "Number of goroutines that currently exist.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "go_version",
+          "goos",
+          "goarch",
+          "num_cpu",
+          "num_goroutine"
         ],
         "type": "object"
       },
@@ -39014,6 +39078,73 @@
           }
         ],
         "summary": "Read the storage trouble the server has learned and the fallback roots.",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/bloem/v2/admin/platform/storage/support-bundle": {
+      "get": {
+        "description": "Requires a current platform administrative context. Returns a secret-free JSON snapshot combining Go runtime characteristics and the in-memory storage trouble and fallback root report, with Cache-Control: private, no-store and X-Content-Type-Options: nosniff.",
+        "operationId": "getBloemStorageSupportBundle",
+        "parameters": [
+          {
+            "description": "When 1 or true, sets Content-Disposition to attachment for downloading bloem-support-bundle.json.",
+            "in": "query",
+            "name": "download",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemSupportBundle"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_unavailable: administrative authorization or the administration store is unavailable."
+          }
+        },
+        "security": [
+          {
+            "bloemPlatformContext": []
+          }
+        ],
+        "summary": "Read a redacted platform support bundle.",
         "tags": [
           "administration"
         ]

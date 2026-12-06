@@ -485,6 +485,8 @@
   "@bloem.admin.bookRequests.ebookSetup.title": { "description": "Admin requests page, ebook fulfillment setup: section heading." },
   "bloem.admin.bookRequests.notStarted": "Not started",
   "@bloem.admin.bookRequests.notStarted": { "description": "Admin requests page, audiobook acquisition review and details: provider status of an acquisition the provider has not started." },
+  "bloem.admin.bookRequests.queue.autoRefreshing": "Auto-refreshing",
+  "@bloem.admin.bookRequests.queue.autoRefreshing": { "description": "Admin requests queue: subtle live status badge shown beside the queue filters while one or more requests are actively in flight." },
   "bloem.admin.bookRequests.queue.diagnostics": "Diagnostics",
   "@bloem.admin.bookRequests.queue.diagnostics": { "description": "Admin requests queue: disclosure summary that opens secret-free diagnostic metadata for a request." },
   "bloem.admin.bookRequests.queue.diagnosticsCopied": "Diagnostics copied to clipboard.",

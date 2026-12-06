@@ -13,7 +13,7 @@ For the plain-language picture, read the [Storage sources explainer](../../archi
 - [Native video playback](../../architecture/bloem-native-video-playback.md)
 - [Native audiobook presentations](../../architecture/bloem-native-audio-playback.md)
 
-## Operations (43)
+## Operations (44)
 
 | Method and path | Summary |
 | --- | --- |
@@ -60,6 +60,7 @@ For the plain-language picture, read the [Storage sources explainer](../../archi
 | [`PUT /api/bloem/v2/admin/platform/native-storage/sources/{source_key}/configuration`](#put-apibloemv2adminplatformnative-storagesourcessource_keyconfiguration) | Replace complete configuration only while the source namespace is empty. |
 | [`POST /api/bloem/v2/admin/platform/native-storage/sources/{source_key}/credentials`](#post-apibloemv2adminplatformnative-storagesourcessource_keycredentials) | Replace only the S3 access key, secret key and session token of an enabled source, including one a library uses. Credentials are never returned. |
 | [`GET /api/bloem/v2/admin/platform/storage/status`](#get-apibloemv2adminplatformstoragestatus) | Read the storage trouble the server has learned and the fallback roots. |
+| [`GET /api/bloem/v2/admin/platform/storage/support-bundle`](#get-apibloemv2adminplatformstoragesupport-bundle) | Read a redacted platform support bundle. |
 
 ## Reference
 
@@ -1116,6 +1117,26 @@ Requires a current platform administrative context. Reports from memory, without
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
 
+### `GET /api/bloem/v2/admin/platform/storage/support-bundle`
+
+Read a redacted platform support bundle.
+
+Operation ID: `getBloemStorageSupportBundle`.
+Credentials: `bloemPlatformContext`.
+
+Requires a current platform administrative context. Returns a secret-free JSON snapshot combining Go runtime characteristics and the in-memory storage trouble and fallback root report, with Cache-Control: private, no-store and X-Content-Type-Options: nosniff.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `download` | query | string |  | When 1 or true, sets Content-Disposition to attachment for downloading bloem-support-bundle.json. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemSupportBundle`](#bloemsupportbundle) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required: the bearer is not a valid administrative-context token; authorization_state_stale: its login session, account, membership or revisions changed. Exchange a new context through /admin/session. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
 ## Schemas
 
 ### AdminFormConditionView
@@ -1451,6 +1472,25 @@ Requires a current platform administrative context. Reports from memory, without
 | `reason` | string | yes | Short machine reason the root is in trouble. |
 | `root` | string | yes | The library root path. |
 | `since` | string (date-time) | yes | When the root was first marked as in trouble. |
+
+### BloemSupportBundle
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `generated_at` | string (date-time) | yes | UTC timestamp when the bundle was generated. |
+| `redacted` | boolean | yes | Always true; secrets, credentials and environment values are excluded. |
+| `runtime` | [`BloemSupportRuntime`](#bloemsupportruntime) | yes | Non-sensitive Go runtime summary for the running process. |
+| `storage` | [`BloemStorageStatus`](#bloemstoragestatus) | yes | In-memory storage trouble and fallback root report. |
+
+### BloemSupportRuntime
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `go_version` | string | yes | Go toolchain version that built the running server. |
+| `goarch` | string | yes | Target architecture of the running binary. |
+| `goos` | string | yes | Target operating system of the running binary. |
+| `num_cpu` | integer (int64) | yes | Number of logical CPUs usable by the running process. |
+| `num_goroutine` | integer (int64) | yes | Number of goroutines that currently exist. |
 
 ### BrowseDirectory
 

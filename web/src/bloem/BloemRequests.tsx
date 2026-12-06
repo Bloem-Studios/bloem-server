@@ -114,6 +114,16 @@ function canEditAndResubmit(row: BookRequest): boolean {
   );
 }
 
+function hasInFlightRequests(rows: readonly BookRequest[] | undefined): boolean {
+  return (
+    rows?.some(
+      (row) =>
+        row.outcome === "active" &&
+        (row.status === "pending" || (row.status === "approved" && row.fulfilment !== "failed")),
+    ) ?? false
+  );
+}
+
 function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupported: boolean }) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
@@ -141,6 +151,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
     queryKey: [...scope, "mine", offset],
     queryFn: () => api.mine(context, offset),
     enabled: !!context,
+    refetchInterval: (query) => (hasInFlightRequests(query.state.data?.requests) ? 15_000 : false),
   });
   const [input, setInput] = useState<BookRequestInput>(emptyInput);
   const [alsoOther, setAlsoOther] = useState(false);
@@ -231,6 +242,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
   const filingEnabled = policy?.available && policy.enabled && policy.can_request;
   const canRequest = filingEnabled && (policy.unlimited || policy.remaining > 0);
   const loadedRequests = mine.data?.requests ?? [];
+  const hasInFlight = hasInFlightRequests(loadedRequests);
   const filteredRequests = loadedRequests.filter((row) => matchesUserFilter(row, filter, search));
   const handleEditAndResubmit = (row: BookRequest) => {
     setInput({
@@ -398,9 +410,23 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
           </Button>
         </form>
       )}
-      <h2 className="text-xl font-semibold">
-        {bt(ebook ? "bloem.requests.ebook.mineHeading" : "bloem.requests.audiobook.mineHeading")}
-      </h2>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h2 className="text-xl font-semibold">
+          {bt(ebook ? "bloem.requests.ebook.mineHeading" : "bloem.requests.audiobook.mineHeading")}
+        </h2>
+        {hasInFlight && (
+          <span
+            role="status"
+            className="text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"
+            />
+            {bt("bloem.requests.autoRefreshing")}
+          </span>
+        )}
+      </div>
       {ebook && (
         <p className="text-muted-foreground text-sm">
           {bt("bloem.requests.ebook.cancellationNote")}

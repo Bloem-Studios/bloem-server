@@ -657,4 +657,49 @@ describe("organization audiobook queue", () => {
       expect.any(Object),
     );
   });
+  it("shows Auto-refreshing when an active in-flight request is loaded and hides it when all are settled", async () => {
+    mocks.list.mockResolvedValue({
+      requests: [request("Pending in-flight")],
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AdminContextProvider platformAuthority={true}>
+          <MemoryRouter initialEntries={["/admin/requests?kind=audiobook"]}>
+            <BloemAdminRequests />
+          </MemoryRouter>
+        </AdminContextProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Pending in-flight");
+    expect(screen.getByText("Auto-refreshing")).toBeInTheDocument();
+
+    mocks.list.mockResolvedValue({
+      requests: [
+        {
+          ...request("Completed book"),
+          status: "completed",
+          outcome: "active",
+          fulfilment: "library",
+        },
+        {
+          ...request("Declined book"),
+          outcome: "declined",
+        },
+        {
+          ...request("Failed book"),
+          status: "approved",
+          outcome: "active",
+          fulfilment: "failed",
+        },
+      ],
+    });
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await screen.findByText("Completed book");
+    expect(screen.queryByText("Auto-refreshing")).not.toBeInTheDocument();
+  });
 });

@@ -147,7 +147,7 @@ func newBloemClientSurface(deps Dependencies, authMW *apimw.AuthMiddleware, tena
 			opdsItems,
 			deps.FileRepo,
 			nativeStorageReader(deps, opdsLocal),
-		)
+		).WithImageResolver(deps.ImageResolver)
 	}
 
 	// The person-detail document needs only the people repository; it does not

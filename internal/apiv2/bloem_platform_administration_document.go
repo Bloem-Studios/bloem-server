@@ -432,6 +432,13 @@ func registerBloemPlatformAdministrationDocument(reg *Registry) {
 	}
 
 	{
+		op := bloemAdminDocumentOp(reg, "GET", "/admin/platform/storage/support-bundle", "getBloemStorageSupportBundle", "Read a redacted platform support bundle.", "bloemPlatformContext", 200)
+		op.Description = "Requires a current platform administrative context. Returns a secret-free JSON snapshot combining Go runtime characteristics and the in-memory storage trouble and fallback root report, with Cache-Control: private, no-store and X-Content-Type-Options: nosniff."
+		bloemDocumentQuery(&op, "download", "When 1 or true, sets Content-Disposition to attachment for downloading bloem-support-bundle.json.", "string")
+		registerBloemChiDocument[struct{}, bloemJSONOutput[handlers.BloemSupportBundle]](reg, op)
+	}
+
+	{
 		op := bloemAdminDocumentOp(reg, "GET", "/admin/platform/entitlement-templates", "listBloemEntitlementTemplates", "List the entitlement template catalog.", "bloemPlatformContext", 200)
 		op.Description = bloemPlatformAuthorityDescription
 		bloemDocumentPlatformAPIKey(&op, "bloemEntitlementAccountsKey")

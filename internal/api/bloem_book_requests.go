@@ -13,6 +13,7 @@ import (
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
+	evt "github.com/Silo-Server/silo-server/internal/events"
 	"github.com/Silo-Server/silo-server/internal/nativestorage"
 	"github.com/Silo-Server/silo-server/internal/notifications"
 	"github.com/Silo-Server/silo-server/internal/plugins"
@@ -71,11 +72,31 @@ func BuildBloemBookRequestsService(deps Dependencies) *bookrequests.Service {
 			}
 		})
 	}
+	if deps.EventsHub != nil {
+		hub := deps.EventsHub
+		service.SetEventObserver(func(event bookrequests.BookRequestEvent) {
+			publishBookRequestEvent(hub, event)
+		})
+	}
 	if (deps.PluginService != nil || deps.NativeStorage != nil) && deps.SecretCipher != nil {
 		resolver := bloemBookRouterResolver{plugins: deps.PluginService, native: deps.NativeStorage}
 		composeBloemBookFulfillmentWithNative(service, requests.NewRepository(deps.DB, deps.SecretCipher), resolver, deps.NativeStorage)
 	}
 	return service
+}
+
+func publishBookRequestEvent(hub *evt.Hub, event bookrequests.BookRequestEvent) {
+	if hub == nil || event.UserID <= 0 || event.ProfileID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := hub.PublishJSON(ctx, evt.ChannelUserState, "book_request.updated", event, evt.PublishOptions{
+		UserID:    event.UserID,
+		ProfileID: event.ProfileID,
+	}); err != nil {
+		slog.DebugContext(ctx, "book request event not published", "component", "api", "request_id", event.RequestID, "error", err)
+	}
 }
 
 // composeBloemBookFulfillment attaches the ebook and audiobook acquisition

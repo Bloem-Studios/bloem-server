@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -20,15 +21,20 @@ import (
 )
 
 const (
-	opdsFeedContentType = "application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8"
-	opdsRelSelf         = "self"
-	opdsRelStart        = "start"
-	opdsRelNext         = "next"
-	opdsRelPrevious     = "previous"
-	opdsRelAcquisition  = "http://opds-spec.org/acquisition"
-	opdsDefaultLimit    = 50
-	opdsMaxLimit        = 100
-	opdsMaxFilenameLen  = 120
+	opdsFeedContentType   = "application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8"
+	opdsNamespaceDC       = "http://purl.org/dc/terms/"
+	opdsNamespaceOpenSrch = "http://a9.com/-/spec/opensearch/1.1/"
+	opdsRelSelf           = "self"
+	opdsRelStart          = "start"
+	opdsRelNext           = "next"
+	opdsRelPrevious       = "previous"
+	opdsRelSortNew        = "http://opds-spec.org/sort/new"
+	opdsRelAcquisition    = "http://opds-spec.org/acquisition"
+	opdsRelImage          = "http://opds-spec.org/image"
+	opdsRelImageThumbnail = "http://opds-spec.org/image/thumbnail"
+	opdsDefaultLimit      = 50
+	opdsMaxLimit          = 100
+	opdsMaxFilenameLen    = 120
 )
 
 // OPDSBrowseSource lists accessible ebook items for the viewer's OPDS feed.
@@ -55,6 +61,7 @@ type BloemOPDSHandler struct {
 	items  ImageItemLookup
 	files  OPDSFileLister
 	ebooks OPDSEbookServer
+	images catalog.ImageResolver
 	now    func() time.Time
 }
 
@@ -75,14 +82,33 @@ func NewBloemOPDSHandler(
 	}
 }
 
+// WithImageResolver configures an optional catalog image resolver so stored
+// artwork keys and native-storage covers resolve to signed /api/v2/artwork/...
+// or presigned cover URLs in OPDS entries.
+func (h *BloemOPDSHandler) WithImageResolver(images catalog.ImageResolver) *BloemOPDSHandler {
+	if h != nil {
+		h.images = images
+	}
+	return h
+}
+
+type opdsAuthor struct {
+	Name string `xml:"name"`
+}
+
 type opdsFeed struct {
-	XMLName xml.Name    `xml:"http://www.w3.org/2005/Atom feed"`
-	XMLNS   string      `xml:"xmlns:dc,attr"`
-	ID      string      `xml:"id"`
-	Title   string      `xml:"title"`
-	Updated string      `xml:"updated"`
-	Links   []opdsLink  `xml:"link"`
-	Entries []opdsEntry `xml:"entry"`
+	XMLName         xml.Name    `xml:"http://www.w3.org/2005/Atom feed"`
+	XMLNS           string      `xml:"xmlns:dc,attr"`
+	XMLNSOpenSearch string      `xml:"xmlns:opensearch,attr"`
+	ID              string      `xml:"id"`
+	Title           string      `xml:"title"`
+	Updated         string      `xml:"updated"`
+	Author          *opdsAuthor `xml:"author,omitempty"`
+	TotalResults    int         `xml:"opensearch:totalResults"`
+	ItemsPerPage    int         `xml:"opensearch:itemsPerPage"`
+	StartIndex      int         `xml:"opensearch:startIndex"`
+	Links           []opdsLink  `xml:"link"`
+	Entries         []opdsEntry `xml:"entry"`
 }
 
 type opdsLink struct {
@@ -102,6 +128,7 @@ type opdsEntry struct {
 	Title      string         `xml:"title"`
 	Updated    string         `xml:"updated"`
 	Issued     string         `xml:"dc:issued,omitempty"`
+	Language   string         `xml:"dc:language,omitempty"`
 	Summary    string         `xml:"summary,omitempty"`
 	Categories []opdsCategory `xml:"category,omitempty"`
 	Links      []opdsLink     `xml:"link"`
@@ -210,9 +237,14 @@ func (h *BloemOPDSHandler) buildOPDSFeed(
 	entries := make([]opdsEntry, 0)
 	total := 0
 	if result != nil {
-		total = result.Total
+		total = max(0, result.Total)
+		covers := h.resolveOPDSCovers(ctx, result.Items)
 		for _, item := range result.Items {
-			entry, ok := h.buildOPDSEntry(ctx, item, filter, updated)
+			cover := opdsCoverURLs{}
+			if item != nil {
+				cover = covers[strings.TrimSpace(item.PosterPath)]
+			}
+			entry, ok := h.buildOPDSEntry(ctx, item, filter, updated, cover)
 			if !ok {
 				continue
 			}
@@ -222,6 +254,7 @@ func (h *BloemOPDSHandler) buildOPDSFeed(
 	links := []opdsLink{
 		{Rel: opdsRelSelf, Href: opdsFeedHref(q, limit, offset), Type: opdsFeedContentType},
 		{Rel: opdsRelStart, Href: NativeAPIPrefix + "/opds", Type: opdsFeedContentType},
+		{Rel: opdsRelSortNew, Href: NativeAPIPrefix + "/opds", Type: opdsFeedContentType},
 	}
 	if offset > 0 {
 		prevOffset := max(0, offset-limit)
@@ -231,12 +264,17 @@ func (h *BloemOPDSHandler) buildOPDSFeed(
 		links = append(links, opdsLink{Rel: opdsRelNext, Href: opdsFeedHref(q, limit, offset+limit), Type: opdsFeedContentType})
 	}
 	return opdsFeed{
-		XMLNS:   "http://purl.org/dc/terms/",
-		ID:      "urn:bloem:opds:ebooks",
-		Title:   "Bloem Ebooks",
-		Updated: updated.Format(time.RFC3339),
-		Links:   links,
-		Entries: entries,
+		XMLNS:           opdsNamespaceDC,
+		XMLNSOpenSearch: opdsNamespaceOpenSrch,
+		ID:              "urn:bloem:opds:ebooks",
+		Title:           "Bloem Ebooks",
+		Updated:         updated.Format(time.RFC3339),
+		Author:          &opdsAuthor{Name: "Bloem"},
+		TotalResults:    total,
+		ItemsPerPage:    limit,
+		StartIndex:      offset + 1,
+		Links:           links,
+		Entries:         entries,
 	}
 }
 
@@ -245,6 +283,7 @@ func (h *BloemOPDSHandler) buildOPDSEntry(
 	item *models.MediaItem,
 	filter catalog.AccessFilter,
 	fallbackTime time.Time,
+	cover opdsCoverURLs,
 ) (opdsEntry, bool) {
 	if item == nil || strings.TrimSpace(item.ContentID) == "" {
 		return opdsEntry{}, false
@@ -257,7 +296,7 @@ func (h *BloemOPDSHandler) buildOPDSEntry(
 	if len(accessible) == 0 {
 		return opdsEntry{}, false
 	}
-	links := make([]opdsLink, 0, len(accessible))
+	links := make([]opdsLink, 0, len(accessible)+2)
 	for _, f := range accessible {
 		format := ebookReaderFormat(f.FilePath, f.Container)
 		links = append(links, opdsLink{
@@ -267,6 +306,7 @@ func (h *BloemOPDSHandler) buildOPDSEntry(
 			Title: strings.ToUpper(format),
 		})
 	}
+	links = append(links, opdsCoverLinks(cover)...)
 	updatedAt := item.UpdatedAt
 	if updatedAt.IsZero() {
 		updatedAt = item.CreatedAt
@@ -285,6 +325,10 @@ func (h *BloemOPDSHandler) buildOPDSEntry(
 	if item.Year > 0 {
 		issued = strconv.Itoa(item.Year)
 	}
+	language := strings.TrimSpace(item.DefaultMetadataLanguage)
+	if language == "" {
+		language = strings.TrimSpace(item.OriginalLanguage)
+	}
 	title := strings.TrimSpace(item.Title)
 	if title == "" {
 		title = item.ContentID
@@ -294,10 +338,123 @@ func (h *BloemOPDSHandler) buildOPDSEntry(
 		Title:      title,
 		Updated:    updatedAt.UTC().Format(time.RFC3339),
 		Issued:     issued,
+		Language:   language,
 		Summary:    strings.TrimSpace(item.Overview),
 		Categories: categories,
 		Links:      links,
 	}, true
+}
+
+type opdsCoverURLs struct {
+	full  string
+	thumb string
+}
+
+func (h *BloemOPDSHandler) resolveOPDSCovers(ctx context.Context, items []*models.MediaItem) map[string]opdsCoverURLs {
+	rawPaths := make([]string, 0, len(items))
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+		raw := strings.TrimSpace(item.PosterPath)
+		if raw != "" && raw != "-" {
+			rawPaths = append(rawPaths, raw)
+		}
+	}
+	uniqueRaw := uniqueOPDSPaths(rawPaths)
+	if len(uniqueRaw) == 0 {
+		return nil
+	}
+	var resolvedFull, resolvedThumb map[string]string
+	if h.images != nil {
+		fullKeys := make([]string, 0, len(uniqueRaw))
+		thumbKeys := make([]string, 0, len(uniqueRaw))
+		for _, raw := range uniqueRaw {
+			fullKeys = append(fullKeys, featuredPosterPath(raw))
+			thumbKeys = append(thumbKeys, cardThumbnailPath(raw))
+		}
+		resolvedFull = h.images.ResolveImageURLs(ctx, uniqueOPDSPaths(fullKeys), "featured")
+		resolvedThumb = h.images.ResolveImageURLs(ctx, uniqueOPDSPaths(thumbKeys), "card")
+	}
+	covers := make(map[string]opdsCoverURLs, len(uniqueRaw))
+	for _, raw := range uniqueRaw {
+		fullURL := strings.TrimSpace(resolvedFull[featuredPosterPath(raw)])
+		thumbURL := strings.TrimSpace(resolvedThumb[cardThumbnailPath(raw)])
+		if fullURL == "" {
+			fullURL = thumbURL
+		}
+		if fullURL == "" {
+			fullURL = directOPDSCoverURL(raw)
+		}
+		if thumbURL == "" {
+			thumbURL = fullURL
+		}
+		if fullURL != "" {
+			covers[raw] = opdsCoverURLs{full: fullURL, thumb: thumbURL}
+		}
+	}
+	return covers
+}
+
+func opdsCoverLinks(cover opdsCoverURLs) []opdsLink {
+	if cover.full == "" {
+		return nil
+	}
+	thumb := cover.thumb
+	if thumb == "" {
+		thumb = cover.full
+	}
+	return []opdsLink{
+		{Rel: opdsRelImage, Href: cover.full, Type: opdsCoverMimeType(cover.full)},
+		{Rel: opdsRelImageThumbnail, Href: thumb, Type: opdsCoverMimeType(thumb)},
+	}
+}
+
+func uniqueOPDSPaths(paths []string) []string {
+	seen := make(map[string]struct{}, len(paths))
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		seen[p] = struct{}{}
+		out = append(out, p)
+	}
+	return out
+}
+
+func directOPDSCoverURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == "-" {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "https://") || strings.HasPrefix(trimmed, "http://") {
+		return trimmed
+	}
+	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") {
+		return trimmed
+	}
+	return ""
+}
+
+func opdsCoverMimeType(rawURL string) string {
+	clean := rawURL
+	if idx := strings.IndexAny(clean, "?#"); idx >= 0 {
+		clean = clean[:idx]
+	}
+	switch strings.ToLower(path.Ext(clean)) {
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	default:
+		return "image/jpeg"
+	}
 }
 
 func (h *BloemOPDSHandler) defaultExportFileID(ctx context.Context, contentID string, filter catalog.AccessFilter) (int, error) {

@@ -133,6 +133,8 @@
   "@bloem.requests.alsoRequestAudiobook": { "description": "Ebook request form: optional checkbox that files a companion audiobook request at the same time." },
   "bloem.requests.alsoRequestEbook": "Also request the ebook",
   "@bloem.requests.alsoRequestEbook": { "description": "Audiobook request form: optional checkbox shown when an ISBN is provided that files a companion ebook request at the same time." },
+  "bloem.requests.autoRefreshing": "Auto-refreshing",
+  "@bloem.requests.autoRefreshing": { "description": "Audiobook and ebook requests page: subtle live status badge shown beside the request list heading while one or more requests are actively in flight." },
   "bloem.requests.alsoRequestFailed": "Primary request submitted, but the companion format could not be requested: {error}",
   "@bloem.requests.alsoRequestFailed": { "description": "Book request form: warning toast when the primary request succeeded but the optional companion request failed with {error}." },
   "bloem.requests.bothRequested": "Requested both ebook and audiobook.",

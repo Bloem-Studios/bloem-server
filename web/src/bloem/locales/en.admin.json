@@ -2637,6 +2637,12 @@
       "value": "…"
     }
   ],
+  "bloem.admin.bookRequests.queue.autoRefreshing": [
+    {
+      "type": 0,
+      "value": "Auto-refreshing"
+    }
+  ],
   "bloem.admin.bookRequests.queue.diagnostics": [
     {
       "type": 0,
@@ -15937,6 +15943,18 @@
       "value": "Attention needed"
     }
   ],
+  "bloem.admin.storage.health.downloadSupportBundle": [
+    {
+      "type": 0,
+      "value": "Download support bundle"
+    }
+  ],
+  "bloem.admin.storage.health.downloadingSupportBundle": [
+    {
+      "type": 0,
+      "value": "Downloading…"
+    }
+  ],
   "bloem.admin.storage.health.fallbackRootItem": [
     {
       "type": 0,
@@ -16103,6 +16121,18 @@
       },
       "offset": 0,
       "pluralType": "cardinal"
+    }
+  ],
+  "bloem.admin.storage.health.supportBundleDownloaded": [
+    {
+      "type": 0,
+      "value": "Support bundle downloaded."
+    }
+  ],
+  "bloem.admin.storage.health.supportBundleFailed": [
+    {
+      "type": 0,
+      "value": "Could not download support bundle."
     }
   ],
   "bloem.admin.storage.health.title": [

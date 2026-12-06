@@ -126,6 +126,16 @@ function matchesAdminQueueFilter(
   );
 }
 
+function hasInFlightRequests(rows: readonly BookRequest[] | undefined): boolean {
+  return (
+    rows?.some(
+      (row) =>
+        row.outcome === "active" &&
+        (row.status === "pending" || (row.status === "approved" && row.fulfilment !== "failed")),
+    ) ?? false
+  );
+}
+
 function BookQueue({ ebook }: { ebook: boolean }) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
@@ -174,6 +184,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
     ],
     queryFn: () => api.adminList(context, offset),
     enabled: active?.scope === "organization" && !switching && !!context,
+    refetchInterval: (query) => (hasInFlightRequests(query.state.data?.requests) ? 15_000 : false),
   });
   const action = useMutation({
     mutationFn: ({
@@ -201,6 +212,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
     },
   });
   const loadedRequests = list.data?.requests ?? [];
+  const hasInFlight = hasInFlightRequests(loadedRequests);
   const filteredRequests = loadedRequests.filter((row) =>
     matchesAdminQueueFilter(row, filter, search),
   );
@@ -310,23 +322,37 @@ function BookQueue({ ebook }: { ebook: boolean }) {
           )}
           {loadedRequests.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="group"
-                aria-label={bt("bloem.admin.bookRequests.queue.filter.label")}
-                className="flex flex-wrap gap-1.5"
-              >
-                {adminQueueFilters.map(([kind, labelKey]) => (
-                  <Button
-                    key={kind}
-                    type="button"
-                    size="sm"
-                    variant={filter === kind ? "default" : "outline"}
-                    aria-pressed={filter === kind}
-                    onClick={() => setFilter(kind)}
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label={bt("bloem.admin.bookRequests.queue.filter.label")}
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {adminQueueFilters.map(([kind, labelKey]) => (
+                    <Button
+                      key={kind}
+                      type="button"
+                      size="sm"
+                      variant={filter === kind ? "default" : "outline"}
+                      aria-pressed={filter === kind}
+                      onClick={() => setFilter(kind)}
+                    >
+                      {bt(labelKey)}
+                    </Button>
+                  ))}
+                </div>
+                {hasInFlight && (
+                  <span
+                    role="status"
+                    className="text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
                   >
-                    {bt(labelKey)}
-                  </Button>
-                ))}
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"
+                    />
+                    {bt("bloem.admin.bookRequests.queue.autoRefreshing")}
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {pendingApprovable.length > 1 && (

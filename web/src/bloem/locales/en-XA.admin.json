@@ -2833,6 +2833,12 @@
       "value": "…~~~~~~~⟧"
     }
   ],
+  "bloem.admin.bookRequests.queue.autoRefreshing": [
+    {
+      "type": 0,
+      "value": "⟦Åûţö-ŕéƒŕéšĥîñĝ~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.bookRequests.queue.diagnostics": [
     {
       "type": 0,
@@ -17767,6 +17773,18 @@
       "value": "⟦Åţţéñţîöñ ñééđéđ~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.storage.health.downloadSupportBundle": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđ šûþþöŕţ ƀûñđļé~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.downloadingSupportBundle": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđîñĝ…~~~~~~⟧"
+    }
+  ],
   "bloem.admin.storage.health.fallbackRootItem": [
     {
       "type": 0,
@@ -17969,6 +17987,18 @@
     {
       "type": 0,
       "value": "~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.supportBundleDownloaded": [
+    {
+      "type": 0,
+      "value": "⟦Šûþþöŕţ ƀûñđļé đöŵñļöåđéđ.~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.supportBundleFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ đöŵñļöåđ šûþþöŕţ ƀûñđļé.~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.health.title": [

@@ -416,4 +416,43 @@ describe("audiobook Requests hub", () => {
     );
     expect(screen.getByRole("button", { name: "Download copy" })).toBeInTheDocument();
   });
+  it("shows Auto-refreshing only while an active in-flight request is loaded", async () => {
+    mocks.mine.mockResolvedValue({
+      requests: [
+        request("Still downloading", {
+          status: "approved",
+          outcome: "active",
+          fulfilment: "downloading",
+        }),
+      ],
+    });
+    const client = open();
+    await screen.findByText("Still downloading");
+    expect(screen.getByText("Auto-refreshing")).toBeInTheDocument();
+
+    mocks.mine.mockResolvedValue({
+      requests: [
+        request("Completed book", {
+          status: "completed",
+          outcome: "active",
+          fulfilment: "library",
+          library_content_id: "audiobook-1",
+        }),
+        request("Declined book", {
+          status: "pending",
+          outcome: "declined",
+        }),
+        request("Failed book", {
+          status: "approved",
+          outcome: "active",
+          fulfilment: "failed",
+        }),
+      ],
+    });
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await screen.findByText("Completed book");
+    expect(screen.queryByText("Auto-refreshing")).not.toBeInTheDocument();
+  });
 });
