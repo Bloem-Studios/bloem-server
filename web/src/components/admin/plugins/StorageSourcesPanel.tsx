@@ -14,6 +14,7 @@ import {
 } from "@/hooks/queries/admin/storageSources";
 
 import { AddStorageSourceDialog } from "./AddStorageSourceDialog";
+import { StorageHealthCard } from "./StorageHealthCard";
 import { StorageSourceRow } from "./StorageSourceRow";
 import { type SourceStatus, sourceStatus } from "./storageStatus";
 
@@ -293,6 +294,8 @@ export function StorageSourcesPanel() {
           </ul>
         </details>
       ) : null}
+
+      <StorageHealthCard />
     </section>
   );
 }

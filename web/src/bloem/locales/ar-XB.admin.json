@@ -3957,6 +3957,68 @@
       "value": "‏‮Check who sees it and when before you publish. If someone else edits the same entry at the same time, the last one saved wins.‬"
     }
   ],
+  "bloem.admin.engagement.filterActive": [
+    {
+      "type": 0,
+      "value": "‏‮Active (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.engagement.filterAll": [
+    {
+      "type": 0,
+      "value": "‏‮All (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.engagement.filterEnded": [
+    {
+      "type": 0,
+      "value": "‏‮Ended (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.engagement.filterLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Filter campaigns‬"
+    }
+  ],
+  "bloem.admin.engagement.filterUpcoming": [
+    {
+      "type": 0,
+      "value": "‏‮Upcoming (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
   "bloem.admin.engagement.loading": [
     {
       "type": 0,
@@ -3969,10 +4031,22 @@
       "value": "‏‮Server did not return an artwork URL.‬"
     }
   ],
+  "bloem.admin.engagement.noCampaignMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No campaigns match the current filter.‬"
+    }
+  ],
   "bloem.admin.engagement.noCampaigns": [
     {
       "type": 0,
       "value": "‏‮No campaigns yet.‬"
+    }
+  ],
+  "bloem.admin.engagement.noSeasonalMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No seasonal packs match your search.‬"
     }
   ],
   "bloem.admin.engagement.noSeasonalPacks": [
@@ -3985,6 +4059,18 @@
     {
       "type": 0,
       "value": "‏‮Bloem couldn’t confirm it was published. Check the list before trying again.‬"
+    }
+  ],
+  "bloem.admin.engagement.searchCampaigns": [
+    {
+      "type": 0,
+      "value": "‏‮Search campaigns…‬"
+    }
+  ],
+  "bloem.admin.engagement.searchSeasonalPacks": [
+    {
+      "type": 0,
+      "value": "‏‮Search seasonal packs…‬"
     }
   ],
   "bloem.admin.engagement.season.artworkUrls": [
@@ -4231,6 +4317,24 @@
     {
       "type": 0,
       "value": "‏‮Select the platform context to manage campaigns and seasonal packs.‬"
+    }
+  ],
+  "bloem.admin.engagement.statusActive": [
+    {
+      "type": 0,
+      "value": "‏‮Active‬"
+    }
+  ],
+  "bloem.admin.engagement.statusEnded": [
+    {
+      "type": 0,
+      "value": "‏‮Ended‬"
+    }
+  ],
+  "bloem.admin.engagement.statusUpcoming": [
+    {
+      "type": 0,
+      "value": "‏‮Upcoming‬"
     }
   ],
   "bloem.admin.engagement.subtitle": [
@@ -16493,6 +16597,250 @@
     {
       "type": 0,
       "value": "‏‮The list of storage types couldn't be loaded.‬"
+    }
+  ],
+  "bloem.admin.storage.health.attention": [
+    {
+      "type": 0,
+      "value": "‏‮Attention needed‬"
+    }
+  ],
+  "bloem.admin.storage.health.fallbackRootItem": [
+    {
+      "type": 0,
+      "value": "‏‮Library #‬"
+    },
+    {
+      "type": 1,
+      "value": "libraryId"
+    },
+    {
+      "type": 0,
+      "value": "‮: ‬"
+    },
+    {
+      "type": 1,
+      "value": "path"
+    }
+  ],
+  "bloem.admin.storage.health.fallbackRootsHeading": [
+    {
+      "type": 0,
+      "value": "‏‮Configured fallback roots (‬"
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": "‮)‬"
+    }
+  ],
+  "bloem.admin.storage.health.healthy": [
+    {
+      "type": 0,
+      "value": "‏‮Healthy‬"
+    }
+  ],
+  "bloem.admin.storage.health.refresh": [
+    {
+      "type": 0,
+      "value": "‏‮Refresh‬"
+    }
+  ],
+  "bloem.admin.storage.health.summary": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "folders",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮No folders in trouble‬"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ folder in trouble‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ folders in trouble‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ · ‬"
+    },
+    {
+      "type": 6,
+      "value": "files",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮no files in trouble‬"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ file in trouble‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ files in trouble‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "‮ · ‬"
+    },
+    {
+      "type": 6,
+      "value": "fallbacks",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮no fallback roots‬"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ fallback root‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ fallback roots‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.admin.storage.health.title": [
+    {
+      "type": 0,
+      "value": "‏‮Storage & fallback health‬"
+    }
+  ],
+  "bloem.admin.storage.health.troubledFolderItem": [
+    {
+      "type": 0,
+      "value": "‏‮Library #‬"
+    },
+    {
+      "type": 1,
+      "value": "libraryId"
+    },
+    {
+      "type": 0,
+      "value": "‮: ‬"
+    },
+    {
+      "type": 1,
+      "value": "root"
+    }
+  ],
+  "bloem.admin.storage.health.troubledFolderMeta": [
+    {
+      "type": 0,
+      "value": "‏‮Reason: ‬"
+    },
+    {
+      "type": 1,
+      "value": "reason"
+    },
+    {
+      "type": 0,
+      "value": "‮ · Since ‬"
+    },
+    {
+      "type": 1,
+      "value": "since"
     }
   ],
   "bloem.admin.storage.labels.allBuckets": [

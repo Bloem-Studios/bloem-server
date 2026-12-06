@@ -1,5 +1,5 @@
 import { useBloemT } from "@/bloem/i18n";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminV2Api, adminV2QueryKey, captureAdminRequestContext } from "@/api/adminV2Client";
 import type { AdminContextSummary } from "@/api/bloemTypes";
@@ -7,7 +7,9 @@ import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { useBloemCapabilities } from "@/hooks/queries/useBloemCapabilities";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CampaignEditor, SeasonEditor } from "@/components/engagement/EngagementEditors";
 import type {
@@ -64,6 +66,11 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
     retry: false,
   });
   const [tab, setTab] = useState("promotions");
+  const [campaignFilter, setCampaignFilter] = useState<"all" | "active" | "upcoming" | "ended">(
+    "all",
+  );
+  const [campaignSearch, setCampaignSearch] = useState("");
+  const [seasonSearch, setSeasonSearch] = useState("");
   const [editing, setEditing] = useState<
     | { kind: "promotions"; value?: StoredCampaign }
     | { kind: "ambience"; value?: StoredSeason }
@@ -127,6 +134,43 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
       setDeleting(null);
     }
   }
+  const allCampaigns = useMemo(
+    () => campaigns.data?.promotions ?? [],
+    [campaigns.data?.promotions],
+  );
+  const allSeasons = useMemo(() => seasons.data?.packs ?? [], [seasons.data?.packs]);
+  const nowMs = Date.now();
+  const campaignScheduleState = (item: StoredCampaign): "active" | "upcoming" | "ended" => {
+    const start = Date.parse(item.starts_at);
+    const end = Date.parse(item.ends_at);
+    if (Number.isFinite(start) && start > nowMs) return "upcoming";
+    if (Number.isFinite(end) && end < nowMs) return "ended";
+    return "active";
+  };
+  const activeCampaignCount = allCampaigns.filter(
+    (item) => campaignScheduleState(item) === "active",
+  ).length;
+  const upcomingCampaignCount = allCampaigns.filter(
+    (item) => campaignScheduleState(item) === "upcoming",
+  ).length;
+  const endedCampaignCount = allCampaigns.filter(
+    (item) => campaignScheduleState(item) === "ended",
+  ).length;
+  const filteredCampaigns = allCampaigns.filter((item) => {
+    if (campaignFilter !== "all" && campaignScheduleState(item) !== campaignFilter) return false;
+    const q = campaignSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.headline.toLowerCase().includes(q) || item.surfaces.join(" ").toLowerCase().includes(q)
+    );
+  });
+  const filteredSeasons = allSeasons.filter((item) => {
+    const q = seasonSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.effect_id.toLowerCase().includes(q) || item.surfaces.join(" ").toLowerCase().includes(q)
+    );
+  });
   if (capabilities.isPending)
     return <p role="status">{bt("bloem.admin.engagement.checkingSupport")}</p>;
   if (capabilities.isError)
@@ -216,39 +260,118 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
             {campaigns.isSuccess && !campaigns.data.promotions.length && (
               <p className="text-muted-foreground">{bt("bloem.admin.engagement.noCampaigns")}</p>
             )}
+            {allCampaigns.length > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="group"
+                  aria-label={bt("bloem.admin.engagement.filterLabel")}
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {(
+                    [
+                      {
+                        id: "all" as const,
+                        count: allCampaigns.length,
+                        key: "bloem.admin.engagement.filterAll" as const,
+                      },
+                      {
+                        id: "active" as const,
+                        count: activeCampaignCount,
+                        key: "bloem.admin.engagement.filterActive" as const,
+                      },
+                      {
+                        id: "upcoming" as const,
+                        count: upcomingCampaignCount,
+                        key: "bloem.admin.engagement.filterUpcoming" as const,
+                      },
+                      {
+                        id: "ended" as const,
+                        count: endedCampaignCount,
+                        key: "bloem.admin.engagement.filterEnded" as const,
+                      },
+                    ] as const
+                  )
+                    .filter((pill) => pill.id === "all" || pill.count > 0)
+                    .map((pill) => (
+                      <Button
+                        key={pill.id}
+                        type="button"
+                        size="sm"
+                        variant={campaignFilter === pill.id ? "default" : "outline"}
+                        aria-pressed={campaignFilter === pill.id}
+                        onClick={() => setCampaignFilter(pill.id)}
+                      >
+                        {bt(pill.key, { count: pill.count })}
+                      </Button>
+                    ))}
+                </div>
+                <Input
+                  type="search"
+                  className="h-8 max-w-xs text-sm"
+                  value={campaignSearch}
+                  aria-label={bt("bloem.admin.engagement.searchCampaigns")}
+                  placeholder={bt("bloem.admin.engagement.searchCampaigns")}
+                  onChange={(event) => setCampaignSearch(event.target.value)}
+                />
+              </div>
+            )}
+            {allCampaigns.length > 0 && filteredCampaigns.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                {bt("bloem.admin.engagement.noCampaignMatches")}
+              </p>
+            )}
             <ul className="divide-border divide-y">
-              {campaigns.data?.promotions.map((item) => (
-                <li key={item.id} className="flex flex-wrap justify-between gap-4 py-4">
-                  <div>
-                    <h2 className="font-medium">{item.headline}</h2>
-                    <p className="text-muted-foreground text-sm">
-                      {bt("bloem.admin.engagement.campaignSummary", {
-                        surfaces: item.surfaces.join(", "),
-                        startsAt: item.starts_at,
-                        endsAt: item.ends_at,
-                      })}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={write.isPending}
-                      onClick={() => setEditing({ kind: "promotions", value: item })}
-                    >
-                      {bt("bloem.admin.engagement.edit")}
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      disabled={write.isPending}
-                      onClick={() =>
-                        setDeleting({ kind: "promotions", id: item.id, name: item.headline })
-                      }
-                    >
-                      {bt("bloem.admin.engagement.delete")}
-                    </Button>
-                  </div>
-                </li>
-              ))}
+              {filteredCampaigns.map((item) => {
+                const state = campaignScheduleState(item);
+                return (
+                  <li key={item.id} className="flex flex-wrap justify-between gap-4 py-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-medium">{item.headline}</h2>
+                        <Badge
+                          variant={state === "active" ? "secondary" : "outline"}
+                          className={
+                            state === "active"
+                              ? "border-transparent bg-emerald-600/15 text-emerald-700 dark:text-emerald-400"
+                              : undefined
+                          }
+                        >
+                          {state === "active"
+                            ? bt("bloem.admin.engagement.statusActive")
+                            : state === "upcoming"
+                              ? bt("bloem.admin.engagement.statusUpcoming")
+                              : bt("bloem.admin.engagement.statusEnded")}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground text-sm">
+                        {bt("bloem.admin.engagement.campaignSummary", {
+                          surfaces: item.surfaces.join(", "),
+                          startsAt: item.starts_at,
+                          endsAt: item.ends_at,
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={write.isPending}
+                        onClick={() => setEditing({ kind: "promotions", value: item })}
+                      >
+                        {bt("bloem.admin.engagement.edit")}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        disabled={write.isPending}
+                        onClick={() =>
+                          setDeleting({ kind: "promotions", id: item.id, name: item.headline })
+                        }
+                      >
+                        {bt("bloem.admin.engagement.delete")}
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </TabsContent>
           <TabsContent value="ambience" className="space-y-4">
@@ -263,8 +386,23 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
                 {bt("bloem.admin.engagement.noSeasonalPacks")}
               </p>
             )}
+            {allSeasons.length > 1 && (
+              <Input
+                type="search"
+                className="h-8 max-w-xs text-sm"
+                value={seasonSearch}
+                aria-label={bt("bloem.admin.engagement.searchSeasonalPacks")}
+                placeholder={bt("bloem.admin.engagement.searchSeasonalPacks")}
+                onChange={(event) => setSeasonSearch(event.target.value)}
+              />
+            )}
+            {allSeasons.length > 0 && filteredSeasons.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                {bt("bloem.admin.engagement.noSeasonalMatches")}
+              </p>
+            )}
             <ul className="divide-border divide-y">
-              {seasons.data?.packs.map((item) => (
+              {filteredSeasons.map((item) => (
                 <li key={item.id} className="flex flex-wrap justify-between gap-4 py-4">
                   <div>
                     <h2 className="font-medium">{item.effect_id}</h2>

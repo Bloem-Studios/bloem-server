@@ -78,6 +78,7 @@ vi.mock("@/hooks/queries/admin/storageSources", () => ({
   useDisableStorageSource: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveStorageSource: () => ({ mutate: vi.fn(), isPending: false }),
   useTestStorageSource: () => ({ mutate: vi.fn(), isPending: false }),
+  useStorageStatus: () => ({ data: undefined, isFetching: false, refetch: vi.fn() }),
   useStorageScope: () => ({ active: {}, scope: "platform", key: "platform" }),
 }));
 

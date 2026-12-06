@@ -48,6 +48,26 @@ export interface StorageArtifact {
   config_schema: PluginConfigSchema[];
 }
 
+export interface BloemStorageTroubleFolder {
+  library_id: number;
+  root: string;
+  reason: string;
+  since: string;
+  last_check: string;
+}
+
+export interface BloemStorageFallbackRoot {
+  library_id: number;
+  path: string;
+}
+
+export interface BloemStorageStatus {
+  healthy: boolean;
+  folders_in_trouble: BloemStorageTroubleFolder[];
+  files_in_trouble: number;
+  fallback_roots: BloemStorageFallbackRoot[];
+}
+
 interface StorageSourcePage {
   sources: StorageSource[];
   next_after: string | null;
@@ -79,6 +99,21 @@ export function useStorageSources(enabled: boolean) {
         ),
       enabled: enabled && active !== null && queryClient !== undefined,
       staleTime: 30_000,
+    },
+    queryClient ?? detachedClient,
+  );
+}
+
+export function useStorageStatus(enabled: boolean) {
+  const { active, scope, key } = useStorageScope();
+  const queryClient = useContext(QueryClientContext);
+  return useQuery(
+    {
+      queryKey: adminV2QueryKey(key, "storage-status"),
+      queryFn: () => adminV2Api<BloemStorageStatus>("/platform/storage/status"),
+      enabled: enabled && scope === "platform" && active !== null && queryClient !== undefined,
+      staleTime: 30_000,
+      retry: false,
     },
     queryClient ?? detachedClient,
   );

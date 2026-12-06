@@ -6,7 +6,9 @@ import (
 	"errors"
 	"slices"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -161,13 +163,48 @@ func (s *Service) callAudiobook(ctx context.Context, work *audiobookWork) (Audio
 	}
 	switch work.call {
 	case "fulfill":
-		return s.audiobookFulfillment.Fulfill(callCtx, work.input)
+		return fulfillAudiobookWithSubtitleFallback(callCtx, s.audiobookFulfillment, work.input)
 	case "recover":
 		receipt, err := s.audiobookFulfillment.Recover(callCtx, work.input)
 		return AudiobookOutcome{Kind: audiobookRecovered, Receipt: receipt}, err
 	default:
 		return s.audiobookFulfillment.CheckStatus(callCtx, work.input, work.receipt)
 	}
+}
+
+func fulfillAudiobookWithSubtitleFallback(ctx context.Context, fulfiller AudiobookFulfillment, input AudiobookDispatchInput) (AudiobookOutcome, error) {
+	outcome, err := fulfiller.Fulfill(ctx, input)
+	if err == nil && outcome.Kind == AudiobookNoMatch && input.SearchPass == 0 && input.ApprovedCandidate == "" {
+		if stripped, ok := stripAudiobookSubtitle(input.Request.Title); ok {
+			retryInput := input
+			retryInput.Request.Title = stripped
+			if retryOutcome, retryErr := fulfiller.Fulfill(ctx, retryInput); retryErr == nil && retryOutcome.Kind != AudiobookNoMatch {
+				return retryOutcome, nil
+			}
+		}
+	}
+	return outcome, err
+}
+
+func stripAudiobookSubtitle(title string) (string, bool) {
+	trimmed := strings.TrimSpace(title)
+	if trimmed == "" {
+		return "", false
+	}
+	cut := -1
+	for _, sep := range []string{":", " — ", " – ", " - "} {
+		if idx := strings.Index(trimmed, sep); idx > 0 && (cut < 0 || idx < cut) {
+			cut = idx
+		}
+	}
+	if cut <= 0 {
+		return "", false
+	}
+	base := strings.TrimRight(strings.TrimSpace(trimmed[:cut]), "-:,;—– ")
+	if utf8.RuneCountInString(base) < 3 || base == trimmed {
+		return "", false
+	}
+	return base, true
 }
 
 // saveAudiobookOutcome persists the receipt and decision before the outcome

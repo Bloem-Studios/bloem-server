@@ -4113,6 +4113,68 @@
       "value": "⟦Çĥéçķ ŵĥö šééš îţ åñđ ŵĥéñ ƀéƒöŕé ýöû þûƀļîšĥ. Îƒ šöɱéöñé éļšé éđîţš ţĥé šåɱé éñţŕý åţ ţĥé šåɱé ţîɱé, ţĥé ļåšţ öñé šåṽéđ ŵîñš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.engagement.filterActive": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.filterEnded": [
+    {
+      "type": 0,
+      "value": "⟦Éñđéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ çåɱþåîĝñš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.filterUpcoming": [
+    {
+      "type": 0,
+      "value": "⟦Ûþçöɱîñĝ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~⟧"
+    }
+  ],
   "bloem.admin.engagement.loading": [
     {
       "type": 0,
@@ -4125,10 +4187,22 @@
       "value": "⟦Šéŕṽéŕ đîđ ñöţ ŕéţûŕñ åñ åŕţŵöŕķ ÛŔĻ.~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.engagement.noCampaignMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö çåɱþåîĝñš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.engagement.noCampaigns": [
     {
       "type": 0,
       "value": "⟦Ñö çåɱþåîĝñš ýéţ.~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.noSeasonalMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö šéåšöñåļ þåçķš ɱåţçĥ ýöûŕ šéåŕçĥ.~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.engagement.noSeasonalPacks": [
@@ -4141,6 +4215,18 @@
     {
       "type": 0,
       "value": "⟦Ɓļöéɱ çöûļđñ’ţ çöñƒîŕɱ îţ ŵåš þûƀļîšĥéđ. Çĥéçķ ţĥé ļîšţ ƀéƒöŕé ţŕýîñĝ åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.searchCampaigns": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ çåɱþåîĝñš…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.searchSeasonalPacks": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ šéåšöñåļ þåçķš…~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.engagement.season.artworkUrls": [
@@ -4395,6 +4481,24 @@
     {
       "type": 0,
       "value": "⟦Šéļéçţ ţĥé þļåţƒöŕɱ çöñţéẋţ ţö ɱåñåĝé çåɱþåîĝñš åñđ šéåšöñåļ þåçķš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.statusActive": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé~~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.statusEnded": [
+    {
+      "type": 0,
+      "value": "⟦Éñđéđ~~⟧"
+    }
+  ],
+  "bloem.admin.engagement.statusUpcoming": [
+    {
+      "type": 0,
+      "value": "⟦Ûþçöɱîñĝ~~~~⟧"
     }
   ],
   "bloem.admin.engagement.subtitle": [
@@ -17313,6 +17417,266 @@
     {
       "type": 0,
       "value": "⟦Ţĥé ļîšţ öƒ šţöŕåĝé ţýþéš çöûļđñ'ţ ƀé ļöåđéđ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.attention": [
+    {
+      "type": 0,
+      "value": "⟦Åţţéñţîöñ ñééđéđ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.fallbackRootItem": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕý #"
+    },
+    {
+      "type": 1,
+      "value": "libraryId"
+    },
+    {
+      "type": 0,
+      "value": ": "
+    },
+    {
+      "type": 1,
+      "value": "path"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.fallbackRootsHeading": [
+    {
+      "type": 0,
+      "value": "⟦Çöñƒîĝûŕéđ ƒåļļƀåçķ ŕööţš ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.healthy": [
+    {
+      "type": 0,
+      "value": "⟦Ĥéåļţĥý~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.refresh": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéƒŕéšĥ~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.summary": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "folders",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ñö ƒöļđéŕš îñ ţŕöûƀļé~~~~~~~~~~⟧"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒöļđéŕ îñ ţŕöûƀļé~~~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒöļđéŕš îñ ţŕöûƀļé~~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 6,
+      "value": "files",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦ñö ƒîļéš îñ ţŕöûƀļé~~~~~~~~~⟧"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒîļé îñ ţŕöûƀļé~~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒîļéš îñ ţŕöûƀļé~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 6,
+      "value": "fallbacks",
+      "options": {
+        "=0": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦ñö ƒåļļƀåçķ ŕööţš~~~~~~~~⟧"
+            }
+          ]
+        },
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒåļļƀåçķ ŕööţ~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ƒåļļƀåçķ ŕööţš~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.title": [
+    {
+      "type": 0,
+      "value": "⟦Šţöŕåĝé & ƒåļļƀåçķ ĥéåļţĥ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.troubledFolderItem": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕý #"
+    },
+    {
+      "type": 1,
+      "value": "libraryId"
+    },
+    {
+      "type": 0,
+      "value": ": "
+    },
+    {
+      "type": 1,
+      "value": "root"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.health.troubledFolderMeta": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéåšöñ: "
+    },
+    {
+      "type": 1,
+      "value": "reason"
+    },
+    {
+      "type": 0,
+      "value": " · Šîñçé "
+    },
+    {
+      "type": 1,
+      "value": "since"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.labels.allBuckets": [
