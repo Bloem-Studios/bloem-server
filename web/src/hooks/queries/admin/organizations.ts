@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminV2Api, adminV2QueryKey } from "@/api/adminV2Client";
+import { ADMIN_CONTEXTS_QUERY_KEY } from "@/contexts/AdminContextProvider";
 
 export type OrganizationStatus = "initializing" | "active" | "suspended";
 export type MembershipStatus = "invited" | "active" | "suspended";
@@ -115,6 +116,7 @@ function usePlatformMutation<TInput, TResult>(
         await queryClient.invalidateQueries({ queryKey: additionalInvalidation(input) });
       }
       await queryClient.invalidateQueries({ queryKey: organizationKeys.lists() });
+      await queryClient.invalidateQueries({ queryKey: ADMIN_CONTEXTS_QUERY_KEY });
     },
   });
 }

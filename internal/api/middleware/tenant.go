@@ -6,8 +6,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/google/uuid"
+
+	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
 
 // CodeTenantUnavailable is the tenant gate's refusal when the membership
@@ -36,8 +37,9 @@ func NewTenantMiddleware(resolver TenantResolver) *TenantMiddleware {
 }
 
 // ResolveNative projects an authenticated native request into the account's
-// default organization, as ResolveLegacy does. A stream-token request is
-// already authorized for its one file and passes through.
+// active organization (or the deployment default when unmigrated), as
+// ResolveLegacy does. A stream-token request is already authorized for its one
+// file and passes through.
 func (m *TenantMiddleware) ResolveNative(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if IsStreamTokenAuthorized(r.Context()) {
@@ -49,8 +51,9 @@ func (m *TenantMiddleware) ResolveNative(next http.Handler) http.Handler {
 }
 
 // ResolveLegacy projects an authenticated Silo-compatible request into the
-// deployment's default organization. Any organization header or tenant claim
-// supplied by the caller is intentionally ignored.
+// account's active organization (falling back to the deployment's default
+// organization when the account holds no membership). Any organization header
+// or tenant claim supplied by the caller is intentionally ignored.
 func (m *TenantMiddleware) ResolveLegacy(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		claims := GetClaims(r.Context())

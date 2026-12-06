@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Silo-Server/silo-server/internal/models"
-	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Silo-Server/silo-server/internal/models"
+	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
 
 // Account policy lives on users, as in Silo. A membership only links the
@@ -94,8 +95,11 @@ const accountDefaultAccessGroup = `(SELECT g.id FROM access_groups g
 	JOIN organization_memberships m ON m.organization_id = g.organization_id
 	WHERE g.is_default AND m.account_id = users.id)`
 
-// syncMembershipRole carries an account's role to its membership, which keeps
-// the two roles organization membership understands.
+// syncMembershipRole carries an account's role to its default-organization
+// membership, which keeps the two roles organization membership understands.
+// Non-default organization memberships manage their own organization role
+// independently so platform account role updates never silently demote a
+// non-default organization's admin.
 func syncMembershipRole(ctx context.Context, db interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }, id int, input models.UpdateUserInput) error {
@@ -103,8 +107,13 @@ func syncMembershipRole(ctx context.Context, db interface {
 		return nil
 	}
 	if _, err := db.Exec(ctx, `
-		UPDATE organization_memberships SET legacy_role = $2, updated_at = now()
-		WHERE account_id = $1 AND legacy_role IS DISTINCT FROM $2`, id, membershipLegacyRole(*input.Role)); err != nil {
+		UPDATE organization_memberships m
+		SET legacy_role = $2, updated_at = now()
+		FROM organizations o
+		WHERE m.organization_id = o.id
+		  AND o.is_default = TRUE
+		  AND m.account_id = $1
+		  AND m.legacy_role IS DISTINCT FROM $2`, id, membershipLegacyRole(*input.Role)); err != nil {
 		return fmt.Errorf("updating account membership role: %w", err)
 	}
 	return nil

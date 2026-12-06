@@ -73,12 +73,14 @@ func (s *Store) DefaultOrganization(ctx context.Context) (Organization, error) {
 	return organization, nil
 }
 
-// OrganizationMembership returns an organization, organizationID or the
-// deployment default when it is nil, together with accountID's membership in
-// it, in one statement. It answers DefaultOrganization's and GetOrganization's
-// errors for a missing organization. Without a membership it returns the
-// organization and ErrMembershipNotFound, so a caller can still judge the
-// organization first.
+// OrganizationMembership returns an organization — organizationID when
+// specified, otherwise the account's own organization (under
+// organization_memberships_one_per_account) falling back to the deployment
+// default when the account holds no membership — together with accountID's
+// membership in it, in one statement. It answers DefaultOrganization's and
+// GetOrganization's errors for a missing organization. Without a membership it
+// returns the organization and ErrMembershipNotFound, so a caller can still
+// judge the organization first.
 func (s *Store) OrganizationMembership(ctx context.Context, accountID int, organizationID *uuid.UUID) (Organization, Membership, error) {
 	const columns = `o.id, o.slug, o.name, o.status, o.owner_account_id, o.policy_revision, o.is_default,
 		m.id, m.organization_id, m.account_id, m.status, m.legacy_role, m.security_revision
@@ -86,7 +88,11 @@ func (s *Store) OrganizationMembership(ctx context.Context, accountID int, organ
 		LEFT JOIN organization_memberships m ON m.organization_id = o.id AND m.account_id = $1`
 	var row pgx.Row
 	if organizationID == nil {
-		row = s.pool.QueryRow(ctx, `SELECT `+columns+` WHERE o.is_default`, accountID)
+		row = s.pool.QueryRow(ctx, `SELECT `+columns+`
+			WHERE o.id = COALESCE(
+				(SELECT organization_id FROM organization_memberships WHERE account_id = $1 LIMIT 1),
+				(SELECT id FROM organizations WHERE is_default LIMIT 1)
+			)`, accountID)
 	} else {
 		row = s.pool.QueryRow(ctx, `SELECT `+columns+` WHERE o.id = $2`, accountID, *organizationID)
 	}

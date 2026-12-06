@@ -11089,10 +11089,22 @@
       "value": "⟦Çĥéçķîñĝ…~~~~⟧"
     }
   ],
+  "bloem.admin.people.bulkPolicy.chooseFromKnownPlans": [
+    {
+      "type": 0,
+      "value": "⟦Çĥööšé ƒŕöɱ ķñöŵñ þļåñš~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.people.bulkPolicy.confirm": [
     {
       "type": 0,
       "value": "⟦Çöñƒîŕɱ~~~⟧"
+    }
+  ],
+  "bloem.admin.people.bulkPolicy.enterDifferentPlanKey": [
+    {
+      "type": 0,
+      "value": "⟦Éñţéŕ å đîƒƒéŕéñţ þļåñ ķéý~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.people.bulkPolicy.forAccountsIn": [

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Silo-Server/silo-server/internal/tenancy"
@@ -29,6 +30,10 @@ type GroupDeletionImpact struct {
 
 type groupQueryRower interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+type groupExecer interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
 
 // GetInTransaction loads one access group from a caller-owned transaction.
@@ -143,7 +148,7 @@ func (s *TenantGroupStore) deleteConditionalWithImpact(ctx context.Context, orga
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := lockTenantGroupWriters(ctx, tx); err != nil {
+	if err := lockTenantGroupWriters(ctx, tx, organizationID); err != nil {
 		return GroupDeletionImpact{}, err
 	}
 	if _, err := lockTenantGroup(ctx, tx, organizationID, id, guard); err != nil {
@@ -276,9 +281,9 @@ func groupAuthorizationChanged(current TenantGroup, input TenantUpdateGroupInput
 		input.RequestsAllowed != nil && current.RequestsAllowed != *input.RequestsAllowed
 }
 
-// ResolvePolicy returns the profile's organization-owned group policy. The
-// legacy account-level assignment is available only for a profile-less request
-// in the default organization during the compatibility window.
+// ResolvePolicy returns the profile's organization-owned group policy. For a
+// profile-less legacy request, it resolves the account's assigned group in the
+// subject's active organization.
 func (s *TenantGroupStore) ResolvePolicy(ctx context.Context, subject GroupSubject) (*GroupPolicy, error) {
 	return resolveGroupPolicy(ctx, s.pool, subject)
 }
@@ -320,7 +325,7 @@ func QueueSubjectGroupPolicy(batch *pgx.Batch, subject GroupSubject) func(pgx.Ba
 
 // subjectGroupPolicyStatement is the statement that reads subject's group: the
 // profile's own group in the subject's organization, or for a profile-less
-// legacy request the account's group in the default organization.
+// legacy request the account's group in the subject's active organization.
 func subjectGroupPolicyStatement(subject GroupSubject) (string, []any, error) {
 	if subject.OrganizationID == uuid.Nil || subject.AccountID <= 0 {
 		return "", nil, ErrGroupNotFound
@@ -353,7 +358,6 @@ func subjectGroupPolicyStatement(subject GroupSubject) (string, []any, error) {
 		JOIN users u ON u.id = m.account_id
 		JOIN organizations o
 		  ON o.id = $1
-		 AND o.is_default
 		 AND o.id = m.organization_id
 		LEFT JOIN access_groups g
 		  ON g.organization_id = o.id
@@ -562,10 +566,14 @@ func (s *TenantGroupStore) Get(ctx context.Context, organizationID uuid.UUID, id
 	return getTenantGroup(ctx, s.pool, organizationID, id)
 }
 
-// Serialize the small administrator-maintained configuration set before row
-// locks. Default promotion edits a sibling, so target-first locks can deadlock.
-func lockTenantGroupWriters(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `LOCK TABLE access_groups IN SHARE ROW EXCLUSIVE MODE`)
+const tenantGroupWritersLockPrefix = "bloem:access_groups:"
+
+// Serialize the small administrator-maintained configuration set per
+// organization before row locks. Default promotion edits a sibling, so
+// target-first locks can deadlock; keying the advisory lock per organization
+// avoids serializing writes across unrelated organizations.
+func lockTenantGroupWriters(ctx context.Context, exec groupExecer, organizationID uuid.UUID) error {
+	_, err := exec.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, tenantGroupWritersLockPrefix+organizationID.String())
 	return err
 }
 

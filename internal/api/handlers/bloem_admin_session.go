@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/google/uuid"
 )
 
 type adminContextSessionRequest struct {
@@ -79,21 +80,8 @@ func NewAdminContextSessionHandler(tokens auth.AdminContextTokenService, resolve
 }
 
 func (h *AdminContextSessionHandler) HandleSession(w http.ResponseWriter, r *http.Request) {
-	claims := middleware.GetClaims(r.Context())
-	if claims == nil || claims.UserID <= 0 {
-		writeError(w, http.StatusUnauthorized, "unauthorized", "Authentication required")
-		return
-	}
-	actorIncarnation, err := uuid.Parse(claims.AccountIncarnationID)
-	if err != nil || actorIncarnation == uuid.Nil {
-		writeError(w, http.StatusUnauthorized, "unauthorized", "Authenticated account identity is incomplete")
-		return
-	}
-	// The context is bound to the login session it is exchanged from, so a
-	// credential without one (an API key) cannot open a context that nothing
-	// could later revoke.
-	if claims.SessionID == "" {
-		writeError(w, http.StatusUnauthorized, "unauthorized", "Administrative context requires a login session")
+	claims, actorIncarnation, ok := validateAdminSessionClaims(w, r)
+	if !ok {
 		return
 	}
 	if h == nil || h.tokens == nil || h.resolver == nil || h.memberships == nil {
@@ -115,82 +103,125 @@ func (h *AdminContextSessionHandler) HandleSession(w http.ResponseWriter, r *htt
 
 	switch request.Scope {
 	case auth.AdminScopePlatform:
-		if request.OrganizationID != "" {
-			writeError(w, http.StatusBadRequest, "invalid_request", "Platform context cannot select an organization")
-			return
-		}
-		platformAdmin, err := h.platformAdmin(r.Context(), claims.UserID)
-		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
-			return
-		}
-		if !platformAdmin {
-			writeError(w, http.StatusForbidden, "insufficient_platform_authority", "Platform administrator authority required")
-			return
-		}
-		h.mint(w, auth.AdminContextClaims{AccountID: claims.UserID, AccountIncarnationID: actorIncarnation, SessionID: claims.SessionID, Scope: auth.AdminScopePlatform}, adminContextSummary{
-			Key: "platform", Scope: auth.AdminScopePlatform, Name: "Platform", Status: "active", Authority: "platform_admin",
-		})
+		h.handlePlatformScope(w, r, claims, actorIncarnation, request)
 	case auth.AdminScopeOrganization:
-		organizationID, err := uuid.Parse(request.OrganizationID)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "Organization context requires an organization_id")
-			return
-		}
-		resolved, err := h.resolver.Resolve(r.Context(), claims.UserID, &organizationID, false)
-		if err != nil {
-			// A caller with no membership here may ask for break-glass access.
-			// Anything else, and every caller that cannot, gets exactly the
-			// answer it always got.
-			if request.Support != nil && h.support != nil && errors.Is(err, tenancy.ErrTenantNotFoundOrHidden) {
-				h.openSupport(w, r, claims, actorIncarnation, organizationID, *request.Support)
-				return
-			}
-			writeAdminContextSessionResolveError(w, err)
-			return
-		}
-		membership, err := h.memberships.GetMembership(r.Context(), claims.UserID, organizationID)
-		if err != nil {
-			writeAdminContextSessionMembershipError(w, err)
-			return
-		}
-		if resolved.AccountID != claims.UserID || resolved.OrganizationID != organizationID || resolved.MembershipID != membership.ID ||
-			resolved.PolicyRevision <= 0 || resolved.SecurityRevision <= 0 || membership.AccountID != claims.UserID ||
-			membership.OrganizationID != organizationID || membership.Status != tenancy.MembershipActive {
-			writeError(w, http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
-			return
-		}
-		organization, err := h.memberships.GetOrganization(r.Context(), organizationID)
-		if err != nil || organization.ID != organizationID || organization.Status != tenancy.OrganizationActive {
-			writeAdminContextSessionOrganizationError(w, err)
-			return
-		}
-		authority := "organization_admin"
-		platformAdmin, err := h.platformAdmin(r.Context(), claims.UserID)
-		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
-			return
-		}
-		if platformAdmin {
-			authority = "platform_admin"
-		} else if membership.LegacyRole != "admin" {
-			writeError(w, http.StatusForbidden, "insufficient_organization_authority", "Organization administrator authority required")
-			return
-		}
-		h.mint(w, auth.AdminContextClaims{
-			AccountID: claims.UserID, AccountIncarnationID: actorIncarnation, SessionID: claims.SessionID, Scope: auth.AdminScopeOrganization,
-			OrganizationID: organizationID, MembershipID: membership.ID,
-			PolicyRevision: resolved.PolicyRevision, SecurityRevision: resolved.SecurityRevision,
-			EffectiveAuthority: authority,
-		}, adminContextSummary{
-			Key: "organization:" + organizationID.String(), Scope: auth.AdminScopeOrganization,
-			OrganizationID: organizationID.String(), MembershipID: membership.ID.String(), Name: organization.Name, Status: string(organization.Status), Authority: authority,
-			PolicyRevision: resolved.PolicyRevision, SecurityRevision: resolved.SecurityRevision,
-			AccessBasis: "membership",
-		})
+		h.handleOrganizationScope(w, r, claims, actorIncarnation, request)
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_request", "Unknown administrative context scope")
 	}
+}
+
+// validateAdminSessionClaims verifies the caller presents its own account login
+// session before exchanging it for an administrative context token.
+// Impersonated and remote-playback sessions are refused so neither view-as nor
+// device handoffs can escalate into admin contexts or bypass break-glass
+// support access. Primary-profile / PIN verification on this exchange is
+// deferred to Phase 2 when clients send profile verification headers here.
+func validateAdminSessionClaims(w http.ResponseWriter, r *http.Request) (*auth.Claims, uuid.UUID, bool) {
+	claims := middleware.GetClaims(r.Context())
+	if claims == nil || claims.UserID <= 0 {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Authentication required")
+		return nil, uuid.Nil, false
+	}
+	actorIncarnation, err := uuid.Parse(claims.AccountIncarnationID)
+	if err != nil || actorIncarnation == uuid.Nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Authenticated account identity is incomplete")
+		return nil, uuid.Nil, false
+	}
+	// The context is bound to the login session it is exchanged from, so a
+	// credential without one (an API key) cannot open a context that nothing
+	// could later revoke.
+	if claims.SessionID == "" {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "Administrative context requires a login session")
+		return nil, uuid.Nil, false
+	}
+	if claims.ImpersonatorUserID != nil {
+		writeError(w, http.StatusForbidden, "impersonation_forbidden", "Impersonated sessions cannot open an administrative context")
+		return nil, uuid.Nil, false
+	}
+	if claims.IsRemotePlayback() {
+		writeError(w, http.StatusForbidden, "session_purpose_forbidden", "Remote playback sessions cannot open an administrative context")
+		return nil, uuid.Nil, false
+	}
+	return claims, actorIncarnation, true
+}
+
+func (h *AdminContextSessionHandler) handlePlatformScope(w http.ResponseWriter, r *http.Request, claims *auth.Claims, actorIncarnation uuid.UUID, request adminContextSessionRequest) {
+	if request.OrganizationID != "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Platform context cannot select an organization")
+		return
+	}
+	platformAdmin, err := h.platformAdmin(r.Context(), claims.UserID)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return
+	}
+	if !platformAdmin {
+		writeError(w, http.StatusForbidden, "insufficient_platform_authority", "Platform administrator authority required")
+		return
+	}
+	h.mint(w, auth.AdminContextClaims{AccountID: claims.UserID, AccountIncarnationID: actorIncarnation, SessionID: claims.SessionID, Scope: auth.AdminScopePlatform}, adminContextSummary{
+		Key: "platform", Scope: auth.AdminScopePlatform, Name: "Platform", Status: "active", Authority: "platform_admin",
+	})
+}
+
+func (h *AdminContextSessionHandler) handleOrganizationScope(w http.ResponseWriter, r *http.Request, claims *auth.Claims, actorIncarnation uuid.UUID, request adminContextSessionRequest) {
+	organizationID, err := uuid.Parse(request.OrganizationID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Organization context requires an organization_id")
+		return
+	}
+	resolved, err := h.resolver.Resolve(r.Context(), claims.UserID, &organizationID, false)
+	if err != nil {
+		// A caller with no membership here may ask for break-glass access.
+		// Anything else, and every caller that cannot, gets exactly the
+		// answer it always got.
+		if request.Support != nil && h.support != nil && errors.Is(err, tenancy.ErrTenantNotFoundOrHidden) {
+			h.openSupport(w, r, claims, actorIncarnation, organizationID, *request.Support)
+			return
+		}
+		writeAdminContextSessionResolveError(w, err)
+		return
+	}
+	membership, err := h.memberships.GetMembership(r.Context(), claims.UserID, organizationID)
+	if err != nil {
+		writeAdminContextSessionMembershipError(w, err)
+		return
+	}
+	if resolved.AccountID != claims.UserID || resolved.OrganizationID != organizationID || resolved.MembershipID != membership.ID ||
+		resolved.PolicyRevision <= 0 || resolved.SecurityRevision <= 0 || membership.AccountID != claims.UserID ||
+		membership.OrganizationID != organizationID || membership.Status != tenancy.MembershipActive {
+		writeError(w, http.StatusUnauthorized, "authorization_state_stale", "Tenant authorization state is stale")
+		return
+	}
+	organization, err := h.memberships.GetOrganization(r.Context(), organizationID)
+	if err != nil || organization.ID != organizationID || organization.Status != tenancy.OrganizationActive {
+		writeAdminContextSessionOrganizationError(w, err)
+		return
+	}
+	authority := "organization_admin"
+	platformAdmin, err := h.platformAdmin(r.Context(), claims.UserID)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return
+	}
+	if platformAdmin {
+		authority = "platform_admin"
+	} else if membership.LegacyRole != "admin" {
+		writeError(w, http.StatusForbidden, "insufficient_organization_authority", "Organization administrator authority required")
+		return
+	}
+	h.mint(w, auth.AdminContextClaims{
+		AccountID: claims.UserID, AccountIncarnationID: actorIncarnation, SessionID: claims.SessionID, Scope: auth.AdminScopeOrganization,
+		OrganizationID: organizationID, MembershipID: membership.ID,
+		PolicyRevision: resolved.PolicyRevision, SecurityRevision: resolved.SecurityRevision,
+		EffectiveAuthority: authority,
+	}, adminContextSummary{
+		Key: "organization:" + organizationID.String(), Scope: auth.AdminScopeOrganization,
+		OrganizationID: organizationID.String(), MembershipID: membership.ID.String(), Name: organization.Name, Status: string(organization.Status), Authority: authority,
+		PolicyRevision: resolved.PolicyRevision, SecurityRevision: resolved.SecurityRevision,
+		AccessBasis: "membership",
+	})
 }
 
 func (h *AdminContextSessionHandler) platformAdmin(ctx context.Context, accountID int) (bool, error) {

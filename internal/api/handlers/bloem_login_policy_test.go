@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 	"github.com/Silo-Server/silo-server/internal/userstore/pgstore"
-	"github.com/google/uuid"
 )
 
 // Password login reports the signed-in account's own group policy. The login
@@ -96,7 +97,20 @@ func TestBloemLoginPolicyUsesAuthenticatedAccountTenant(t *testing.T) {
 		{name: "wrong account", change: func(c *tenancy.Context) { c.AccountID++ }, want: closed},
 		{name: "missing organization", change: func(c *tenancy.Context) { c.OrganizationID = uuid.Nil }, want: closed},
 		{name: "missing membership", change: func(c *tenancy.Context) { c.MembershipID = uuid.Nil }, want: closed},
-		{name: "foreign organization", change: func(c *tenancy.Context) { c.OrganizationDefault = false }, want: closed},
+		{name: "non-default active organization", change: func(c *tenancy.Context) { c.OrganizationDefault = false }, wantGroup: true, want: accountPolicy{Permissions: masked}},
+		{name: "non-default initializing organization", change: func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.OrganizationStatus = tenancy.OrganizationInitializing
+		}, want: closed},
+		{name: "non-default suspended organization", change: func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.OrganizationStatus = tenancy.OrganizationSuspended
+		}, want: closed},
+		{name: "non-default suspended membership", change: func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.MembershipStatus = tenancy.MembershipSuspended
+		}, want: closed},
+		{name: "default initializing organization", change: func(c *tenancy.Context) { c.OrganizationStatus = tenancy.OrganizationInitializing }, wantGroup: true, want: accountPolicy{Permissions: masked}},
 		{name: "nonlegacy selection", change: func(c *tenancy.Context) { c.Legacy = false }, want: closed},
 		{name: "membership suspended", change: func(c *tenancy.Context) { c.MembershipStatus = tenancy.MembershipSuspended }, want: closed},
 		{name: "organization suspended", change: func(c *tenancy.Context) { c.OrganizationStatus = tenancy.OrganizationSuspended }, want: closed},

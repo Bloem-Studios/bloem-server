@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/policy"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // requestAccessResolver is an owned capability: shared request policy keeps
@@ -78,23 +79,31 @@ func (s *Service) bloemResolvePolicy(ctx context.Context, userID int, resolver r
 	return policy, nil
 }
 
-func (p *tenantRequestPolicyProvider) resolveRequestAccess(ctx context.Context, accountID int, viewerProfile *string) (requestAccess, error) {
+func validateRequestAccessSubject(ctx context.Context, accountID int, viewerProfile *string) (tenancy.Context, string, error) {
 	if _, err := policy.TenantFactsFromContext(ctx, accountID); err != nil {
-		return requestAccess{}, fmt.Errorf("%w: request policy tenant authorization: %w", ErrForbidden, err)
+		return tenancy.Context{}, "", fmt.Errorf("%w: request policy tenant authorization: %w", ErrForbidden, err)
 	}
 	tenant, _ := tenancy.FromContext(ctx)
 	profileID := ""
 	if scope, ok := access.GetScope(ctx); ok {
 		if scope.UserID != accountID || !scope.ProfileVerified {
-			return requestAccess{}, fmt.Errorf("%w: request policy requires a verified viewer", ErrForbidden)
+			return tenancy.Context{}, "", fmt.Errorf("%w: request policy requires a verified viewer", ErrForbidden)
 		}
 		profileID = scope.ProfileID
 	}
-	if profileID == "" && (!tenant.Legacy || !tenant.OrganizationDefault) {
-		return requestAccess{}, fmt.Errorf("%w: request policy requires a verified profile", ErrForbidden)
+	if profileID == "" && !tenant.Legacy {
+		return tenancy.Context{}, "", fmt.Errorf("%w: request policy requires a verified profile", ErrForbidden)
 	}
 	if viewerProfile != nil && *viewerProfile != profileID {
-		return requestAccess{}, fmt.Errorf("%w: request policy profile does not match the viewer", ErrForbidden)
+		return tenancy.Context{}, "", fmt.Errorf("%w: request policy profile does not match the viewer", ErrForbidden)
+	}
+	return tenant, profileID, nil
+}
+
+func (p *tenantRequestPolicyProvider) resolveRequestAccess(ctx context.Context, accountID int, viewerProfile *string) (requestAccess, error) {
+	tenant, profileID, err := validateRequestAccessSubject(ctx, accountID, viewerProfile)
+	if err != nil {
+		return requestAccess{}, err
 	}
 
 	// Permission, membership override, and quota use the same group from one
@@ -105,7 +114,7 @@ func (p *tenantRequestPolicyProvider) resolveRequestAccess(ctx context.Context, 
 	groupPolicy := access.NoGroupPolicy()
 	var groupID *int64
 	var limit GroupLimit
-	err := p.pool.QueryRow(ctx, `
+	err = p.pool.QueryRow(ctx, `
 		SELECT m.legacy_role, u.requests_allowed, COALESCE(g.requests_allowed,true), g.id,
 		       COALESCE(l.limit_mode,'inherit'), l.max_requests, l.window_days,
 		       COALESCE(l.approval_mode,'inherit'), COALESCE(l.updated_at,g.updated_at,now()), COALESCE(l.revision,0)
@@ -119,11 +128,12 @@ func (p *tenantRequestPolicyProvider) resolveRequestAccess(ctx context.Context, 
 		WHERE m.account_id=$1 AND m.organization_id=$2 AND m.id=$3
 		  AND m.status='active' AND u.enabled
 		  AND m.security_revision=$4 AND o.policy_revision=$5
+		  AND o.is_default=$8
 		  AND (o.status='active' OR ($7 AND o.is_default AND o.status='initializing'))
-		  AND ($6<>'' OR ($7 AND o.is_default))
+		  AND ($6<>'' OR $7)
 		  AND ($6='' OR p.id IS NOT NULL)
 		  AND (CASE WHEN $6='' THEN u.access_group_id ELSE p.access_group_id END IS NULL OR g.id IS NOT NULL)`,
-		accountID, tenant.OrganizationID, tenant.MembershipID, tenant.SecurityRevision, tenant.PolicyRevision, profileID, tenant.Legacy).Scan(
+		accountID, tenant.OrganizationID, tenant.MembershipID, tenant.SecurityRevision, tenant.PolicyRevision, profileID, tenant.Legacy, tenant.OrganizationDefault).Scan(
 		&member.Role, &member.RequestsAllowed, &groupPolicy.RequestsAllowed, &groupID,
 		&limit.LimitMode, &limit.MaxRequests, &limit.WindowDays, &limit.ApprovalMode, &limit.UpdatedAt, &limit.Revision)
 	if errors.Is(err, pgx.ErrNoRows) {

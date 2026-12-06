@@ -6,6 +6,9 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { adminV2Api, AdminV2ClientError } from "@/api/adminV2Client";
+import { setAccessToken } from "@/api/client";
+import type { User } from "@/api/types";
+import { AdminContextProvider, useAdminContext } from "@/contexts/AdminContextProvider";
 import OrganizationsPage from "./OrganizationsPage";
 
 vi.mock("@/components/admin/policy/AccountPicker", () => ({
@@ -33,6 +36,8 @@ function renderPage() {
 describe("OrganizationsPage", () => {
   afterEach(() => {
     cleanup();
+    setAccessToken(null);
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
     vi.useRealTimers();
   });
@@ -129,5 +134,168 @@ describe("OrganizationsPage", () => {
     fireEvent.change(screen.getByLabelText("Owner account number"), { target: { value: "7" } });
     fireEvent.click(screen.getByRole("button", { name: /^Create$/ }));
     expect(await screen.findByText("Slug is already in use.")).toBeInTheDocument();
+  });
+
+  it("refreshes AdminContextProvider contexts after creating an organization so Manage works without reload", async () => {
+    const platformAdmin: User = {
+      id: 1,
+      username: "admin",
+      email: "admin@example.test",
+      role: "admin",
+      permissions: [],
+      download_allowed: true,
+    };
+    window.localStorage.setItem("silo-admin-context", "platform");
+    setAccessToken("account-token");
+
+    let created = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/bloem/v2/organizations") {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                organizations: created
+                  ? [
+                      {
+                        id: "org-new",
+                        slug: "north-sea",
+                        name: "North Sea",
+                        default: false,
+                        membership_id: "m-new",
+                        membership_role: "admin",
+                        policy_revision: 1,
+                        security_revision: 1,
+                      },
+                    ]
+                  : [],
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+        if (url === "/api/bloem/v2/admin/session") {
+          const body = JSON.parse(String(init?.body ?? "{}")) as {
+            scope?: string;
+            organization_id?: string;
+          };
+          const isOrg = body.organization_id === "org-new";
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                access_token: isOrg ? "token-org-new" : "token-platform",
+                expires_at: "2026-08-13T12:15:00Z",
+                context: isOrg
+                  ? {
+                      key: "organization:org-new",
+                      scope: "organization",
+                      organization_id: "org-new",
+                      name: "North Sea",
+                      status: "active",
+                      authority: "platform_admin",
+                      policy_revision: 1,
+                      security_revision: 1,
+                    }
+                  : {
+                      key: "platform",
+                      scope: "platform",
+                      name: "Platform",
+                      status: "active",
+                      authority: "platform_admin",
+                      policy_revision: 0,
+                      security_revision: 0,
+                    },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+        return Promise.reject(new Error(`unexpected fetch ${url}`));
+      }),
+    );
+
+    vi.mocked(adminV2Api).mockImplementation(async (path, init) => {
+      if (path === "/platform/organizations" && init?.method === "POST") {
+        created = true;
+        return {
+          organization: {
+            id: "org-new",
+            name: "North Sea",
+            slug: "north-sea",
+            status: "active",
+            owner_account_id: 7,
+            policy_revision: 1,
+          },
+        } as never;
+      }
+      return {
+        organizations: created
+          ? [
+              {
+                id: "org-new",
+                name: "North Sea",
+                slug: "north-sea",
+                status: "active",
+                owner_account_id: 7,
+                policy_revision: 1,
+                membership_count: 1,
+                profile_count: 0,
+                library_count: 0,
+              },
+            ]
+          : [],
+      } as never;
+    });
+
+    function DetailProbe() {
+      const ctx = useAdminContext();
+      const target = ctx.available.find((entry) => entry.key === "organization:org-new");
+      return (
+        <div>
+          <p data-testid="switcher-contexts">{ctx.available.map((entry) => entry.key).join(",")}</p>
+          {target ? (
+            <button type="button" onClick={() => void ctx.switchContext(target.key)}>
+              Manage North Sea
+            </button>
+          ) : null}
+        </div>
+      );
+    }
+
+    function OrgOverviewProbe() {
+      const ctx = useAdminContext();
+      return <h1>{`Managing ${ctx.active?.name}`}</h1>;
+    }
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/platform/organizations"]}>
+          <AdminContextProvider user={platformAdmin}>
+            <Routes>
+              <Route path="/admin/platform/organizations" element={<OrganizationsPage />} />
+              <Route path="/admin/platform/organizations/:id" element={<DetailProbe />} />
+              <Route path="/admin/organization" element={<OrgOverviewProbe />} />
+            </Routes>
+          </AdminContextProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("No organizations match these filters.");
+    fireEvent.click(screen.getByRole("button", { name: "Create organization" }));
+    fireEvent.change(screen.getByLabelText("Organization name"), {
+      target: { value: "North Sea" },
+    });
+    fireEvent.change(screen.getByLabelText("Owner account number"), { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Create$/ }));
+
+    expect(await screen.findByTestId("switcher-contexts")).toHaveTextContent(
+      "platform,organization:org-new",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Manage North Sea" }));
+    expect(await screen.findByRole("heading", { name: "Managing North Sea" })).toBeInTheDocument();
   });
 });

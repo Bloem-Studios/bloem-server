@@ -15,6 +15,7 @@ import { PolicyChangeForm } from "@/components/admin/policy/PolicyChangeForm";
 import {
   buildPolicyCommand,
   emptyPolicyChangeDraft,
+  type PlanChoice,
   type PolicyChangeDraft,
 } from "@/components/admin/policy/policyDraft";
 import {
@@ -49,6 +50,7 @@ export default function BulkPolicyDrawer({
   organizationName,
   selection,
   cohorts,
+  plans,
   initialCohortID,
   onOpenChange,
   onRetrySelection,
@@ -58,6 +60,7 @@ export default function BulkPolicyDrawer({
   organizationName: string;
   selection: PeopleSelection;
   cohorts: EntitlementCohort[];
+  plans?: PlanChoice[];
   initialCohortID?: string;
   onOpenChange(open: boolean): void;
   onRetrySelection(): void;
@@ -67,6 +70,7 @@ export default function BulkPolicyDrawer({
   const [draft, setDraft] = useState<PolicyChangeDraft>(() =>
     emptyPolicyChangeDraft("assign", initialCohortID ?? cohorts[0]?.cohort_id ?? ""),
   );
+  const [manualPlanEntry, setManualPlanEntry] = useState(false);
   const [includeCustomProfiles, setIncludeCustomProfiles] = useState(false);
   const [preview, setPreview] = useState<PolicyPreview>();
   const [confirmed, setConfirmed] = useState(false);
@@ -87,11 +91,18 @@ export default function BulkPolicyDrawer({
       (libraryQuery.data ?? []).map((library) => ({ id: library.folder_id, name: library.name })),
     [libraryQuery.data],
   );
+  const explicitPlans = useMemo(() => (plans && plans.length > 0 ? plans : undefined), [plans]);
+  const cohortPlans = useMemo(() => plansFromCohorts(cohorts), [cohorts]);
+  const selectablePlans =
+    explicitPlans ?? (manualPlanEntry || cohortPlans.length === 0 ? undefined : cohortPlans);
+  const canToggleManualPlan =
+    !explicitPlans && cohortPlans.length > 0 && draft.operation === "template";
   const visibleJob = polledJob.data ?? submittedJob;
   const cohortID = draft.cohortID;
 
   useEffect(() => {
     setStep(1);
+    setManualPlanEntry(false);
     setPreview(undefined);
     setConfirmed(false);
     setSubmittedJob(undefined);
@@ -260,10 +271,28 @@ export default function BulkPolicyDrawer({
                   clearPreview();
                 }}
                 cohorts={cohorts}
+                plans={selectablePlans}
                 libraries={libraries}
                 error={validationError}
                 radioName="people-policy"
               />
+              {canToggleManualPlan ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => setManualPlanEntry((current) => !current)}
+                  >
+                    {bt(
+                      manualPlanEntry
+                        ? "bloem.admin.people.bulkPolicy.chooseFromKnownPlans"
+                        : "bloem.admin.people.bulkPolicy.enterDifferentPlanKey",
+                    )}
+                  </Button>
+                </div>
+              ) : null}
               <CustomProfilesOption
                 checked={includeCustomProfiles}
                 onCheckedChange={(checked) => {
@@ -368,6 +397,31 @@ export default function BulkPolicyDrawer({
       </SheetContent>
     </Sheet>
   );
+}
+
+function plansFromCohorts(cohorts: EntitlementCohort[]): PlanChoice[] {
+  const byKey = new Map<string, { name: string; revision: number; namePriority: number }>();
+  for (const cohort of cohorts) {
+    const key = cohort.source_template_key?.trim();
+    const revision = cohort.source_template_revision;
+    if (!key || !revision || !Number.isInteger(revision) || revision <= 0) continue;
+    const isExact = cohort.derivation_kind === "exact_template";
+    const namePriority = isExact ? (cohort.archived ? 1 : 2) : 0;
+    const candidateName = isExact && cohort.name.trim() ? cohort.name.trim() : key;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, { name: candidateName, revision, namePriority });
+      continue;
+    }
+    if (revision > existing.revision) existing.revision = revision;
+    if (namePriority > existing.namePriority) {
+      existing.name = candidateName;
+      existing.namePriority = namePriority;
+    }
+  }
+  return [...byKey.entries()]
+    .map(([key, value]) => ({ key, name: value.name, revision: value.revision }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function newIdempotencyKey(): string {

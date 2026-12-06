@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_CONTEXTS_QUERY_KEY,
   AdminContextProvider,
   OrganizationContextGuard,
   PlatformContextGuard,
@@ -398,5 +399,112 @@ describe("AdminContextProvider", () => {
 
     expect(await screen.findByRole("heading", { name: "Platform" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Org A" })).not.toBeInTheDocument();
+  });
+
+  it("refreshes available contexts and active policy revision on query invalidation without clearing the session", async () => {
+    window.localStorage.setItem("silo-admin-context", "organization:org-a");
+    let refreshed = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/bloem/v2/organizations") {
+          if (!refreshed) return Promise.resolve(organizationsResponse());
+          return Promise.resolve(
+            jsonResponse({
+              organizations: [
+                {
+                  id: "org-a",
+                  slug: "org-a",
+                  name: "Org A Renamed",
+                  default: true,
+                  membership_id: "membership-a",
+                  membership_role: "admin",
+                  policy_revision: 12,
+                  security_revision: 15,
+                },
+                {
+                  id: "org-c",
+                  slug: "org-c",
+                  name: "Org C",
+                  default: false,
+                  membership_id: "membership-c",
+                  membership_role: "admin",
+                  policy_revision: 1,
+                  security_revision: 1,
+                },
+              ],
+            }),
+          );
+        }
+        const body = JSON.parse(String(init?.body ?? "{}")) as { organization_id?: string };
+        if (body.organization_id === "org-c") {
+          return Promise.resolve(
+            jsonResponse({
+              access_token: "token-organization:org-c",
+              expires_at: "2026-08-13T12:15:00Z",
+              context: {
+                key: "organization:org-c",
+                scope: "organization",
+                organization_id: "org-c",
+                name: "Org C",
+                status: "active",
+                authority: "platform_admin",
+                policy_revision: 1,
+                security_revision: 1,
+              },
+            }),
+          );
+        }
+        return Promise.resolve(sessionResponse("organization:org-a"));
+      }),
+    );
+
+    function RefreshHarness() {
+      const context = useAdminContext();
+      return (
+        <>
+          <h1 tabIndex={-1}>{context.active?.name ?? "Choose context"}</h1>
+          <span data-testid="policy-rev">{context.active?.policyRevision ?? ""}</span>
+          <span data-testid="available-keys">{context.available.map((c) => c.key).join(",")}</span>
+          <button type="button" onClick={() => void context.switchContext("organization:org-c")}>
+            Switch to Org C
+          </button>
+        </>
+      );
+    }
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/organization"]}>
+          <AdminContextProvider user={platformAdmin}>
+            <Routes>
+              <Route path="/admin/organization" element={<RefreshHarness />} />
+            </Routes>
+          </AdminContextProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Org A" })).toBeInTheDocument();
+    expect(screen.getByTestId("policy-rev")).toHaveTextContent("7");
+    expect(screen.getByTestId("available-keys")).toHaveTextContent(
+      "platform,organization:org-a,organization:org-b",
+    );
+
+    refreshed = true;
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ADMIN_CONTEXTS_QUERY_KEY });
+    });
+
+    expect(await screen.findByRole("heading", { name: "Org A Renamed" })).toBeInTheDocument();
+    expect(screen.getByTestId("policy-rev")).toHaveTextContent("12");
+    expect(screen.getByTestId("available-keys")).toHaveTextContent(
+      "platform,organization:org-a,organization:org-c",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch to Org C" }));
+    expect(await screen.findByRole("heading", { name: "Org C" })).toBeInTheDocument();
   });
 });

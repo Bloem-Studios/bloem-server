@@ -19,8 +19,8 @@ type profileIdentityQuerier interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
-// ProfileIdentityResolver selects the single default-organization membership
-// used by Silo-compatible profile creation.
+// ProfileIdentityResolver selects the account's single active organization
+// membership used by Silo-compatible profile creation.
 type ProfileIdentityResolver struct {
 	list func(context.Context, int) ([]LegacyProfileIdentity, error)
 }
@@ -36,8 +36,7 @@ func NewProfileIdentityResolver(query profileIdentityQuerier) *ProfileIdentityRe
 				JOIN users ON users.id = memberships.account_id
 				WHERE memberships.account_id = $1
 				  AND memberships.status = 'active'
-				  AND organizations.is_default
-				  AND organizations.status <> 'suspended'
+				  AND (organizations.status = 'active' OR (organizations.is_default AND organizations.status = 'initializing'))
 				ORDER BY memberships.id`, accountID)
 			if err != nil {
 				return nil, fmt.Errorf("query legacy profile identity: %w", err)
@@ -77,8 +76,9 @@ func CreationOrganization(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok && id != uuid.Nil
 }
 
-// ResolveLegacyProfileIdentity resolves only the default organization. It
-// rejects missing or ambiguous state instead of choosing an arbitrary tenant.
+// ResolveLegacyProfileIdentity resolves the account's single usable
+// organization membership. It rejects missing or ambiguous state instead of
+// choosing an arbitrary tenant.
 func (r *ProfileIdentityResolver) ResolveLegacyProfileIdentity(ctx context.Context, accountID int) (uuid.UUID, *int64, error) {
 	if r == nil || r.list == nil {
 		return uuid.Nil, nil, ErrTenantUnavailable

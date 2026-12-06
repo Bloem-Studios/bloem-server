@@ -416,5 +416,9 @@
   "bloem.admin.organization.storage.title": "Storage sources",
   "@bloem.admin.organization.storage.title": { "description": "Organization Storage sources page: page title (browser tab) and heading." },
   "bloem.admin.organization.thisOrganization": "this organization",
-  "@bloem.admin.organization.thisOrganization": { "description": "Organization admin pages: stands in for the organization’s name inside a sentence while the name is not known." }
+  "@bloem.admin.organization.thisOrganization": { "description": "Organization admin pages: stands in for the organization’s name inside a sentence while the name is not known." },
+  "bloem.admin.people.bulkPolicy.chooseFromKnownPlans": "Choose from known plans",
+  "@bloem.admin.people.bulkPolicy.chooseFromKnownPlans": { "description": "Bulk policy drawer (people): button that switches from typing a raw plan key back to choosing a known plan from a list." },
+  "bloem.admin.people.bulkPolicy.enterDifferentPlanKey": "Enter a different plan key",
+  "@bloem.admin.people.bulkPolicy.enterDifferentPlanKey": { "description": "Bulk policy drawer (people): button that switches from the known plans selector to typing a plan key and revision manually." }
 }

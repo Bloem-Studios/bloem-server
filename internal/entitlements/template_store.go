@@ -39,7 +39,7 @@ var (
 	// ErrProtectedTemplate reports an attempt to remove or weaken a built-in
 	// authorization boundary.
 	ErrProtectedTemplate = errors.New("entitlements: protected template")
-	// ErrTenantNotFound reports an unknown or non-Park tenant organization.
+	// ErrTenantNotFound reports an unknown organization.
 	ErrTenantNotFound = errors.New("entitlements: tenant not found")
 	// ErrAccountNotFound reports an account outside the asserted organization.
 	ErrAccountNotFound = errors.New("entitlements: account not found")
@@ -365,15 +365,16 @@ func (s *Store) GetDefaultAccountEntitlement(ctx context.Context, accountID int)
 	return result, nil
 }
 
-// GetOrganizationEntitlement loads one Park tenant without exposing custom
-// groups. A tenant that has not yet been reconciled returns zero managed-group
-// fields alongside its quota layer.
+// GetOrganizationEntitlement loads one organization's managed default group
+// and optional quota layer without exposing custom groups. An organization
+// that has not yet been reconciled returns zero managed-group fields alongside
+// its quota layer.
 func (s *Store) GetOrganizationEntitlement(ctx context.Context, organizationID uuid.UUID) (OrganizationEntitlement, error) {
 	var result OrganizationEntitlement
 	result.OrganizationID = organizationID
 	if err := s.pool.QueryRow(ctx, `
-		SELECT slots,transcodes FROM organizations
-		WHERE id=$1 AND external_service_id IS NOT NULL`, organizationID).Scan(&result.Slots, &result.Transcodes); errors.Is(err, pgx.ErrNoRows) {
+		SELECT COALESCE(slots, 0), COALESCE(transcodes, 0) FROM organizations
+		WHERE id=$1`, organizationID).Scan(&result.Slots, &result.Transcodes); errors.Is(err, pgx.ErrNoRows) {
 		return OrganizationEntitlement{}, ErrTenantNotFound
 	} else if err != nil {
 		return OrganizationEntitlement{}, fmt.Errorf("entitlements: load tenant quota layer: %w", err)
@@ -460,7 +461,7 @@ func (s *Store) applyAccountTemplateInTx(ctx context.Context, tx pgx.Tx, organiz
 	}
 	effectivePolicy := exact.Policy
 	if !exactFound {
-		effectivePolicy, err = resolveMaterializedPolicy(ctx, tx, template.Policy)
+		effectivePolicy, err = resolveMaterializedPolicyForOrganization(ctx, tx, organizationID, template.Policy)
 		if err != nil {
 			return ApplyResult{}, err
 		}
@@ -1007,7 +1008,7 @@ func (s *Store) applyTemplateInTx(ctx context.Context, tx pgx.Tx, tenantID uuid.
 	var tenantIDLocked uuid.UUID
 	if err := tx.QueryRow(ctx, `
 		SELECT id FROM organizations
-		WHERE id=$1 AND external_service_id IS NOT NULL
+		WHERE id=$1
 		FOR UPDATE`, tenantID).Scan(&tenantIDLocked); errors.Is(err, pgx.ErrNoRows) {
 		return ApplyResult{}, ErrTenantNotFound
 	} else if err != nil {
@@ -1035,7 +1036,7 @@ func (s *Store) applyTemplateInTx(ctx context.Context, tx pgx.Tx, tenantID uuid.
 		effectivePolicy = exact.Policy
 		group, err = loadMaterializationGroupByID(ctx, tx, tenantID, exact.AccessGroupID)
 	} else {
-		effectivePolicy, err = resolveMaterializedPolicy(ctx, tx, template.Policy)
+		effectivePolicy, err = resolveMaterializedPolicyForOrganization(ctx, tx, tenantID, template.Policy)
 		if err == nil {
 			group, err = loadMaterializationGroup(ctx, tx, tenantID)
 		}
@@ -1216,14 +1217,87 @@ func (s *Store) applyTemplateInTx(ctx context.Context, tx pgx.Tx, tenantID uuid.
 	return result, nil
 }
 
+const (
+	resolvePlatformEnabledLibrariesQuery = `
+		SELECT f.id
+		FROM media_folders f
+		JOIN resource_owners ro ON ro.id = f.owner_id
+		WHERE f.enabled
+		  AND ro.kind = 'platform'
+		ORDER BY f.id`
+
+	resolveOrganizationEnabledLibrariesQuery = `
+		SELECT f.id
+		FROM media_folders f
+		JOIN resource_owners ro ON ro.id = f.owner_id
+		WHERE f.enabled
+		  AND (
+			(ro.kind = 'organization' AND ro.organization_id = $1)
+			OR (
+				ro.kind = 'platform'
+				AND (
+					EXISTS (
+						SELECT 1 FROM organization_entitlements e
+						WHERE e.organization_id = $1
+						  AND e.root_owner_id = ro.id
+						  AND e.media_folder_id = f.id
+						  AND e.status = 'active'
+					)
+					OR (
+						NOT EXISTS (
+							SELECT 1 FROM organization_entitlements e
+							WHERE e.organization_id = $1
+							  AND e.media_folder_id = f.id
+						)
+						AND EXISTS (
+							SELECT 1 FROM entitlement_bundle_members m
+							JOIN entitlement_bundles b
+							  ON b.id = m.bundle_id
+							 AND b.active_revision = m.bundle_revision
+							WHERE b.is_organization_creation_default
+							  AND m.root_owner_id = ro.id
+							  AND m.media_folder_id = f.id
+						)
+					)
+				)
+			)
+		  )
+		ORDER BY f.id`
+)
+
+// resolveMaterializedPolicy expands a dynamic (nil) LibraryIDs selection to
+// enabled platform-owned libraries so organization-private folders never cross
+// organization boundaries when no target organization is specified.
 func resolveMaterializedPolicy(ctx context.Context, tx pgx.Tx, policy Policy) (Policy, error) {
 	if policy.LibraryIDs != nil {
 		return policy, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM media_folders WHERE enabled ORDER BY id`)
+	rows, err := tx.Query(ctx, resolvePlatformEnabledLibrariesQuery)
 	if err != nil {
 		return Policy{}, fmt.Errorf("entitlements: resolve enabled libraries: %w", err)
 	}
+	return scanResolvedLibraryIDs(rows, policy)
+}
+
+// resolveMaterializedPolicyForOrganization expands a dynamic (nil) LibraryIDs
+// selection strictly to enabled folders owned by organizationID or platform
+// folders actively entitled (or in the creation-default starting set when no
+// explicit entitlement state exists yet) for organizationID.
+func resolveMaterializedPolicyForOrganization(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, policy Policy) (Policy, error) {
+	if policy.LibraryIDs != nil {
+		return policy, nil
+	}
+	if organizationID == uuid.Nil {
+		return resolveMaterializedPolicy(ctx, tx, policy)
+	}
+	rows, err := tx.Query(ctx, resolveOrganizationEnabledLibrariesQuery, organizationID)
+	if err != nil {
+		return Policy{}, fmt.Errorf("entitlements: resolve organization enabled libraries: %w", err)
+	}
+	return scanResolvedLibraryIDs(rows, policy)
+}
+
+func scanResolvedLibraryIDs(rows pgx.Rows, policy Policy) (Policy, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var id int

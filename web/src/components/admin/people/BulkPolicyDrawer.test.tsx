@@ -459,4 +459,106 @@ describe("BulkPolicyDrawer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review the accounts again" }));
     expect(retrySelection).toHaveBeenCalledOnce();
   });
+
+  it("offers a plan selector when plans are passed and builds a template preview command", async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    vi.mocked(adminV2Api).mockImplementation(async (path, init) => {
+      if (path === "/organization/libraries") return libraries as never;
+      if (path === "/organization/people/policy-previews") {
+        requestBody = JSON.parse(String(init?.body));
+        return { preview } as never;
+      }
+      throw new Error(`unexpected ${path}`);
+    });
+
+    renderDrawer({
+      plans: [
+        { key: "family", name: "Family", revision: 3 },
+        { key: "standard", name: "Standard", revision: 5 },
+      ],
+    });
+    await goToOperationStep();
+    await userEvent.click(screen.getByRole("radio", { name: "Put on a plan" }));
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Plan" }), "family");
+    expect(screen.getByRole("combobox", { name: "Revision" })).toHaveValue("3");
+    expect(
+      screen.queryByRole("button", { name: "Enter a different plan key" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => expect(requestBody).toBeDefined());
+    expect(requestBody).toMatchObject({
+      command: {
+        kind: "apply_entitlement_template",
+        template_key: "family",
+        template_revision: 3,
+      },
+    });
+  });
+
+  it("derives selectable plans from cohorts and allows switching to manual plan key entry", async () => {
+    let requestBody: Record<string, unknown> | undefined;
+    vi.mocked(adminV2Api).mockImplementation(async (path, init) => {
+      if (path === "/organization/libraries") return libraries as never;
+      if (path === "/organization/people/policy-previews") {
+        requestBody = JSON.parse(String(init?.body));
+        return { preview } as never;
+      }
+      throw new Error(`unexpected ${path}`);
+    });
+
+    renderDrawer();
+    await goToOperationStep();
+    await userEvent.click(screen.getByRole("radio", { name: "Put on a plan" }));
+
+    const planSelect = screen.getByRole("combobox", { name: "Plan" });
+    await userEvent.selectOptions(planSelect, "standard");
+    expect(screen.getByRole("combobox", { name: "Revision" })).toHaveValue("4");
+
+    await userEvent.click(screen.getByRole("button", { name: "Enter a different plan key" }));
+    const keyInput = screen.getByRole("textbox", { name: "Plan key" });
+    const revInput = screen.getByRole("spinbutton", { name: "Revision" });
+    expect(keyInput).toHaveValue("standard");
+    expect(revInput).toHaveValue(4);
+
+    await userEvent.clear(keyInput);
+    await userEvent.type(keyInput, "cinema");
+    await userEvent.clear(revInput);
+    await userEvent.type(revInput, "2");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    await waitFor(() => expect(requestBody).toBeDefined());
+    expect(requestBody).toMatchObject({
+      command: {
+        kind: "apply_entitlement_template",
+        template_key: "cinema",
+        template_revision: 2,
+      },
+    });
+  });
+
+  it("falls back to manual plan key and revision inputs when no plans are available", async () => {
+    vi.mocked(adminV2Api).mockImplementation(async (path) => {
+      if (path === "/organization/libraries") return libraries as never;
+      throw new Error(`unexpected ${path}`);
+    });
+
+    renderDrawer({
+      cohorts: [
+        {
+          ...standard,
+          source_template_key: undefined,
+          source_template_revision: undefined,
+          derivation_kind: "managed_default",
+        },
+      ],
+    });
+    await goToOperationStep();
+    await userEvent.click(screen.getByRole("radio", { name: "Put on a plan" }));
+
+    expect(screen.getByRole("textbox", { name: "Plan key" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Revision" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Plan" })).not.toBeInTheDocument();
+  });
 });

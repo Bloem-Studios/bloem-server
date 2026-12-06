@@ -47,7 +47,7 @@ func (s *TenantGroupStore) CreatePolicy(ctx context.Context, organizationID uuid
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := lockTenantGroupWriters(ctx, tx); err != nil {
+	if err := lockTenantGroupWriters(ctx, tx, organizationID); err != nil {
 		return nil, err
 	}
 	if input.IsDefault {
@@ -109,11 +109,7 @@ func (s *TenantGroupStore) CreatePolicy(ctx context.Context, organizationID uuid
 	return result, nil
 }
 
-func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organizationID uuid.UUID, id int64, input TenantUpdateGroupInput, guard GroupPrecondition) (*TenantGroup, error) {
-	if !guard.valid() {
-		return nil, ErrGroupInvalidPrecondition
-	}
-
+func buildTenantGroupPatch(input TenantUpdateGroupInput) tenantGroupPatch {
 	patch := tenantGroupPatch{}
 	if input.Name != nil {
 		patch.assign("name", strings.TrimSpace(*input.Name))
@@ -166,6 +162,35 @@ func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organiza
 	if input.IsDefault != nil {
 		patch.assign("is_default", *input.IsDefault)
 	}
+	return patch
+}
+
+func bumpGroupMemberPolicyRevisions(ctx context.Context, exec groupExecer, organizationID uuid.UUID, groupID int64) error {
+	if _, err := exec.Exec(ctx, `
+		UPDATE users
+		SET access_policy_revision = access_policy_revision + 1
+		WHERE id IN (SELECT account_id FROM organization_memberships WHERE organization_id = $1)
+		  AND (
+			users.access_group_id = $2
+			OR EXISTS (
+				SELECT 1
+				FROM user_profiles up
+				WHERE up.organization_id = $1
+				  AND up.user_id = users.id
+				  AND up.access_group_id = $2
+			)
+		  )`, organizationID, groupID); err != nil {
+		return fmt.Errorf("bumping access group member revisions: %w", err)
+	}
+	return nil
+}
+
+func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organizationID uuid.UUID, id int64, input TenantUpdateGroupInput, guard GroupPrecondition) (*TenantGroup, error) {
+	if !guard.valid() {
+		return nil, ErrGroupInvalidPrecondition
+	}
+
+	patch := buildTenantGroupPatch(input)
 	sets, args := patch.sets, patch.args
 	arg := len(args) + 1
 
@@ -175,7 +200,7 @@ func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organiza
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := lockTenantGroupWriters(ctx, tx); err != nil {
+	if err := lockTenantGroupWriters(ctx, tx, organizationID); err != nil {
 		return nil, err
 	}
 	currentGroup, err := lockTenantGroup(ctx, tx, organizationID, id, guard)
@@ -203,10 +228,8 @@ func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organiza
 			return nil, fmt.Errorf("clearing previous default access group: %w", err)
 		}
 	}
-	if input.IsDefault != nil && !*input.IsDefault {
-		if current.IsDefault {
-			return nil, ErrDefaultGroupRequired
-		}
+	if input.IsDefault != nil && !*input.IsDefault && current.IsDefault {
+		return nil, ErrDefaultGroupRequired
 	}
 
 	sets = append(sets, "updated_at = NOW()")
@@ -223,17 +246,8 @@ func (s *TenantGroupStore) UpdatePolicyConditional(ctx context.Context, organiza
 		return nil, ErrGroupNotFound
 	}
 	if authorizationChanged {
-		if _, err := tx.Exec(ctx, `
-			UPDATE users
-			SET access_policy_revision = access_policy_revision + 1
-			WHERE id IN (SELECT account_id FROM organization_memberships WHERE organization_id = $1)
-			  AND id IN (
-				SELECT DISTINCT user_id
-				FROM user_profiles
-				WHERE organization_id = $1
-				  AND access_group_id = $2
-			)`, organizationID, id); err != nil {
-			return nil, fmt.Errorf("bumping access group member revisions: %w", err)
+		if err := bumpGroupMemberPolicyRevisions(ctx, tx, organizationID, id); err != nil {
+			return nil, err
 		}
 	}
 	result, err := getTenantGroup(ctx, tx, organizationID, id)

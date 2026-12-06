@@ -10076,10 +10076,22 @@
       "value": "Checking…"
     }
   ],
+  "bloem.admin.people.bulkPolicy.chooseFromKnownPlans": [
+    {
+      "type": 0,
+      "value": "Choose from known plans"
+    }
+  ],
   "bloem.admin.people.bulkPolicy.confirm": [
     {
       "type": 0,
       "value": "Confirm"
+    }
+  ],
+  "bloem.admin.people.bulkPolicy.enterDifferentPlanKey": [
+    {
+      "type": 0,
+      "value": "Enter a different plan key"
     }
   ],
   "bloem.admin.people.bulkPolicy.forAccountsIn": [

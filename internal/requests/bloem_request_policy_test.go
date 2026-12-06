@@ -7,13 +7,14 @@ import (
 	"os"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/metadata/tmdb"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type requestPolicyFixture struct {
@@ -289,6 +290,13 @@ func TestBloemRequestPolicyPreservesLegacyAndOrdinarySiloDatabase(t *testing.T) 
 	if err != nil || policy.Blocked || policy.MaxRequests != 90 || policy.WindowDays != 30 {
 		t.Fatalf("legacy account policy without viewer scope = %+v, %v", policy, err)
 	}
+	nonDefaultLegacyCtx := f.contextAs(t, f.account, f.org, "")
+	nonDefaultTenant, _ := tenancy.FromContext(nonDefaultLegacyCtx)
+	nonDefaultTenant.Legacy = true
+	policy, err = service.EffectivePolicy(tenancy.WithContext(t.Context(), nonDefaultTenant), f.account)
+	if err != nil || !policy.Blocked || policy.MaxRequests != 1 || policy.WindowDays != 21 {
+		t.Fatalf("profile-less non-default legacy policy = %+v, %v", policy, err)
+	}
 	ordinary := NewService(NewRepository(f.pool, nil), nil, nil)
 	ordinary.SetUserRepository(auth.NewUserRepository(f.pool))
 	ordinary.SetGroupPolicyProvider(requestGroupProvider{group: &access.GroupPolicy{RequestsAllowed: true}})
@@ -362,5 +370,58 @@ func TestBloemRequestPolicyQuotaCountsAndInternalEnrichmentDatabase(t *testing.T
 	})
 	if err != nil || page == nil || len(page.Results) != 1 || page.Results[0].Request.RequestID != requestID {
 		t.Fatalf("internal enrichment lost profile policy: page=%+v error=%v", page, err)
+	}
+}
+
+func TestValidateRequestAccessSubjectNonDefaultAndDefaultOrganizations(t *testing.T) {
+	base := tenancy.Context{
+		AccountID:           17,
+		OrganizationID:      uuid.New(),
+		MembershipID:        uuid.New(),
+		OrganizationStatus:  tenancy.OrganizationActive,
+		OrganizationDefault: false,
+		MembershipStatus:    tenancy.MembershipActive,
+		PolicyRevision:      2,
+		SecurityRevision:    3,
+		Legacy:              true,
+	}
+
+	for _, tc := range []struct {
+		name    string
+		mutate  func(*tenancy.Context)
+		wantErr error
+	}{
+		{name: "active non-default legacy without profile"},
+		{name: "active default legacy without profile", mutate: func(c *tenancy.Context) { c.OrganizationDefault = true }},
+		{name: "initializing default legacy without profile", mutate: func(c *tenancy.Context) {
+			c.OrganizationDefault = true
+			c.OrganizationStatus = tenancy.OrganizationInitializing
+		}},
+		{name: "initializing non-default legacy rejected", mutate: func(c *tenancy.Context) {
+			c.OrganizationStatus = tenancy.OrganizationInitializing
+		}, wantErr: ErrForbidden},
+		{name: "suspended non-default org rejected", mutate: func(c *tenancy.Context) {
+			c.OrganizationStatus = tenancy.OrganizationSuspended
+		}, wantErr: ErrForbidden},
+		{name: "suspended non-default membership rejected", mutate: func(c *tenancy.Context) {
+			c.MembershipStatus = tenancy.MembershipSuspended
+		}, wantErr: ErrForbidden},
+		{name: "profile-less non-legacy request rejected", mutate: func(c *tenancy.Context) {
+			c.Legacy = false
+		}, wantErr: ErrForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tenant := base
+			if tc.mutate != nil {
+				tc.mutate(&tenant)
+			}
+			gotTenant, profileID, err := validateRequestAccessSubject(tenancy.WithContext(t.Context(), tenant), tenant.AccountID, nil)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("validateRequestAccessSubject error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && (gotTenant != tenant || profileID != "") {
+				t.Fatalf("got (%+v, %q), want (%+v, \"\")", gotTenant, profileID, tenant)
+			}
+		})
 	}
 }

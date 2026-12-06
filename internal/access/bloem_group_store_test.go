@@ -11,15 +11,18 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/Silo-Server/silo-server/migrations"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+
+	"github.com/Silo-Server/silo-server/migrations"
 )
 
 var accessGroupTestDatabaseConfig *pgxpool.Config
@@ -260,8 +263,8 @@ func TestGroupStoreResolvePolicyRejectsForeignOrMismatchedProfile(t *testing.T) 
 			OrganizationID: fixture.orgA,
 			AccountID:      accountA,
 		},
-		"legacy outside default organization": {
-			OrganizationID: fixture.orgB,
+		"legacy foreign organization": {
+			OrganizationID: fixture.orgA,
 			AccountID:      accountB,
 			Legacy:         true,
 		},
@@ -289,6 +292,82 @@ func TestGroupStoreResolvePolicyRejectsForeignOrMismatchedProfile(t *testing.T) 
 	})
 	if err != nil || policy == nil || policy.ID != groupA.ID {
 		t.Fatalf("ResolvePolicy(default-org legacy ceiling) = %#v, %v; want group %d", policy, err, groupA.ID)
+	}
+
+	policy, err = fixture.store.ResolvePolicy(ctx, GroupSubject{
+		OrganizationID: fixture.orgB,
+		AccountID:      accountB,
+		Legacy:         true,
+	})
+	if err != nil || policy == nil || policy.ID != groupB.ID {
+		t.Fatalf("ResolvePolicy(non-default-org legacy ceiling) = %#v, %v; want group %d", policy, err, groupB.ID)
+	}
+}
+
+type recordingGroupExec struct {
+	sql  string
+	args []any
+}
+
+func (r *recordingGroupExec) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	r.sql = sql
+	r.args = args
+	return pgconn.CommandTag{}, nil
+}
+
+func TestLockTenantGroupWritersUsesPerOrgAdvisoryLock(t *testing.T) {
+	orgID := uuid.New()
+	rec := &recordingGroupExec{}
+	if err := lockTenantGroupWriters(context.Background(), rec, orgID); err != nil {
+		t.Fatalf("lockTenantGroupWriters() error = %v", err)
+	}
+	if strings.Contains(rec.sql, "LOCK TABLE") {
+		t.Fatalf("lockTenantGroupWriters() must not use global table lock: %s", rec.sql)
+	}
+	if !strings.Contains(rec.sql, "pg_advisory_xact_lock") {
+		t.Fatalf("lockTenantGroupWriters() SQL = %q, want pg_advisory_xact_lock", rec.sql)
+	}
+	wantKey := tenantGroupWritersLockPrefix + orgID.String()
+	if len(rec.args) != 1 || rec.args[0] != wantKey {
+		t.Fatalf("args = %#v, want [%q]", rec.args, wantKey)
+	}
+}
+
+func TestSubjectGroupPolicyStatementAllowsNonDefaultLegacyOrg(t *testing.T) {
+	orgID := uuid.New()
+	query, args, err := subjectGroupPolicyStatement(GroupSubject{
+		OrganizationID: orgID,
+		AccountID:      99,
+		Legacy:         true,
+	})
+	if err != nil {
+		t.Fatalf("subjectGroupPolicyStatement() error = %v", err)
+	}
+	if strings.Contains(query, "is_default") {
+		t.Fatalf("legacy subjectGroupPolicyStatement must not hardcode is_default: %s", query)
+	}
+	if !strings.Contains(query, "o.id = $1") || !strings.Contains(query, "o.id = m.organization_id") {
+		t.Fatalf("legacy subjectGroupPolicyStatement must scope to subject organization: %s", query)
+	}
+	if len(args) != 2 || args[0] != orgID || args[1] != 99 {
+		t.Fatalf("args = %#v, want [%s 99]", args, orgID)
+	}
+}
+
+func TestBumpGroupMemberPolicyRevisionsCoversAccountAndProfileAssignments(t *testing.T) {
+	orgID := uuid.New()
+	rec := &recordingGroupExec{}
+	if err := bumpGroupMemberPolicyRevisions(context.Background(), rec, orgID, 55); err != nil {
+		t.Fatalf("bumpGroupMemberPolicyRevisions() error = %v", err)
+	}
+	if !strings.Contains(rec.sql, "users.access_group_id = $2") ||
+		!strings.Contains(rec.sql, "EXISTS") ||
+		!strings.Contains(rec.sql, "user_profiles") ||
+		!strings.Contains(rec.sql, "up.access_group_id = $2") {
+		t.Fatalf("bumpGroupMemberPolicyRevisions SQL must cover both account and profile assignments: %s", rec.sql)
+	}
+	if len(rec.args) != 2 || rec.args[0] != orgID || rec.args[1] != int64(55) {
+		t.Fatalf("args = %#v, want [%s 55]", rec.args, orgID)
 	}
 }
 

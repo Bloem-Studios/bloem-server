@@ -6,13 +6,14 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Silo-Server/silo-server/internal/access"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	evt "github.com/Silo-Server/silo-server/internal/events"
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/google/uuid"
 )
 
 type bloemSocketSessions interface {
@@ -124,10 +125,7 @@ func (h *bloemSocketAuthority) validate(ctx context.Context, identity evt.Socket
 		}
 	}
 	tenant := binding.Tenant
-	if tenant.AccountID != identity.UserID || tenant.OrganizationID == uuid.Nil || tenant.MembershipID == uuid.Nil || tenant.PolicyRevision <= 0 || tenant.SecurityRevision <= 0 {
-		return ctx, nil, evt.ErrSocketTicket
-	}
-	if !tenant.Legacy || !tenant.OrganizationDefault {
+	if !bloemSocketTenantValid(tenant, identity.UserID) {
 		return ctx, nil, evt.ErrSocketTicket
 	}
 	fresh, err := h.tenants.Resolve(checkCtx, identity.UserID, &tenant.OrganizationID, tenant.Legacy)
@@ -245,6 +243,15 @@ func bloemSocketPrincipalMatches(claims auth.Claims, identity evt.SocketIdentity
 		claims.AccountIncarnationID != "" && claims.ExpiresAt != nil && claims.ExpiresAt.Equal(identity.AccessExpiresAt) && identity.AccessExpiresAt.After(time.Now()) &&
 		bloemSocketSameImpersonator(claims.ImpersonatorUserID, identity.ImpersonatorUserID) &&
 		(claims.ImpersonatorUserID == nil || (*claims.ImpersonatorUserID > 0 && *claims.ImpersonatorUserID != claims.UserID))
+}
+
+func bloemSocketTenantValid(tenant tenancy.Context, accountID int) bool {
+	orgUsable := tenant.OrganizationStatus == tenancy.OrganizationActive ||
+		(tenant.OrganizationDefault && tenant.OrganizationStatus == tenancy.OrganizationInitializing)
+	return tenant.AccountID == accountID && tenant.OrganizationID != uuid.Nil &&
+		tenant.MembershipID != uuid.Nil && tenant.Legacy &&
+		tenant.MembershipStatus == tenancy.MembershipActive && orgUsable &&
+		tenant.PolicyRevision > 0 && tenant.SecurityRevision > 0
 }
 
 func bloemSocketSameImpersonator(a, b *int) bool {

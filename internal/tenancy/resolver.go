@@ -23,8 +23,10 @@ func NewResolver(store resolverStore) *Resolver {
 	return &Resolver{store: store}
 }
 
-// Resolve returns the account's active tenant context. A default organization is
-// considered only for legacy requests that do not specify an organization.
+// Resolve returns the account's active tenant context. When
+// requestedOrganizationID is nil, only legacy requests may fall back to the
+// account's own organization (or the deployment default when no membership
+// exists).
 func (r *Resolver) Resolve(ctx context.Context, accountID int, requestedOrganizationID *uuid.UUID, legacy bool) (Context, error) {
 	if r == nil || r.store == nil {
 		return Context{}, ErrTenantUnavailable
@@ -53,9 +55,10 @@ func (r *Resolver) ResolveProfile(ctx context.Context, accountID int, organizati
 	return resolveTenant(accountID, organization, membership, member, organization.Default)
 }
 
-// read loads the organization (the deployment default when organizationID is
-// nil) and accountID's membership in it in one statement. member is false when
-// the account has no membership there; resolveTenant reports that only after
+// read loads the organization (the account's own organization, or the
+// deployment default when it holds no membership, when organizationID is nil)
+// and accountID's membership in it in one statement. member is false when the
+// account has no membership there; resolveTenant reports that only after
 // judging the organization.
 func (r *Resolver) read(ctx context.Context, accountID int, organizationID *uuid.UUID) (organization Organization, membership Membership, member bool, err error) {
 	organization, membership, err = r.store.OrganizationMembership(ctx, accountID, organizationID)
@@ -79,7 +82,7 @@ func resolveTenant(accountID int, organization Organization, membership Membersh
 	if organization.Status == OrganizationSuspended {
 		return Context{}, ErrTenantSuspended
 	}
-	if !legacy && (organization.Status != OrganizationActive || organization.OwnerAccountID == nil) {
+	if !(legacy && organization.Default) && (organization.Status != OrganizationActive || organization.OwnerAccountID == nil) {
 		return Context{}, ErrOwnershipResolutionRequired
 	}
 	if !member {

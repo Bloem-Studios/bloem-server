@@ -737,6 +737,98 @@ func TestConfirmedDynamicPreviewAndApplyUseOneSnapshot(t *testing.T) {
 	require.NoError(t, tx.Commit(ctx))
 }
 
+func TestApplyTemplateDynamicLibrariesScopeToTargetOrganization(t *testing.T) {
+	ctx, pool, store := entitlementTestStore(t)
+	tenantStore := tenancy.NewStore(pool)
+	suffix := entitlementTestKey(t, "org-scope")
+
+	entitledPlatformID := insertEntitlementLibrary(t, ctx, pool, "entitled-platform-"+suffix, true)
+	revokedPlatformID := insertEntitlementLibrary(t, ctx, pool, "revoked-platform-"+suffix, true)
+
+	orgA, err := tenantStore.CreateTenantOrganization(ctx, tenancy.CreateTenantOrganizationInput{
+		Name: "Org A " + suffix, ExternalOperatorID: "op-a-" + suffix,
+		ExternalServiceID: "svc-a-" + suffix, Slots: 3, Transcodes: 2,
+	})
+	require.NoError(t, err)
+	orgB, err := tenantStore.CreateTenantOrganization(ctx, tenancy.CreateTenantOrganizationInput{
+		Name: "Org B " + suffix, ExternalOperatorID: "op-b-" + suffix,
+		ExternalServiceID: "svc-b-" + suffix, Slots: 3, Transcodes: 2,
+	})
+	require.NoError(t, err)
+
+	var ownerA, ownerB uuid.UUID
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM resource_owners WHERE kind='organization' AND organization_id=$1`, orgA.ID).Scan(&ownerA))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM resource_owners WHERE kind='organization' AND organization_id=$1`, orgB.ID).Scan(&ownerB))
+
+	var orgAPrivateID, orgBPrivateID int
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO media_folders (type, name, enabled, owner_id)
+		VALUES ('movies', $1, true, $2) RETURNING id`, "org-a-private-"+suffix, ownerA).Scan(&orgAPrivateID))
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO media_folders (type, name, enabled, owner_id)
+		VALUES ('movies', $1, true, $2) RETURNING id`, "org-b-private-"+suffix, ownerB).Scan(&orgBPrivateID))
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM media_folders WHERE id = ANY($1)`, []int{orgAPrivateID, orgBPrivateID})
+	})
+
+	_, err = pool.Exec(ctx, `
+		UPDATE organization_entitlements
+		SET status='revoked', revoked_at=now()
+		WHERE organization_id=$1 AND media_folder_id=$2`, orgA.ID, revokedPlatformID)
+	require.NoError(t, err)
+
+	template, err := store.Create(ctx, entitlements.CreateTemplateInput{
+		Key: suffix, Name: "Scoped dynamic " + suffix, Enabled: true, Policy: standardPolicy(nil),
+	})
+	require.NoError(t, err)
+
+	applied, err := store.ApplyTemplate(ctx, orgA.ID, template.Key, template.Revision, false)
+	require.NoError(t, err)
+	require.True(t, slices.Contains(applied.Policy.LibraryIDs, orgAPrivateID), "target org's own private library must be included")
+	require.True(t, slices.Contains(applied.Policy.LibraryIDs, entitledPlatformID), "actively entitled platform library must be included")
+	require.NotContains(t, applied.Policy.LibraryIDs, orgBPrivateID, "foreign org's private library must never leak")
+	require.NotContains(t, applied.Policy.LibraryIDs, revokedPlatformID, "revoked platform library must not be materialized")
+}
+
+func TestRegularOrganizationEntitlementReadAndApply(t *testing.T) {
+	ctx, pool, store := entitlementTestStore(t)
+	suffix := entitlementTestKey(t, "regular-org")
+
+	var orgID uuid.UUID
+	require.NoError(t, pool.QueryRow(ctx, `
+		INSERT INTO organizations (slug, name, status)
+		VALUES ($1, $2, 'active') RETURNING id`, "regular-"+suffix, "Regular "+suffix).Scan(&orgID))
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM access_groups WHERE organization_id=$1`, orgID)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM organizations WHERE id=$1`, orgID)
+	})
+
+	before, err := store.GetOrganizationEntitlement(ctx, orgID)
+	require.NoError(t, err)
+	require.Equal(t, orgID, before.OrganizationID)
+	require.Equal(t, 0, before.Slots)
+	require.Equal(t, 0, before.Transcodes)
+	require.Equal(t, int64(0), before.GroupID)
+
+	template, err := store.Create(ctx, entitlements.CreateTemplateInput{
+		Key: suffix, Name: "Regular org " + suffix, Enabled: true, Policy: standardPolicy([]int{}),
+	})
+	require.NoError(t, err)
+
+	applied, err := store.ApplyTemplate(ctx, orgID, template.Key, template.Revision, false)
+	require.NoError(t, err)
+	require.True(t, applied.Changed)
+
+	after, err := store.GetOrganizationEntitlement(ctx, orgID)
+	require.NoError(t, err)
+	require.Equal(t, applied.GroupID, after.GroupID)
+	require.Equal(t, template.Key, after.TemplateKey)
+	require.Equal(t, template.Revision, after.TemplateRevision)
+
+	_, err = store.GetOrganizationEntitlement(ctx, uuid.New())
+	require.ErrorIs(t, err, entitlements.ErrTenantNotFound)
+}
+
 func insertDirectEntitlementAccount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, organizationID uuid.UUID, defaultGroupID int64, label string) int {
 	t.Helper()
 	var accountID int

@@ -224,6 +224,100 @@ func TestResolverRejectsUnavailableOrUnsafeTenantState(t *testing.T) {
 	}
 }
 
+func TestResolverResolvesNonDefaultOrganizationForLegacy(t *testing.T) {
+	defaultOrgID := uuid.New()
+	defaultOrg := activeOrganizationWithID(defaultOrgID)
+	defaultOrg.Default = true
+
+	nonDefaultOrgID := uuid.New()
+	nonDefaultOrg := activeOrganizationWithID(nonDefaultOrgID)
+	membershipID := uuid.New()
+
+	t.Run("active non-default organization resolves when organizationID is nil", func(t *testing.T) {
+		resolver := NewResolver(resolverTestStore{
+			defaultOrganization: defaultOrg,
+			organizations: map[uuid.UUID]Organization{
+				defaultOrgID:    defaultOrg,
+				nonDefaultOrgID: nonDefaultOrg,
+			},
+			memberships: map[resolverMembershipKey]Membership{
+				{accountID: 17, organizationID: nonDefaultOrgID}: activeMembership(membershipID, nonDefaultOrgID, 17),
+			},
+		})
+
+		got, err := resolver.Resolve(context.Background(), 17, nil, true)
+		if err != nil {
+			t.Fatalf("Resolve: %v", err)
+		}
+		if got.OrganizationID != nonDefaultOrgID || got.MembershipID != membershipID || got.AccountID != 17 || got.OrganizationDefault || !got.Legacy {
+			t.Fatalf("Resolve = %#v, want legacy non-default organization context", got)
+		}
+
+		// Explicit organizationID must still be honored strictly.
+		if _, err := resolver.Resolve(context.Background(), 17, &defaultOrgID, true); !errors.Is(err, ErrTenantNotFoundOrHidden) {
+			t.Fatalf("explicit default org error = %v, want ErrTenantNotFoundOrHidden", err)
+		}
+	})
+
+	for _, tt := range []struct {
+		name             string
+		mutateOrg        func(*Organization)
+		mutateMembership func(*Membership)
+		wantErr          error
+	}{
+		{
+			name:             "suspended membership in non-default org",
+			mutateMembership: func(m *Membership) { m.Status = MembershipSuspended },
+			wantErr:          ErrTenantSuspended,
+		},
+		{
+			name:             "invited membership in non-default org",
+			mutateMembership: func(m *Membership) { m.Status = MembershipInvited },
+			wantErr:          ErrTenantNotFoundOrHidden,
+		},
+		{
+			name:      "suspended non-default org",
+			mutateOrg: func(o *Organization) { o.Status = OrganizationSuspended },
+			wantErr:   ErrTenantSuspended,
+		},
+		{
+			name:      "initializing non-default org rejected even for legacy",
+			mutateOrg: func(o *Organization) { o.Status = OrganizationInitializing },
+			wantErr:   ErrOwnershipResolutionRequired,
+		},
+		{
+			name:      "ownerless active non-default org rejected even for legacy",
+			mutateOrg: func(o *Organization) { o.OwnerAccountID = nil },
+			wantErr:   ErrOwnershipResolutionRequired,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			org := nonDefaultOrg
+			if tt.mutateOrg != nil {
+				tt.mutateOrg(&org)
+			}
+			membership := activeMembership(membershipID, nonDefaultOrgID, 17)
+			if tt.mutateMembership != nil {
+				tt.mutateMembership(&membership)
+			}
+			resolver := NewResolver(resolverTestStore{
+				defaultOrganization: defaultOrg,
+				organizations: map[uuid.UUID]Organization{
+					defaultOrgID:    defaultOrg,
+					nonDefaultOrgID: org,
+				},
+				memberships: map[resolverMembershipKey]Membership{
+					{accountID: 17, organizationID: nonDefaultOrgID}: membership,
+				},
+			})
+
+			if _, err := resolver.Resolve(context.Background(), 17, nil, true); !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Resolve error = %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 type resolverMembershipKey struct {
 	accountID      int
 	organizationID uuid.UUID
@@ -237,16 +331,26 @@ type resolverTestStore struct {
 }
 
 func (s resolverTestStore) OrganizationMembership(_ context.Context, accountID int, organizationID *uuid.UUID) (Organization, Membership, error) {
-	organization := s.defaultOrganization
 	if organizationID == nil {
+		for key, membership := range s.memberships {
+			if key.accountID == accountID {
+				if org, ok := s.organizations[key.organizationID]; ok {
+					return org, membership, nil
+				}
+			}
+		}
 		if s.defaultErr != nil {
 			return Organization{}, Membership{}, s.defaultErr
 		}
-	} else {
-		var ok bool
-		if organization, ok = s.organizations[*organizationID]; !ok {
-			return Organization{}, Membership{}, ErrOrganizationNotFound
+		membership, ok := s.memberships[resolverMembershipKey{accountID: accountID, organizationID: s.defaultOrganization.ID}]
+		if !ok {
+			return s.defaultOrganization, Membership{}, ErrMembershipNotFound
 		}
+		return s.defaultOrganization, membership, nil
+	}
+	organization, ok := s.organizations[*organizationID]
+	if !ok {
+		return Organization{}, Membership{}, ErrOrganizationNotFound
 	}
 	membership, ok := s.memberships[resolverMembershipKey{accountID: accountID, organizationID: organization.ID}]
 	if !ok {

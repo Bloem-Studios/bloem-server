@@ -286,3 +286,51 @@ func TestBloemPlaybackControlUpgradeUnavailable(t *testing.T) {
 	_, _, err = f.socket.Mint(f.authority.ctx, f.authority.identity, f.session.ID, controlInstallation)
 	assertBloemSocketRefusal(t, err, true)
 }
+
+func TestBloemSocketAllowsActiveNonDefaultOrganizationAndRejectsInactive(t *testing.T) {
+	t.Run("active non-default organization validates cleanly", func(t *testing.T) {
+		f, ctx := newBloemProfileSocketFixture(t)
+		f.tenants.tenant.OrganizationDefault = false
+		ctx = tenancy.WithContext(ctx, f.tenants.tenant)
+		ticket, err := f.h.Mint(ctx, f.identity)
+		if err != nil {
+			t.Fatalf("mint non-default org ticket: %v", err)
+		}
+		proof, err := f.h.Tickets.Consume(t.Context(), ticket)
+		if err != nil {
+			t.Fatalf("consume ticket: %v", err)
+		}
+		validated, _, err := f.h.Validate(t.Context(), proof)
+		if err != nil {
+			t.Fatalf("validate non-default org ticket: %v", err)
+		}
+		gotTenant, ok := tenancy.FromContext(validated)
+		if !ok || gotTenant != f.tenants.tenant || gotTenant.OrganizationDefault {
+			t.Fatalf("validated tenant = %+v (%v), want non-default %+v", gotTenant, ok, f.tenants.tenant)
+		}
+	})
+
+	for name, mutate := range map[string]func(*tenancy.Context){
+		"initializing non-default org": func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.OrganizationStatus = tenancy.OrganizationInitializing
+		},
+		"suspended non-default org": func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.OrganizationStatus = tenancy.OrganizationSuspended
+		},
+		"suspended non-default membership": func(c *tenancy.Context) {
+			c.OrganizationDefault = false
+			c.MembershipStatus = tenancy.MembershipSuspended
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, ctx := newBloemProfileSocketFixture(t)
+			mutate(&f.tenants.tenant)
+			ctx = tenancy.WithContext(ctx, f.tenants.tenant)
+			if _, err := f.h.Mint(ctx, f.identity); !errors.Is(err, evt.ErrSocketTicket) {
+				t.Fatalf("mint %s = %v, want ErrSocketTicket", name, err)
+			}
+		})
+	}
+}

@@ -185,20 +185,28 @@ func TestGroupStoreAuthorizationUpdatesBumpMemberRevisionsDB(t *testing.T) {
 		{name: "requests", input: UpdateGroupInput{RequestsAllowed: boolPtr(false)}},
 	}
 	wantRevision := int64(10)
+	wantLegacyRevision := int64(30)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			if _, err := store.Update(ctx, organizationID, group.ID, test.input); err != nil {
 				t.Fatalf("Update() error: %v", err)
 			}
 			wantRevision++
+			wantLegacyRevision++
 			if got := accessPolicyRevisionForUser(t, ctx, pool, memberID); got != wantRevision {
 				t.Fatalf("member revision = %d, want %d", got, wantRevision)
+			}
+			if got := accessPolicyRevisionForUser(t, ctx, pool, legacyOnlyID); got != wantLegacyRevision {
+				t.Fatalf("account-assigned member revision = %d, want %d", got, wantLegacyRevision)
 			}
 			if _, err := store.Update(ctx, organizationID, group.ID, test.input); err != nil {
 				t.Fatalf("no-op Update() error: %v", err)
 			}
 			if got := accessPolicyRevisionForUser(t, ctx, pool, memberID); got != wantRevision {
 				t.Fatalf("member revision after no-op = %d, want %d", got, wantRevision)
+			}
+			if got := accessPolicyRevisionForUser(t, ctx, pool, legacyOnlyID); got != wantLegacyRevision {
+				t.Fatalf("account-assigned member revision after no-op = %d, want %d", got, wantLegacyRevision)
 			}
 		})
 	}
@@ -218,8 +226,8 @@ func TestGroupStoreAuthorizationUpdatesBumpMemberRevisionsDB(t *testing.T) {
 	if got := accessPolicyRevisionForUser(t, ctx, pool, nonMemberID); got != 20 {
 		t.Fatalf("non-member revision after quality update = %d, want 20", got)
 	}
-	if got := accessPolicyRevisionForUser(t, ctx, pool, legacyOnlyID); got != 30 {
-		t.Fatalf("legacy-only account revision after quality update = %d, want 30", got)
+	if got := accessPolicyRevisionForUser(t, ctx, pool, legacyOnlyID); got != wantLegacyRevision {
+		t.Fatalf("account-assigned member revision after non-policy updates = %d, want %d", got, wantLegacyRevision)
 	}
 }
 

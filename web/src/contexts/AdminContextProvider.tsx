@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Navigate, Outlet, useNavigate } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AdminV2ClientError,
   activateAdminV2Context,
@@ -30,7 +30,46 @@ import { useOptionalAuth } from "@/hooks/useAuth";
 import { useIsActingAdmin } from "@/hooks/useIsActingAdmin";
 
 const ADMIN_CONTEXT_STORAGE_KEY = "silo-admin-context";
-const AdminContext = createContext<AdminContextValue | null>(null);
+export const ADMIN_CONTEXTS_QUERY_KEY = ["admin-contexts"] as const;
+const EMPTY_ADMIN_CONTEXTS: AdminContextSummary[] = [];
+
+export interface AdminContextController extends AdminContextValue {
+  refreshContexts(): Promise<void>;
+}
+
+const AdminContext = createContext<AdminContextController | null>(null);
+
+function buildAdminContexts(
+  organizations: Awaited<ReturnType<typeof fetchAdminOrganizations>>,
+  canUsePlatform: boolean,
+): AdminContextSummary[] {
+  const contexts: AdminContextSummary[] = [];
+  if (canUsePlatform) {
+    contexts.push({
+      key: "platform",
+      scope: "platform",
+      name: "Platform",
+      status: "active",
+      authority: "platform_admin",
+      policyRevision: 0,
+      securityRevision: 0,
+    });
+  }
+  for (const organization of organizations) {
+    if (!canUsePlatform && organization.membership_role !== "admin") continue;
+    contexts.push({
+      key: `organization:${organization.id}`,
+      scope: "organization",
+      organizationId: organization.id,
+      name: organization.name,
+      status: "active",
+      authority: canUsePlatform ? "platform_admin" : "organization_admin",
+      policyRevision: organization.policy_revision,
+      securityRevision: organization.security_revision,
+    });
+  }
+  return contexts;
+}
 
 function storedContextKey(): AdminContextKey | null {
   try {
@@ -95,15 +134,84 @@ export function AdminContextProvider({
   const availableRef = useRef<AdminContextSummary[]>([]);
   const transitionRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+  const refreshControllerRef = useRef<AbortController | null>(null);
+  const refreshPromiseRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
 
+  const refreshContexts = useCallback(async () => {
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    const transition = transitionRef.current;
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+
+    const run = fetchAdminOrganizations(getAccessToken(), controller.signal)
+      .then((organizations) => {
+        if (controller.signal.aborted || transition !== transitionRef.current) return;
+        const contexts = buildAdminContexts(organizations, canUsePlatform);
+        availableRef.current = contexts;
+        setAvailable(contexts);
+        const currentActive = activeRef.current;
+        if (currentActive) {
+          const matched = contexts.find((context) => context.key === currentActive.key);
+          if (
+            matched &&
+            (matched.name !== currentActive.name ||
+              matched.status !== currentActive.status ||
+              matched.policyRevision !== currentActive.policyRevision ||
+              matched.securityRevision !== currentActive.securityRevision)
+          ) {
+            const nextActive: AdminContextSummary = {
+              ...currentActive,
+              name: matched.name,
+              status: matched.status,
+              policyRevision: matched.policyRevision,
+              securityRevision: matched.securityRevision,
+            };
+            activeRef.current = nextActive;
+            setActive(nextActive);
+          }
+        }
+      })
+      .catch(() => {
+        // Background refresh failures must not disrupt an active administrative context.
+      })
+      .finally(() => {
+        if (refreshControllerRef.current === controller) {
+          refreshControllerRef.current = null;
+        }
+        if (refreshPromiseRef.current === run) {
+          refreshPromiseRef.current = null;
+        }
+      });
+
+    refreshPromiseRef.current = run;
+    return run;
+  }, [canUsePlatform]);
+
+  useQuery({
+    queryKey: ADMIN_CONTEXTS_QUERY_KEY,
+    queryFn: async () => {
+      await refreshContexts();
+      return availableRef.current;
+    },
+    staleTime: Infinity,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    initialData: EMPTY_ADMIN_CONTEXTS,
+    initialDataUpdatedAt: 1,
+    retry: false,
+  });
+
   const clearContext = useCallback(
     (reason?: AdminContextFailure) => {
       transitionRef.current += 1;
       controllerRef.current?.abort();
+      refreshControllerRef.current?.abort();
       const previous = activeRef.current;
       clearAdminV2Context();
       setActive(null);
@@ -131,6 +239,7 @@ export function AdminContextProvider({
 
       const transition = ++transitionRef.current;
       controllerRef.current?.abort();
+      refreshControllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
       const previous = activeRef.current;
@@ -173,6 +282,7 @@ export function AdminContextProvider({
       const previous = activeRef.current;
       const transition = ++transitionRef.current;
       controllerRef.current?.abort();
+      refreshControllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
       clearAdminV2Context();
@@ -239,6 +349,7 @@ export function AdminContextProvider({
   useEffect(
     () => () => {
       controllerRef.current?.abort();
+      refreshControllerRef.current?.abort();
       clearAdminV2Context();
     },
     [],
@@ -248,6 +359,7 @@ export function AdminContextProvider({
     const transition = ++transitionRef.current;
     const controller = new AbortController();
     controllerRef.current?.abort();
+    refreshControllerRef.current?.abort();
     controllerRef.current = controller;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an account change starts a new context transition
     setSwitching(true);
@@ -258,31 +370,7 @@ export function AdminContextProvider({
     void fetchAdminOrganizations(getAccessToken(), controller.signal)
       .then(async (organizations) => {
         if (controller.signal.aborted || transition !== transitionRef.current) return;
-        const contexts: AdminContextSummary[] = [];
-        if (canUsePlatform) {
-          contexts.push({
-            key: "platform",
-            scope: "platform",
-            name: "Platform",
-            status: "active",
-            authority: "platform_admin",
-            policyRevision: 0,
-            securityRevision: 0,
-          });
-        }
-        for (const organization of organizations) {
-          if (!canUsePlatform && organization.membership_role !== "admin") continue;
-          contexts.push({
-            key: `organization:${organization.id}`,
-            scope: "organization",
-            organizationId: organization.id,
-            name: organization.name,
-            status: "active",
-            authority: canUsePlatform ? "platform_admin" : "organization_admin",
-            policyRevision: organization.policy_revision,
-            securityRevision: organization.security_revision,
-          });
-        }
+        const contexts = buildAdminContexts(organizations, canUsePlatform);
         availableRef.current = contexts;
         setAvailable(contexts);
         const stored = storedContextKey();
@@ -313,21 +401,21 @@ export function AdminContextProvider({
     return () => controller.abort();
   }, [canUsePlatform, currentUser?.id, currentUser?.role]);
 
-  const value = useMemo<AdminContextValue>(
-    () => ({ available, active, switching, failure, switchContext, clearContext }),
-    [active, available, clearContext, failure, switchContext, switching],
+  const value = useMemo<AdminContextController>(
+    () => ({ available, active, switching, failure, switchContext, clearContext, refreshContexts }),
+    [active, available, clearContext, failure, refreshContexts, switchContext, switching],
   );
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 }
 
-export function useAdminContext(): AdminContextValue {
+export function useAdminContext(): AdminContextController {
   const value = useContext(AdminContext);
   if (!value) throw new Error("useAdminContext must be used inside AdminContextProvider");
   return value;
 }
 
 /** The administrative context, or null outside an AdminContextProvider. */
-export function useOptionalAdminContext(): AdminContextValue | null {
+export function useOptionalAdminContext(): AdminContextController | null {
   return useContext(AdminContext);
 }
 

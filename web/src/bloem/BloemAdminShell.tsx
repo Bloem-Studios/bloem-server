@@ -87,11 +87,11 @@ export function AdminContextRedirect() {
  * so Silo's admin route table needs no wrapping guard route of its own.
  */
 export function AdminScopedOutlet() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const admin = useOptionalAdminContext();
   // Admin pages show Bloem's admin text too: wait for it, as Silo's layout waits for Silo's.
   const messagesReady = useBloemAdminMessages();
   if (!messagesReady) return null;
-  if (!admin || !adminPathRequiresPlatform(pathname)) return <Outlet />;
+  if (!admin || !adminPathRequiresPlatform(pathname, search)) return <Outlet />;
   return <PlatformContextGuard />;
 }

@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Silo-Server/silo-server/internal/database"
-	. "github.com/Silo-Server/silo-server/internal/tenancy"
-	"github.com/Silo-Server/silo-server/migrations"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Silo-Server/silo-server/internal/database"
+	. "github.com/Silo-Server/silo-server/internal/tenancy"
+	"github.com/Silo-Server/silo-server/migrations"
 )
 
 func TestStoreMembershipReadsAndDatabaseConstraints(t *testing.T) {
@@ -452,5 +453,42 @@ func TestStoreOrganizationMembershipReadsBothInOneStatement(t *testing.T) {
 	}
 	if _, _, err := store.OrganizationMembership(fixture.ctx, fixture.adminID, nil); !errors.Is(err, ErrOwnershipResolutionRequired) {
 		t.Fatalf("missing default organization error = %v, want ErrOwnershipResolutionRequired", err)
+	}
+}
+
+func TestStoreOrganizationMembershipResolvesNonDefaultAccountOrganization(t *testing.T) {
+	store, fixture := newTenancyFixture(t)
+	defaultOrganization := fixture.defaultOrganization(t)
+	memberID := fixture.insertAccount(t, "non-default-member", "user")
+
+	var nonDefaultOrg Organization
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		INSERT INTO organizations (slug, name, status, owner_account_id, is_default)
+		VALUES ($1, 'Non-default Org', 'active', $2, false)
+		RETURNING id, slug, name, status, owner_account_id, policy_revision, is_default`,
+		fixture.suffix+"-non-default", memberID).Scan(
+		&nonDefaultOrg.ID, &nonDefaultOrg.Slug, &nonDefaultOrg.Name, &nonDefaultOrg.Status,
+		&nonDefaultOrg.OwnerAccountID, &nonDefaultOrg.PolicyRevision, &nonDefaultOrg.Default,
+	); err != nil {
+		t.Fatalf("insert non-default organization: %v", err)
+	}
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		INSERT INTO organization_memberships (organization_id, account_id, status, legacy_role)
+		VALUES ($1, $2, 'active', 'user')`, nonDefaultOrg.ID, memberID); err != nil {
+		t.Fatalf("insert non-default membership: %v", err)
+	}
+	wantMembership, err := store.GetMembership(fixture.ctx, memberID, nonDefaultOrg.ID)
+	if err != nil {
+		t.Fatalf("GetMembership: %v", err)
+	}
+
+	gotOrg, gotMembership, err := store.OrganizationMembership(fixture.ctx, memberID, nil)
+	if err != nil || gotOrg != nonDefaultOrg || gotMembership != wantMembership {
+		t.Fatalf("nil orgID = %#v, %#v, %v; want %#v, %#v", gotOrg, gotMembership, err, nonDefaultOrg, wantMembership)
+	}
+
+	gotOrg, _, err = store.OrganizationMembership(fixture.ctx, memberID, &defaultOrganization.ID)
+	if !errors.Is(err, ErrMembershipNotFound) || gotOrg != defaultOrganization {
+		t.Fatalf("explicit default orgID = %#v, %v; want default org and ErrMembershipNotFound", gotOrg, err)
 	}
 }
