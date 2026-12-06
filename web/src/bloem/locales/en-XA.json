@@ -1117,10 +1117,22 @@
       "value": "⟧"
     }
   ],
+  "bloem.liveTv.page.favoritesOnly": [
+    {
+      "type": 0,
+      "value": "⟦Ƒåṽöŕîţéš~~~~⟧"
+    }
+  ],
   "bloem.liveTv.page.filterChannels": [
     {
       "type": 0,
       "value": "⟦Ƒîļţéŕ çĥåññéļš…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.filterChannelsOrPrograms": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ çĥåññéļš öŕ þŕöĝŕåɱš…~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.page.filterCount": [
@@ -1187,6 +1199,20 @@
       "value": "⟦Ļöåđîñĝ ŕéçöŕđîñĝš…~~~~~~~~~⟧"
     }
   ],
+  "bloem.liveTv.page.matchingProgram": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåţçĥéš: "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": "~~~~⟧"
+    }
+  ],
   "bloem.liveTv.page.noChannels": [
     {
       "type": 0,
@@ -1231,6 +1257,26 @@
     {
       "type": 0,
       "value": "⟦Öþéñ ŕéçöŕđîñĝ~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.pinFavorite": [
+    {
+      "type": 0,
+      "value": "⟦Þîñ "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " åš ƒåṽöŕîţé~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.recentlyWatched": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéçéñţļý ŵåţçĥéđ~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.page.recordNext": [
@@ -1393,6 +1439,20 @@
     {
       "type": 0,
       "value": "⟦Ŕéçöŕđîñĝ ŕûļéš~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.unpinFavorite": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéɱöṽé "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " ƒŕöɱ ƒåṽöŕîţéš~~~~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.page.untitled": [
@@ -1847,10 +1907,52 @@
       "value": "⟦Ɓåçķ ţö Ļîṽé ŢṼ~~~~~~~⟧"
     }
   ],
+  "bloem.liveTv.watch.cancelReconnect": [
+    {
+      "type": 0,
+      "value": "⟦Çåñçéļ~~~⟧"
+    }
+  ],
   "bloem.liveTv.watch.connecting": [
     {
       "type": 0,
       "value": "⟦Çöññéçţîñĝ ţö ýöûŕ çĥåññéļ…~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.watch.reconnecting": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéçöññéçţîñĝ îñ "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": "š (åţţéɱþţ "
+    },
+    {
+      "type": 1,
+      "value": "attempt"
+    },
+    {
+      "type": 0,
+      "value": " öƒ "
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": ")…~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.watch.retryNow": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéţŕý ñöŵ~~~~⟧"
     }
   ],
   "bloem.liveTv.watch.selectProfileAndChannel": [
@@ -2871,6 +2973,42 @@
     {
       "type": 0,
       "value": "⟦Þŕéṽîöûš~~~~⟧"
+    }
+  ],
+  "bloem.requests.progress.approved": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽéđ~~~~⟧"
+    }
+  ],
+  "bloem.requests.progress.fulfilling": [
+    {
+      "type": 0,
+      "value": "⟦Ƒûļƒîļļîñĝ~~~~~⟧"
+    }
+  ],
+  "bloem.requests.progress.indexing": [
+    {
+      "type": 0,
+      "value": "⟦Îñđéẋîñĝ~~~~⟧"
+    }
+  ],
+  "bloem.requests.progress.label": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţ þŕöĝŕéšš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.progress.ready": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéåđý~~⟧"
+    }
+  ],
+  "bloem.requests.progress.submitted": [
+    {
+      "type": 0,
+      "value": "⟦Šûƀɱîţţéđ~~~~⟧"
     }
   ],
   "bloem.requests.searchPlaceholder": [

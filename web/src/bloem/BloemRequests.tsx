@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { randomUUID } from "@/lib/uuid";
 import { RequestMediaTabs } from "./RequestMediaTabs";
+import { BookRequestProgress } from "./BookRequestProgress";
 
 export default function BloemRequests() {
   const bt = useBloemT();
@@ -363,6 +364,7 @@ function BookRequests({ ebook }: { ebook: boolean }) {
                   </p>
                 )}
                 <p className="text-sm">{bookRequestStateLabel(row, bt)}</p>
+                <BookRequestProgress row={row} />
                 {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
                 {row.outcome_reason && (
                   <p className="text-muted-foreground text-sm">{row.outcome_reason}</p>

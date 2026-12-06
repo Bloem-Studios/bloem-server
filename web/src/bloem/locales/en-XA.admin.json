@@ -16491,6 +16491,42 @@
       "value": "⟦1 šöûŕçé îš ļîṽé.~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.storage.panel.upgradeAll": [
+    {
+      "type": 0,
+      "value": "⟦Ûþĝŕåđé åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.upgradingAll": [
+    {
+      "type": 0,
+      "value": "⟦Ûþĝŕåđîñĝ "
+    },
+    {
+      "type": 1,
+      "value": "done"
+    },
+    {
+      "type": 0,
+      "value": " öƒ "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "…~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.storage.panel.whereALibraryCanRead": [
     {
       "type": 0,

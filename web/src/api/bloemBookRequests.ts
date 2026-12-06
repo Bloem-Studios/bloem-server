@@ -89,9 +89,9 @@ export function bookRequestStateLabel(row: BookRequest, bt: BloemTranslator): st
       awaiting_library: "bloem.requests.state.awaitingLibrary",
       failed: "bloem.requests.state.failed",
     };
-    const stageKey = Object.hasOwn(stageKeys, row.fulfilment)
-      ? stageKeys[row.fulfilment]
-      : "bloem.requests.state.awaitingFulfilment";
+    const stageKey: BloemMessageKey =
+      (Object.hasOwn(stageKeys, row.fulfilment) ? stageKeys[row.fulfilment] : undefined) ??
+      "bloem.requests.state.awaitingFulfilment";
     return bt("bloem.requests.state.approvedStage", { stage: bt(stageKey) });
   }
   if (row.media_type === "book") {

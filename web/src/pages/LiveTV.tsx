@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Circle, Play, Radio, X } from "lucide-react";
+import { Circle, Play, Radio, Star, X } from "lucide-react";
 import type { LiveTVChannel, LiveTVProgram, LiveTVRecording } from "@/api/bloemTypes";
 import { useBloemT } from "@/bloem/i18n";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { LiveTVAccessGate } from "@/components/livetv/LiveTVAccessGate";
 import { LiveTVGuideGrid } from "@/components/livetv/LiveTVGuideGrid";
 import { LiveTVSeriesRules } from "@/components/livetv/LiveTVSeriesRules";
 import { ManualRecordingForm } from "@/components/livetv/ManualRecordingForm";
+import { captureProfileRequestContext } from "@/api/client";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { numberText } from "@/i18n";
 import {
@@ -28,6 +29,12 @@ import {
   pickNowNext,
   progressFraction,
 } from "@/lib/liveTVGuide";
+import {
+  readFavoriteChannels,
+  readRecentChannels,
+  recordRecentChannel,
+  toggleFavoriteChannel,
+} from "@/lib/liveTVPreferences";
 import { buildLiveWatchHref } from "@/lib/liveTVWatch";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +56,7 @@ export default function LiveTV() {
 function LiveTVContent() {
   const bt = useBloemT();
   useDocumentTitle(bt("bloem.liveTv.title"));
+  const profileId = captureProfileRequestContext()?.profileId ?? null;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = normalizeTab(searchParams.get("tab"));
@@ -61,12 +69,19 @@ function LiveTVContent() {
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [channelFilter, setChannelFilter] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => readFavoriteChannels(profileId));
+  const [recentIds, setRecentIds] = useState<string[]>(() => readRecentChannels(profileId));
   const [ruleProgram, setRuleProgram] = useState<LiveTVProgram | null>(null);
   const selected = channels.find((ch) => ch.id === selectedId) ?? channels[0] ?? null;
 
   useEffect(() => {
+    setFavoriteIds(readFavoriteChannels(profileId));
+    setRecentIds(readRecentChannels(profileId));
+  }, [profileId]);
+
+  useEffect(() => {
     if (channelFromUrl && channels.some((ch) => ch.id === channelFromUrl)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the selection follows the channel named in the URL once the list loads
       setSelectedId(channelFromUrl);
       return;
     }
@@ -106,19 +121,55 @@ function LiveTVContent() {
     },
     channels.length > 0,
   );
-  const programs = guide.data?.programs ?? [];
+  const programs = useMemo(() => guide.data?.programs ?? [], [guide.data?.programs]);
   const recordings = useLiveTVRecordings();
   const scheduleRecording = useScheduleLiveTVRecording();
   const cancelRecording = useCancelLiveTVRecording();
 
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const recentChannels = useMemo(
+    () =>
+      recentIds
+        .map((id) => channels.find((ch) => ch.id === id))
+        .filter((ch): ch is LiveTVChannel => Boolean(ch)),
+    [recentIds, channels],
+  );
+
+  const matchingProgramByChannel = useMemo(() => {
+    const q = channelFilter.trim().toLowerCase();
+    const map = new Map<string, string>();
+    if (!q) return map;
+    for (const p of programs) {
+      if (map.has(p.channel_id)) continue;
+      if (
+        p.title.toLowerCase().includes(q) ||
+        (p.description?.toLowerCase().includes(q) ?? false)
+      ) {
+        map.set(p.channel_id, p.title);
+      }
+    }
+    return map;
+  }, [channelFilter, programs]);
+
   const filteredChannels = useMemo(() => {
     const q = channelFilter.trim().toLowerCase();
-    if (!q) return channels;
-    return channels.filter((ch) => {
-      const hay = `${channelDisplayNumber(ch)} ${ch.callsign} ${ch.name}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [channelFilter, channels]);
+    const base = favoritesOnly ? channels.filter((ch) => favoriteSet.has(ch.id)) : channels;
+    const matched = q
+      ? base.filter((ch) => {
+          const hay = `${channelDisplayNumber(ch)} ${ch.callsign} ${ch.name}`.toLowerCase();
+          return hay.includes(q) || matchingProgramByChannel.has(ch.id);
+        })
+      : base;
+    if (favoriteSet.size === 0) return matched;
+    return [...matched].sort(
+      (a, b) => Number(favoriteSet.has(b.id)) - Number(favoriteSet.has(a.id)),
+    );
+  }, [channelFilter, channels, favoritesOnly, favoriteSet, matchingProgramByChannel]);
+
+  function onToggleFavorite(channelId: string) {
+    setFavoriteIds(toggleFavoriteChannel(profileId, channelId));
+  }
 
   function setTab(tab: string) {
     const next = normalizeTab(tab);
@@ -131,6 +182,7 @@ function LiveTVContent() {
   function onWatch(channelId?: string) {
     const targetId = channelId ?? selected?.id;
     if (!targetId) return;
+    setRecentIds(recordRecentChannel(profileId, targetId));
     void navigate(buildLiveWatchHref(targetId, "/livetv"));
   }
 
@@ -190,6 +242,30 @@ function LiveTVContent() {
           </Button>
         </div>
       )}
+      {recentChannels.length > 0 && (
+        <section aria-label={bt("bloem.liveTv.page.recentlyWatched")} className="space-y-2">
+          <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            {bt("bloem.liveTv.page.recentlyWatched")}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {recentChannels.map((ch) => (
+              <Button
+                key={ch.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onWatch(ch.id)}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden />
+                <span className="text-muted-foreground tabular-nums">
+                  {channelDisplayNumber(ch)}
+                </span>
+                <span>{ch.callsign || ch.name}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
       <Tabs value={activeTab} onValueChange={setTab} className="gap-5">
         <TabsList
           variant="line"
@@ -235,9 +311,19 @@ function LiveTVContent() {
             <Input
               value={channelFilter}
               onChange={(e) => setChannelFilter(e.target.value)}
-              placeholder={bt("bloem.liveTv.page.filterChannels")}
+              placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
               className="max-w-sm"
             />
+            <Button
+              type="button"
+              size="sm"
+              variant={favoritesOnly ? "default" : "outline"}
+              aria-pressed={favoritesOnly}
+              onClick={() => setFavoritesOnly((prev) => !prev)}
+            >
+              <Star className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")} aria-hidden />
+              {bt("bloem.liveTv.page.favoritesOnly")}
+            </Button>
             <p className="text-muted-foreground text-xs">
               {bt("bloem.liveTv.page.filterCount", {
                 shown: filteredChannels.length,
@@ -253,8 +339,11 @@ function LiveTVContent() {
                 programs={programs}
                 now={now}
                 active={selected?.id === channel.id}
+                favorite={favoriteSet.has(channel.id)}
+                matchedProgramTitle={matchingProgramByChannel.get(channel.id)}
                 recordBusy={scheduleRecording.isBlocked}
                 onSelect={() => setSelectedId(channel.id)}
+                onToggleFavorite={() => onToggleFavorite(channel.id)}
                 onWatch={() => onWatch(channel.id)}
                 onRecordNow={(programId) => scheduleRecording.mutate({ program_id: programId })}
                 onRecordNext={(programId) => scheduleRecording.mutate({ program_id: programId })}
@@ -316,8 +405,11 @@ function ChannelListRow({
   programs,
   now,
   active,
+  favorite,
+  matchedProgramTitle,
   recordBusy,
   onSelect,
+  onToggleFavorite,
   onWatch,
   onRecordNow,
   onRecordNext,
@@ -332,8 +424,11 @@ function ChannelListRow({
   }>;
   now: Date;
   active: boolean;
+  favorite: boolean;
+  matchedProgramTitle?: string;
   recordBusy: boolean;
   onSelect: () => void;
+  onToggleFavorite: () => void;
   onWatch: () => void;
   onRecordNow: (programId: string) => void;
   onRecordNext: (programId: string) => void;
@@ -377,6 +472,11 @@ function ChannelListRow({
                   ? bt("bloem.liveTv.page.nowAndNext", { now: nowTitle, next: slot.next.title })
                   : nowTitle}
               </p>
+              {matchedProgramTitle ? (
+                <p className="text-primary truncate text-xs font-medium">
+                  {bt("bloem.liveTv.page.matchingProgram", { title: matchedProgramTitle })}
+                </p>
+              ) : null}
               {slot.now ? (
                 <div className="bg-muted mt-1.5 h-1 w-full max-w-xs overflow-hidden rounded-full">
                   <div className="bg-primary h-full" style={{ width: `${progress * 100}%` }} />
@@ -386,6 +486,25 @@ function ChannelListRow({
           </div>
         </button>
         <div className="flex flex-wrap gap-2 sm:shrink-0">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={bt(
+              favorite ? "bloem.liveTv.page.unpinFavorite" : "bloem.liveTv.page.pinFavorite",
+              { channel: channelLabel(channel) },
+            )}
+            aria-pressed={favorite}
+            onClick={onToggleFavorite}
+          >
+            <Star
+              className={cn(
+                "h-4 w-4",
+                favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground",
+              )}
+              aria-hidden
+            />
+          </Button>
           <Button type="button" size="sm" onClick={onWatch}>
             <Play />
             {bt("bloem.liveTv.page.watch")}

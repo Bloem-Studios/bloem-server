@@ -22,6 +22,7 @@ import { v2, V2ProblemError } from "@/api/v2/request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RequestMediaTabs } from "./RequestMediaTabs";
+import { BookRequestProgress } from "./BookRequestProgress";
 import { AudiobookAcquisitionPanel } from "./AudiobookAcquisitionPanel";
 import { EbookRequestIntegrationPanel } from "./EbookRequestIntegrationPanel";
 
@@ -311,6 +312,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                       {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
                     </div>
                   </div>
+                  <BookRequestProgress row={row} />
                   <p className="text-muted-foreground text-xs">
                     {bt("bloem.admin.requests.requester", {
                       // The account id is an identifier: Latin digits in every language.

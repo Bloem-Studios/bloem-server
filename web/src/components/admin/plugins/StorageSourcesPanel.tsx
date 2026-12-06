@@ -1,13 +1,15 @@
 import { useBloemT } from "@/bloem/i18n";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { ArrowUpCircle, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   type StorageArtifact,
   type StorageSource,
   useStorageArtifacts,
+  useStorageScope,
   useStorageSources,
+  useUpgradeStorageSource,
 } from "@/hooks/queries/admin/storageSources";
 
 import { AddStorageSourceDialog } from "./AddStorageSourceDialog";
@@ -42,20 +44,76 @@ function byStatus(a: StorageSource, b: StorageSource): number {
  * Storage plugins: sources a library can read its media from instead of
  * folders. A source is used by choosing it when creating a library.
  */
+const S3_PLUGIN = "bloem.storage.s3";
+
+function newestCatalogRelease(
+  source: StorageSource,
+  artifacts: StorageArtifact[],
+): StorageArtifact | undefined {
+  return artifacts
+    .filter((a) => a.plugin_id === source.plugin_id && a.catalog)
+    .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+    .at(-1);
+}
+
 export function StorageSourcesPanel() {
   const bt = useBloemT();
   const sources = useStorageSources(true);
   const artifacts = useStorageArtifacts(true);
+  const upgrade = useUpgradeStorageSource();
+  const { scope } = useStorageScope();
   const [adding, setAdding] = useState(false);
+  const [batchUpgrade, setBatchUpgrade] = useState<{ done: number; total: number } | null>(null);
   const approved = artifacts.data ?? [];
   const all = sources.data ?? [];
   const current = all.filter((source) => sourceStatus(source) !== "removed").sort(byStatus);
   const removed = all.filter((source) => sourceStatus(source) === "removed");
   const live = current.filter((source) => sourceStatus(source) === "live").length;
+  const upgradable = current.flatMap((source) => {
+    const platformBlocked = scope === "organization" && source.owner_kind === "platform";
+    const canUpgrade =
+      !platformBlocked && !(source.plugin_id === S3_PLUGIN && scope === "organization");
+    if (source.state !== "attached" || !canUpgrade || !source.installed_version) return [];
+    const latest = newestCatalogRelease(source, approved);
+    if (
+      !latest ||
+      latest.version.localeCompare(source.installed_version, undefined, { numeric: true }) <= 0
+    ) {
+      return [];
+    }
+    return [{ source, artifactKey: latest.artifact_key }];
+  });
+
+  function upgradeAll() {
+    if (batchUpgrade || upgradable.length === 0) return;
+    const queue = [...upgradable];
+    const total = queue.length;
+    setBatchUpgrade({ done: 0, total });
+    const step = (index: number) => {
+      if (index >= queue.length) {
+        setBatchUpgrade(null);
+        return;
+      }
+      const next = queue[index]!;
+      upgrade.mutate(
+        { source: next.source, artifactKey: next.artifactKey },
+        {
+          onSuccess: () => {
+            setBatchUpgrade({ done: index + 1, total });
+            step(index + 1);
+          },
+          onError: () => {
+            setBatchUpgrade(null);
+          },
+        },
+      );
+    };
+    step(0);
+  }
 
   return (
     <section className={PANEL} aria-labelledby="storage-sources-heading">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="storage-sources-heading" className="text-[0.9375rem] font-semibold">
             {bt("bloem.admin.storage.panel.storageSources")}
@@ -64,10 +122,28 @@ export function StorageSourcesPanel() {
             {bt("bloem.admin.storage.panel.whereALibraryCanRead")}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          {bt("bloem.admin.storage.panel.addSource")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {upgradable.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={batchUpgrade !== null || upgrade.isPending}
+              onClick={upgradeAll}
+            >
+              <ArrowUpCircle className="h-3.5 w-3.5" />
+              {batchUpgrade
+                ? bt("bloem.admin.storage.panel.upgradingAll", {
+                    done: batchUpgrade.done,
+                    total: batchUpgrade.total,
+                  })
+                : bt("bloem.admin.storage.panel.upgradeAll", { count: upgradable.length })}
+            </Button>
+          ) : null}
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            {bt("bloem.admin.storage.panel.addSource")}
+          </Button>
+        </div>
       </div>
 
       {sources.isError || artifacts.isError ? (

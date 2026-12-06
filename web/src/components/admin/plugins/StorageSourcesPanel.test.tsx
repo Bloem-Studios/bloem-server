@@ -179,4 +179,14 @@ describe("StorageSourcesPanel", () => {
       expect.any(Object),
     );
   });
+  it("offers Upgrade all for attached sources with a newer catalog release", () => {
+    const outdated = { ...source, installed_version: "0.1.0" };
+    sourceList = [outdated];
+    render(<StorageSourcesPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade all (1)" }));
+    expect(upgrade).toHaveBeenCalledWith(
+      { source: outdated, artifactKey: "bookwarehouse-0.2.0" },
+      expect.any(Object),
+    );
+  });
 });

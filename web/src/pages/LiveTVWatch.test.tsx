@@ -76,4 +76,8 @@ it("opens a guide watch link and releases the tuner after a fatal player error",
   expect(screen.getByRole("link", { name: "Back to Live TV" }).getAttribute("href")).toBe(
     "/livetv",
   );
+  expect(screen.getByText(/Reconnecting in 2s \(attempt 1 of 3\)/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByText(/Reconnecting in/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

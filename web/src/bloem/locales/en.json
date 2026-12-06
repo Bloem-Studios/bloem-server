@@ -993,10 +993,22 @@
       "pluralType": "cardinal"
     }
   ],
+  "bloem.liveTv.page.favoritesOnly": [
+    {
+      "type": 0,
+      "value": "Favorites"
+    }
+  ],
   "bloem.liveTv.page.filterChannels": [
     {
       "type": 0,
       "value": "Filter channels…"
+    }
+  ],
+  "bloem.liveTv.page.filterChannelsOrPrograms": [
+    {
+      "type": 0,
+      "value": "Filter channels or programs…"
     }
   ],
   "bloem.liveTv.page.filterCount": [
@@ -1055,6 +1067,16 @@
       "value": "Loading recordings…"
     }
   ],
+  "bloem.liveTv.page.matchingProgram": [
+    {
+      "type": 0,
+      "value": "Matches: "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
   "bloem.liveTv.page.noChannels": [
     {
       "type": 0,
@@ -1091,6 +1113,26 @@
     {
       "type": 0,
       "value": "Open recording"
+    }
+  ],
+  "bloem.liveTv.page.pinFavorite": [
+    {
+      "type": 0,
+      "value": "Pin "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " as favorite"
+    }
+  ],
+  "bloem.liveTv.page.recentlyWatched": [
+    {
+      "type": 0,
+      "value": "Recently watched"
     }
   ],
   "bloem.liveTv.page.recordNext": [
@@ -1229,6 +1271,20 @@
     {
       "type": 0,
       "value": "Recording rules"
+    }
+  ],
+  "bloem.liveTv.page.unpinFavorite": [
+    {
+      "type": 0,
+      "value": "Remove "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " from favorites"
     }
   ],
   "bloem.liveTv.page.untitled": [
@@ -1643,10 +1699,52 @@
       "value": "Back to Live TV"
     }
   ],
+  "bloem.liveTv.watch.cancelReconnect": [
+    {
+      "type": 0,
+      "value": "Cancel"
+    }
+  ],
   "bloem.liveTv.watch.connecting": [
     {
       "type": 0,
       "value": "Connecting to your channel…"
+    }
+  ],
+  "bloem.liveTv.watch.reconnecting": [
+    {
+      "type": 0,
+      "value": "Reconnecting in "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": "s (attempt "
+    },
+    {
+      "type": 1,
+      "value": "attempt"
+    },
+    {
+      "type": 0,
+      "value": " of "
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": ")…"
+    }
+  ],
+  "bloem.liveTv.watch.retryNow": [
+    {
+      "type": 0,
+      "value": "Retry now"
     }
   ],
   "bloem.liveTv.watch.selectProfileAndChannel": [
@@ -2571,6 +2669,42 @@
     {
       "type": 0,
       "value": "Previous"
+    }
+  ],
+  "bloem.requests.progress.approved": [
+    {
+      "type": 0,
+      "value": "Approved"
+    }
+  ],
+  "bloem.requests.progress.fulfilling": [
+    {
+      "type": 0,
+      "value": "Fulfilling"
+    }
+  ],
+  "bloem.requests.progress.indexing": [
+    {
+      "type": 0,
+      "value": "Indexing"
+    }
+  ],
+  "bloem.requests.progress.label": [
+    {
+      "type": 0,
+      "value": "Request progress"
+    }
+  ],
+  "bloem.requests.progress.ready": [
+    {
+      "type": 0,
+      "value": "Ready"
+    }
+  ],
+  "bloem.requests.progress.submitted": [
+    {
+      "type": 0,
+      "value": "Submitted"
     }
   ],
   "bloem.requests.searchPlaceholder": [
