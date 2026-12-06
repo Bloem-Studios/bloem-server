@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { ItemDetail } from "@/api/types";
@@ -137,46 +137,18 @@ afterEach(() => {
 });
 
 describe("BloemAudiobookItemRoute", () => {
-  it("resumes the chosen presentation only, at the book position", async () => {
+  it("resumes the chosen presentation only, at the book position, with no recording picker", async () => {
     renderRoute();
 
     expect(screen.queryByTestId("silo-item-detail")).toBeNull();
-    const picker = screen.getByRole("radiogroup", { name: "Recording" });
-    expect(within(picker).getByRole("radio", { name: /Remote copy \(beta\)/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    expect(screen.queryByRole("radiogroup", { name: "Recording" })).toBeNull();
     expect(shownLength()).toBe("3 min");
 
     await userEvent.click(screen.getByRole("button", { name: /Resume/ }));
     expect(startedFileIds()).toEqual({ ids: [601, 602], at: 100 });
   });
 
-  it("plays only the local pair once the listener picks it, and remembers the pick", async () => {
-    renderRoute();
-
-    await userEvent.click(screen.getByRole("radio", { name: /Local copy/ }));
-    expect(shownLength()).toBe("4 min");
-    expect(
-      within(screen.getByRole("list", { name: "Chapters" }))
-        .getAllByRole("listitem")
-        .map((entry) => entry.textContent),
-    ).toEqual(["01 - Opening", "02 - Middle"]);
-
-    await userEvent.click(screen.getByRole("button", { name: /Resume/ }));
-    expect(startedFileIds()).toEqual({ ids: [501, 502], at: 100 });
-    expect(
-      localStorage.getItem(
-        presentationChoiceKey({
-          server: window.location.origin,
-          profileId: "profile-a",
-          contentId: "7301928374650001",
-        }),
-      ),
-    ).toBe(F1_LOCAL_ID);
-  });
-
-  it("keeps the remembered choice per profile", () => {
+  it("uses the remembered presentation per profile", async () => {
     localStorage.setItem(
       presentationChoiceKey({
         server: window.location.origin,
@@ -186,10 +158,7 @@ describe("BloemAudiobookItemRoute", () => {
       F1_LOCAL_ID,
     );
     const view = renderRoute();
-    expect(screen.getByRole("radio", { name: /Remote copy/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    expect(shownLength()).toBe("3 min");
 
     mocks.profileId = "profile-b";
     view.rerender(
@@ -204,10 +173,14 @@ describe("BloemAudiobookItemRoute", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("radio", { name: /Local copy/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    expect(shownLength()).toBe("4 min");
+    expect(
+      within(screen.getByRole("list", { name: "Chapters" }))
+        .getAllByRole("listitem")
+        .map((entry) => entry.textContent),
+    ).toEqual(["01 - Opening", "02 - Middle"]);
+    await userEvent.click(screen.getByRole("button", { name: /Resume/ }));
+    expect(startedFileIds()).toEqual({ ids: [501, 502], at: 100 });
   });
 
   it("auto-starts ?play=1 with the chosen presentation", () => {
@@ -215,17 +188,14 @@ describe("BloemAudiobookItemRoute", () => {
     expect(startedFileIds()).toEqual({ ids: [601, 602], at: 100 });
   });
 
-  it("marks native unavailable without the capability token and defaults to local", () => {
+  it("defaults to local when native is unavailable without the capability token", async () => {
     mocks.capabilities = { data: { feature_tokens: [] }, isPending: false };
     renderRoute();
 
-    const native = screen.getByRole("radio", { name: /Remote copy \(beta\)/ });
-    expect(native).toBeDisabled();
-    expect(native).toHaveTextContent(/Not available on this server/);
-    expect(screen.getByRole("radio", { name: /Local copy/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    expect(screen.queryByRole("radiogroup", { name: "Recording" })).toBeNull();
+    expect(shownLength()).toBe("4 min");
+    await userEvent.click(screen.getByRole("button", { name: /Resume/ }));
+    expect(startedFileIds()).toEqual({ ids: [501, 502], at: 100 });
   });
 
   it("waits for the capability answer before choosing, so ?play=1 never starts the wrong copy", () => {
@@ -237,30 +207,11 @@ describe("BloemAudiobookItemRoute", () => {
     expect(screen.queryByTestId("silo-item-detail")).toBeNull();
   });
 
-  it("stops this book's playback when the listener switches recordings", async () => {
-    const item = fixtureItem(F1_WIRE);
-    mocks.controller!.activeRequest = {
-      contentId: item.content_id,
-      files: [601, 602].map((id) => ({ id, duration_seconds: 1 })),
-    };
-    renderRoute();
-
-    expect(screen.getByRole("radio", { name: /Remote copy/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
-    await userEvent.click(screen.getByRole("radio", { name: /Local copy/ }));
-    expect(mocks.controller!.stopPlayback).toHaveBeenCalledTimes(1);
-  });
-
   it("shows single-track presentations and their own length (F2)", async () => {
     mocks.query = { data: fixtureItem(F2_WIRE) };
     renderRoute("/item/7301928374650002");
 
-    expect(screen.getByRole("radio", { name: /Local copy/ })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
+    expect(screen.queryByRole("radiogroup", { name: "Recording" })).toBeNull();
     // Silo's page rounds to minutes, so the 2 s recording and the 4 s item
     // both read "1 min"; the files Listen starts prove which tracks it uses.
     expect(shownLength()).toBe("1 min");
@@ -326,15 +277,12 @@ describe("BloemAudiobookItemRoute", () => {
     expect(screen.getByTestId("silo-item-detail")).toBeInTheDocument();
   });
 
-  it("does not mutate the cached detail payload", async () => {
+  it("does not mutate the cached detail payload", () => {
     // fixtureItem is deeply frozen: a write anywhere would throw in strict mode.
     const item = fixtureItem(F1_WIRE);
     const before = JSON.stringify(item);
     mocks.query = { data: item };
     renderRoute();
-    await act(async () => {
-      await userEvent.click(screen.getByRole("radio", { name: /Local copy/ }));
-    });
     expect(JSON.stringify(item)).toBe(before);
     expect(F1_NATIVE_ID).toContain("bloem-storage:");
   });

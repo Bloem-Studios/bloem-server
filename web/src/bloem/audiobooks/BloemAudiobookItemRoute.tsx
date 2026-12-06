@@ -13,9 +13,7 @@ import { useBloemT } from "@/bloem/i18n";
 import AudiobookContent from "@/pages/ItemDetail/AudiobookContent";
 import ItemDetailSkeleton from "@/pages/ItemDetail/ItemDetailSkeleton";
 import { useThemeMusic } from "@/pages/ItemDetail/useThemeMusic";
-import PresentationPicker from "./PresentationPicker";
 import {
-  isApproximateResume,
   itemAudiobookPresentations,
   itemForPresentation,
   ownsAudiobookItem,
@@ -24,9 +22,9 @@ import { useAudiobookPresentationChoice } from "./useAudiobookPresentationChoice
 
 /**
  * Element for /item/:id. An audiobook with more than one complete recording,
- * or any native one, shows a recording picker and Silo's AudiobookContent with
- * only the chosen recording's tracks. Every other item and every loading,
- * error and unavailable state is Silo's ItemDetail, passed in unchanged.
+ * or any native one, renders Silo's AudiobookContent with only the chosen
+ * recording's tracks. Every other item and every loading, error and unavailable
+ * state is Silo's ItemDetail, passed in unchanged.
  *
  * It reads the item through the same query hook and key as ItemDetail, so the
  * route adds no request.
@@ -69,8 +67,7 @@ function PresentationItemDetail({
     }
   }, [error, t]);
 
-  const { presentations, chosen, choose, nativeAvailable, pending } =
-    useAudiobookPresentationChoice(item);
+  const { chosen, pending } = useAudiobookPresentationChoice(item);
   // Changes with the language and as Bloem's messages load.
   const bt = useBloemT();
   const view = useMemo(
@@ -84,24 +81,6 @@ function PresentationItemDetail({
   }
 
   return (
-    // The picker comes first for keyboard and screen-reader order, and is
-    // drawn above Silo's book grid (cover, title, Play), so the recording is
-    // chosen before Play. AudiobookContent's wrapper becomes `contents` so its
-    // back link, tint and grid are items of this column; the picker takes the
-    // grid's top spacing. If Silo's markup changes, the picker only moves on
-    // screen.
-    <div className="flex flex-col [&_.audiobook-detail-grid]:order-2 [&_.audiobook-detail-grid]:pt-6">
-      <PresentationPicker
-        className="order-1 pt-16 sm:pt-20 lg:pt-24"
-        presentations={presentations}
-        chosen={chosen}
-        nativeAvailable={nativeAvailable}
-        onChoose={choose}
-        approximateResume={isApproximateResume(item, chosen)}
-      />
-      <div className="contents [&>div]:contents">
-        <AudiobookContent item={view as ItemDetail & { type: "audiobook" }} libraryId={libraryId} />
-      </div>
-    </div>
+    <AudiobookContent item={view as ItemDetail & { type: "audiobook" }} libraryId={libraryId} />
   );
 }
