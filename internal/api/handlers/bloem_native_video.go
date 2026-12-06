@@ -103,6 +103,8 @@ type NativeVideoService struct {
 	Downloads *NativeVideoDownloads
 	// EbookDownloads serves native ebooks as original downloads; nil serves none.
 	EbookDownloads *NativeEbookDownloads
+	// AudioDownloads serves native audiobooks as original downloads; nil serves none.
+	AudioDownloads *NativeAudioDownloads
 }
 
 func nativeVideoUnavailable() error {
@@ -552,6 +554,27 @@ func (h *PlaybackHandler) ResolveNativeEbookFile(ctx context.Context, id int) (*
 	}
 	if !NativeEbookDownloadSupported(file) {
 		return nil, catalog.ErrItemNotFound
+	}
+	return file, nil
+}
+
+// ResolveNativeAudioFile authorizes a native audiobook track for the request's
+// viewer (item, library and whole-presentation access) and refuses every other
+// file.
+func (h *PlaybackHandler) ResolveNativeAudioFile(ctx context.Context, id int) (*models.MediaFile, error) {
+	if h == nil || h.NativeVideo == nil || h.NativeVideo.Files == nil || !h.NativeVideo.AudioReady || h.NativeVideo.Presentation == nil {
+		return nil, catalog.ErrItemNotFound
+	}
+	r := (&http.Request{Header: make(http.Header)}).WithContext(ctx)
+	file, err := h.loadAuthorizedFileFrom(r, h.NativeVideo.Files, id)
+	if err != nil {
+		return nil, err
+	}
+	if !NativeAudioDownloadSupported(file) {
+		return nil, catalog.ErrItemNotFound
+	}
+	if err := h.NativeVideo.Presentation(ctx, file); err != nil {
+		return nil, err
 	}
 	return file, nil
 }

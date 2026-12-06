@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/catalog"
@@ -53,8 +54,8 @@ func (s *Service) SetNativeOriginals(native NativeOriginals) {
 }
 
 // AddNativeOriginals admits the native files native serves alongside the
-// originals already set (native ebooks beside native videos). A file is served
-// by the first set that admits it.
+// originals already set (native ebooks and audiobooks beside native videos). A
+// file is served by the first set that admits it.
 func (s *Service) AddNativeOriginals(native NativeOriginals) {
 	if s == nil || native == nil {
 		return
@@ -127,7 +128,7 @@ func (s *Service) bloemServeNativeOriginal(ctx context.Context, w http.ResponseW
 	defer func() { _ = opened.Close() }()
 
 	// Never name the saved file after the opaque reference or the .strm text.
-	name := s.nativeAttachmentName(ctx, target, opened.Extension())
+	name := s.nativeAttachmentName(ctx, file, opened.Extension())
 	w.Header().Set("Content-Disposition", attachmentDisposition(name))
 	w.Header().Set("Content-Type", opened.ContentType())
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -152,11 +153,19 @@ func (s *Service) bloemServeNativeOriginal(ctx context.Context, w http.ResponseW
 
 // nativeAttachmentName is AttachmentName for a native file: the title-based
 // name with the container's extension, also for callers who may see file
-// names, since the catalog path names no file.
-func (s *Service) nativeAttachmentName(ctx context.Context, target *FileTarget, ext string) string {
-	title := s.downloadTitle(ctx, target.MediaFileID)
+// names, since the catalog path names no file. A multi-part presentation track
+// carries its part number so parts save under distinct names.
+func (s *Service) nativeAttachmentName(ctx context.Context, file *models.MediaFile, ext string) string {
+	var title string
+	if file != nil {
+		title = s.downloadTitle(ctx, file.ID)
+	}
 	if title == "" {
 		title = "Download"
+	}
+	if file != nil && file.PresentationPartIndex > 0 && file.PresentationPartTotal > 1 {
+		width := max(2, len(strconv.Itoa(file.PresentationPartTotal)))
+		title = fmt.Sprintf("%s - Part %0*d", title, width, file.PresentationPartIndex)
 	}
 	return sanitizeFilename(title) + ext
 }

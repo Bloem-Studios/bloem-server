@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { joinList } from "@/lib/appLocale";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { AudiobookRelatedItem, ItemDetail, LeafItemUserData } from "@/api/types";
+import type { FileVersion } from "@/api/types";
+import DownloadVersionPicker from "@/components/DownloadVersionPicker";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FolderPlus, MoreHorizontal, Pause, Play, RotateCcw } from "lucide-react";
+import { Download } from "lucide-react";
 import AddToCollectionDialog from "@/components/AddToCollectionDialog";
 import EditMetadataDialog from "@/components/EditMetadataDialog";
 import MatchItemDialog from "@/components/MatchItemDialog";
@@ -30,10 +33,12 @@ import type { AudiobookFile } from "@/lib/audiobooks/types";
 import { buildChapterList, findChapterAt, totalAudiobookDuration } from "@/lib/audiobooks/chapters";
 import { formatHoursMinutes, formatListeningTimeLeft } from "@/lib/audiobooks/duration";
 import { audiobookFilesFromVersions } from "@/lib/audiobooks/files";
+import { formatFileSize } from "@/lib/mediaFormat";
 import { useAudiobookPlaybackController } from "@/pages/audiobooks/player/audiobookPlaybackContext";
 import { coldResumePosition } from "@/pages/audiobooks/player/smartRewind";
 import { getAudiobookSmartRewind } from "@/pages/audiobooks/player/useAudiobookPrefs";
 import { hasMachineTranslation } from "./components/machineTranslation";
+import { metadataLine } from "./components/versionFormatUtils";
 import { numberText, useAppLanguage, useT, type Translate } from "@/i18n";
 
 import "@/pages/audiobooks/audiobooks.css";
@@ -131,6 +136,23 @@ function relatedRailItem(t: Translate, entry: AudiobookRelatedItem) {
   };
 }
 
+function audiobookVersionSummary(t: Translate, version: FileVersion): string {
+  const container = version.container?.trim().toUpperCase();
+  const codec = version.codec_audio?.trim().toUpperCase();
+  const format =
+    codec && codec !== container ? metadataLine([container, codec]) : container || codec;
+  const base = metadataLine([
+    format,
+    formatFileSize(version.file_size),
+    version.duration && version.duration > 0 ? formatHoursMinutes(version.duration) : undefined,
+  ]);
+  const label = base || t("web.detail.versions.fileIdFallback", { id: version.file_id });
+  if ((version.presentation_part_total ?? 0) > 1 && version.presentation_part_index != null) {
+    return t("web.issues.version.part", { label, part: version.presentation_part_index });
+  }
+  return label;
+}
+
 export default function AudiobookContent({
   item,
   libraryId,
@@ -142,6 +164,7 @@ export default function AudiobookContent({
   const [searchParams] = useSearchParams();
   const handledPlayParamRef = useRef(false);
   const [addToCollectionOpen, setAddToCollectionOpen] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const [refreshOpen, setRefreshOpen] = useState(false);
@@ -177,6 +200,7 @@ export default function AudiobookContent({
     () => audiobookFilesFromVersions(item.versions),
     [item.versions],
   );
+  const canDownload = Boolean(user?.download_allowed && item.versions.length > 0);
 
   const author =
     namesFromPeople(item.audiobook?.authors) || namesFromCrew(item, "author") || undefined;
@@ -377,6 +401,24 @@ export default function AudiobookContent({
                     <span className="truncate">{t("web.detail.audiobook.listenFromStart")}</span>
                   </Button>
                 )}
+                {canDownload && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size={hasProgress ? "icon" : "default"}
+                    className={
+                      hasProgress ? "shrink-0 rounded-full" : "min-w-0 flex-1 gap-2 rounded-full"
+                    }
+                    onClick={() => setDownloadOpen(true)}
+                    title={t("web.detail.actions.download")}
+                    aria-label={t("web.detail.actions.download")}
+                  >
+                    <Download className="h-4 w-4 shrink-0" />
+                    {!hasProgress && (
+                      <span className="truncate">{t("web.detail.actions.download")}</span>
+                    )}
+                  </Button>
+                )}
                 {files.length > 0 && (
                   <Button
                     variant="secondary"
@@ -561,6 +603,15 @@ export default function AudiobookContent({
           )}
         </div>
       </div>
+
+      <DownloadVersionPicker
+        open={downloadOpen}
+        onOpenChange={setDownloadOpen}
+        versions={item.versions}
+        partsInOrder
+        title={item.title}
+        summaryBuilder={(version) => audiobookVersionSummary(t, version)}
+      />
     </div>
   );
 }

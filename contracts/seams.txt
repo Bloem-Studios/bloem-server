@@ -135,7 +135,7 @@ internal/downloads/artifacts.go  # 2 hook lines: NewArtifactManager passes its p
 internal/downloads/offline.go
 internal/downloads/policy.go  # added lines only: SetActionDecider wraps the decider so every CheckAction binds the request tenant, and downloadConfigForUser applies the re-prepare retry config (bloem_policy.go, bloem_reprepare.go)
 internal/downloads/policy_action_test.go
-internal/downloads/service.go  # added lines only: download checks name the profile whose policy applies (bloemWithDownloadProfile), effectiveDownloadUser resolves that profile's organization group, and native-storage originals are served by Bloem (bloem_policy.go, bloem_native_prepare.go); two added lines in resolveFile and episodeItemsWithSkipped pass the candidates through catalog.HideFallbackVersionsFor, so the automatic pick never takes a hidden fallback copy beside a healthy primary (2026-12-02 storage fallback)
+internal/downloads/service.go  # added lines only: download checks name the profile whose policy applies (bloemWithDownloadProfile), effectiveDownloadUser resolves that profile's organization group, native-storage originals are served by Bloem, and non-preparable native files (audiobooks, ebooks) refuse artifact preparation fast (bloem_policy.go, bloem_native_prepare.go); two added lines in resolveFile and episodeItemsWithSkipped pass the candidates through catalog.HideFallbackVersionsFor, so the automatic pick never takes a hidden fallback copy beside a healthy primary (2026-12-02 storage fallback)
 internal/downloads/subscription_mutations.go  # added line only: the monitor update names the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
 internal/downloads/subscription_service.go  # added lines only: subscription checks name the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
 internal/downloads/subscription_sync_page.go  # added line only: the sync page names the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
@@ -268,6 +268,7 @@ web/src/lib/documentTitle.ts
 web/src/pages/AdminLibraries.tsx  # shows a storage library's source instead of paths
 web/src/pages/AdminPlugins.tsx  # Storage tab for storage sources inside an administrative context
 web/src/pages/Home.tsx
+web/src/pages/ItemDetail/AudiobookContent.tsx  # upstream candidate (2026-12-06): Download button and DownloadVersionPicker on the audiobook detail page; owner approved seam increase
 web/src/pages/ItemDetail/DetailHero.tsx  # phone detail hero puts the actions in the first screen; temporary, mobile web fixes being proposed to Silo, drop when Silo's version merges
 web/src/pages/Login.tsx  # upstream candidate (2026-11-29 production audit): provider buttons wrap long names and the card slims at phone width (bloem/auth-card.css)
 web/src/pages/admin-settings/AdminSettingsLayout.tsx

@@ -218,3 +218,50 @@ func TestNativeEbookDownloadAuthorityKeepsToEbooks(t *testing.T) {
 		}
 	}
 }
+
+// An audiobook download is authorized as a native audiobook: the audio
+// authority opens only a native audiobook, and the video and ebook authorities
+// never open one.
+func TestNativeAudioDownloadAuthorityKeepsToAudio(t *testing.T) {
+	d := newNativeVideoDelegationFixture(t)
+	f := d.base
+	video := f.file
+	audio := &models.MediaFile{ID: 11, MediaFolderID: video.MediaFolderID, ContentID: video.ContentID, FilePath: video.FilePath, BaseType: "audiobook", Container: "mp4", CodecAudio: "aac"}
+	ebook := &models.MediaFile{ID: 11, MediaFolderID: video.MediaFolderID, ContentID: video.ContentID, FilePath: video.FilePath, BaseType: "ebook", Container: "epub"}
+	f.policy.resolveAudioFile = f.policy.resolveFile
+	f.policy.resolveEbookFile = f.policy.resolveFile
+	ctx := d.downloadContext(f.claims)
+
+	f.file = audio
+	authority, err := nativeAudioDownloadAuthority(ctx, 11, f.policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authority.AuthorizeSource(context.Background(), audio, f.source); err != nil {
+		t.Fatalf("authorized audiobook refused: %v", err)
+	}
+	if videoAuthority, err := nativeVideoDownloadAuthority(ctx, 11, f.policy); err == nil {
+		if err := videoAuthority.AuthorizeSource(context.Background(), audio, f.source); err == nil {
+			t.Fatal("the video authority opened an audiobook")
+		}
+	}
+	if ebookAuthority, err := nativeEbookDownloadAuthority(ctx, 11, f.policy); err == nil {
+		if err := ebookAuthority.AuthorizeSource(context.Background(), audio, f.source); err == nil {
+			t.Fatal("the ebook authority opened an audiobook")
+		}
+	}
+
+	for _, other := range []*models.MediaFile{video, ebook} {
+		f.file = other
+		if err := authority.AuthorizeSource(context.Background(), other, f.source); err == nil {
+			t.Fatalf("the audio authority opened %+v", other)
+		}
+	}
+	f.file = audio
+	f.policy.resolveAudioFile = nil
+	if bare, err := nativeAudioDownloadAuthority(ctx, 11, f.policy); err == nil {
+		if err := bare.AuthorizeSource(context.Background(), audio, f.source); err == nil {
+			t.Fatal("an audiobook opened without an audio resolver")
+		}
+	}
+}

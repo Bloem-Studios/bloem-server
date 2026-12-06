@@ -82,6 +82,26 @@ func (s *Service) SetNativePreparation(native NativePreparation) {
 	}
 }
 
+// bloemCheckNativeArtifact refuses to queue a prepared copy of a native file
+// that cannot be prepared (such as a native audiobook or ebook, which only
+// downloads as the original).
+func (s *Service) bloemCheckNativeArtifact(ctx context.Context, file *models.MediaFile) error {
+	if file == nil || !storagesource.IsNativeLocation(file.FilePath) {
+		return nil
+	}
+	if s == nil || s.artifacts == nil {
+		return ErrQualityUnavailable
+	}
+	prep := s.artifacts.nativePreparation()
+	if prep == nil {
+		return ErrQualityUnavailable
+	}
+	if _, ok := prep.DownloadFile(ctx, file); !ok {
+		return ErrQualityUnavailable
+	}
+	return nil
+}
+
 func (m *ArtifactManager) nativePreparation() NativePreparation {
 	if files, ok := m.fileRepo.(*nativeArtifactFiles); ok {
 		if box := files.native.Load(); box != nil {

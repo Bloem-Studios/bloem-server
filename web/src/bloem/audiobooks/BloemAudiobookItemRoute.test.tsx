@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   capabilityCalls: [] as boolean[],
   capabilities: { data: undefined as { feature_tokens: string[] } | undefined, isPending: false },
   profileId: "profile-a",
+  downloadAllowed: false,
   controller: null as null | {
     active: null;
     activeRequest: null | { contentId: string; files: AudiobookFile[] };
@@ -56,7 +57,9 @@ vi.mock("@/hooks/useCurrentProfile", () => ({
 }));
 // Silo's AudiobookContent offers curation actions (Silo #4026); the listener here
 // is no curator, and the actions' query and dialogs stay out of these tests.
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: "user" } }) }));
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: () => ({ user: { role: "user", download_allowed: mocks.downloadAllowed } }),
+}));
 vi.mock("@/hooks/queries/items", () => ({
   useRefreshItemMetadata: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -118,6 +121,7 @@ beforeEach(() => {
   mocks.capabilityCalls = [];
   mocks.capabilities = { data: F7_CAPABILITIES, isPending: false };
   mocks.profileId = "profile-a";
+  mocks.downloadAllowed = false;
   mocks.controller = {
     active: null,
     activeRequest: null,
@@ -264,10 +268,21 @@ describe("BloemAudiobookItemRoute", () => {
     expect(startedFileIds().ids).toEqual([701]);
   });
 
-  it("offers no download action for a native presentation", () => {
-    renderRoute();
+  it("hides download when the account cannot download, and lists only the chosen presentation's tracks when allowed", async () => {
+    const first = renderRoute();
     expect(screen.queryByRole("button", { name: /download/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /download/i })).toBeNull();
+    first.unmount();
+
+    mocks.downloadAllowed = true;
+    renderRoute();
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/Part 1/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Part 2/)).toBeInTheDocument();
+    expect(dialog.textContent).not.toContain("bloem-storage:");
+    expect(within(dialog).getAllByRole("button", { name: /Part / })).toHaveLength(2);
   });
 
   it("never shows a native file name", () => {

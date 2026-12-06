@@ -1170,6 +1170,7 @@
    "func (r DownloadQualityResolver) ensureServedQualityAllowed(": "2d459be23799036c"
   },
   "internal/downloads/service.go": {
+   "func (s *Service) Create(ctx context.Context, userID int, req CreateRequest, fil": "e5f8258f998e2fc7",
    "func (s *Service) ServeDirect(ctx context.Context, w http.ResponseWriter, r *htt": "1ef810207d284a66",
    "func (s *Service) effectiveDownloadUser(ctx context.Context, user *models.User)": "e84dd40aebfd0ae8",
    "func (s *Service) serveFileTarget(ctx context.Context, w http.ResponseWriter, r": "f94d1c183b48ce7a"

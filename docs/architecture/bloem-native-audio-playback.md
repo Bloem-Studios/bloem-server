@@ -62,8 +62,9 @@ broken. A single file can hold up to 10,000 chapters.
 - **Checked as it plays.** Every read checks the sign-in, the source and the
   library again. If one fails after sound has started, the connection closes.
 
-Not supported yet: Jellyfin and Audiobookshelf apps, downloads and converting for
-offline use, and covers built into S3 files.
+Not supported yet: Jellyfin and Audiobookshelf apps, converting for offline use,
+and covers built into S3 files. Original-file downloads are supported through
+Silo's download routes once native audio is ready.
 
 ## Words used in the code
 
@@ -221,9 +222,13 @@ hides native-storage files (catalog paths starting `bloem-storage:`) from the
 Jellyfin handlers that need an operating-system file name
 (`bloemGuardNativeStorageFiles` in `cmd/silo/bloem_compat.go`). No native-file
 adapter is wired for the Audiobookshelf server, and native audiobook delivery
-through either protocol is neither implemented nor tested. Download/conversion
-support requires its own admitted path and is not implied by direct audiobook
-playback.
+through either protocol is neither implemented nor tested. Original-file
+downloads go through `NativeAudioDownloads`
+(`internal/api/handlers/bloem_native_audio_download.go`), installed beside video
+and ebook originals via `Service.AddNativeOriginals`; each open checks
+`AudioReady`, viewer/library/source authority, and whole-presentation authority
+(`PlaybackHandler.ResolveNativeAudioFile`). Offline conversion/remux remains
+refused (`bloemCheckNativeArtifact` returns `ErrQualityUnavailable`).
 
 Catalog aggregate durations can sum recordings, and duplicate-recording checks
 use truncated duration. S3 does not publish embedded covers. Disc directories

@@ -463,6 +463,9 @@ func (s *Service) Create(ctx context.Context, userID int, req CreateRequest, fil
 		return nil, err
 	}
 	if decision.RequiresArtifact {
+		if err := s.bloemCheckNativeArtifact(ctx, file); err != nil { // Bloem: native audio/ebooks download as originals only (bloem_native_prepare.go)
+			return nil, err
+		}
 		d, err := s.createArtifactDownload(ctx, userID, req, file, decision)
 		if err != nil {
 			return nil, err

@@ -496,6 +496,16 @@ on every download route (`/api/v2/direct-download`, managed and ephemeral
   `nativeEbookDownloadAuthority`: the same download authority as a native video,
   but the file is authorized as an ebook (`PlaybackHandler.ResolveNativeEbookFile`),
   so neither authority opens the other kind. Ebooks are never prepared or converted.
+- Native audiobooks download as originals through `NativeAudioDownloads`
+  (`internal/api/handlers/bloem_native_audio_download.go`), installed beside
+  video and ebook originals via `Service.AddNativeOriginals`. Once native audio
+  is ready (`AudioReady` and whole-presentation verifier composed), it admits
+  native audiobook tracks (`NativeAudioSupported`) and opens them with
+  `nativeAudioDownloadAuthority`, which rechecks viewer, login, tenant, source,
+  and whole-presentation authority (`PlaybackHandler.ResolveNativeAudioFile`).
+  Video, ebook, and audio download authorities cannot open one another's kinds.
+  Native audiobooks are never prepared or converted: `bloemCheckNativeArtifact`
+  refuses artifact preparation immediately with `ErrQualityUnavailable`.
 - The direct-download byte routes accept a `dl` link only because
   `bloemDirectDownloadChain` (`internal/apiv2/bloem_hooks.go`) rebuilds Bloem's
   auth prefix around Silo's `RequireDirectDownloadAuth`. Silo's swap replaces the

@@ -195,3 +195,64 @@ func TestNativeOriginalsAddUp(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rr.Code, rr.Body.String())
 	}
 }
+
+func TestNativeAttachmentNameIncludesPartForMultipartAudio(t *testing.T) {
+	part := &models.MediaFile{
+		ID:                    5,
+		ContentID:             "book-1",
+		FilePath:              "bloem-storage:track-2",
+		BaseType:              "audiobook",
+		Container:             "mp3",
+		PresentationKind:      "multipart",
+		PresentationPartIndex: 2,
+		PresentationPartTotal: 12,
+	}
+	single := &models.MediaFile{
+		ID:        6,
+		ContentID: "book-1",
+		FilePath:  "bloem-storage:book",
+		BaseType:  "audiobook",
+		Container: "mp4",
+	}
+	svc := serviceWithFileRepo(&nativeContainmentFiles{single: part})
+	if got := svc.nativeAttachmentName(t.Context(), part, ".mp3"); got != "Download - Part 02.mp3" {
+		t.Fatalf("multipart name = %q", got)
+	}
+	if got := svc.nativeAttachmentName(t.Context(), single, ".m4b"); got != "Download.m4b" {
+		t.Fatalf("single name = %q", got)
+	}
+}
+
+func TestBloemCheckNativeArtifactRefusesNonPreparableNativeFiles(t *testing.T) {
+	video := &models.MediaFile{ID: 1, FilePath: "bloem-storage:movie", Container: "mkv", CodecVideo: "h264"}
+	audio := &models.MediaFile{ID: 2, FilePath: "bloem-storage:track", BaseType: "audiobook", Container: "ogg", CodecAudio: "opus"}
+	localAudio := &models.MediaFile{ID: 3, FilePath: "/audiobooks/track.ogg", BaseType: "audiobook", Container: "ogg", CodecAudio: "opus"}
+
+	svc := serviceWithFileRepo(GuardNativeStorageFiles(&nativeContainmentFiles{}))
+	svc.artifacts = NewArtifactManager(nil, nil, fakeFileResolver{}, &markerPreparer{}, "test", nil, nil)
+	svc.SetNativePreparation(&videoOnlyPreparationFixture{})
+
+	if err := svc.bloemCheckNativeArtifact(t.Context(), video); err != nil {
+		t.Fatalf("native video refused: %v", err)
+	}
+	if err := svc.bloemCheckNativeArtifact(t.Context(), audio); !errors.Is(err, ErrQualityUnavailable) {
+		t.Fatalf("native audio err=%v, want ErrQualityUnavailable", err)
+	}
+	if err := svc.bloemCheckNativeArtifact(t.Context(), localAudio); err != nil {
+		t.Fatalf("local audio refused: %v", err)
+	}
+}
+
+type videoOnlyPreparationFixture struct{}
+
+func (videoOnlyPreparationFixture) DownloadFile(_ context.Context, file *models.MediaFile) (*models.MediaFile, bool) {
+	if file == nil || file.CodecVideo == "" {
+		return nil, false
+	}
+	view := *file
+	return &view, true
+}
+
+func (videoOnlyPreparationFixture) BeginPreparation(context.Context, string, string, *Download, *models.MediaFile) (context.Context, func(), error) {
+	return nil, nil, catalog.ErrItemNotFound
+}

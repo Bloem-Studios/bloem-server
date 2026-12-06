@@ -94,6 +94,22 @@ func newNativeEbookDownloads(deps Dependencies, p nativeVideoPolicy, storage nat
 	}}
 }
 
+// newNativeAudioDownloads composes original downloads of native-storage
+// audiobooks from the download authority and the storage reader.
+func newNativeAudioDownloads(deps Dependencies, service *handlers.NativeVideoService, p nativeVideoPolicy, storage nativeStorageOpen) *handlers.NativeAudioDownloads {
+	if deps.DB == nil || service == nil || storage == nil {
+		return nil
+	}
+	populateNativeVideoStores(deps, &p)
+	return &handlers.NativeAudioDownloads{Service: service, Open: func(ctx context.Context, file *models.MediaFile) (handlers.NativeVideoFile, error) {
+		authority, err := nativeAudioDownloadAuthority(ctx, file.ID, p)
+		if err != nil {
+			return nil, err
+		}
+		return storage(ctx, file, authority)
+	}}
+}
+
 // attachNativeVideoDownloads lets the download service serve native
 // originals and prepare converted copies of them. It runs once, before the
 // router accepts requests.
@@ -105,8 +121,19 @@ func attachNativeVideoDownloads(svc *downloads.Service, h *handlers.PlaybackHand
 	if h.NativeVideo.EbookDownloads != nil {
 		svc.AddNativeOriginals(h.NativeVideo.EbookDownloads)
 	}
+	if h.NativeVideo.AudioDownloads != nil {
+		svc.AddNativeOriginals(h.NativeVideo.AudioDownloads)
+	}
 	svc.SetNativePreparation(h.NativeVideo.Downloads)
 }
+
+type nativeDownloadKind uint8
+
+const (
+	nativeDownloadVideo nativeDownloadKind = iota
+	nativeDownloadEbook
+	nativeDownloadAudio
+)
 
 // nativeVideoDownloadAuthority checks the download request's viewer once, then
 // rechecks it on every open and read: the credential behind it (login session,
@@ -116,17 +143,24 @@ func attachNativeVideoDownloads(svc *downloads.Service, h *handlers.PlaybackHand
 // access token, so it is bound to the login session, never longer than the
 // longest playback token lifetime.
 func nativeVideoDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolicy) (nativestorage.PlaybackAuthority, error) {
-	return nativeDownloadAuthority(ctx, fileID, p, false)
+	return nativeDownloadAuthority(ctx, fileID, p, nativeDownloadVideo)
 }
 
 // nativeEbookDownloadAuthority is nativeVideoDownloadAuthority for a native
 // ebook: the same viewer, login, tenant and source checks, with the file
 // authorized as an ebook.
 func nativeEbookDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolicy) (nativestorage.PlaybackAuthority, error) {
-	return nativeDownloadAuthority(ctx, fileID, p, true)
+	return nativeDownloadAuthority(ctx, fileID, p, nativeDownloadEbook)
 }
 
-func nativeDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolicy, ebook bool) (nativestorage.PlaybackAuthority, error) {
+// nativeAudioDownloadAuthority is nativeVideoDownloadAuthority for a native
+// audiobook: the same viewer, login, tenant and source checks, with the file
+// authorized as a native audiobook track and its whole presentation.
+func nativeAudioDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolicy) (nativestorage.PlaybackAuthority, error) {
+	return nativeDownloadAuthority(ctx, fileID, p, nativeDownloadAudio)
+}
+
+func nativeDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolicy, kind nativeDownloadKind) (nativestorage.PlaybackAuthority, error) {
 	if fileID <= 0 {
 		return nativestorage.PlaybackAuthority{}, middleware.ErrCurrentCredentialInvalid
 	}
@@ -134,7 +168,7 @@ func nativeDownloadAuthority(ctx context.Context, fileID int, p nativeVideoPolic
 	if err != nil {
 		return nativestorage.PlaybackAuthority{}, err
 	}
-	subject := &nativeVideoSubject{policy: p, delegated: &d, download: true, ebook: ebook, userID: d.UserID, profileID: d.ProfileID, fileID: fileID, skipPIN: true, tenant: &d.Tenant}
+	subject := &nativeVideoSubject{policy: p, delegated: &d, download: true, downloadKind: kind, userID: d.UserID, profileID: d.ProfileID, fileID: fileID, skipPIN: true, tenant: &d.Tenant}
 	if _, err := subject.refresh(ctx); err != nil {
 		return nativestorage.PlaybackAuthority{}, err
 	}

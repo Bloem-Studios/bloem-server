@@ -103,6 +103,8 @@ type nativeVideoPolicy struct {
 	resolveFile        func(context.Context, int) (*models.MediaFile, error)
 	// resolveEbookFile authorizes a native ebook for an ebook download.
 	resolveEbookFile func(context.Context, int) (*models.MediaFile, error)
+	// resolveAudioFile authorizes a native audiobook track for an audio download.
+	resolveAudioFile func(context.Context, int) (*models.MediaFile, error)
 	authorizeSource  func(context.Context, *models.MediaFile, storagesource.SourceConfig) error
 	// compat checks Jellyfin-compatible sessions; nil refuses them.
 	compat *NativeVideoCompat
@@ -126,9 +128,9 @@ type nativeVideoSubject struct {
 	// download marks a delegated original download: no playback session or
 	// binding backs it, so only its actor is rechecked.
 	download bool
-	// ebook marks an ebook download: the file must be a native ebook, never
-	// a video or audio file.
-	ebook bool
+	// downloadKind narrows a delegated original download to its own media kind,
+	// so video, ebook and audio authorities never open one another's files.
+	downloadKind nativeDownloadKind
 }
 
 func nativeVideoPlayback(deps Dependencies, coordinator *nativestorage.Coordinator, h *handlers.PlaybackHandler, sh *handlers.StreamHandler, authMiddleware *middleware.AuthMiddleware, viewer *middleware.ViewerAccessMiddleware) {
@@ -146,7 +148,7 @@ func nativeVideoPlayback(deps Dependencies, coordinator *nativestorage.Coordinat
 			return ""
 		}
 		return cfg.Auth.JWTSecret
-	}, getSession: deps.SessionMgr.GetSession, denied: nativeVideoSessionDenied(deps.RedisClient, h.StreamDeny), resolveFile: h.ResolveNativeVideoFile, resolveEbookFile: h.ResolveNativeEbookFile, authorizeSource: func(ctx context.Context, file *models.MediaFile, source storagesource.SourceConfig) error {
+	}, getSession: deps.SessionMgr.GetSession, denied: nativeVideoSessionDenied(deps.RedisClient, h.StreamDeny), resolveFile: h.ResolveNativeVideoFile, resolveEbookFile: h.ResolveNativeEbookFile, resolveAudioFile: h.ResolveNativeAudioFile, authorizeSource: func(ctx context.Context, file *models.MediaFile, source storagesource.SourceConfig) error {
 		return authorizeNativeStorageSource(ctx, file, source, tenantResolver, resources)
 	}, compat: deps.NativeVideoCompat}
 	service := &handlers.NativeVideoService{Presentation: nativeAudioPresentation(deps), Files: deps.FileRepo, Bindings: handlers.NewNativeVideoBindingStore(deps.RedisClient), Sessions: deps.SessionMgr, Deny: h.StreamDeny,
@@ -164,6 +166,7 @@ func nativeVideoPlayback(deps Dependencies, coordinator *nativestorage.Coordinat
 	}
 	service.Downloads = newNativeVideoDownloads(deps, service, p, strm, storage)
 	service.EbookDownloads = newNativeEbookDownloads(deps, p, storage)
+	service.AudioDownloads = newNativeAudioDownloads(deps, service, p, storage)
 	configureNativeVideoDelegates(deps, coordinator, service, p)
 	h.NativeVideo = service
 	sh.NativeVideo = service
@@ -276,7 +279,8 @@ func nativeVideoCallbacks(subject *nativeVideoSubject) nativestorage.PlaybackAut
 }
 
 func (s *nativeVideoSubject) resolve(ctx context.Context) (*models.MediaFile, error) {
-	if s.ebook {
+	switch s.downloadKind {
+	case nativeDownloadEbook:
 		if s.policy.resolveEbookFile == nil {
 			return nil, catalog.ErrItemNotFound
 		}
@@ -288,14 +292,27 @@ func (s *nativeVideoSubject) resolve(ctx context.Context) (*models.MediaFile, er
 			return nil, catalog.ErrItemNotFound
 		}
 		return actual, nil
+	case nativeDownloadAudio:
+		if s.policy.resolveAudioFile == nil {
+			return nil, catalog.ErrItemNotFound
+		}
+		actual, err := s.policy.resolveAudioFile(ctx, s.fileID)
+		if err != nil {
+			return nil, err
+		}
+		if actual == nil || actual.ID != s.fileID || !handlers.NativeAudioDownloadSupported(actual) {
+			return nil, catalog.ErrItemNotFound
+		}
+		return actual, nil
 	}
 	actual, err := s.policy.resolveFile(ctx, s.fileID)
 	if err != nil {
 		return nil, err
 	}
 	// The owning handler also enforces item/library and supported-container
-	// policy. Missing video metadata cannot accidentally admit ebooks or audio.
-	if actual == nil || actual.ID != s.fileID || !handlers.NativeVideoSupported(actual) || (!handlers.NativeAudioSupported(actual) && actual.CodecVideo == "" && len(actual.VideoTracks) == 0) {
+	// policy. Missing video metadata cannot accidentally admit ebooks or audio;
+	// a video download never opens a native audiobook either.
+	if actual == nil || actual.ID != s.fileID || !handlers.NativeVideoSupported(actual) || (s.download && handlers.NativeAudioSupported(actual)) || (!handlers.NativeAudioSupported(actual) && actual.CodecVideo == "" && len(actual.VideoTracks) == 0) {
 		return nil, catalog.ErrItemNotFound
 	}
 	return actual, nil

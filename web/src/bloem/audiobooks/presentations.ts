@@ -20,7 +20,7 @@ export interface AudiobookPresentation {
   id: string;
   /** The wire presentation_group_key; empty for a local single-file book. */
   key: string;
-  /** Served from Bloem storage: direct play only, never downloaded. */
+  /** Served from Bloem storage: direct play and original downloads only. */
   native: boolean;
   multipart: boolean;
   /** Tracks in play order. */
