@@ -143,7 +143,10 @@ func (r *ViewerResolver) resolveEach(ctx context.Context, input access.ResolveIn
 			return access.Scope{}, access.ErrProfileNotFound
 		}
 	}
-	preferences := access.ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
+	var preferences access.ViewerPreferences
+	if !input.SkipViewerPreferences {
+		preferences = access.ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
+	}
 	return r.ResolveFacts(ctx, input, user, profile, effective, preferences)
 }
 
@@ -191,9 +194,13 @@ func (r *ViewerResolver) resolveBatched(ctx context.Context, input access.Resolv
 			return access.Scope{}, access.ErrProfileNotFound
 		}
 	}
-	// Without a profile ResolveViewerPreferences reads nothing, and none was
+	// Without a profile (or when browsing preferences are skipped on media
+	// delivery routes) ResolveViewerPreferences reads nothing, and none was
 	// queued.
-	preferences := access.ResolveViewerPreferences(ctx, reads.preferences, r.defaults, input.ProfileID)
+	var preferences access.ViewerPreferences
+	if !input.SkipViewerPreferences {
+		preferences = access.ResolveViewerPreferences(ctx, reads.preferences, r.defaults, input.ProfileID)
+	}
 	return r.ResolveFacts(ctx, input, user, reads.profile, effective, preferences)
 }
 
@@ -213,7 +220,7 @@ func (r *ViewerResolver) sendViewerReads(ctx context.Context, input access.Resol
 		readProfile = pgstore.QueueProfile(batch, input.UserID, input.ProfileID)
 	}
 	var readPreferences func(pgx.BatchResults) ([]userstore.SettingValue, error)
-	if strings.TrimSpace(input.ProfileID) != "" {
+	if !input.SkipViewerPreferences && strings.TrimSpace(input.ProfileID) != "" {
 		readPreferences = pgstore.QueueSettingValuesForResolution(batch, input.UserID, access.ViewerPreferenceQuery(input.ProfileID))
 	}
 
@@ -354,6 +361,13 @@ func (r *ViewerResolver) ResolveFacts(ctx context.Context, input access.ResolveI
 		// wins and no allowance applies.
 		if !maturityOverridden(decision, profile) {
 			allowedTitles = profile.AllowedTitleIDs
+		}
+	}
+	if input.EffectivePolicyOut != nil {
+		*input.EffectivePolicyOut = access.ResolvedUserPolicy{
+			UserID:   user.ID,
+			Policy:   effective,
+			Resolved: true,
 		}
 	}
 	return access.Scope{

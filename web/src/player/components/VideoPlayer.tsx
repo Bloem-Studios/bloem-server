@@ -6064,6 +6064,7 @@ export function VideoPlayer({
         }`}
         onClick={displayMode === "postroll" ? undefined : handleSurfaceTap}
         playsInline
+        preload="auto"
         style={!isPlayerReady ? { visibility: "hidden" } : undefined}
       />
 

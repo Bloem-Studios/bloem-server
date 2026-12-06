@@ -80,7 +80,11 @@ import {
   withItemCampaigns,
 } from "@/bloem/routes";
 import { audiobookItemRoute, audiobookLibraryRoute } from "@/bloem/audiobooks/routes";
-import { prefetchRouteChunks, type RouteChunkImport } from "@/lib/routeChunkPrefetch";
+import {
+  prefetchRouteChunks,
+  scheduleWhenIdle,
+  type RouteChunkImport,
+} from "@/lib/routeChunkPrefetch";
 import { loadImageCapabilities } from "@/lib/artworkWidths";
 import { useCriticalContentLoaded } from "@/lib/startupPriority";
 import { importCatalog } from "@/pages/catalogRoute";
@@ -92,6 +96,8 @@ const importItemDetail = () => import("@/pages/ItemDetail/index");
 const importPersonDetail = () => import("@/pages/PersonDetail");
 const importCollections = () => import("@/pages/Collections");
 const importRecommendations = () => import("@/pages/Recommendations");
+const importWatchRoute = () => import("@/pages/WatchRoute");
+const importWatchPage = () => import("@/player/components/WatchPage");
 
 const AdminLayout = lazy(() => import("@/components/AdminLayout"));
 // Bloem: seasonal decorations stay out of the launch bundle.
@@ -189,7 +195,7 @@ const AccountSettings = lazy(() => import("@/pages/settings/AccountSettings"));
 const WatchPartyHub = lazy(() => import("@/pages/watchtogether/WatchPartyHub"));
 const WatchPartyInvite = lazy(() => import("@/pages/watchtogether/WatchPartyInvite"));
 const WatchTogetherRoomPage = lazy(() => import("@/pages/watchtogether/WatchTogetherRoomPage"));
-const WatchRoute = lazy(() => import("@/pages/WatchRoute"));
+const WatchRoute = lazy(importWatchRoute);
 
 /**
  * Routes a browsing session reaches within the first few interactions. Home
@@ -205,6 +211,8 @@ const HOT_ROUTE_CHUNKS: readonly RouteChunkImport[] = [
   importPersonDetail,
   importRecommendations,
   importCollections,
+  importWatchRoute,
+  importWatchPage,
 ];
 
 /** Announces route changes to screen readers via an aria-live region. */
@@ -930,6 +938,8 @@ function AdminRealtimeEventChannels() {
 }
 
 function PlaybackCapabilityPrewarmer() {
+  const { user } = useAuth();
+  const isAuthenticated = Boolean(user);
   useEffect(() => {
     void import("@/player/hooks/useCodecDetection")
       .then(({ prewarmCodecDetection }) => prewarmCodecDetection())
@@ -938,6 +948,25 @@ function PlaybackCapabilityPrewarmer() {
         // failed warm-up only costs that probe's wait when playback starts.
       });
   }, []);
+  useEffect(() => {
+    // The browser decoder probe can start a GPU process and compile shaders,
+    // which takes seconds on some drivers. Only a signed-in session can play,
+    // so the login screen never pays for it, and it waits for an idle moment
+    // rather than competing with the first paint.
+    if (!isAuthenticated) return;
+    return scheduleWhenIdle(() => {
+      void Promise.all([import("@/player/engine/settings"), import("@/player/engine/capabilities")])
+        .then(([{ isBrowserDecodingEnabled }, { probeEngineCapabilities }]) => {
+          if (isBrowserDecodingEnabled()) {
+            return probeEngineCapabilities();
+          }
+          return null;
+        })
+        .catch(() => {
+          // The watch page probes on mount if idle warm-up failed.
+        });
+    });
+  }, [isAuthenticated]);
   return null;
 }
 

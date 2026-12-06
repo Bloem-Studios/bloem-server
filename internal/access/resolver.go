@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"sync"
 
 	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/Silo-Server/silo-server/internal/settingsresolve"
@@ -76,29 +77,82 @@ func NewResolver(users UserRepository, storeFactory userstore.UserStoreProvider,
 
 // Resolve computes the effective viewer scope for the request.
 func (r *Resolver) Resolve(ctx context.Context, input ResolveInput) (Scope, error) {
-	user, err := r.users.GetByID(ctx, input.UserID)
-	if err != nil {
-		return Scope{}, fmt.Errorf("loading user %d: %w", input.UserID, err)
+	if scope, handled, err := r.bloemResolve(ctx, input); handled {
+		return scope, err
+	}
+	// Overlap independent account/policy reads with user-store/profile/preference
+	// reads while preserving exact error precedence.
+	var (
+		user         *models.User
+		userErr      error
+		effective    EffectiveUserPolicy
+		effectiveErr error
+		allowUnrated bool
+		store        userstore.UserStore
+		storeErr     error
+		preferences  ViewerPreferences
+		profile      *userstore.Profile
+		profileErr   error
+		outer        sync.WaitGroup
+	)
+	outer.Add(1)
+	go func() {
+		defer outer.Done()
+		user, userErr = r.users.GetByID(ctx, input.UserID)
+		if userErr != nil {
+			return
+		}
+		effective, effectiveErr = EffectivePolicyForUser(ctx, user, r.groups)
+	}()
+	if r.unrated != nil {
+		outer.Add(1)
+		go func() {
+			defer outer.Done()
+			allowUnrated = r.unrated.AllowUnratedContent(ctx)
+		}()
+	}
+	if r.storeFactory != nil {
+		outer.Add(1)
+		go func() {
+			defer outer.Done()
+			store, storeErr = r.storeFactory.ForUser(ctx, input.UserID)
+			if storeErr != nil || store == nil {
+				return
+			}
+			var inner sync.WaitGroup
+			if !input.SkipViewerPreferences {
+				inner.Add(1)
+				go func() {
+					defer inner.Done()
+					preferences = ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
+				}()
+			}
+			if input.ProfileID != "" {
+				inner.Add(1)
+				go func() {
+					defer inner.Done()
+					profile, profileErr = store.GetProfile(ctx, input.ProfileID)
+				}()
+			}
+			inner.Wait()
+		}()
+	}
+	outer.Wait()
+
+	if userErr != nil {
+		return Scope{}, fmt.Errorf("loading user %d: %w", input.UserID, userErr)
+	}
+	if effectiveErr != nil {
+		return Scope{}, fmt.Errorf("loading access group policy for user %d: %w", input.UserID, effectiveErr)
 	}
 
-	store, err := r.storeFactory.ForUser(ctx, input.UserID)
-	if err != nil {
-		return Scope{}, fmt.Errorf("opening user store for %d: %w", input.UserID, err)
+	if input.EffectivePolicyOut != nil {
+		*input.EffectivePolicyOut = ResolvedUserPolicy{
+			UserID:   user.ID,
+			Policy:   effective,
+			Resolved: true,
+		}
 	}
-
-	// Bloem: bloem_resolver_profile.go. A missing profile answers
-	// ErrProfileNotFound before the tenant group lookup, and the profile is
-	// read once.
-	store, bloemProfile, err := bloemRequestProfile(ctx, store, input.ProfileID)
-	if err != nil {
-		return Scope{}, err
-	}
-
-	effective, err := EffectivePolicyForRequest(ctx, user, input.ProfileID, r.groups)
-	if err != nil {
-		return Scope{}, fmt.Errorf("loading access group policy for user %d: %w", input.UserID, err)
-	}
-
 	scope := Scope{
 		UserID:                     user.ID,
 		ProfileID:                  input.ProfileID,
@@ -109,20 +163,15 @@ func (r *Resolver) Resolve(ctx context.Context, input ResolveInput) (Scope, erro
 		MaxLocalStreamBitrateKbps:  effective.MaxLocalStreamBitrateKbps,
 		PolicyRevision:             user.AccessPolicyRevision,
 		ProfileVerified:            input.ProfileID == "",
-		PlaybackAllowed:            effective.PlaybackAllowed,
-		LiveTVAllowed:              LiveTVAllowed(user, bloemProfile, effective),
-		DownloadAllowed:            effective.DownloadAllowed,
-	}
-	if r.unrated != nil {
-		scope.AllowUnratedContent = r.unrated.AllowUnratedContent(ctx)
+		AllowUnratedContent:        allowUnrated,
 	}
 
-	preferences := ResolveViewerPreferences(ctx, store, r.defaults, input.ProfileID)
-	var profile *userstore.Profile
+	if storeErr != nil {
+		return Scope{}, fmt.Errorf("opening user store for %d: %w", input.UserID, storeErr)
+	}
 	if input.ProfileID != "" {
-		profile, err = store.GetProfile(ctx, input.ProfileID)
-		if err != nil {
-			return Scope{}, fmt.Errorf("loading profile %s: %w", input.ProfileID, err)
+		if profileErr != nil {
+			return Scope{}, fmt.Errorf("loading profile %s: %w", input.ProfileID, profileErr)
 		}
 		if profile == nil {
 			return Scope{}, ErrProfileNotFound

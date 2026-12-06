@@ -327,6 +327,12 @@ func (h *PlaybackHandler) bloemPreflightV3(ctx context.Context, file *models.Med
 // missing file without such a copy keeps Silo's answer.
 func (h *PlaybackHandler) bloemLoadAuthorizedStartFileV3(r *http.Request, fileID int) (*models.MediaFile, error) {
 	file, err := h.loadAuthorizedFile(r, fileID)
+	return h.bloemRecoverMissingStartFileV3(r, fileID, file, err)
+}
+
+// bloemRecoverMissingStartFileV3 recovers a missing start file loaded by
+// Wave 1 when a playable fallback copy exists for the viewer.
+func (h *PlaybackHandler) bloemRecoverMissingStartFileV3(r *http.Request, fileID int, file *models.MediaFile, err error) (*models.MediaFile, error) {
 	if !errors.Is(err, catalog.ErrItemNotFound) || fallbackroots.Default() == nil || h.fileResolver == nil {
 		return file, err
 	}
@@ -426,6 +432,70 @@ func (h *PlaybackHandler) bloemStartPreflightV3(r *http.Request, file *models.Me
 		return nil, nil
 	}
 	return &bloemStartFallbackV3{from: file, file: played}, nil
+}
+
+// bloemResolveStartPreflightV3 reconciles Wave 2's preflight result with
+// Bloem's fallback-copy return, fallback-copy selection, and 503 unavailable
+// storage error without repeating a passing primary's preflight.
+func (h *PlaybackHandler) bloemResolveStartPreflightV3(r *http.Request, file *models.MediaFile, preflightErr error) (*bloemStartFallbackV3, error, bool) {
+	if preflightErr == nil && !bloemIsFallbackCopy(file) {
+		return nil, nil, false
+	}
+	ctx := r.Context()
+	filter := requestAccessFilter(r)
+	var copies []*models.MediaFile
+	listed := false
+	var primaryErr error
+	if bloemIsFallbackCopy(file) {
+		siblings := h.bloemSiblingsV3(ctx, file, filter)
+		copies, listed = siblings.copies, true
+		reads := func(primary *models.MediaFile) bool {
+			return bloemPrimaryReads(ctx, "", primary, nil)
+		}
+		var primary *models.MediaFile
+		if primary, primaryErr = h.bloemFirstPlayableV3(ctx, bloemCopyReturn{}.primaries(file, siblings), filter, reads); primary != nil {
+			slog.InfoContext(ctx, "playing the primary of a requested fallback copy", logComponentKey, playbackLogValueV3,
+				"file_id", file.ID, "primary_file_id", primary.ID)
+			return &bloemStartFallbackV3{from: file, file: primary}, nil, true
+		}
+	}
+	if preflightErr == nil {
+		return nil, nil, true
+	}
+	if !bloemFallbackApplies(preflightErr) {
+		return nil, bloemPreflightOperationError(preflightErr), true
+	}
+	if !listed {
+		copies = h.bloemSiblingsV3(ctx, file, filter).copies
+	}
+	fallback, candidateErr := h.bloemFirstPlayableV3(ctx, copies, filter, nil)
+	if fallback == nil {
+		return nil, bloemPreflightOperationError(bloemUnplayableError(preflightErr, bloemCandidateError(primaryErr, candidateErr))), true
+	}
+	slog.InfoContext(ctx, "playing the fallback copy of an unplayable file", logComponentKey, playbackLogValueV3,
+		"file_id", file.ID, "fallback_file_id", fallback.ID, "missing", isPlaybackFileMissing(preflightErr))
+	return &bloemStartFallbackV3{from: file, file: fallback}, nil, true
+}
+
+// bloemResumePartPreflightV3 keeps multipart resume on the fallback-aware
+// preflight path: when resume stays on requestedFile, Wave 2 already checked it
+// (and resolved any fallback); when resume switches to another part, that part
+// runs through bloemStartPreflightV3.
+func (h *PlaybackHandler) bloemResumePartPreflightV3(r *http.Request, requestedFile, target *models.MediaFile, audioIndex int) (*models.MediaFile, int, bool, error) {
+	if target.ID == requestedFile.ID {
+		return requestedFile, audioIndex, true, nil
+	}
+	effectiveFile := h.ensurePlaybackProbe(r.Context(), target)
+	audioIndex = remapAudioIndexV3(requestedFile, effectiveFile, audioIndex)
+	partFallback, preflightErr := h.bloemStartPreflightV3(r, effectiveFile)
+	if preflightErr != nil {
+		return effectiveFile, audioIndex, true, preflightErr
+	}
+	if partFallback != nil {
+		audioIndex = remapAudioIndexV3(effectiveFile, partFallback.file, audioIndex)
+		effectiveFile = partFallback.file
+	}
+	return effectiveFile, audioIndex, true, nil
 }
 
 // apply switches the start from effectiveFile to the file that stands in

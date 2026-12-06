@@ -55,3 +55,12 @@ func (h *PlaybackHandler) bloemBindPlaybackDeviceV3(r *http.Request, sessionID s
 		}
 	}
 }
+
+// bloemExpiredReplayResponseV3 preserves Bloem's negotiated client features on
+// an expired-session replay terminal before Silo's default terminal runs.
+func (h *PlaybackHandler) bloemExpiredReplayResponseV3(existing *playback.AttemptRecordV3) (playback.DecisionResponseV3, bool) {
+	if h.hasLiveSessionV3(existing.SessionID) {
+		return playback.DecisionResponseV3{}, false
+	}
+	return decisionResponseForFeaturesV3(playback.NewTerminalResponseV3(terminalSessionExpiredV3, "The playback session for this attempt has ended.", true), existing.NormalizedRequest.ClientFeatures), true
+}
