@@ -641,3 +641,26 @@ it("warns before a download client URL change and blocks edits of unread setting
   expect(screen.getByText(/saved settings could not be read/)).toBeInTheDocument();
   expect(mocks.updateIntegration).not.toHaveBeenCalled();
 });
+it("filters loaded acquisitions by title or author search", async () => {
+  const second = row(1);
+  second.request = {
+    ...second.request,
+    id: "request-b",
+    title: "Another Novel",
+    author: "Jane Writer",
+  };
+  mocks.list.mockResolvedValue({ acquisitions: [row(), second] });
+  open();
+  expect(await screen.findByText("Synthetic book")).toBeInTheDocument();
+  expect(screen.getByText("Another Novel")).toBeInTheDocument();
+
+  const searchBox = screen.getByRole("searchbox", {
+    name: "Filter acquisitions by title or author…",
+  });
+  fireEvent.change(searchBox, { target: { value: "jane" } });
+  expect(screen.getByText("Another Novel")).toBeInTheDocument();
+  expect(screen.queryByText("Synthetic book")).not.toBeInTheDocument();
+
+  fireEvent.change(searchBox, { target: { value: "no-match-xyz" } });
+  expect(screen.getByText("No acquisitions on this page match your search.")).toBeInTheDocument();
+});

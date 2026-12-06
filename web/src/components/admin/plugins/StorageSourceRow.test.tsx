@@ -959,5 +959,20 @@ describe("StorageSourceRow", () => {
       expect(screen.getByText("v0.5.2")).toBeInTheDocument();
       expect(screen.queryByText(/Update available/)).not.toBeInTheDocument();
     });
+
+    it("shows connection test round-trip latency beside the test verdict", () => {
+      testSource.mockImplementation((_args, opts) => {
+        opts?.onSuccess?.({ ok: true, message: "Connection succeeded" });
+      });
+      render(
+        <ul>
+          <StorageSourceRow source={s3Source} artifact={s3Artifact} artifacts={[s3Artifact]} />
+        </ul>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Test" }));
+      const status = screen.getByRole("status");
+      expect(status).toHaveTextContent("Connection succeeded");
+      expect(status).toHaveTextContent(/\(\d+ ms\)/);
+    });
   });
 });

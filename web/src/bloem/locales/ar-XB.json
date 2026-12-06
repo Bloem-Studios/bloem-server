@@ -2475,6 +2475,30 @@
       "value": "‏‮Checking ebook request availability…‬"
     }
   ],
+  "bloem.requests.ebook.copyOpdsUrl": [
+    {
+      "type": 0,
+      "value": "‏‮Copy OPDS URL‬"
+    }
+  ],
+  "bloem.requests.ebook.downloadCopy": [
+    {
+      "type": 0,
+      "value": "‏‮Download copy‬"
+    }
+  ],
+  "bloem.requests.ebook.downloadFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not download this ebook copy.‬"
+    }
+  ],
+  "bloem.requests.ebook.downloading": [
+    {
+      "type": 0,
+      "value": "‏‮Downloading…‬"
+    }
+  ],
   "bloem.requests.ebook.fulfilmentUnconfigured": [
     {
       "type": 0,
@@ -2503,6 +2527,18 @@
     {
       "type": 0,
       "value": "‏‮Your ebook requests‬"
+    }
+  ],
+  "bloem.requests.ebook.opdsCopied": [
+    {
+      "type": 0,
+      "value": "‏‮OPDS catalog URL copied. Connect your e-reader using your Bloem API key.‬"
+    }
+  ],
+  "bloem.requests.ebook.opdsCopyFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not copy OPDS URL.‬"
     }
   ],
   "bloem.requests.ebook.open": [

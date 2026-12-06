@@ -189,4 +189,34 @@ describe("StorageSourcesPanel", () => {
       expect.any(Object),
     );
   });
+  it("filters multiple storage sources by status pill and search query", () => {
+    const liveS3 = {
+      ...source,
+      source_key: "s-s3",
+      plugin_id: "bloem.storage.s3",
+      provider_source_id: "s3_movies",
+      connection_summary: { source_name: "Archive Movies", bucket: "movies-bucket" },
+      configured: true,
+    };
+    const setupBw = {
+      ...source,
+      source_key: "s-bw-setup",
+      installation_id: 19,
+      provider_source_id: "bw_pending",
+      configured: false,
+    };
+    sourceList = [liveS3, setupBw];
+    render(<StorageSourcesPanel />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Needs setup (1)" }));
+    expect(screen.getByText("Bookwarehouse")).toBeInTheDocument();
+    expect(screen.queryByText("Archive Movies")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All (2)" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search storage sources…" }), {
+      target: { value: "archive" },
+    });
+    expect(screen.getByText("Archive Movies")).toBeInTheDocument();
+    expect(screen.queryByText("Bookwarehouse")).not.toBeInTheDocument();
+  });
 });

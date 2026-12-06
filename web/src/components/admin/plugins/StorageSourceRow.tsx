@@ -566,7 +566,11 @@ export function StorageSourceRow({
   const [panel, setPanel] = useState<Panel>(null);
   const [serverSaysInUse, setServerSaysInUse] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    latencyMs?: number;
+  } | null>(null);
 
   const isS3 = source.plugin_id === S3_PLUGIN;
   const isBookwarehouse = source.plugin_id === BOOKWAREHOUSE_PLUGIN;
@@ -650,7 +654,17 @@ export function StorageSourceRow({
               aria-describedby={sourceDisabled ? testHintId : undefined}
               onClick={() => {
                 setTestResult(null);
-                test.mutate({ source }, { onSuccess: setTestResult });
+                const startedAt = performance.now();
+                test.mutate(
+                  { source },
+                  {
+                    onSuccess: (result) =>
+                      setTestResult({
+                        ...result,
+                        latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+                      }),
+                  },
+                );
               }}
             >
               {test.isPending
@@ -709,7 +723,12 @@ export function StorageSourceRow({
           role="status"
           className={`mt-1 ps-[26px] text-[0.8125rem] ${testResult.ok ? "text-muted-foreground" : "text-destructive"}`}
         >
-          {testResult.message}
+          <span>{testResult.message}</span>
+          {typeof testResult.latencyMs === "number" ? (
+            <span className="text-muted-foreground ms-1.5 text-xs">
+              {bt("bloem.admin.storage.sourceRow.testLatency", { ms: testResult.latencyMs })}
+            </span>
+          ) : null}
         </p>
       ) : null}
 

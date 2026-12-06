@@ -2639,6 +2639,30 @@
       "value": "⟦Çĥéçķîñĝ éƀööķ ŕéǫûéšţ åṽåîļåƀîļîţý…~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.requests.ebook.copyOpdsUrl": [
+    {
+      "type": 0,
+      "value": "⟦Çöþý ÖÞĐŠ ÛŔĻ~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.ebook.downloadCopy": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđ çöþý~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.ebook.downloadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ đöŵñļöåđ ţĥîš éƀööķ çöþý.~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.ebook.downloading": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđîñĝ…~~~~~~⟧"
+    }
+  ],
   "bloem.requests.ebook.fulfilmentUnconfigured": [
     {
       "type": 0,
@@ -2667,6 +2691,18 @@
     {
       "type": 0,
       "value": "⟦Ýöûŕ éƀööķ ŕéǫûéšţš~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.ebook.opdsCopied": [
+    {
+      "type": 0,
+      "value": "⟦ÖÞĐŠ çåţåļöĝ ÛŔĻ çöþîéđ. Çöññéçţ ýöûŕ é-ŕéåđéŕ ûšîñĝ ýöûŕ Ɓļöéɱ ÅÞÎ ķéý.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.ebook.opdsCopyFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ çöþý ÖÞĐŠ ÛŔĻ.~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.requests.ebook.open": [

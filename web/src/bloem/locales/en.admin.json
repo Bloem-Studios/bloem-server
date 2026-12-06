@@ -735,6 +735,12 @@
       "value": "Next acquisitions"
     }
   ],
+  "bloem.admin.bookRequests.acquisitions.noSearchMatches": [
+    {
+      "type": 0,
+      "value": "No acquisitions on this page match your search."
+    }
+  ],
   "bloem.admin.bookRequests.acquisitions.previous": [
     {
       "type": 0,
@@ -797,6 +803,12 @@
     {
       "type": 1,
       "value": "title"
+    }
+  ],
+  "bloem.admin.bookRequests.acquisitions.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Filter acquisitions by title or author…"
     }
   ],
   "bloem.admin.bookRequests.acquisitions.sectionLabel": [
@@ -14985,6 +14997,74 @@
       "value": "Failed to load storage sources."
     }
   ],
+  "bloem.admin.storage.panel.filterAll": [
+    {
+      "type": 0,
+      "value": "All ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.storage.panel.filterLabel": [
+    {
+      "type": 0,
+      "value": "Filter storage sources"
+    }
+  ],
+  "bloem.admin.storage.panel.filterLive": [
+    {
+      "type": 0,
+      "value": "Live ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.storage.panel.filterOff": [
+    {
+      "type": 0,
+      "value": "Off ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.storage.panel.filterSetup": [
+    {
+      "type": 0,
+      "value": "Needs setup ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.storage.panel.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "No storage sources match the current filter."
+    }
+  ],
   "bloem.admin.storage.panel.noStorageSourcesYet": [
     {
       "type": 0,
@@ -15003,6 +15083,12 @@
     {
       "type": 0,
       "value": ")"
+    }
+  ],
+  "bloem.admin.storage.panel.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search storage sources…"
     }
   ],
   "bloem.admin.storage.panel.sourcesAreLive": [
@@ -16608,6 +16694,20 @@
     {
       "type": 0,
       "value": "Test"
+    }
+  ],
+  "bloem.admin.storage.sourceRow.testLatency": [
+    {
+      "type": 0,
+      "value": "("
+    },
+    {
+      "type": 1,
+      "value": "ms"
+    },
+    {
+      "type": 0,
+      "value": " ms)"
     }
   ],
   "bloem.admin.storage.sourceRow.testing": [

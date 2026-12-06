@@ -1,8 +1,9 @@
 import { useBloemT } from "@/bloem/i18n";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowUpCircle, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   type StorageArtifact,
   type StorageSource,
@@ -63,12 +64,39 @@ export function StorageSourcesPanel() {
   const upgrade = useUpgradeStorageSource();
   const { scope } = useStorageScope();
   const [adding, setAdding] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | "live" | "setup" | "off">("all");
+  const [search, setSearch] = useState("");
   const [batchUpgrade, setBatchUpgrade] = useState<{ done: number; total: number } | null>(null);
   const approved = artifacts.data ?? [];
-  const all = sources.data ?? [];
-  const current = all.filter((source) => sourceStatus(source) !== "removed").sort(byStatus);
-  const removed = all.filter((source) => sourceStatus(source) === "removed");
+  const all = useMemo(() => sources.data ?? [], [sources.data]);
+  const current = useMemo(
+    () => all.filter((source) => sourceStatus(source) !== "removed").sort(byStatus),
+    [all],
+  );
+  const removed = useMemo(() => all.filter((source) => sourceStatus(source) === "removed"), [all]);
   const live = current.filter((source) => sourceStatus(source) === "live").length;
+  const setupCount = current.filter((source) => sourceStatus(source) === "setup").length;
+  const offCount = current.filter((source) => sourceStatus(source) === "off").length;
+  const filteredCurrent = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return current.filter((source) => {
+      if (statusFilter !== "all" && sourceStatus(source) !== statusFilter) return false;
+      if (!q) return true;
+      const summary = source.connection_summary ?? {};
+      const haystack = [
+        summary.source_name,
+        summary.bucket,
+        summary.endpoint,
+        source.provider_source_id,
+        source.plugin_id,
+        ...(source.libraries ?? []).map((lib) => lib.name),
+      ]
+        .filter((value): value is string => Boolean(value))
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [current, search, statusFilter]);
   const upgradable = current.flatMap((source) => {
     const platformBlocked = scope === "organization" && source.owner_kind === "platform";
     const canUpgrade =
@@ -169,17 +197,79 @@ export function StorageSourcesPanel() {
         </p>
       ) : null}
 
+      {current.length > 1 ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label={bt("bloem.admin.storage.panel.filterLabel")}
+            className="flex flex-wrap gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: "all" as const,
+                  count: current.length,
+                  key: "bloem.admin.storage.panel.filterAll" as const,
+                },
+                {
+                  id: "live" as const,
+                  count: live,
+                  key: "bloem.admin.storage.panel.filterLive" as const,
+                },
+                {
+                  id: "setup" as const,
+                  count: setupCount,
+                  key: "bloem.admin.storage.panel.filterSetup" as const,
+                },
+                {
+                  id: "off" as const,
+                  count: offCount,
+                  key: "bloem.admin.storage.panel.filterOff" as const,
+                },
+              ] as const
+            )
+              .filter((pill) => pill.id === "all" || pill.count > 0)
+              .map((pill) => (
+                <Button
+                  key={pill.id}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === pill.id ? "default" : "outline"}
+                  aria-pressed={statusFilter === pill.id}
+                  onClick={() => setStatusFilter(pill.id)}
+                >
+                  {bt(pill.key, { count: pill.count })}
+                </Button>
+              ))}
+          </div>
+          <Input
+            type="search"
+            className="h-8 max-w-xs text-sm"
+            value={search}
+            aria-label={bt("bloem.admin.storage.panel.searchPlaceholder")}
+            placeholder={bt("bloem.admin.storage.panel.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      ) : null}
+
       {current.length > 0 ? (
-        <ul className="mt-1 divide-y">
-          {current.map((source) => (
-            <StorageSourceRow
-              key={source.source_key}
-              source={source}
-              artifact={releaseFor(source, approved)}
-              artifacts={approved}
-            />
-          ))}
-        </ul>
+        filteredCurrent.length > 0 ? (
+          <ul className="mt-1 divide-y">
+            {filteredCurrent.map((source) => (
+              <StorageSourceRow
+                key={source.source_key}
+                source={source}
+                artifact={releaseFor(source, approved)}
+                artifacts={approved}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground mt-3 text-[0.8125rem]">
+            {bt("bloem.admin.storage.panel.noFilterMatches")}
+          </p>
+        )
       ) : sources.isSuccess && removed.length === 0 ? (
         <p className="text-muted-foreground mt-3 text-[0.8125rem]">
           {bt("bloem.admin.storage.panel.noStorageSourcesYet")}

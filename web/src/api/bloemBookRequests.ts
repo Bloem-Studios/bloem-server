@@ -1,5 +1,9 @@
 import { nativeApiWithProfileRequestContext } from "./bloemClient";
-import { captureProfileRequestContext, type ProfileRequestContextSnapshot } from "./client";
+import {
+  captureProfileRequestContext,
+  fetchWithSession,
+  type ProfileRequestContextSnapshot,
+} from "./client";
 import { adminV2Api, type AdminRequestContext } from "./adminV2Client";
 import type { BloemMessageKey } from "@/bloem/i18n";
 
@@ -272,3 +276,62 @@ export const ebookRequestsApi = {
       context,
     ),
 };
+
+function filenameFromContentDisposition(header: string | null, fallback: string): string {
+  if (header) {
+    const starMatch = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+    if (starMatch?.[1]) {
+      try {
+        return decodeURIComponent(starMatch[1].trim());
+      } catch {
+        // Fall through to plain filename parsing.
+      }
+    }
+    const plainMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(header);
+    const raw = (plainMatch?.[1] ?? plainMatch?.[2] ?? "").trim();
+    if (raw) return raw;
+  }
+  const safe = fallback.replace(/[\\/:*?"<>|]+/g, " ").trim() || "ebook";
+  return `${safe}.epub`;
+}
+
+export async function downloadEbookExport(
+  contentId: string,
+  fallbackTitle: string,
+  context: ProfileRequestContextSnapshot | null,
+): Promise<void> {
+  const snapshot = profileAuthority(context);
+  const { res } = await fetchWithSession(
+    `/api/bloem/v2/ebooks/${encodeURIComponent(contentId)}/export`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${snapshot.accessToken}`,
+        "X-Profile-Id": snapshot.profileId,
+        "X-Profile-Token": snapshot.profileToken ?? "",
+      },
+    },
+    snapshot,
+    true,
+    "safe",
+  );
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const filename = filenameFromContentDisposition(
+    res.headers.get("Content-Disposition"),
+    fallbackTitle,
+  );
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}

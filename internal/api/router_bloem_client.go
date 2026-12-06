@@ -47,6 +47,10 @@ type bloemClientSurface struct {
 	// an alert it cannot render; this surface serves the same rows with those
 	// fields on them. See handlers/bloem_notifications.go.
 	notifications *handlers.NotificationsHandler
+
+	// opds serves the personal OPDS 1.2 acquisition feed and clean-filename
+	// ebook exports for the selected viewer profile.
+	opds *handlers.BloemOPDSHandler
 	// liveTVAdmin gates the tuner and guide-source routes inside the Live TV
 	// subtree. It is the same middleware the v1 mount passes; held here only so
 	// the native mount can hand it to the shared mount function.
@@ -130,6 +134,20 @@ func newBloemClientSurface(deps Dependencies, authMW *apimw.AuthMiddleware, tena
 		surface.watch = handlers.NewWatchHandler(watchReader, watchReader)
 		previewReader := watchReader.PreviewReadOnly()
 		surface.previewWatch = handlers.NewWatchHandler(previewReader, previewReader)
+
+		opdsItems := catalog.NewItemRepository(deps.DB)
+		opdsLocal := handlers.NewEbookReaderHandler(&handlers.MediaFileAuthorizer{
+			FileResolver:  deps.FileRepo,
+			ItemAccess:    opdsItems,
+			EpisodeLookup: catalog.NewEpisodeRepository(deps.DB),
+			ExtraLookup:   catalog.NewExtraRepository(deps.DB),
+		})
+		surface.opds = handlers.NewBloemOPDSHandler(
+			catalog.NewBrowseRepository(deps.DB),
+			opdsItems,
+			deps.FileRepo,
+			nativeStorageReader(deps, opdsLocal),
+		)
 	}
 
 	// The person-detail document needs only the people repository; it does not
@@ -195,7 +213,7 @@ func (s bloemClientSurface) mount(r chi.Router) {
 	if s.identity != nil {
 		r.Get("/server/identity", s.identity.HandleGetServerIdentity)
 	}
-	if s.auth == nil || (s.watch == nil && s.persons == nil && s.itemCollections == nil && s.liveTV == nil && s.notifications == nil) {
+	if s.auth == nil || (s.watch == nil && s.persons == nil && s.itemCollections == nil && s.liveTV == nil && s.notifications == nil && s.opds == nil) {
 		return
 	}
 
@@ -283,6 +301,11 @@ func (s bloemClientSurface) mount(r chi.Router) {
 		}
 		if s.itemCollections != nil {
 			r.Get("/catalog/items/{content_id}/collections", s.itemCollections.HandleListItemCollections)
+		}
+		if s.opds != nil {
+			r.Get("/opds", s.opds.HandleOPDSFeed)
+			r.Get("/ebooks/{content_id}/export", s.opds.HandleExportEbook)
+			r.Head("/ebooks/{content_id}/export", s.opds.HandleExportEbook)
 		}
 	})
 }

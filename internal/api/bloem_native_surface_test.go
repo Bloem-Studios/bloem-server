@@ -108,3 +108,28 @@ func TestLiveTVAdminFallbackDeniesRatherThanPanicking(t *testing.T) {
 		t.Errorf("body = %q, want an admin_unavailable error", rec.Body.String())
 	}
 }
+
+func TestBloemClientSurfaceMountsOPDSAndEbookExport(t *testing.T) {
+	surface := bloemClientSurface{
+		auth: apimw.NewAuthMiddleware(nil, nil, nil, nil),
+		opds: &handlers.BloemOPDSHandler{},
+	}
+	r := chi.NewRouter()
+	surface.mount(r)
+
+	var mounted []string
+	_ = chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		mounted = append(mounted, method+" "+route)
+		return nil
+	})
+	joined := strings.Join(mounted, "\n")
+	for _, want := range []string{
+		"GET /opds",
+		"GET /ebooks/{content_id}/export",
+		"HEAD /ebooks/{content_id}/export",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("OPDS/export route %q not mounted on the native surface (mounted: %s)", want, joined)
+		}
+	}
+}

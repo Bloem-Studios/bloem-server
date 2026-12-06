@@ -807,6 +807,12 @@
       "value": "⟦Ñéẋţ åçǫûîšîţîöñš~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.bookRequests.acquisitions.noSearchMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åçǫûîšîţîöñš öñ ţĥîš þåĝé ɱåţçĥ ýöûŕ šéåŕçĥ.~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.bookRequests.acquisitions.previous": [
     {
       "type": 0,
@@ -885,6 +891,12 @@
     {
       "type": 0,
       "value": "~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.bookRequests.acquisitions.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åçǫûîšîţîöñš ƀý ţîţļé öŕ åûţĥöŕ…~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.bookRequests.acquisitions.sectionLabel": [
@@ -16699,6 +16711,74 @@
       "value": "⟦Ƒåîļéđ ţö ļöåđ šţöŕåĝé šöûŕçéš.~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.storage.panel.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ šţöŕåĝé šöûŕçéš~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.filterLive": [
+    {
+      "type": 0,
+      "value": "⟦Ļîṽé ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.filterOff": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.filterSetup": [
+    {
+      "type": 0,
+      "value": "⟦Ñééđš šéţûþ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö šţöŕåĝé šöûŕçéš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.storage.panel.noStorageSourcesYet": [
     {
       "type": 0,
@@ -16717,6 +16797,12 @@
     {
       "type": 0,
       "value": ")~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.storage.panel.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ šţöŕåĝé šöûŕçéš…~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.storage.panel.sourcesAreLive": [
@@ -18462,6 +18548,20 @@
     {
       "type": 0,
       "value": "⟦Ţéšţ~~⟧"
+    }
+  ],
+  "bloem.admin.storage.sourceRow.testLatency": [
+    {
+      "type": 0,
+      "value": "⟦("
+    },
+    {
+      "type": 1,
+      "value": "ms"
+    },
+    {
+      "type": 0,
+      "value": " ɱš)~~⟧"
     }
   ],
   "bloem.admin.storage.sourceRow.testing": [

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { audiobookAcquisitionsApi, type AcquisitionFilter } from "@/api/bloemAudiobookAcquisitions";
 import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { AudiobookRequestIntegrationPanel } from "./AudiobookRequestIntegrationPanel";
 import { AudiobookAcquisitionDetails } from "./AudiobookAcquisitionDetails";
 import { useAudiobookAdminScope } from "./useAudiobookAdminScope";
@@ -23,6 +24,7 @@ function ScopedAcquisitionPanel() {
   const bt = useBloemT();
   const scope = useAudiobookAdminScope();
   const [filter, setFilter] = useState<AcquisitionFilter>("all");
+  const [search, setSearch] = useState("");
   const [cursors, setCursors] = useState([""]);
   const [selected, setSelected] = useState("");
   const cursor = cursors[cursors.length - 1];
@@ -32,6 +34,20 @@ function ScopedAcquisitionPanel() {
     enabled: scope.allowed,
     retry: false,
   });
+  const loadedAcquisitions = useMemo(
+    () => list.data?.acquisitions ?? [],
+    [list.data?.acquisitions],
+  );
+  const filteredAcquisitions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return loadedAcquisitions;
+    return loadedAcquisitions.filter(
+      (row) =>
+        row.request.title.toLowerCase().includes(q) ||
+        row.request.author.toLowerCase().includes(q) ||
+        row.provider_status.toLowerCase().includes(q),
+    );
+  }, [loadedAcquisitions, search]);
   return (
     <div className="space-y-6">
       <AudiobookRequestIntegrationPanel />
@@ -48,24 +64,34 @@ function ScopedAcquisitionPanel() {
               {bt("bloem.admin.bookRequests.acquisitions.intro")}
             </p>
           </div>
-          <label className="grid gap-2 text-sm font-medium">
-            {bt("bloem.admin.bookRequests.acquisitions.stateLabel")}
-            <select
-              value={filter}
-              className="border-input h-9 rounded-md border bg-transparent px-3"
-              onChange={(event) => {
-                setFilter(event.target.value as AcquisitionFilter);
-                setCursors([""]);
-                setSelected("");
-              }}
-            >
-              {states.map(([state, label]) => (
-                <option key={state} value={state}>
-                  {bt(label)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-end gap-3">
+            <Input
+              type="search"
+              className="h-9 w-56 text-sm"
+              value={search}
+              aria-label={bt("bloem.admin.bookRequests.acquisitions.searchPlaceholder")}
+              placeholder={bt("bloem.admin.bookRequests.acquisitions.searchPlaceholder")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <label className="grid gap-2 text-sm font-medium">
+              {bt("bloem.admin.bookRequests.acquisitions.stateLabel")}
+              <select
+                value={filter}
+                className="border-input h-9 rounded-md border bg-transparent px-3"
+                onChange={(event) => {
+                  setFilter(event.target.value as AcquisitionFilter);
+                  setCursors([""]);
+                  setSelected("");
+                }}
+              >
+                {states.map(([state, label]) => (
+                  <option key={state} value={state}>
+                    {bt(label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </header>
         {list.isPending && (
           <p role="status">{bt("bloem.admin.bookRequests.acquisitions.loading")}</p>
@@ -81,8 +107,13 @@ function ScopedAcquisitionPanel() {
         {list.data?.acquisitions.length === 0 && (
           <p role="status">{bt("bloem.admin.bookRequests.acquisitions.empty")}</p>
         )}
+        {loadedAcquisitions.length > 0 && filteredAcquisitions.length === 0 && (
+          <p role="status" className="text-muted-foreground text-sm">
+            {bt("bloem.admin.bookRequests.acquisitions.noSearchMatches")}
+          </p>
+        )}
         <ul className="divide-y rounded-xl border">
-          {list.data?.acquisitions.map((row) => (
+          {filteredAcquisitions.map((row) => (
             <li key={row.request.id} className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">

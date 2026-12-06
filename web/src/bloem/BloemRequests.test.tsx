@@ -390,4 +390,30 @@ describe("audiobook Requests hub", () => {
       "Unabridged please",
     );
   });
+  it("shows Copy OPDS URL and Download copy on fulfilled library ebook requests", async () => {
+    mocks.ebookSupported = true;
+    mocks.ebookCapability.mockResolvedValue({
+      ...policy,
+      fulfilment_backend: "storage",
+    });
+    mocks.ebookMine.mockResolvedValue({
+      requests: [
+        request("Dune", {
+          media_type: "book",
+          isbn: "9780441172719",
+          status: "completed",
+          fulfilment: "library",
+          library_content_id: "ebook-dune",
+        }),
+      ],
+    });
+    open("/requests?kind=ebook");
+    await screen.findByText("Dune");
+    expect(screen.getByRole("button", { name: "Copy OPDS URL" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open ebook" })).toHaveAttribute(
+      "href",
+      "/item/ebook-dune",
+    );
+    expect(screen.getByRole("button", { name: "Download copy" })).toBeInTheDocument();
+  });
 });

@@ -10,6 +10,7 @@ import { captureProfileRequestContext, captureSessionIdentity } from "@/api/clie
 import { nativeApi } from "@/api/bloemClient";
 import {
   bookRequestsApi,
+  downloadEbookExport,
   ebookRequestsApi,
   bookRequestStateLabel,
   bookRequestStateHint,
@@ -145,6 +146,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
   const [alsoOther, setAlsoOther] = useState(false);
   const [filter, setFilter] = useState<UserRequestFilter>("all");
   const [search, setSearch] = useState("");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const key = useRef<{ input: string; key: string; companionKey: string } | null>(null);
   const canRequestCompanion = otherSupported && (ebook || input.isbn.trim().length > 0);
@@ -242,13 +244,45 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
     titleInputRef.current?.focus();
     titleInputRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   };
+  const handleCopyOpdsUrl = async () => {
+    const url = `${window.location.origin}/api/bloem/v2/opds`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(bt("bloem.requests.ebook.opdsCopied"));
+    } catch {
+      toast.error(bt("bloem.requests.ebook.opdsCopyFailed"));
+    }
+  };
+  const handleDownloadCopy = async (row: BookRequest) => {
+    if (!row.library_content_id || downloadingId) return;
+    setDownloadingId(row.id);
+    try {
+      await downloadEbookExport(row.library_content_id, row.title, context);
+    } catch {
+      toast.error(bt("bloem.requests.ebook.downloadFailed"));
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   return (
     <section className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold">{title}</h1>
-        <p className="text-muted-foreground text-sm">
-          {bt(ebook ? "bloem.requests.ebook.intro" : "bloem.requests.audiobook.intro")}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold">{title}</h1>
+          <p className="text-muted-foreground text-sm">
+            {bt(ebook ? "bloem.requests.ebook.intro" : "bloem.requests.audiobook.intro")}
+          </p>
+        </div>
+        {ebook && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleCopyOpdsUrl()}
+          >
+            {bt("bloem.requests.ebook.copyOpdsUrl")}
+          </Button>
+        )}
       </header>
       {capability.isError && <p role="alert">{capability.error.message}</p>}
       {policy && !filingEnabled && (
@@ -436,11 +470,26 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                 {row.status === "completed" &&
                 row.library_content_id &&
                 (!ebook || row.fulfilment === "library") ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link to={`/item/${encodeURIComponent(row.library_content_id)}`}>
-                      {bt(ebook ? "bloem.requests.ebook.open" : "bloem.requests.audiobook.open")}
-                    </Link>
-                  </Button>
+                  <>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to={`/item/${encodeURIComponent(row.library_content_id)}`}>
+                        {bt(ebook ? "bloem.requests.ebook.open" : "bloem.requests.audiobook.open")}
+                      </Link>
+                    </Button>
+                    {ebook && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={downloadingId === row.id}
+                        onClick={() => void handleDownloadCopy(row)}
+                      >
+                        {downloadingId === row.id
+                          ? bt("bloem.requests.ebook.downloading")
+                          : bt("bloem.requests.ebook.downloadCopy")}
+                      </Button>
+                    )}
+                  </>
                 ) : (
                   row.outcome === "active" &&
                   row.status !== "completed" && (

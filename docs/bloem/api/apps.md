@@ -5,7 +5,7 @@
 > Do not edit by hand: change the handler's OpenAPI declaration, run `make bloem-openapi`, then
 > the script. Shared conventions, credentials and the error body are on the [index](README.md).
 
-What Bloem's own apps read beyond Silo's API: capabilities, server identity, the composed Watch documents, progress sync, people, item collections, profile sign-in credentials and the running version's source code.
+What Bloem's own apps read beyond Silo's API: capabilities, server identity, the composed Watch documents, progress sync, people, item collections, personal OPDS 1.2 ebook feeds and exports, profile sign-in credentials and the running version's source code.
 
 For the plain-language picture, read the [Apps and clients explainer](../../architecture/bloem-apps.md). The invariants are in:
 
@@ -14,12 +14,14 @@ For the plain-language picture, read the [Apps and clients explainer](../../arch
 - [Protocol compatibility](../../architecture/bloem-protocol-compatibility.md)
 - [How the source code offer works](../../architecture/bloem-source-code-offer.md)
 
-## Operations (9)
+## Operations (11)
 
 | Method and path | Summary |
 | --- | --- |
 | [`GET /api/bloem/v2/capabilities`](#get-apibloemv2capabilities) | What this build supports, for a client deciding which surfaces to use. |
 | [`GET /api/bloem/v2/catalog/items/{content_id}/collections`](#get-apibloemv2catalogitemscontent_idcollections) | The visible server collections that contain one item. Visibility matches the server collection list; smart collections are evaluated lazily and are not included. An item the viewer may not see answers 404. |
+| [`GET /api/bloem/v2/ebooks/{content_id}/export`](#get-apibloemv2ebookscontent_idexport) | Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics. |
+| [`GET /api/bloem/v2/opds`](#get-apibloemv2opds) | Personal OPDS 1.2 Atom acquisition feed of the viewer's accessible ebooks. Respects profile library scope, maturity limits, and download permission. |
 | [`GET /api/bloem/v2/persons/{person_id}`](#get-apibloemv2personsperson_id) | One person and their credits, filtered to what this viewer may see. |
 | [`GET /api/bloem/v2/server/identity`](#get-apibloemv2serveridentity) | Which server this is, which surfaces it serves, and whether it has been set up. |
 | [`GET /api/bloem/v2/source-code`](#get-apibloemv2source-code) | Describe the complete source code of the running server version. |
@@ -65,6 +67,59 @@ Credentials: `bearerAuth`.
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the item does not exist or the selected profile may not see it, or X-Profile-Id names no profile of this account. |
 | 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved, or item access or the collections could not be read. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `GET /api/bloem/v2/ebooks/{content_id}/export`
+
+Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics.
+
+Operation ID: `exportBloemEbook`.
+Credentials: `bearerAuth`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+| `content_id` | path | string | yes | Content id of the ebook. |
+| `file_id` | query | integer (int64) |  | Optional specific media file id. When omitted, prefers an accessible EPUB file or the first reader-supported ebook file. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `application/epub+zip` string (binary) | Ebook file attachment bytes. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: content_id is blank or file_id is not a positive integer. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | download_forbidden or playback_forbidden: the selected profile may not export this ebook. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the ebook or file does not exist or is outside the viewer's scope. |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | conflict: a native-storage ebook revision changed during export. |
+| 415 | [`BloemNativeError`](README.md#bloemnativeerror) | unsupported: the selected file is not a supported ebook format. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `GET /api/bloem/v2/opds`
+
+Personal OPDS 1.2 Atom acquisition feed of the viewer's accessible ebooks. Respects profile library scope, maturity limits, and download permission.
+
+Operation ID: `getBloemOPDSFeed`.
+Credentials: `bearerAuth`.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+| `q` | query | string |  | Optional literal title substring filter. |
+| `limit` | query | integer (int64) |  | Maximum entries per page (default 50, max 100). |
+| `offset` | query | integer (int64) |  | Zero-based entry offset for pagination. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `application/atom+xml` string | OPDS 1.2 acquisition feed XML. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | download_forbidden: the selected profile is not permitted to export ebooks. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
 
 ### `GET /api/bloem/v2/persons/{person_id}`

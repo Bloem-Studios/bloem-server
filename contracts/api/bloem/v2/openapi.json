@@ -47021,6 +47021,221 @@
         ]
       }
     },
+    "/api/bloem/v2/ebooks/{content_id}/export": {
+      "get": {
+        "operationId": "exportBloemEbook",
+        "parameters": [
+          {
+            "description": "The household profile acting for this request; it must belong to the authenticated account.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Content id of the ebook.",
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "description": "Content id of the ebook.",
+              "examples": [
+                "ebook:dune"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional specific media file id. When omitted, prefers an accessible EPUB file or the first reader-supported ebook file.",
+            "explode": false,
+            "in": "query",
+            "name": "file_id",
+            "schema": {
+              "description": "Optional specific media file id. When omitted, prefers an accessible EPUB file or the first reader-supported ebook file.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/epub+zip": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Ebook file attachment bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Attachment disposition with a sanitized title filename.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: content_id is blank or file_id is not a positive integer."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "download_forbidden or playback_forbidden: the selected profile may not export this ebook."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the ebook or file does not exist or is outside the viewer's scope."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "conflict: a native-storage ebook revision changed during export."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unsupported: the selected file is not a supported ebook format."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "The configured rate limit was exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: the viewer's access could not be resolved."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying; sent with service_unavailable.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics.",
+        "tags": [
+          "ebooks"
+        ]
+      }
+    },
     "/api/bloem/v2/livetv/capability": {
       "get": {
         "description": "Uses native account authentication and selected-profile authority, including PIN verification when required. Administrative-context tokens do not replace this authority. Does not require Live TV permission. allowed reports whether the selected profile holds Live TV permission; available is computed only when it does, and channel metadata is never returned. Served with Cache-Control: no-store.",
@@ -52783,6 +52998,193 @@
         "summary": "Mark one inbox row read. Repeating it is not an error.",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/bloem/v2/opds": {
+      "get": {
+        "operationId": "getBloemOPDSFeed",
+        "parameters": [
+          {
+            "description": "The household profile acting for this request; it must belong to the authenticated account.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional literal title substring filter.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Optional literal title substring filter.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum entries per page (default 50, max 100).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Maximum entries per page (default 50, max 100).",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Zero-based entry offset for pagination.",
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "description": "Zero-based entry offset for pagination.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/atom+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OPDS 1.2 acquisition feed XML.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is missing."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "download_forbidden: the selected profile is not permitted to export ebooks."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: X-Profile-Id names no profile of this account."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "The configured rate limit was exceeded.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: the viewer's access could not be resolved."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before retrying; sent with service_unavailable.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Personal OPDS 1.2 Atom acquisition feed of the viewer's accessible ebooks. Respects profile library scope, maturity limits, and download permission.",
+        "tags": [
+          "ebooks"
         ]
       }
     },

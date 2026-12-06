@@ -9,7 +9,7 @@ artifacts; it is not a complete router inventory or evidence of live deployment.
 | Surface | Typed operations | Contract and usage |
 | --- | ---: | --- |
 | Silo native `/api/v2` | 1088 | [OpenAPI](../../contracts/api/v2/openapi.json); [interactive viewer](overlays/api-docs.md) |
-| Bloem extensions `/api/bloem/v2` | 326 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
+| Bloem extensions `/api/bloem/v2` | 328 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
 
 OpenAPI documents typed operations, including separately described raw transports.
 The inventory also observes mount adapters and all-method chi handlers. A dispatcher
@@ -300,6 +300,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/ebook-requests/mine` | `listBloemEbookRequests` | List this profile's ebook request history. |
 | `GET /api/bloem/v2/ebook-requests/{id}` | `getBloemEbookRequest` | Read an ebook request owned by this profile. |
 | `POST /api/bloem/v2/ebook-requests/{id}/cancel` | `cancelBloemEbookRequest` | Withdraw a pending or approved ebook request locally. |
+| `GET /api/bloem/v2/ebooks/{content_id}/export` | `exportBloemEbook` | Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics. |
 | `GET /api/bloem/v2/livetv/capability` | `getBloemLiveTVCapability` | Whether this build and viewer support Live TV and a channel is available. |
 | `GET /api/bloem/v2/livetv/channels` | `listBloemLiveTVChannels` | The channel lineup this viewer may watch. |
 | `PATCH /api/bloem/v2/livetv/channels/{channelId}` | `patchBloemLiveTVChannel` | Change channel enablement, number override or guide mapping. |
@@ -336,6 +337,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/notifications/unread-count` | `getBloemNotificationUnreadCount` | How many inbox rows are unread, Bloem's own notices included. |
 | `GET /api/bloem/v2/notifications/{id}` | `getBloemNotification` | One inbox row. Another profile's row is absent, not forbidden. |
 | `POST /api/bloem/v2/notifications/{id}/read` | `markBloemNotificationRead` | Mark one inbox row read. Repeating it is not an error. |
+| `GET /api/bloem/v2/opds` | `getBloemOPDSFeed` | Personal OPDS 1.2 Atom acquisition feed of the viewer's accessible ebooks. Respects profile library scope, maturity limits, and download permission. |
 | `GET /api/bloem/v2/organization/live/ws` | `connectBloemOrganizationLiveSocket` | Open the organization live socket with a ticket. |
 | `GET /api/bloem/v2/organizations` | `listBloemOrganizations` | The organizations this account belongs to. |
 | `GET /api/bloem/v2/persons/{person_id}` | `getBloemPersonDetail` | One person and their credits, filtered to what this viewer may see. |
