@@ -271,6 +271,8 @@ function ProviderForm({
               required
               maxLength={512}
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
             />
           </div>
@@ -295,6 +297,7 @@ function ProviderForm({
               id="xtream-connections"
               name="max_connections"
               type="number"
+              inputMode="numeric"
               min={1}
               max={64}
               required
@@ -304,7 +307,9 @@ function ProviderForm({
               {bt("bloem.admin.liveTv.xtreamProvider.streamsAtOnceHelp")}
             </p>
           </div>
-          <Button type="submit">{bt("bloem.admin.liveTv.xtreamProvider.submit")}</Button>
+          <Button type="submit" className="w-full sm:w-auto">
+            {bt("bloem.admin.liveTv.xtreamProvider.submit")}
+          </Button>
         </form>
       )}
     </section>

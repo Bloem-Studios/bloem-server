@@ -25,6 +25,7 @@ import {
 import { recordRecentChannel } from "@/lib/liveTVPreferences";
 import { startLiveTVPlayback } from "@/lib/liveTVSession";
 import { buildLiveWatchHref } from "@/lib/liveTVWatch";
+import { cn } from "@/lib/utils";
 
 const MAX_AUTO_RECONNECTS = 3;
 const RECONNECT_BACKOFF_SECONDS = [2, 4, 8];
@@ -37,7 +38,7 @@ export default function LiveTVWatch() {
   const queryClient = useContext(QueryClientContext);
   const resolvedChannelId = channelId ?? "";
   return (
-    <div className="fixed inset-0 z-50 bg-black text-white">
+    <div className="fixed inset-0 z-50 h-dvh overflow-y-auto bg-black ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white">
       <LiveTVAccessGate>
         {queryClient ? (
           <LiveTVWatchWithGuide profileKey={profile?.id ?? ""} channelId={resolvedChannelId} />
@@ -298,12 +299,13 @@ function LiveTVWatchAttempt({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-        <div className="flex min-w-0 items-center gap-4">
+      <header className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:gap-4 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Button
             asChild
             variant="ghost"
             size="icon"
+            className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
             aria-label={bt("bloem.liveTv.watch.backToLiveTv")}
           >
             <Link to="/livetv">
@@ -311,7 +313,7 @@ function LiveTVWatchAttempt({
             </Link>
           </Button>
           <Radio className="h-5 w-5 shrink-0 text-orange-400" aria-hidden />
-          <h1 className="truncate text-lg font-medium">{headingTitle}</h1>
+          <h1 className="truncate text-base font-medium sm:text-lg">{headingTitle}</h1>
         </div>
         {onPrevChannel || onNextChannel ? (
           <div className="flex shrink-0 items-center gap-1.5">
@@ -319,6 +321,7 @@ function LiveTVWatchAttempt({
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
               onClick={onPrevChannel}
               disabled={!onPrevChannel}
               aria-label={
@@ -334,6 +337,7 @@ function LiveTVWatchAttempt({
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
               onClick={onNextChannel}
               disabled={!onNextChannel}
               aria-label={
@@ -348,7 +352,12 @@ function LiveTVWatchAttempt({
           </div>
         ) : null}
       </header>
-      <main className="relative flex min-h-0 flex-1 items-center justify-center">
+      <main
+        className={cn(
+          "relative flex min-h-0 flex-1 items-center justify-center",
+          !session && "overflow-y-auto",
+        )}
+      >
         {session ? (
           <LiveTVPlayer
             streamUrl={session.hls_url || session.stream_url!}
@@ -360,6 +369,7 @@ function LiveTVWatchAttempt({
             prevChannelLabel={prevChannelLabel}
             nextChannelLabel={nextChannelLabel}
             disableKeyboardZapping
+            hideHudZapOnMobile
             className="h-full w-full"
             onErrorChange={(message) => {
               if (!message) return;

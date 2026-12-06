@@ -82,7 +82,7 @@ function ContextSwitcher({ onSwitchSuccess }: { onSwitchSuccess?: () => void }) 
             aria-label={bt("bloem.adminNav.contextSwitcher.searchOrganizations")}
             placeholder={bt("bloem.adminNav.contextSwitcher.searchPlaceholder")}
             onChange={(event) => setSearch(event.target.value)}
-            className="border-sidebar-border bg-sidebar text-sidebar-foreground placeholder:text-muted-foreground focus:ring-ring/50 h-8 w-full rounded-lg border ps-8 pe-2 text-xs focus:ring-2 focus:outline-none"
+            className="border-sidebar-border bg-sidebar text-sidebar-foreground placeholder:text-muted-foreground focus:ring-ring/50 h-11 w-full rounded-lg border ps-8 pe-2 text-base focus:ring-2 focus:outline-none lg:h-8 lg:text-xs"
           />
         </div>
       ) : null}
@@ -103,7 +103,7 @@ function ContextSwitcher({ onSwitchSuccess }: { onSwitchSuccess?: () => void }) 
             setSearch("");
             void switchContext(nextKey, onSwitchSuccess);
           }}
-          className="border-sidebar-border bg-sidebar text-sidebar-foreground focus:ring-ring/50 mt-1 h-10 w-full rounded-lg border px-2 text-xs font-medium normal-case focus:ring-2 focus:outline-none"
+          className="border-sidebar-border bg-sidebar text-sidebar-foreground focus:ring-ring/50 mt-1 h-11 w-full rounded-lg border px-2 text-base font-medium normal-case focus:ring-2 focus:outline-none lg:h-10 lg:text-xs"
         >
           {!active ? (
             <option value="">{bt("bloem.adminNav.contextSwitcher.selectContext")}</option>

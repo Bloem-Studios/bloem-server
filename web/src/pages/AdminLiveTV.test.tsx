@@ -107,6 +107,12 @@ describe("AdminLiveTV channel health badges and 1-click probe", () => {
     expect(screen.getByText("Degraded · 215 ms")).toBeInTheDocument();
     expect(screen.getByText("Offline")).toBeInTheDocument();
     expect(screen.getByText("Last problem: upstream probe timed out")).toBeInTheDocument();
+
+    const tabList = screen.getByRole("tablist");
+    expect(tabList).toHaveClass("overflow-x-auto", "max-w-full");
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab).toHaveClass("shrink-0", "min-h-11");
+    }
   });
 
   it("probes a channel on click and shows inline ok and error feedback with latency", () => {

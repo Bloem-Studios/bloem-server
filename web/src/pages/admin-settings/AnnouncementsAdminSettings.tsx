@@ -55,7 +55,8 @@ interface Announcement extends AnnouncementInput {
   created_at: string;
   withdrawn_at: string | null;
 }
-const selectClass = "border-input bg-background h-10 w-full rounded-md border px-3 text-sm";
+const selectClass =
+  "border-input bg-background h-11 w-full min-w-0 max-w-full rounded-md border px-3 text-base sm:h-10 md:text-sm";
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : bloemT("bloem.admin.announcements.couldNotSave");
 }
@@ -334,7 +335,7 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
         <label className="block space-y-2 text-sm">
           {bt("bloem.admin.announcements.message")}
           <textarea
-            className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+            className="border-input bg-background w-full max-w-full min-w-0 rounded-md border px-3 py-2 text-base md:text-sm"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             maxLength={2000}
@@ -500,7 +501,7 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
         className="space-y-4"
         aria-label={bt("bloem.admin.announcements.publishedAnnouncements")}
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">
             {bt("bloem.admin.announcements.publishedAnnouncements")}
           </h2>
@@ -562,6 +563,7 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
                     key={pill.id}
                     type="button"
                     size="sm"
+                    className="min-h-11 sm:min-h-8"
                     variant={listFilter === pill.id ? "default" : "outline"}
                     aria-pressed={listFilter === pill.id}
                     onClick={() => setListFilter(pill.id)}
@@ -572,7 +574,7 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
             </div>
             <Input
               type="search"
-              className="h-8 max-w-xs text-sm"
+              className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
               value={listSearch}
               aria-label={bt("bloem.admin.announcements.searchPlaceholder")}
               placeholder={bt("bloem.admin.announcements.searchPlaceholder")}

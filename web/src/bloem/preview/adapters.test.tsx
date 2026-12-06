@@ -129,3 +129,29 @@ it("limits the card menu to its details link", () => {
     screen.queryByRole("menuitem", { name: /favorite|watched|watchlist|collection/ }),
   ).not.toBeInTheDocument();
 });
+it("opens technical metadata in a viewport-clamped popover", () => {
+  render(
+    <Harness>
+      <ActionBar
+        contentId="movie"
+        itemTitle="Movie"
+        playHref="/watch/movie"
+        versions={[
+          {
+            file_id: "f1",
+            resolution: "4K",
+            codec_video: "HEVC",
+            hdr: true,
+            container: "mkv",
+            audio_tracks: [{ language: "English", codec: "EAC3", title: "Surround" }],
+            subtitle_tracks: [{ language: "Dutch", title: "Full" }],
+          } as never,
+        ]}
+      />
+    </Harness>,
+  );
+  const trigger = screen.getByRole("button", { name: "Version" });
+  expect(trigger.className).toContain("min-h-11");
+  fireEvent.click(trigger);
+  expect(screen.getByText("4K · HEVC · HDR · mkv")).toBeInTheDocument();
+});

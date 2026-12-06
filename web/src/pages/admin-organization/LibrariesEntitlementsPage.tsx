@@ -120,6 +120,7 @@ function OrganizationLibraries({ active }: { active: AdminContextSummary }) {
                   key={pill.id}
                   type="button"
                   size="sm"
+                  className="min-h-11 sm:min-h-8"
                   variant={ownershipFilter === pill.id ? "default" : "outline"}
                   aria-pressed={ownershipFilter === pill.id}
                   onClick={() => setOwnershipFilter(pill.id)}
@@ -130,7 +131,7 @@ function OrganizationLibraries({ active }: { active: AdminContextSummary }) {
           </div>
           <Input
             type="search"
-            className="h-8 max-w-xs text-sm"
+            className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
             value={search}
             aria-label={bt("bloem.admin.organization.libraries.searchPlaceholder")}
             placeholder={bt("bloem.admin.organization.libraries.searchPlaceholder")}

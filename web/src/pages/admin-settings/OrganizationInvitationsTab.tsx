@@ -58,6 +58,7 @@ import { useOrganizationLibraries } from "@/hooks/queries/admin/organizationLibr
 import { organizationLibraryOptions } from "@/bloem/organizationLibraryOptions";
 import type { AdminContextSummary } from "@/api/bloemTypes";
 import { useBloemCapabilities } from "@/hooks/queries/useBloemCapabilities";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** A pending link invitation has no address until someone claims it. */
 function isLinkInvitation(invitation: Invitation) {
@@ -86,10 +87,12 @@ function ClaimLinkBox({
       </div>
       <p className="text-muted-foreground text-xs">{finePrint}</p>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={() => onCopy(claimUrl)}>
+        <Button variant="outline" className="min-h-11 sm:min-h-9" onClick={() => onCopy(claimUrl)}>
           <Copy className="me-1.5 h-4 w-4" /> {bt("bloem.admin.orgInvitations.copyLink")}
         </Button>
-        <Button onClick={onDone}>{bt("bloem.admin.orgInvitations.done")}</Button>
+        <Button className="min-h-11 sm:min-h-9" onClick={onDone}>
+          {bt("bloem.admin.orgInvitations.done")}
+        </Button>
       </div>
     </div>
   );
@@ -121,6 +124,7 @@ export default function OrganizationInvitationsTab() {
 function InvitationContent({ active }: { active: AdminContextSummary | null }) {
   const bt = useBloemT();
   const t = useT();
+  const isDesktop = useMediaQuery("(min-width: 48rem)", true);
   const organization = active?.scope === "organization";
   const {
     data: invitations = [],
@@ -246,7 +250,7 @@ function InvitationContent({ active }: { active: AdminContextSummary | null }) {
         </DialogContent>
       </Dialog>
 
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-muted-foreground max-w-xl text-sm">
           {organization
             ? bt("bloem.admin.orgInvitations.createAPersonalInvitationLink")
@@ -254,11 +258,11 @@ function InvitationContent({ active }: { active: AdminContextSummary | null }) {
         </p>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
-            <Button size="sm">
+            <Button size="sm" className="min-h-11 shrink-0 sm:min-h-8">
               <MailPlus className="me-1 h-4 w-4" /> {bt("bloem.admin.orgInvitations.inviteSomeone")}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{bt("bloem.admin.orgInvitations.inviteSomeone")}</DialogTitle>
               <DialogDescription>
@@ -283,30 +287,50 @@ function InvitationContent({ active }: { active: AdminContextSummary | null }) {
         <p className="text-muted-foreground py-8 text-center text-sm">
           {bt("bloem.admin.orgInvitations.noInvitationsYetInviteSomeone")}
         </p>
+      ) : isDesktop ? (
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{bt("bloem.admin.orgInvitations.recipient")}</TableHead>
+                <TableHead>{bt("bloem.admin.orgInvitations.role")}</TableHead>
+                <TableHead>{bt("bloem.admin.orgInvitations.status")}</TableHead>
+                <TableHead>{bt("bloem.admin.orgInvitations.sent")}</TableHead>
+                <TableHead className="w-24" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {invitations.map((inv) => (
+                <InvitationRow
+                  key={inv.id}
+                  invitation={inv}
+                  onResend={() =>
+                    organization ? setConfirmResend(inv) : void handleResend(inv.id)
+                  }
+                  onRevoke={() => setConfirmRevoke(inv)}
+                  resending={resend.isPending || revoke.isPending}
+                  allowActions={lifecycleAvailable && (!organization || inv.role === "user")}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{bt("bloem.admin.orgInvitations.recipient")}</TableHead>
-              <TableHead>{bt("bloem.admin.orgInvitations.role")}</TableHead>
-              <TableHead>{bt("bloem.admin.orgInvitations.status")}</TableHead>
-              <TableHead>{bt("bloem.admin.orgInvitations.sent")}</TableHead>
-              <TableHead className="w-24" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invitations.map((inv) => (
-              <InvitationRow
-                key={inv.id}
-                invitation={inv}
-                onResend={() => (organization ? setConfirmResend(inv) : void handleResend(inv.id))}
-                onRevoke={() => setConfirmRevoke(inv)}
-                resending={resend.isPending || revoke.isPending}
-                allowActions={lifecycleAvailable && (!organization || inv.role === "user")}
-              />
-            ))}
-          </TableBody>
-        </Table>
+        <ul
+          className="space-y-3 md:hidden"
+          aria-label={bt("bloem.admin.orgInvitations.invitations")}
+        >
+          {invitations.map((inv) => (
+            <InvitationCard
+              key={inv.id}
+              invitation={inv}
+              onResend={() => (organization ? setConfirmResend(inv) : void handleResend(inv.id))}
+              onRevoke={() => setConfirmRevoke(inv)}
+              resending={resend.isPending || revoke.isPending}
+              allowActions={lifecycleAvailable && (!organization || inv.role === "user")}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -373,8 +397,10 @@ function InvitationRow({
             <Button
               variant="ghost"
               size="sm"
+              className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
               onClick={onResend}
               disabled={resending}
+              aria-label={bt("bloem.admin.orgInvitations.resendWithAFreshLink")}
               title={bt("bloem.admin.orgInvitations.resendWithAFreshLink")}
             >
               <RotateCw className="h-4 w-4" />
@@ -384,7 +410,9 @@ function InvitationRow({
             <Button
               variant="ghost"
               size="sm"
+              className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
               onClick={onRevoke}
+              aria-label={bt("bloem.admin.orgInvitations.revokeThisLink")}
               title={bt("bloem.admin.orgInvitations.revokeThisLink")}
             >
               <Trash2 className="h-4 w-4" />
@@ -393,6 +421,96 @@ function InvitationRow({
         </div>
       </TableCell>
     </TableRow>
+  );
+}
+
+function InvitationCard({
+  invitation,
+  onResend,
+  onRevoke,
+  resending,
+  allowActions,
+}: {
+  invitation: Invitation;
+  onResend: () => void;
+  onRevoke: () => void;
+  resending: boolean;
+  allowActions: boolean;
+}) {
+  const bt = useBloemT();
+  const t = useT();
+  const badge = STATUS_BADGES[invitation.status];
+  const showResend =
+    allowActions && (invitation.status === "pending" || invitation.status === "expired");
+  const showRevoke = allowActions && invitation.status === "pending";
+
+  return (
+    <li className="border-border bg-card space-y-3 rounded-xl border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-medium break-words">
+            {isLinkInvitation(invitation)
+              ? t("web.admin.settings.invitations.row.linkInvitation")
+              : invitation.email}
+          </div>
+          {isLinkInvitation(invitation) && invitation.note && (
+            <div className="text-muted-foreground text-xs break-words">
+              {t("web.admin.settings.invitations.row.note", { note: invitation.note })}
+            </div>
+          )}
+          {invitation.invited_by_name && (
+            <div className="text-muted-foreground text-xs">
+              {bt("bloem.admin.orgInvitations.invitedBy", {
+                invitedByName: invitation.invited_by_name,
+              })}
+            </div>
+          )}
+        </div>
+        <Badge variant={badge.variant} className="shrink-0">
+          {bt(badge.label)}
+        </Badge>
+      </div>
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span className="capitalize">
+          {bt("bloem.admin.orgInvitations.roleName", { role: invitation.role })}
+        </span>
+        <span>{formatDate(invitation.created_at)}</span>
+        {invitation.status === "pending" && (
+          <span>
+            {bt("bloem.admin.orgInvitations.expires", { date: formatDate(invitation.expires_at) })}
+          </span>
+        )}
+      </div>
+      {(showResend || showRevoke) && (
+        <div className="flex flex-wrap justify-end gap-1 border-t pt-2">
+          {showResend && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
+              onClick={onResend}
+              disabled={resending}
+              aria-label={bt("bloem.admin.orgInvitations.resendWithAFreshLink")}
+              title={bt("bloem.admin.orgInvitations.resendWithAFreshLink")}
+            >
+              <RotateCw className="h-4 w-4" />
+            </Button>
+          )}
+          {showRevoke && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
+              onClick={onRevoke}
+              aria-label={bt("bloem.admin.orgInvitations.revokeThisLink")}
+              title={bt("bloem.admin.orgInvitations.revokeThisLink")}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -610,7 +728,7 @@ function CreateInvitationForm({
           onChange={(e) => setNote(e.target.value)}
           placeholder={bt("bloem.admin.orgInvitations.heySetYourselfUpWhenever")}
           rows={2}
-          className="border-border bg-background text-foreground focus:border-ring focus:ring-ring/50 w-full resize-y rounded-md border px-3 py-2.5 text-sm shadow-xs transition-[color,box-shadow] outline-none focus:ring-[3px]"
+          className="border-border bg-background text-foreground focus:border-ring focus:ring-ring/50 w-full resize-y rounded-md border px-3 py-2.5 text-base shadow-xs transition-[color,box-shadow] outline-none focus:ring-[3px] md:text-sm"
         />
         <p className="text-muted-foreground text-xs">
           {link
@@ -620,8 +738,8 @@ function CreateInvitationForm({
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <Label htmlFor="invitation-create-profile">
               {bt("bloem.admin.orgInvitations.createTheirFirstProfile")}
             </Label>
@@ -633,12 +751,13 @@ function CreateInvitationForm({
           </div>
           <Switch
             id="invitation-create-profile"
+            className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
             checked={createProfile}
             onCheckedChange={setCreateProfile}
           />
         </div>
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <Label htmlFor="invitation-show-tour">
               {bt("bloem.admin.orgInvitations.showTheFeatureTourOn")}
             </Label>
@@ -646,19 +765,24 @@ function CreateInvitationForm({
               {bt("bloem.admin.orgInvitations.walksThroughWhatThisServer")}
             </p>
           </div>
-          <Switch id="invitation-show-tour" checked={showTour} onCheckedChange={setShowTour} />
+          <Switch
+            id="invitation-show-tour"
+            className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
+            checked={showTour}
+            onCheckedChange={setShowTour}
+          />
         </div>
       </div>
 
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted-foreground text-xs">
           {bt("bloem.admin.orgInvitations.linkExpiresIn7Days")}
         </p>
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <Button type="button" variant="ghost" className="min-h-11 sm:min-h-9" onClick={onClose}>
             {bt("bloem.admin.orgInvitations.cancel")}
           </Button>
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" className="min-h-11 sm:min-h-9" disabled={create.isPending}>
             {create.isPending
               ? organization
                 ? bt("bloem.admin.orgInvitations.creating")

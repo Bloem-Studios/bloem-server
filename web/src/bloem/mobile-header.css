@@ -5,6 +5,7 @@
    while Silo's className line in Layout.tsx stays as Silo wrote it. Layout
    loads it through its sidebar adapter (preview/adapters/AppSidebar.tsx). */
 .mobile-header[data-sticky-header] {
+  top: calc(var(--impersonation-banner-height, 0px) + var(--bloem-preview-banner-height, 0px));
   margin: 0;
   min-height: 3.5rem;
   padding-top: env(safe-area-inset-top);
@@ -17,6 +18,12 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
+}
+
+/* PreviewBanner sits above the sticky phone header and owns the top safe-area
+   inset, so avoid padding the notch a second time under it. */
+.bloem-preview .mobile-header[data-sticky-header] {
+  padding-top: 0;
 }
 
 /* The header's two control groups sit closer together, and the profile

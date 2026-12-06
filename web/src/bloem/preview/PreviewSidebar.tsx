@@ -15,9 +15,11 @@ export default function PreviewSidebar({
   const row = "hover:bg-sidebar-accent flex items-center gap-3 rounded-xl px-3 py-3 text-sm";
   return (
     <aside
-      className={`bg-sidebar text-sidebar-foreground fixed start-0 top-[var(--bloem-preview-banner-height,49px)] bottom-0 z-40 flex flex-col overflow-y-auto border-e p-3 ${collapsed ? "w-16" : "w-64"}`}
+      className={`bg-sidebar text-sidebar-foreground flex h-full w-full flex-col overflow-y-auto border-e px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:fixed lg:start-0 lg:top-[var(--bloem-preview-banner-height,49px)] lg:bottom-0 lg:z-40 lg:h-auto lg:py-3 ${collapsed ? "lg:w-16" : "lg:w-64"}`}
     >
-      <SiloBrand />
+      <div className="pe-10 lg:pe-0">
+        <SiloBrand />
+      </div>
       <nav aria-label={bt("bloem.preview.sidebar.navigation")} className="mt-6 flex-1 space-y-1">
         {[
           ["/", bt("bloem.preview.sidebar.home"), Home],

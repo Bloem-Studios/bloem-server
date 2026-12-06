@@ -242,7 +242,7 @@ export default function BulkPolicyDrawer({
               <h2 className="text-lg font-medium">
                 {bt("bloem.admin.people.bulkPolicy.checkTheAccounts")}
               </h2>
-              <dl className="grid grid-cols-2 gap-3">
+              <dl className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
                 <Count
                   label={bt("bloem.admin.people.bulkPolicy.selected")}
                   value={selection.matched}
@@ -349,27 +349,38 @@ export default function BulkPolicyDrawer({
         </div>
 
         {!visibleJob ? (
-          <SheetFooter className="border-border flex-row justify-between border-t px-5 py-4">
+          <SheetFooter className="border-border flex-col-reverse gap-2 border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-between sm:px-5">
             {step > 1 ? (
               <Button
                 type="button"
                 variant="outline"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
                 onClick={() => setStep((current) => Math.max(1, current - 1))}
               >
                 {bt("bloem.admin.people.bulkPolicy.back")}
               </Button>
             ) : (
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                onClick={() => onOpenChange(false)}
+              >
                 {bt("bloem.admin.people.bulkPolicy.cancel")}
               </Button>
             )}
             {step === 1 ? (
-              <Button type="button" onClick={() => setStep(2)}>
+              <Button
+                type="button"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                onClick={() => setStep(2)}
+              >
                 {bt("bloem.admin.people.bulkPolicy.next")}
               </Button>
             ) : step === 2 || (step === 3 && !preview) ? (
               <Button
                 type="button"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
                 disabled={createPreview.isPending}
                 onClick={() => void previewImpact()}
               >
@@ -380,12 +391,17 @@ export default function BulkPolicyDrawer({
                     : bt("bloem.admin.people.bulkPolicy.updatePreview")}
               </Button>
             ) : step === 3 ? (
-              <Button type="button" onClick={() => setStep(4)}>
+              <Button
+                type="button"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                onClick={() => setStep(4)}
+              >
                 {bt("bloem.admin.people.bulkPolicy.next")}
               </Button>
             ) : (
               <Button
                 type="button"
+                className="min-h-11 w-full sm:min-h-9 sm:w-auto"
                 disabled={!confirmed || createJob.isPending}
                 onClick={() => void submit()}
               >

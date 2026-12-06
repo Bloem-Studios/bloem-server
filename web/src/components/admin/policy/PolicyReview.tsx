@@ -169,7 +169,7 @@ export function PreviewImpact({ preview }: { preview: PolicyPreview }) {
   const bt = useBloemT();
   return (
     <div className="space-y-5">
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-4">
         <Count label={bt("bloem.admin.policy.review.selected")} value={preview.matched} strong />
         <Count
           label={bt("bloem.admin.policy.review.alreadySetUpThisWay")}
@@ -352,7 +352,7 @@ export function PolicyJobView({
         </div>
       </div>
       <Progress value={percent} aria-label={bt("bloem.admin.policy.review.progress")} />
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Count label={bt("bloem.admin.policy.review.changed")} value={job.succeeded} />
         <Count label={bt("bloem.admin.policy.review.skipped")} value={job.skipped.length} />
         <Count label={bt("bloem.admin.policy.review.failed")} value={job.failed.length} />

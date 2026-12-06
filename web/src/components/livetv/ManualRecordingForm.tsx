@@ -139,8 +139,8 @@ function RecordingForm({
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           })}
         </p>
-        <fieldset disabled={schedule.isBlocked} className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
+        <fieldset disabled={schedule.isBlocked} className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="manual-recording-title">
               {bt("bloem.liveTv.manualRecording.title")}
             </Label>
@@ -151,7 +151,7 @@ function RecordingForm({
               onChange={(event) => setTitle(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="manual-recording-channel">
               {bt("bloem.liveTv.manualRecording.channel")}
             </Label>
@@ -160,7 +160,7 @@ function RecordingForm({
               required
               value={channel}
               onChange={(event) => setChannel(event.target.value)}
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+              className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
             >
               <option value="">{bt("bloem.liveTv.manualRecording.chooseChannel")}</option>
               {channels.map((item) => (
@@ -170,7 +170,7 @@ function RecordingForm({
               ))}
             </select>
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="manual-recording-start">
               {bt("bloem.liveTv.manualRecording.startsAt")}
             </Label>
@@ -182,7 +182,7 @@ function RecordingForm({
               onChange={(event) => setStart(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="manual-recording-stop">
               {bt("bloem.liveTv.manualRecording.endsAt")}
             </Label>
@@ -258,6 +258,7 @@ function RecordingForm({
         )}
         <Button
           type="submit"
+          className="w-full sm:w-auto"
           disabled={schedule.isBlocked || !channel || !title.trim() || !start || !stop}
         >
           {schedule.isPending

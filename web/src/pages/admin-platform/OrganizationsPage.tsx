@@ -32,6 +32,7 @@ import {
 import { AccountPicker } from "@/components/admin/policy/AccountPicker";
 import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -179,6 +180,7 @@ function CreateOrganizationDialog({
 export default function OrganizationsPage() {
   const bt = useBloemT();
   useDocumentTitle(bt("bloem.adminTitle.organizations"));
+  const isDesktop = useMediaQuery("(min-width: 48rem)", true);
   const adminContext = useOptionalAdminContext();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -228,7 +230,7 @@ export default function OrganizationsPage() {
         </div>
         <select
           aria-label={bt("bloem.admin.platformOrganizations.list.statusFilter")}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
           value={status}
           onChange={(event) => {
             setStatus(event.target.value as OrganizationStatus | "all");
@@ -268,8 +270,8 @@ export default function OrganizationsPage() {
           <Building2 className="mx-auto mb-3 h-8 w-8" />
           {bt("bloem.admin.platformOrganizations.list.empty")}
         </div>
-      ) : (
-        <div className="surface-panel overflow-x-auto rounded-2xl">
+      ) : isDesktop ? (
+        <div className="surface-panel hidden overflow-x-auto rounded-2xl md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -318,6 +320,7 @@ export default function OrganizationsPage() {
                             type="button"
                             size="sm"
                             variant="outline"
+                            className="min-h-11 sm:min-h-8"
                             disabled={adminContext.switching}
                             aria-label={bt(
                               "bloem.admin.platformOrganizations.list.manageOrganization",
@@ -338,9 +341,84 @@ export default function OrganizationsPage() {
             </TableBody>
           </Table>
         </div>
+      ) : (
+        <ul
+          className="space-y-3 md:hidden"
+          aria-label={bt("bloem.admin.platformOrganizations.list.title")}
+        >
+          {organizations.data?.organizations.map((organization) => {
+            const targetContext = adminContext?.available.find(
+              (ctx) => ctx.key === `organization:${organization.id}`,
+            );
+            return (
+              <li key={organization.id} className="surface-panel space-y-3 rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      className="font-medium break-words hover:underline"
+                      to={`/admin/platform/organizations/${organization.id}`}
+                    >
+                      {organization.name}
+                      <span className="text-muted-foreground block text-xs break-all">
+                        {organization.slug}
+                      </span>
+                    </Link>
+                  </div>
+                  <Badge
+                    variant={organization.status === "active" ? "default" : "secondary"}
+                    className="shrink-0"
+                  >
+                    {bt("bloem.admin.platformOrganizations.status.organization", {
+                      status: organization.status,
+                    })}
+                  </Badge>
+                </div>
+                <dl className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <dt className="text-muted-foreground">
+                      {bt("bloem.admin.platformOrganizations.list.people")}
+                    </dt>
+                    <dd className="font-medium tabular-nums">
+                      {organization.membership_count ?? 0}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">
+                      {bt("bloem.admin.platformOrganizations.list.profiles")}
+                    </dt>
+                    <dd className="font-medium tabular-nums">{organization.profile_count ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">
+                      {bt("bloem.admin.platformOrganizations.list.libraries")}
+                    </dt>
+                    <dd className="font-medium tabular-nums">{organization.library_count ?? 0}</dd>
+                  </div>
+                </dl>
+                {adminContext && targetContext ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                    disabled={adminContext.switching}
+                    aria-label={bt("bloem.admin.platformOrganizations.list.manageOrganization", {
+                      name: organization.name,
+                    })}
+                    onClick={() => {
+                      void adminContext.switchContext(targetContext.key);
+                    }}
+                  >
+                    {bt("bloem.admin.platformOrganizations.list.manage")}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           variant="outline"
           disabled={cursorHistory.length === 1 || organizations.isFetching}

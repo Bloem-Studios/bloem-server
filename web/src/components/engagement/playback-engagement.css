@@ -111,13 +111,17 @@
 }
 @media (max-width: 700px) {
   .playback-campaign {
-    width: 45%;
+    inset-inline: 1rem;
+    width: auto;
+    max-width: 24rem;
+    margin-inline-start: auto;
     padding: 12px;
     gap: 8px;
-    bottom: 23%;
+    bottom: max(5rem, env(safe-area-inset-bottom));
   }
   .playback-campaign:has(.pip) {
-    width: 35%;
+    width: auto;
+    max-width: 20rem;
   }
   .playback-campaign h3 {
     font-size: 14px;
@@ -128,8 +132,13 @@
   .playback-creative {
     width: 40px;
   }
+  .playback-campaign-actions {
+    flex-wrap: wrap;
+  }
   .playback-campaign button {
-    padding: 7px;
-    font-size: 10px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
   }
 }

@@ -25,7 +25,7 @@ export function LiveTVAccessGate({ children }: { children: ReactNode }) {
         : bt("bloem.liveTv.accessGate.checking");
   return (
     <section
-      className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-center justify-center gap-5 px-6 text-center"
+      className="mx-auto flex min-h-[50dvh] max-w-xl flex-col items-center justify-center gap-5 px-6 text-center"
       aria-live="polite"
     >
       <Radio className="text-muted-foreground h-10 w-10" aria-hidden />

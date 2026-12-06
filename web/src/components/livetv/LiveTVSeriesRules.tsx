@@ -160,12 +160,12 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
         onSubmit={(event) => void submit(event)}
         aria-label={bt("bloem.liveTv.seriesRules.createFormLabel")}
       >
-        <fieldset disabled={busy} className="border-border space-y-4 rounded-xl border p-4">
+        <fieldset disabled={busy} className="border-border min-w-0 space-y-4 rounded-xl border p-4">
           <legend className="px-2 font-medium">
             {bt("bloem.liveTv.seriesRules.createLegend")}
           </legend>
           {series.size > 0 && (
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor={`${fieldId}-series`}>
                 {bt("bloem.liveTv.seriesRules.matchSeries")}
               </Label>
@@ -173,7 +173,7 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
                 id={`${fieldId}-series`}
                 value={seriesId}
                 onChange={(event) => setSeriesId(event.target.value)}
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
               >
                 <option value="">{bt("bloem.liveTv.seriesRules.useTitleMatching")}</option>
                 {Array.from(series, ([id, name]) => (
@@ -185,7 +185,7 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor={`${fieldId}-title`}>
                 {bt("bloem.liveTv.seriesRules.titleContains")}
               </Label>
@@ -197,13 +197,13 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
                 onChange={(event) => setTitle(event.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor={`${fieldId}-channel`}>{bt("bloem.liveTv.seriesRules.channel")}</Label>
               <select
                 id={`${fieldId}-channel`}
                 value={channelId}
                 onChange={(event) => setChannelId(event.target.value)}
-                className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
               >
                 <option value="">{bt("bloem.liveTv.seriesRules.allChannels")}</option>
                 {!validChannel && (
@@ -225,6 +225,7 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
           </div>
           <Button
             type="submit"
+            className="w-full sm:w-auto"
             disabled={unavailable || (!seriesId && !title.trim()) || !validChannel}
           >
             {create.isPending
@@ -246,7 +247,7 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
           {allRules.length > 1 && (
             <Input
               type="search"
-              className="h-8 max-w-xs text-sm"
+              className="h-11 w-full text-base sm:h-9 sm:max-w-xs md:text-sm"
               value={ruleSearch}
               aria-label={bt("bloem.liveTv.seriesRules.searchPlaceholder")}
               placeholder={bt("bloem.liveTv.seriesRules.searchPlaceholder")}

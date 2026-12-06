@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -41,6 +47,8 @@ type LiveTVPlayerProps = {
   nextChannelLabel?: string;
   /** Set when a parent page already handles global keyboard channel zapping. */
   disableKeyboardZapping?: boolean;
+  /** Hide HUD prev/next buttons on narrow viewports when the parent header already renders them. */
+  hideHudZapOnMobile?: boolean;
   onPlayingChange?: (playing: boolean) => void;
   onErrorChange?: (error: string | null) => void;
   onStartingChange?: (starting: boolean) => void;
@@ -96,6 +104,7 @@ export function LiveTVPlayer({
   prevChannelLabel,
   nextChannelLabel,
   disableKeyboardZapping = false,
+  hideHudZapOnMobile = false,
   onPlayingChange,
   onErrorChange,
   onStartingChange,
@@ -106,15 +115,55 @@ export function LiveTVPlayer({
   const hlsRef = useRef<Hls | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
-  const [hudActive, setHudActive] = useState(true);
+  const [hudState, setHudState] = useState({ active: true, seq: 0 });
+  const hudActive = hudState.active;
+  const showOverlay = Boolean(hud || onPrevChannel || onNextChannel);
   const networkRecoveryRef = useRef(0);
   const lastRecoveryAtRef = useRef(0);
 
+  const revealHud = useCallback(() => {
+    setHudState((prev) => ({ active: true, seq: prev.seq + 1 }));
+  }, []);
+
+  const toggleHud = useCallback(() => {
+    setHudState((prev) => ({ active: !prev.active, seq: prev.seq + 1 }));
+  }, []);
+
+  const handleWrapperPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!showOverlay) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('[data-testid="livetv-zapping-hud"]') !== null
+      ) {
+        revealHud();
+        return;
+      }
+      if (event.pointerType === "mouse") {
+        revealHud();
+        return;
+      }
+      toggleHud();
+    },
+    [showOverlay, revealHud, toggleHud],
+  );
+
+  const handleWrapperPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!showOverlay || event.pointerType !== "mouse") return;
+      revealHud();
+    },
+    [showOverlay, revealHud],
+  );
+
   useEffect(() => {
-    if (!hud && !onPrevChannel && !onNextChannel) return;
-    const hideTimer = window.setTimeout(() => setHudActive(false), 6_000);
+    if (!showOverlay || !hudState.active) return;
+    const hideTimer = window.setTimeout(() => {
+      setHudState((prev) => (prev.active ? { ...prev, active: false } : prev));
+    }, 6_000);
     return () => window.clearTimeout(hideTimer);
-  }, [hud, hud?.number, hud?.name, onPrevChannel, onNextChannel]);
+  }, [showOverlay, hudState.active, hudState.seq, hud?.number, hud?.name]);
 
   useEffect(() => {
     if (disableKeyboardZapping || (!onPrevChannel && !onNextChannel)) return;
@@ -124,18 +173,18 @@ export function LiveTVPlayer({
       if (event.key === "ArrowUp" || event.key === "PageUp") {
         if (!onNextChannel) return;
         event.preventDefault();
-        setHudActive(true);
+        revealHud();
         onNextChannel();
       } else if (event.key === "ArrowDown" || event.key === "PageDown") {
         if (!onPrevChannel) return;
         event.preventDefault();
-        setHudActive(true);
+        revealHud();
         onPrevChannel();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [disableKeyboardZapping, onPrevChannel, onNextChannel]);
+  }, [disableKeyboardZapping, onPrevChannel, onNextChannel, revealHud]);
 
   useEffect(() => {
     onErrorChange?.(error);
@@ -384,7 +433,6 @@ export function LiveTVPlayer({
     };
   }, [streamUrl, transport, onPlayingChange]);
 
-  const showOverlay = Boolean(hud || onPrevChannel || onNextChannel);
   const nowDate = hud?.nowMs !== undefined ? new Date(hud.nowMs) : new Date();
   const progress = hud?.now ? progressFraction(hud.now.start, hud.now.stop, nowDate) : 0;
   const progressPct = Math.round(progress * 100);
@@ -392,7 +440,8 @@ export function LiveTVPlayer({
   return (
     <div
       className={cn("group relative overflow-hidden bg-black", className)}
-      onMouseMove={showOverlay ? () => setHudActive(true) : undefined}
+      onPointerDown={showOverlay ? handleWrapperPointerDown : undefined}
+      onPointerMove={showOverlay ? handleWrapperPointerMove : undefined}
     >
       <video
         ref={videoRef}
@@ -409,17 +458,19 @@ export function LiveTVPlayer({
       {showOverlay ? (
         <div
           data-testid="livetv-zapping-hud"
+          onFocus={revealHud}
           className={cn(
             "pointer-events-none absolute inset-x-4 top-4 z-10 flex flex-wrap items-start justify-between gap-3 transition-opacity duration-300",
-            hudActive
-              ? "opacity-100"
-              : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+            hudActive ? "opacity-100" : "opacity-0 group-focus-within:opacity-100",
           )}
         >
           {hud ? (
             <section
               aria-label={bt("bloem.liveTv.player.guideOverlayLabel")}
-              className="pointer-events-auto max-w-md min-w-0 rounded-xl border border-white/15 bg-black/75 px-4 py-3 text-white shadow-lg backdrop-blur-md"
+              className={cn(
+                "max-w-md min-w-0 rounded-xl border border-white/15 bg-black/75 px-4 py-3 text-white shadow-lg backdrop-blur-md",
+                hudActive ? "pointer-events-auto" : "pointer-events-none",
+              )}
             >
               <div className="flex items-center gap-2">
                 {hud.number ? (
@@ -480,7 +531,13 @@ export function LiveTVPlayer({
             <div />
           )}
           {onPrevChannel || onNextChannel ? (
-            <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-white/15 bg-black/75 p-1 shadow-lg backdrop-blur-md">
+            <div
+              className={cn(
+                "items-center gap-1 rounded-xl border border-white/15 bg-black/75 p-1 shadow-lg backdrop-blur-md",
+                hideHudZapOnMobile ? "hidden sm:flex" : "flex",
+                hudActive ? "pointer-events-auto" : "pointer-events-none",
+              )}
+            >
               <button
                 type="button"
                 onClick={onPrevChannel}
@@ -491,7 +548,7 @@ export function LiveTVPlayer({
                     : bt("bloem.liveTv.player.prevChannel")
                 }
                 title={bt("bloem.liveTv.player.prevChannelTitle")}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40 sm:min-h-8 sm:min-w-8"
               >
                 <ChevronDown className="h-4 w-4" aria-hidden />
                 <span>{bt("bloem.liveTv.player.prevShort")}</span>
@@ -506,7 +563,7 @@ export function LiveTVPlayer({
                     : bt("bloem.liveTv.player.nextChannel")
                 }
                 title={bt("bloem.liveTv.player.nextChannelTitle")}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40 sm:min-h-8 sm:min-w-8"
               >
                 <span>{bt("bloem.liveTv.player.nextShort")}</span>
                 <ChevronUp className="h-4 w-4" aria-hidden />
@@ -521,7 +578,7 @@ export function LiveTVPlayer({
         </div>
       ) : null}
       {error && !hideNativeControls ? (
-        <div className="absolute inset-x-0 bottom-0 bg-black/80 px-3 py-2 text-sm text-white">
+        <div className="absolute inset-x-0 bottom-0 bg-black/80 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm text-white">
           {error}
         </div>
       ) : null}

@@ -126,11 +126,11 @@ export default function PreviewBanner() {
     <div
       ref={banner}
       role="status"
-      className="sticky top-0 z-50 flex flex-wrap items-center gap-3 border-b bg-[color-mix(in_srgb,var(--primary)_10%,var(--background))] px-4 py-2 text-sm"
+      className="sticky top-0 z-50 flex flex-wrap items-center gap-3 border-b bg-[color-mix(in_srgb,var(--primary)_10%,var(--background))] px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-sm"
     >
       <span>{deadline}</span>
       {community && (
-        <Button size="sm" variant="ghost" className="ms-auto" asChild>
+        <Button size="sm" variant="ghost" className="ms-auto min-h-11 sm:min-h-8" asChild>
           <a href={community} target="_blank" rel="noopener noreferrer">
             {communityLabel}
           </a>
@@ -138,19 +138,26 @@ export default function PreviewBanner() {
       )}
       <Button
         size="sm"
-        className={community ? undefined : "ms-auto"}
+        className={community ? "min-h-11 sm:min-h-8" : "ms-auto min-h-11 sm:min-h-8"}
         onClick={() => requestSubscription()}
       >
         {presentation?.cta_label || bt("bloem.preview.cta.subscribeToBrand", { brand: serverName })}
       </Button>
       {subscribe ? (
-        <Button size="sm" variant="outline" disabled={exiting} onClick={() => void exit(subscribe)}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="min-h-11 sm:min-h-8"
+          disabled={exiting}
+          onClick={() => void exit(subscribe)}
+        >
           {presentation?.subscribe_label || bt("bloem.preview.banner.subscribe")}
         </Button>
       ) : (
         <Button
           size="sm"
           variant="ghost"
+          className="min-h-11 sm:min-h-8"
           disabled={exiting}
           onClick={guest ? () => void exit(presentation?.storefront_url) : logout}
         >

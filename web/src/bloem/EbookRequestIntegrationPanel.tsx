@@ -216,10 +216,10 @@ export function EbookRequestIntegrationPanel() {
                 save.mutate({ id: integration.id, libraryId: Number(library) });
             }}
           >
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid min-w-0 gap-2 text-sm font-medium">
               {bt("bloem.admin.bookRequests.ebookSetup.connection")}
               <select
-                className="border-input h-9 rounded-md border bg-transparent px-3"
+                className="border-input h-11 max-w-full min-w-0 rounded-md border bg-transparent px-3 text-base sm:h-9 md:text-sm"
                 value={integration.id}
                 disabled={busy}
                 onChange={(event) => {
@@ -234,10 +234,10 @@ export function EbookRequestIntegrationPanel() {
                 ))}
               </select>
             </label>
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid min-w-0 gap-2 text-sm font-medium">
               {bt("bloem.admin.bookRequests.ebookSetup.library")}
               <select
-                className="border-input h-9 rounded-md border bg-transparent px-3"
+                className="border-input h-11 max-w-full min-w-0 rounded-md border bg-transparent px-3 text-base sm:h-9 md:text-sm"
                 value={library}
                 required
                 disabled={busy}
@@ -351,10 +351,10 @@ export function EbookRequestIntegrationPanel() {
             <p className="text-muted-foreground text-sm sm:col-span-2">
               {bt("bloem.admin.bookRequests.ebookSetup.addHelp")}
             </p>
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid min-w-0 gap-2 text-sm font-medium">
               {bt("bloem.admin.bookRequests.ebookSetup.plugin")}
               <select
-                className="border-input h-9 rounded-md border bg-transparent px-3"
+                className="border-input h-11 max-w-full min-w-0 rounded-md border bg-transparent px-3 text-base sm:h-9 md:text-sm"
                 value={`${plugin.id}:${plugin.capability_id}`}
                 disabled={busy}
                 onChange={(event) => setInstallation(event.target.value)}

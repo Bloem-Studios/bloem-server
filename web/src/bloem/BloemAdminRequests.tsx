@@ -47,7 +47,7 @@ export default function BloemAdminRequests() {
         <RequestMediaTabs audiobooks={audioSupported} ebooks={ebookSupported} />
       )}
       {ebook && !ebookSupported ? (
-        <section className="space-y-4 px-4 py-6 sm:px-6">
+        <section className="space-y-4 py-6">
           <h1 className="text-3xl font-semibold">{bt("bloem.requests.ebook.title")}</h1>
           <p role={capabilities.isError ? "alert" : "status"}>
             {capabilities.isPending
@@ -257,7 +257,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
     }
   };
   return (
-    <section className="space-y-6 px-4 py-6 sm:px-6">
+    <section className="space-y-6 py-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold">
@@ -285,6 +285,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
             type="button"
             variant="outline"
             size="sm"
+            className="min-h-11 sm:min-h-8"
             disabled={reconcile.isPending || switching}
             onClick={() => reconcile.mutate()}
           >
@@ -333,6 +334,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                       key={kind}
                       type="button"
                       size="sm"
+                      className="min-h-11 sm:min-h-8"
                       variant={filter === kind ? "default" : "outline"}
                       aria-pressed={filter === kind}
                       onClick={() => setFilter(kind)}
@@ -354,12 +356,13 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 {pendingApprovable.length > 1 && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="min-h-11 sm:min-h-8"
                     disabled={batchAction !== null || action.isPending || switching}
                     onClick={() => void runBatch("approve", pendingApprovable)}
                   >
@@ -378,6 +381,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="min-h-11 sm:min-h-8"
                     disabled={batchAction !== null || action.isPending || switching}
                     onClick={() => void runBatch("retry", failedRetryable)}
                   >
@@ -393,7 +397,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                 )}
                 <Input
                   type="search"
-                  className="max-w-xs"
+                  className="h-11 w-full sm:h-9 sm:max-w-xs md:text-sm"
                   value={search}
                   aria-label={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
                   placeholder={bt("bloem.admin.bookRequests.queue.searchPlaceholder")}
@@ -423,7 +427,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                       <p className="font-medium">{row.title}</p>
                       <p className="text-muted-foreground text-sm">{row.author}</p>
                     </div>
-                    <div className="text-end">
+                    <div className="sm:text-end">
                       <p className="text-sm">{bookRequestStateLabel(row, bt)}</p>
                       {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
                     </div>
@@ -455,6 +459,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                       type="button"
                       size="sm"
                       variant="ghost"
+                      className="min-h-11 sm:min-h-8"
                       aria-expanded={Boolean(openDiagnostics[row.id])}
                       onClick={() =>
                         setOpenDiagnostics((current) => ({
@@ -505,6 +510,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                           type="button"
                           size="sm"
                           variant="outline"
+                          className="min-h-11 sm:min-h-8"
                           onClick={() => {
                             const summary = JSON.stringify(
                               {
@@ -562,6 +568,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                             <>
                               <Button
                                 size="sm"
+                                className="min-h-11 sm:min-h-8"
                                 disabled={action.isPending || switching}
                                 onClick={() => action.mutate({ row, kind: "approve" })}
                               >
@@ -570,6 +577,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                className="min-h-11 sm:min-h-8"
                                 disabled={action.isPending || switching}
                                 onClick={() => action.mutate({ row, kind: "decline" })}
                               >
@@ -581,6 +589,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                             <Button
                               size="sm"
                               variant="outline"
+                              className="min-h-11 sm:min-h-8"
                               disabled={action.isPending || switching}
                               onClick={() => action.mutate({ row, kind: "fulfil" })}
                             >
@@ -591,6 +600,7 @@ function BookQueue({ ebook }: { ebook: boolean }) {
                             <Button
                               size="sm"
                               variant="outline"
+                              className="min-h-11 sm:min-h-8"
                               disabled={action.isPending || switching}
                               onClick={() => action.mutate({ row, kind: "retry" })}
                             >

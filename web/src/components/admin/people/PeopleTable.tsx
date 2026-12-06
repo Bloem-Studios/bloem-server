@@ -110,7 +110,7 @@ export default function PeopleTable({
               />
             </div>
             <Button
-              className="mt-3"
+              className="mt-3 min-h-11 sm:min-h-8"
               variant="outline"
               size="sm"
               aria-label={bt("bloem.admin.people.table.detailsFor", {
@@ -144,14 +144,14 @@ function ProfileGroups({
   return (
     <div className="space-y-2">
       {person.profiles.map((profile) => (
-        <label key={profile.id} className="flex items-center gap-2 text-xs">
+        <label key={profile.id} className="flex min-w-0 items-center gap-2 text-xs">
           <span className="min-w-20 truncate">{profile.name}</span>
           <span className="sr-only">
             {bt("bloem.admin.people.table.groupForProfile", { name: profile.name })}
           </span>
           <select
             aria-label={bt("bloem.admin.people.table.groupForProfile", { name: profile.name })}
-            className="border-input bg-background h-8 min-w-28 rounded-md border px-2"
+            className="border-input bg-background h-11 max-w-full min-w-0 flex-1 rounded-md border px-2 text-base md:h-8 md:min-w-28 md:flex-initial md:text-sm"
             value={groupDrafts[profile.id] ?? profile.group_id}
             disabled={changingProfileId === profile.id || groups.length === 0}
             onChange={(event) => onChangeGroup(person, profile.id, Number(event.target.value))}

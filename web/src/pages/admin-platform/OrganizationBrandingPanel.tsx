@@ -224,7 +224,7 @@ export function OrganizationBrandingPanel({ organizationID }: { organizationID: 
                         ? bt("bloem.admin.platformOrganizations.branding.uploaded")
                         : bt("bloem.admin.platformOrganizations.branding.notSet")}
                     </span>
-                    <span className="ms-auto flex items-center gap-2">
+                    <span className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ms-auto sm:w-auto">
                       <label htmlFor={inputID} className="sr-only">
                         {bt("bloem.admin.platformOrganizations.branding.upload", { asset: label })}
                       </label>
@@ -232,7 +232,7 @@ export function OrganizationBrandingPanel({ organizationID }: { organizationID: 
                         id={inputID}
                         type="file"
                         accept="image/png,image/jpeg,image/webp,image/x-icon,image/svg+xml"
-                        className="text-xs"
+                        className="max-w-full min-w-0 flex-1 text-base md:text-xs"
                         disabled={upload.isPending}
                         onChange={(event) => {
                           const file = event.target.files?.[0];
@@ -244,6 +244,7 @@ export function OrganizationBrandingPanel({ organizationID }: { organizationID: 
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="min-h-11 sm:min-h-8"
                           aria-label={bt("bloem.admin.platformOrganizations.branding.removeAsset", {
                             asset: label,
                           })}

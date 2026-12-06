@@ -99,7 +99,7 @@ export default function EntitlementCohortsPage() {
           {activeCohorts.length > 1 ? (
             <Input
               type="search"
-              className="h-8 max-w-xs text-sm"
+              className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
               value={search}
               aria-label={bt("bloem.admin.organization.cohorts.searchPlaceholder")}
               placeholder={bt("bloem.admin.organization.cohorts.searchPlaceholder")}

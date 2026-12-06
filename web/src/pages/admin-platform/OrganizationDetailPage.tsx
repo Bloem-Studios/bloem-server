@@ -45,6 +45,7 @@ import { AccountPicker } from "@/components/admin/policy/AccountPicker";
 import { useAccountNames } from "@/components/admin/policy/useAccountNames";
 import { useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 function mono(chunks: ReactNode[]) {
   return <span className="font-mono">{chunks}</span>;
@@ -119,7 +120,7 @@ function AddMembershipDialog({
             </Label>
             <select
               id="membership-role"
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+              className="border-input bg-background h-11 w-full max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
               value={role}
               onChange={(e) => setRole(e.target.value as "admin" | "user")}
             >
@@ -251,6 +252,7 @@ function MembershipRow({
           <Button
             size="sm"
             variant="outline"
+            className="min-h-11 sm:min-h-8"
             disabled={isOwner || update.isPending}
             aria-label={
               membership.username
@@ -267,6 +269,7 @@ function MembershipRow({
           <Button
             size="sm"
             variant="outline"
+            className="min-h-11 sm:min-h-8"
             disabled={update.isPending}
             aria-label={
               membership.username
@@ -285,8 +288,117 @@ function MembershipRow({
   );
 }
 
+function MembershipCard({
+  organization,
+  membership,
+  onStale,
+}: {
+  organization: PlatformOrganization;
+  membership: OrganizationMembership;
+  onStale(): Promise<void>;
+}) {
+  const bt = useBloemT();
+  const update = useUpdateOrganizationMembership(organization.id);
+  const [error, setError] = useState<string | null>(null);
+  const isOwner = membership.account_id === organization.owner_account_id;
+  function updateStatus(status: MembershipStatus) {
+    setError(null);
+    void update
+      .mutateAsync({
+        membership_id: membership.id,
+        expected_revision: membership.security_revision,
+        status,
+      })
+      .catch(async (cause: unknown) => {
+        if (cause instanceof AdminV2ClientError && cause.code === "authorization_state_changed") {
+          setError(bt("bloem.admin.platformOrganizations.members.changed"));
+          await onStale();
+          return;
+        }
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : bt("bloem.admin.platformOrganizations.members.updateFailed"),
+        );
+      });
+  }
+  const accountId = membership.account_id;
+  return (
+    <li className="border-border space-y-3 rounded-xl border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-medium break-words">
+            {membership.username ||
+              bt("bloem.admin.platformOrganizations.members.accountNumber", { accountId })}
+          </div>
+          <div className="text-muted-foreground text-xs break-all">{membership.email}</div>
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+          {isOwner ? (
+            <Badge variant="default">{bt("bloem.admin.platformOrganizations.members.owner")}</Badge>
+          ) : (
+            <Badge variant="outline">
+              {membership.legacy_role === "admin"
+                ? bt("bloem.admin.platformOrganizations.members.admin")
+                : bt("bloem.admin.platformOrganizations.members.member")}
+            </Badge>
+          )}
+          <Badge variant={membership.status === "active" ? "secondary" : "outline"}>
+            {bt("bloem.admin.platformOrganizations.members.statusBadge", {
+              status: membership.status,
+            })}
+          </Badge>
+        </div>
+      </div>
+      {error ? (
+        <p className="text-destructive text-xs" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end">
+        {membership.status === "active" ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+            disabled={isOwner || update.isPending}
+            aria-label={
+              membership.username
+                ? bt("bloem.admin.platformOrganizations.members.suspendNamed", {
+                    name: membership.username,
+                  })
+                : bt("bloem.admin.platformOrganizations.members.suspendAccount", { accountId })
+            }
+            onClick={() => updateStatus("suspended")}
+          >
+            {bt("bloem.admin.platformOrganizations.members.suspend")}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+            disabled={update.isPending}
+            aria-label={
+              membership.username
+                ? bt("bloem.admin.platformOrganizations.members.reactivateNamed", {
+                    name: membership.username,
+                  })
+                : bt("bloem.admin.platformOrganizations.members.reactivateAccount", { accountId })
+            }
+            onClick={() => updateStatus("active")}
+          >
+            {bt("bloem.admin.platformOrganizations.members.reactivate")}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 export default function OrganizationDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
+  const isDesktop = useMediaQuery("(min-width: 48rem)", true);
   const organization = usePlatformOrganization(id);
   const [membershipCursors, setMembershipCursors] = useState<string[]>([""]);
   const membershipCursor = membershipCursors[membershipCursors.length - 1] ?? "";
@@ -392,12 +504,16 @@ export default function OrganizationDetailPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card>
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 {bt("bloem.admin.platformOrganizations.members.title")}
               </CardTitle>
-              <Button size="sm" onClick={() => setAddMemberOpen(true)}>
+              <Button
+                size="sm"
+                className="min-h-11 sm:min-h-8"
+                onClick={() => setAddMemberOpen(true)}
+              >
                 <Plus className="me-1 h-4 w-4" />
                 {bt("bloem.admin.platformOrganizations.members.add")}
               </Button>
@@ -416,8 +532,8 @@ export default function OrganizationDetailPage() {
               <p className="text-muted-foreground p-6 text-sm">
                 {bt("bloem.admin.platformOrganizations.members.empty")}
               </p>
-            ) : (
-              <div className="overflow-x-auto">
+            ) : isDesktop ? (
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -449,8 +565,24 @@ export default function OrganizationDetailPage() {
                   </TableBody>
                 </Table>
               </div>
+            ) : (
+              <ul
+                className="space-y-3 p-4 md:hidden"
+                aria-label={bt("bloem.admin.platformOrganizations.members.title")}
+              >
+                {items.map((membership) => (
+                  <MembershipCard
+                    key={membership.id}
+                    organization={current}
+                    membership={membership}
+                    onStale={async () => {
+                      await Promise.all([organization.refetch(), memberships.refetch()]);
+                    }}
+                  />
+                ))}
+              </ul>
             )}
-            <div className="border-border flex items-center justify-between border-t px-4 py-3">
+            <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
               <Button
                 size="sm"
                 variant="outline"

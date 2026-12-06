@@ -64,20 +64,20 @@ function ScopedAcquisitionPanel() {
               {bt("bloem.admin.bookRequests.acquisitions.intro")}
             </p>
           </div>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
             <Input
               type="search"
-              className="h-9 w-56 text-sm"
+              className="h-11 w-full sm:h-9 sm:w-56 md:text-sm"
               value={search}
               aria-label={bt("bloem.admin.bookRequests.acquisitions.searchPlaceholder")}
               placeholder={bt("bloem.admin.bookRequests.acquisitions.searchPlaceholder")}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <label className="grid gap-2 text-sm font-medium">
+            <label className="grid w-full gap-2 text-sm font-medium sm:w-auto">
               {bt("bloem.admin.bookRequests.acquisitions.stateLabel")}
               <select
                 value={filter}
-                className="border-input h-9 rounded-md border bg-transparent px-3"
+                className="border-input h-11 max-w-full min-w-0 rounded-md border bg-transparent px-3 text-base sm:h-9 md:text-sm"
                 onChange={(event) => {
                   setFilter(event.target.value as AcquisitionFilter);
                   setCursors([""]);
@@ -142,6 +142,7 @@ function ScopedAcquisitionPanel() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="min-h-11 sm:min-h-8"
                   aria-label={bt("bloem.admin.bookRequests.acquisitions.reviewLabel", {
                     title: row.request.title,
                   })}

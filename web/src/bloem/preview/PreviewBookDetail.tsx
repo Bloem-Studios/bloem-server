@@ -138,7 +138,7 @@ export default function PreviewBookDetail({
             <h2 className="mb-4 text-xl font-semibold">{item.ebook.series.name}</h2>
             {item.ebook.series.entries.map((entry) => (
               <Link
-                className="me-4 underline"
+                className="me-4 inline-flex min-h-11 items-center underline sm:min-h-0"
                 key={entry.content_id}
                 to={`/item/${encodeURIComponent(entry.content_id)}`}
               >

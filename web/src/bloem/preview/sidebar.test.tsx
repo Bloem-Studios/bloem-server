@@ -19,4 +19,9 @@ it("keeps catalogue navigation and omits restricted destinations", () => {
       name: /requests|party|for you|settings|profile|notification|favorite/i,
     }),
   ).not.toBeInTheDocument();
+  const aside = screen.getByRole("complementary");
+  expect(aside.className).toContain("h-full");
+  expect(aside.className).toContain("w-full");
+  expect(aside.className).toContain("lg:fixed");
+  expect(aside.className).not.toMatch(/(?:^|\s)fixed(?:\s|$)/);
 });

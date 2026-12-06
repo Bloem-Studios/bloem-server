@@ -183,7 +183,9 @@ function TunersTab() {
               <li key={tuner.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{tuner.model || tuner.device_id}</span>
+                    <span className="font-medium break-words">
+                      {tuner.model || tuner.device_id}
+                    </span>
                     <Badge variant="secondary">{statusLabel(bt, tuner.status)}</Badge>
                     <span className="text-muted-foreground text-sm tabular-nums">
                       {bt("bloem.admin.liveTv.tuners.channelCount", {
@@ -196,12 +198,12 @@ function TunersTab() {
                     {tuner.base_url || tuner.device_id}
                   </p>
                   {tuner.last_error ? (
-                    <p className="text-destructive text-xs">
+                    <p className="text-destructive text-xs break-words">
                       {bt("bloem.admin.liveTv.lastProblem", { error: tuner.last_error })}
                     </p>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -508,7 +510,7 @@ function ChannelsTab() {
             </div>
             <Input
               type="search"
-              className="max-w-xs"
+              className="h-11 w-full text-base sm:h-9 sm:max-w-xs md:text-sm"
               value={search}
               aria-label={bt("bloem.admin.liveTv.channels.searchPlaceholder")}
               placeholder={bt("bloem.admin.liveTv.channels.searchPlaceholder")}
@@ -542,9 +544,9 @@ function ChannelsTab() {
             const isProbing = probingId === channel.id;
             return (
               <li key={channel.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">
+                    <span className="font-medium break-words">
                       {bt("bloem.admin.liveTv.channels.channelName", {
                         number: channel.number_override || channel.number,
                         name: channel.callsign || channel.name,
@@ -585,7 +587,7 @@ function ChannelsTab() {
                         })}
                       </p>
                     ) : (
-                      <p role="status" className="text-destructive text-xs">
+                      <p role="status" className="text-destructive text-xs break-words">
                         {bt("bloem.admin.liveTv.channels.health.probeFailed", {
                           latencyMs: lastProbe.latency_ms,
                           error:
@@ -595,26 +597,26 @@ function ChannelsTab() {
                       </p>
                     )
                   ) : probeError ? (
-                    <p role="status" className="text-destructive text-xs">
+                    <p role="status" className="text-destructive text-xs break-words">
                       {bt("bloem.admin.liveTv.channels.health.probeFailedNoLatency", {
                         error: probeError,
                       })}
                     </p>
                   ) : health?.last_error &&
                     (health.status === "degraded" || health.status === "offline") ? (
-                    <p className="text-destructive text-xs">
+                    <p className="text-destructive text-xs break-words">
                       {bt("bloem.admin.liveTv.lastProblem", { error: health.last_error })}
                     </p>
                   ) : null}
                   {editing ? (
                     <div className="flex flex-wrap items-end gap-2">
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor={`station-${channel.id}`} className="text-xs">
                           {bt("bloem.admin.liveTv.channels.stationIdLabel")}
                         </Label>
                         <Input
                           id={`station-${channel.id}`}
-                          className="w-48"
+                          className="w-full sm:w-48"
                           placeholder={STATION_ID_PLACEHOLDER}
                           autoFocus
                           value={stationValue}
@@ -661,7 +663,7 @@ function ChannelsTab() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="text-muted-foreground h-auto px-0"
+                      className="text-muted-foreground h-auto min-h-11 px-0 sm:min-h-0"
                       onClick={() => setEditingStation(channel.id)}
                     >
                       {mapped
@@ -675,6 +677,7 @@ function ChannelsTab() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="min-h-11 sm:min-h-8"
                     disabled={isProbing}
                     aria-label={bt("bloem.admin.liveTv.channels.health.testChannelLabel", {
                       channel: channel.callsign || channel.name,
@@ -885,7 +888,7 @@ function GuideTab() {
                         : syncState}
                     </p>
                     {source.last_error ? (
-                      <p className="text-destructive text-xs">
+                      <p className="text-destructive text-xs break-words">
                         {bt("bloem.admin.liveTv.lastProblem", { error: source.last_error })}
                       </p>
                     ) : null}
@@ -959,7 +962,7 @@ function GuideTab() {
           </p>
         ) : null}
         <fieldset
-          className="grid gap-2"
+          className="grid min-w-0 gap-2"
           role="radiogroup"
           aria-label={bt("bloem.admin.liveTv.guide.add.kind")}
         >
@@ -1041,7 +1044,7 @@ function GuideTab() {
                 <Label htmlFor="xml-lineup">{bt("bloem.admin.liveTv.guide.lineup")}</Label>
                 <select
                   id="xml-lineup"
-                  className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
                   value={xmlLineup}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -1108,7 +1111,11 @@ function GuideTab() {
                 onChange={(e) => setXMLDisplayName(e.target.value)}
               />
             </div>
-            <Button onClick={addXMLSync} disabled={createSource.isPending || !canAddXML}>
+            <Button
+              className="w-full sm:w-auto"
+              onClick={addXMLSync}
+              disabled={createSource.isPending || !canAddXML}
+            >
               <Plus />
               {createSource.isPending
                 ? bt("bloem.admin.liveTv.guide.adding")
@@ -1200,7 +1207,7 @@ function GuideTab() {
                 <Label htmlFor="sd-lineup">{bt("bloem.admin.liveTv.guide.lineup")}</Label>
                 <select
                   id="sd-lineup"
-                  className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
                   value={sdLineup}
                   onChange={(e) => setSDLineup(e.target.value)}
                 >
@@ -1240,7 +1247,11 @@ function GuideTab() {
                 onChange={(e) => setSDDisplayName(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={createSource.isPending || !canAddSD}>
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={createSource.isPending || !canAddSD}
+            >
               <Plus />
               {createSource.isPending
                 ? bt("bloem.admin.liveTv.guide.adding")
@@ -1349,7 +1360,7 @@ function RecordingsTab() {
           </div>
           <Input
             type="search"
-            className="h-8 max-w-xs text-sm"
+            className="h-11 w-full text-base sm:h-9 sm:max-w-xs md:text-sm"
             value={search}
             aria-label={bt("bloem.admin.liveTv.recordings.searchPlaceholder")}
             placeholder={bt("bloem.admin.liveTv.recordings.searchPlaceholder")}
@@ -1370,12 +1381,12 @@ function RecordingsTab() {
               <li key={rec.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">
+                    <span className="font-medium break-words">
                       {rec.title || bt("bloem.admin.liveTv.recordings.untitled")}
                     </span>
                     <Badge variant="secondary">{statusLabel(bt, rec.status)}</Badge>
                   </div>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-xs break-words">
                     {rec.last_error
                       ? bt("bloem.admin.liveTv.recordings.timeWithProblem", {
                           start,
@@ -1446,12 +1457,25 @@ export default function AdminLiveTV() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-5">
-        <TabsList variant="line" className="border-border w-full justify-start border-b">
-          <TabsTrigger value="tuners">{bt("bloem.admin.liveTv.tabs.tuners")}</TabsTrigger>
-          <TabsTrigger value="channels">{bt("bloem.admin.liveTv.tabs.channels")}</TabsTrigger>
-          <TabsTrigger value="guide">{bt("bloem.admin.liveTv.tabs.guide")}</TabsTrigger>
-          <TabsTrigger value="recordings">{bt("bloem.admin.liveTv.tabs.recordings")}</TabsTrigger>
-          <TabsTrigger value="transcoding">{bt("bloem.admin.liveTv.tabs.conversion")}</TabsTrigger>
+        <TabsList
+          variant="line"
+          className="border-border w-full max-w-full justify-start overflow-x-auto overflow-y-hidden border-b pb-1.5"
+        >
+          <TabsTrigger value="tuners" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.admin.liveTv.tabs.tuners")}
+          </TabsTrigger>
+          <TabsTrigger value="channels" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.admin.liveTv.tabs.channels")}
+          </TabsTrigger>
+          <TabsTrigger value="guide" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.admin.liveTv.tabs.guide")}
+          </TabsTrigger>
+          <TabsTrigger value="recordings" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.admin.liveTv.tabs.recordings")}
+          </TabsTrigger>
+          <TabsTrigger value="transcoding" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.admin.liveTv.tabs.conversion")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="tuners">
           <TunersTab />

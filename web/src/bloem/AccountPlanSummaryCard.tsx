@@ -128,7 +128,7 @@ export function AccountPlanSummaryCard({
             {bt("bloem.accountPlan.title")}
           </CardTitle>
           {isOrgAdmin ? (
-            <Button variant="outline" size="sm" asChild>
+            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-8" asChild>
               <Link to="/admin/organization">
                 {bt("bloem.accountPlan.manageOrganization")}
                 <ArrowRight className="ms-1.5 size-3.5" aria-hidden="true" />
@@ -139,8 +139,10 @@ export function AccountPlanSummaryCard({
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">{activeOrg.name}</span>
-          <span className="text-muted-foreground font-mono text-xs">{activeOrg.slug}</span>
+          <span className="min-w-0 text-sm font-semibold break-words">{activeOrg.name}</span>
+          <span className="text-muted-foreground min-w-0 font-mono text-xs break-all">
+            {activeOrg.slug}
+          </span>
           <Badge variant="secondary">{bt("bloem.accountPlan.statusActive")}</Badge>
           <Badge variant="outline">
             {activeOrg.membership_role === "admin"

@@ -2,18 +2,29 @@
 import type { ComponentProps, ReactNode } from "react";
 import Original from "../../../pages/ItemDetail/components/ActionBar";
 import { useBloemT } from "@/bloem/i18n";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePreviewMode } from "../usePreviewMode";
 import { itemCtaLabel } from "../wording";
 import type { FileVersion } from "@/api/types";
 export * from "../../../pages/ItemDetail/components/ActionBar";
 function MetadataPopover({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <details className="relative">
-      <summary className="bg-muted cursor-pointer rounded-full px-4 py-2 text-sm">{label}</summary>
-      <div className="bg-popover text-popover-foreground absolute z-30 mt-2 max-h-72 w-72 overflow-y-auto rounded-xl border p-4 shadow-lg">
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="bg-muted hover:bg-muted/80 inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 py-2 text-sm sm:min-h-9"
+        >
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        collisionPadding={16}
+        className="max-h-[70dvh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-4 shadow-lg"
+      >
         {children}
-      </div>
-    </details>
+      </PopoverContent>
+    </Popover>
   );
 }
 function TechnicalMetadata({

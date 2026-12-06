@@ -77,7 +77,7 @@ export default function OrganizationOverviewPage() {
       <div className="page-header">
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <Building2 className="text-muted-foreground h-6 w-6" />
+            <Building2 className="text-muted-foreground h-6 w-6 shrink-0" />
             <h1 className="page-title text-[clamp(2rem,4vw,3rem)]" tabIndex={-1}>
               {organization.name}
             </h1>
@@ -133,32 +133,32 @@ export default function OrganizationOverviewPage() {
       <div className="surface-panel rounded-2xl p-5">
         <h2 className="font-medium">{bt("bloem.admin.organization.overview.quickActions")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/people">
               {bt("bloem.admin.organization.overview.actionPeople")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/libraries">
               {bt("bloem.admin.organization.overview.actionLibraries")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/storage">
               {bt("bloem.admin.organization.overview.actionStorage")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/access-groups">
               {bt("bloem.admin.organization.overview.actionAccessGroups")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/invitations">
               {bt("bloem.admin.organization.overview.actionInvitations")}
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
             <Link to="/admin/organization/activity">
               {bt("bloem.admin.organization.overview.actionAudit")}
             </Link>

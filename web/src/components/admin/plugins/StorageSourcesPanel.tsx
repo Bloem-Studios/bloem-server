@@ -156,6 +156,7 @@ export function StorageSourcesPanel() {
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11 sm:min-h-8"
               disabled={batchUpgrade !== null || upgrade.isPending}
               onClick={upgradeAll}
             >
@@ -168,7 +169,12 @@ export function StorageSourcesPanel() {
                 : bt("bloem.admin.storage.panel.upgradeAll", { count: upgradable.length })}
             </Button>
           ) : null}
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => setAdding(true)}
+          >
             <Plus className="h-3.5 w-3.5" />
             {bt("bloem.admin.storage.panel.addSource")}
           </Button>
@@ -235,6 +241,7 @@ export function StorageSourcesPanel() {
                   key={pill.id}
                   type="button"
                   size="sm"
+                  className="min-h-11 sm:min-h-8"
                   variant={statusFilter === pill.id ? "default" : "outline"}
                   aria-pressed={statusFilter === pill.id}
                   onClick={() => setStatusFilter(pill.id)}
@@ -245,7 +252,7 @@ export function StorageSourcesPanel() {
           </div>
           <Input
             type="search"
-            className="h-8 max-w-xs text-sm"
+            className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
             value={search}
             aria-label={bt("bloem.admin.storage.panel.searchPlaceholder")}
             placeholder={bt("bloem.admin.storage.panel.searchPlaceholder")}

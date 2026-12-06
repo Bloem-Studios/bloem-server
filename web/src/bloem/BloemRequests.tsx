@@ -292,6 +292,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
             type="button"
             size="sm"
             variant="outline"
+            className="min-h-11 sm:min-h-8"
             onClick={() => void handleCopyOpdsUrl()}
           >
             {bt("bloem.requests.ebook.copyOpdsUrl")}
@@ -364,6 +365,10 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                 value={input[field.key as keyof BookRequestInput]}
                 required={field.required}
                 maxLength={field.max}
+                autoCapitalize={
+                  field.key === "isbn" || field.key === "asin" ? "characters" : undefined
+                }
+                spellCheck={field.key === "isbn" || field.key === "asin" ? false : undefined}
                 disabled={create.isPending}
                 onChange={(event) => setInput({ ...input, [field.key]: event.target.value })}
               />
@@ -372,7 +377,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
           <label className="space-y-2 text-sm font-medium sm:col-span-2">
             {bt("bloem.requests.field.noteOptional")}
             <textarea
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
+              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 min-h-24 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
               value={input.note}
               maxLength={2000}
               disabled={create.isPending}
@@ -392,10 +397,10 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
             </p>
           )}
           {canRequestCompanion && (
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
               <input
                 type="checkbox"
-                className="border-input accent-primary h-4 w-4 rounded"
+                className="border-input accent-primary h-4 w-4 shrink-0 rounded"
                 checked={alsoOther}
                 disabled={create.isPending}
                 onChange={(event) => setAlsoOther(event.target.checked)}
@@ -454,6 +459,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                 type="button"
                 size="sm"
                 variant={filter === kind ? "default" : "outline"}
+                className="min-h-11 sm:min-h-8"
                 aria-pressed={filter === kind}
                 onClick={() => setFilter(kind)}
               >
@@ -463,7 +469,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
           </div>
           <Input
             type="search"
-            className="max-w-xs"
+            className="w-full sm:max-w-xs"
             value={search}
             aria-label={bt("bloem.requests.searchPlaceholder")}
             placeholder={bt("bloem.requests.searchPlaceholder")}
@@ -499,7 +505,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                 row.library_content_id &&
                 (!ebook || row.fulfilment === "library") ? (
                   <>
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-8">
                       <Link to={`/item/${encodeURIComponent(row.library_content_id)}`}>
                         {bt(ebook ? "bloem.requests.ebook.open" : "bloem.requests.audiobook.open")}
                       </Link>
@@ -509,6 +515,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                         type="button"
                         size="sm"
                         variant="outline"
+                        className="min-h-11 sm:min-h-8"
                         disabled={downloadingId === row.id}
                         onClick={() => void handleDownloadCopy(row)}
                       >
@@ -524,6 +531,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                     <Button
                       size="sm"
                       variant="outline"
+                      className="min-h-11 sm:min-h-8"
                       disabled={cancel.isPending}
                       onClick={() => cancel.mutate(row)}
                     >
@@ -536,6 +544,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => handleEditAndResubmit(row)}
                   >
                     {bt("bloem.requests.editAndResubmit")}
@@ -546,7 +555,7 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
           );
         })}
       </ul>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           disabled={offset === 0 || mine.isFetching}

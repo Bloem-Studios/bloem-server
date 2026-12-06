@@ -35,6 +35,7 @@ export function RequestMediaTabs({
             key={item.kind}
             size="sm"
             variant={kind === item.kind ? "default" : "outline"}
+            className="min-h-11 sm:min-h-8"
             aria-current={kind === item.kind ? "page" : undefined}
             onClick={() => {
               const next = new URLSearchParams(params);

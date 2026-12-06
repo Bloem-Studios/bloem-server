@@ -47,7 +47,7 @@ export default function PreviewHero({
         {item.overview && (
           <p className="text-muted-foreground my-6 max-w-2xl text-base">{item.overview}</p>
         )}
-        <div className="mt-6 flex gap-3">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button onClick={() => requestSubscription(item.content_id)}>
             {itemCtaLabel(
               presentation,
@@ -68,7 +68,12 @@ export default function PreviewHero({
         </div>
         {count > 1 && (
           <div className="mt-6 flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setPaused((value) => !value)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11 sm:min-h-8"
+              onClick={() => setPaused((value) => !value)}
+            >
               {paused
                 ? bt("bloem.preview.hero.resumeSlideshow")
                 : bt("bloem.preview.hero.pauseSlideshow")}
@@ -76,9 +81,10 @@ export default function PreviewHero({
             {items.slice(0, count).map((slide, position) => (
               <button
                 key={slide.content_id}
+                type="button"
                 aria-label={bt("bloem.preview.hero.showSlide", { title: slide.title })}
                 aria-pressed={position === index}
-                className="bg-muted rounded-full px-2 text-xs"
+                className="bg-muted inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-xs sm:min-h-7 sm:min-w-7"
                 onClick={() => {
                   setIndex(position);
                   setPaused(true);

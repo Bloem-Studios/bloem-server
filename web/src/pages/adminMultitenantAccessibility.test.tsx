@@ -251,7 +251,7 @@ describe("multitenant administration accessibility", () => {
   it("renders person details as a full-height responsive sheet", () => {
     renderAtWidth(390, <PersonDetailSheet person={person} onOpenChange={vi.fn()} />);
     const sheet = screen.getByRole("dialog");
-    expect(sheet).toHaveClass("h-full", "w-3/4");
+    expect(sheet).toHaveClass("h-full", "w-full", "max-w-full");
     expect(sheet).toHaveClass("sm:max-w-lg");
   });
 

@@ -361,7 +361,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
           >
             <svg
               aria-hidden="true"
-              class="lucide lucide-building2 lucide-building-2 text-muted-foreground h-6 w-6"
+              class="lucide lucide-building2 lucide-building-2 text-muted-foreground h-6 w-6 shrink-0"
               fill="none"
               height="24"
               stroke="currentColor"
@@ -626,7 +626,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
           class="mt-3 flex flex-wrap gap-2"
         >
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -636,7 +636,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             People
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -646,7 +646,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Libraries & access
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -656,7 +656,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Storage sources
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -666,7 +666,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Access groups
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -676,7 +676,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Invitations
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -711,7 +711,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
           >
             <svg
               aria-hidden="true"
-              class="lucide lucide-building2 lucide-building-2 text-muted-foreground h-6 w-6"
+              class="lucide lucide-building2 lucide-building-2 text-muted-foreground h-6 w-6 shrink-0"
               fill="none"
               height="24"
               stroke="currentColor"
@@ -976,7 +976,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
           class="mt-3 flex flex-wrap gap-2"
         >
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -986,7 +986,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             People
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -996,7 +996,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Libraries & access
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -1006,7 +1006,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Storage sources
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -1016,7 +1016,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Access groups
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -1026,7 +1026,7 @@ exports[`multitenant administration responsive release snapshots > captures Orga
             Invitations
           </a>
           <a
-            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+            class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
             data-discover="true"
             data-size="sm"
             data-slot="button"
@@ -1155,7 +1155,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
                   class="space-y-2"
                 >
                   <label
-                    class="flex items-center gap-2 text-xs"
+                    class="flex min-w-0 items-center gap-2 text-xs"
                   >
                     <span
                       class="min-w-20 truncate"
@@ -1169,7 +1169,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
                     </span>
                     <select
                       aria-label="Group for Alex profile"
-                      class="border-input bg-background h-8 min-w-28 rounded-md border px-2"
+                      class="border-input bg-background h-11 max-w-full min-w-0 flex-1 rounded-md border px-2 text-base md:h-8 md:min-w-28 md:flex-initial md:text-sm"
                     >
                       <option
                         value="1"
@@ -1242,7 +1242,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
             class="space-y-2"
           >
             <label
-              class="flex items-center gap-2 text-xs"
+              class="flex min-w-0 items-center gap-2 text-xs"
             >
               <span
                 class="min-w-20 truncate"
@@ -1256,7 +1256,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
               </span>
               <select
                 aria-label="Group for Alex profile"
-                class="border-input bg-background h-8 min-w-28 rounded-md border px-2"
+                class="border-input bg-background h-11 max-w-full min-w-0 flex-1 rounded-md border px-2 text-base md:h-8 md:min-w-28 md:flex-initial md:text-sm"
               >
                 <option
                   value="1"
@@ -1269,7 +1269,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         </div>
         <button
           aria-label="Details for Alex"
-          class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 mt-3"
+          class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 mt-3 min-h-11 sm:min-h-8"
           data-size="sm"
           data-slot="button"
           data-variant="outline"
@@ -1280,7 +1280,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
     </ul>
     <aside
       aria-label="Bulk people actions"
-      class="border-primary/20 bg-primary/5 sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-2xl border p-3 shadow-lg backdrop-blur"
+      class="border-primary/20 bg-popover/95 sticky bottom-[calc(var(--playback-bar-clearance,0px)+max(0.75rem,env(safe-area-inset-bottom)))] z-20 flex flex-wrap items-center gap-2 rounded-2xl border p-3 shadow-lg backdrop-blur"
     >
       <strong
         class="me-auto text-sm"
@@ -1288,7 +1288,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         1,234 people selected
       </strong>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground shadow-sm duration-150 hover:bg-primary-hover h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground shadow-sm duration-150 hover:bg-primary-hover h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="default"
@@ -1297,7 +1297,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
       </button>
       <select
         aria-label="Move their profiles to an access group"
-        class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        class="border-input bg-background h-11 w-full max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 sm:w-auto md:text-sm"
       >
         <option
           selected=""
@@ -1312,7 +1312,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         </option>
       </select>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="outline"
@@ -1320,7 +1320,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         Reactivate
       </button>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="outline"
@@ -1445,7 +1445,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
                   class="space-y-2"
                 >
                   <label
-                    class="flex items-center gap-2 text-xs"
+                    class="flex min-w-0 items-center gap-2 text-xs"
                   >
                     <span
                       class="min-w-20 truncate"
@@ -1459,7 +1459,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
                     </span>
                     <select
                       aria-label="Group for Alex profile"
-                      class="border-input bg-background h-8 min-w-28 rounded-md border px-2"
+                      class="border-input bg-background h-11 max-w-full min-w-0 flex-1 rounded-md border px-2 text-base md:h-8 md:min-w-28 md:flex-initial md:text-sm"
                     >
                       <option
                         value="1"
@@ -1532,7 +1532,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
             class="space-y-2"
           >
             <label
-              class="flex items-center gap-2 text-xs"
+              class="flex min-w-0 items-center gap-2 text-xs"
             >
               <span
                 class="min-w-20 truncate"
@@ -1546,7 +1546,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
               </span>
               <select
                 aria-label="Group for Alex profile"
-                class="border-input bg-background h-8 min-w-28 rounded-md border px-2"
+                class="border-input bg-background h-11 max-w-full min-w-0 flex-1 rounded-md border px-2 text-base md:h-8 md:min-w-28 md:flex-initial md:text-sm"
               >
                 <option
                   value="1"
@@ -1559,7 +1559,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         </div>
         <button
           aria-label="Details for Alex"
-          class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 mt-3"
+          class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 mt-3 min-h-11 sm:min-h-8"
           data-size="sm"
           data-slot="button"
           data-variant="outline"
@@ -1570,7 +1570,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
     </ul>
     <aside
       aria-label="Bulk people actions"
-      class="border-primary/20 bg-primary/5 sticky bottom-4 z-20 flex flex-wrap items-center gap-2 rounded-2xl border p-3 shadow-lg backdrop-blur"
+      class="border-primary/20 bg-popover/95 sticky bottom-[calc(var(--playback-bar-clearance,0px)+max(0.75rem,env(safe-area-inset-bottom)))] z-20 flex flex-wrap items-center gap-2 rounded-2xl border p-3 shadow-lg backdrop-blur"
     >
       <strong
         class="me-auto text-sm"
@@ -1578,7 +1578,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         1,234 people selected
       </strong>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground shadow-sm duration-150 hover:bg-primary-hover h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground shadow-sm duration-150 hover:bg-primary-hover h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="default"
@@ -1587,7 +1587,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
       </button>
       <select
         aria-label="Move their profiles to an access group"
-        class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+        class="border-input bg-background h-11 w-full max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 sm:w-auto md:text-sm"
       >
         <option
           selected=""
@@ -1602,7 +1602,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         </option>
       </select>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="outline"
@@ -1610,7 +1610,7 @@ exports[`multitenant administration responsive release snapshots > captures Peop
         Reactivate
       </button>
       <button
-        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+        class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
         data-size="sm"
         data-slot="button"
         data-variant="outline"
@@ -1716,7 +1716,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </div>
         <select
           aria-label="Organization status"
-          class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          class="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
         >
           <option
             value="all"
@@ -1741,7 +1741,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </select>
       </div>
       <div
-        class="surface-panel overflow-x-auto rounded-2xl"
+        class="surface-panel hidden overflow-x-auto rounded-2xl md:block"
       >
         <div
           class="relative w-full overflow-x-auto rounded-[inherit] [scrollbar-width:thin]"
@@ -1864,7 +1864,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
                 >
                   <button
                     aria-label="Manage North Sea Media"
-                    class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+                    class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
                     data-size="sm"
                     data-slot="button"
                     data-variant="outline"
@@ -1879,7 +1879,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </div>
       </div>
       <div
-        class="flex items-center justify-between"
+        class="flex flex-wrap items-center justify-between gap-2"
       >
         <button
           class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 has-[>svg]:px-3"
@@ -2039,7 +2039,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </div>
         <select
           aria-label="Organization status"
-          class="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          class="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
         >
           <option
             value="all"
@@ -2064,7 +2064,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </select>
       </div>
       <div
-        class="surface-panel overflow-x-auto rounded-2xl"
+        class="surface-panel hidden overflow-x-auto rounded-2xl md:block"
       >
         <div
           class="relative w-full overflow-x-auto rounded-[inherit] [scrollbar-width:thin]"
@@ -2187,7 +2187,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
                 >
                   <button
                     aria-label="Manage North Sea Media"
-                    class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5"
+                    class="inline-flex shrink-0 items-center justify-center text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 min-h-11 sm:min-h-8"
                     data-size="sm"
                     data-slot="button"
                     data-variant="outline"
@@ -2202,7 +2202,7 @@ exports[`multitenant administration responsive release snapshots > captures Plat
         </div>
       </div>
       <div
-        class="flex items-center justify-between"
+        class="flex flex-wrap items-center justify-between gap-2"
       >
         <button
           class="inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border border-border bg-transparent duration-150 hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 has-[>svg]:px-3"

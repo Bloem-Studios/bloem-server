@@ -32,7 +32,7 @@ export function OrganizationIssueReportingPanel({ organizationID }: { organizati
           </p>
         ) : (
           <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor={switchId}>
                 {bt("bloem.admin.platformOrganizations.issueReporting.label")}
               </Label>
@@ -42,6 +42,7 @@ export function OrganizationIssueReportingPanel({ organizationID }: { organizati
             </div>
             <Switch
               id={switchId}
+              className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
               checked={setting.data?.enabled ?? true}
               disabled={save.isPending}
               onCheckedChange={(enabled) => save.mutate(enabled)}

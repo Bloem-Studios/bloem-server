@@ -37,17 +37,19 @@ vi.mock("@/components/livetv/LiveTVPlayer", async (importOriginal) => {
     LiveTVPlayer: ({
       streamUrl,
       hud,
+      hideHudZapOnMobile,
       onPrevChannel,
       onNextChannel,
       onErrorChange,
     }: {
       streamUrl: string;
       hud?: LiveTVPlayerChannelHud;
+      hideHudZapOnMobile?: boolean;
       onPrevChannel?: () => void;
       onNextChannel?: () => void;
       onErrorChange: (message: string) => void;
     }) => (
-      <div>
+      <div data-hide-hud-zap-on-mobile={String(Boolean(hideHudZapOnMobile))}>
         <video src={streamUrl} aria-label="Live video" />
         {hud ? (
           <div data-testid="player-hud">
@@ -242,6 +244,9 @@ it("renders Now/Next HUD and zaps smoothly via Prev/Next controls and keyboard s
   );
 
   await screen.findByTestId("player-hud");
+  expect(
+    screen.getByTestId("player-hud").parentElement?.getAttribute("data-hide-hud-zap-on-mobile"),
+  ).toBe("true");
   expect(screen.getByTestId("player-hud")).toHaveTextContent("2.1");
   expect(screen.getByTestId("player-hud")).toHaveTextContent("KTVU");
   expect(screen.getByTestId("player-hud")).toHaveTextContent("Morning Live");

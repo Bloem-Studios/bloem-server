@@ -175,7 +175,7 @@ function GuideForm({
           </Label>
           <select
             id="xtream-guide-provider"
-            className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+            className="border-input bg-background h-11 w-full rounded-md border px-3 text-base sm:h-9 md:text-sm"
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
             disabled={
@@ -204,6 +204,7 @@ function GuideForm({
           )}
           <Button
             type="submit"
+            className="w-full sm:w-auto"
             disabled={phase !== "ready" || create.isPending || !selected || limitReached}
           >
             {phase === "pending" || create.isPending

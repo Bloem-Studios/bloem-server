@@ -279,7 +279,7 @@ export default function PeoplePage() {
         </div>
         <select
           aria-label={bt("bloem.admin.organization.people.membershipStatus")}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
           value={filters.status[0] ?? "all"}
           onChange={(event) =>
             updateFilters({
@@ -297,7 +297,7 @@ export default function PeoplePage() {
         </select>
         <select
           aria-label={bt("bloem.admin.organization.people.accessGroup")}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
           value={filters.groupIds[0] ?? "all"}
           onChange={(event) =>
             updateFilters({
@@ -327,7 +327,7 @@ export default function PeoplePage() {
         />
         <select
           aria-label={bt("bloem.admin.organization.people.sortPeople")}
-          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-11 max-w-full min-w-0 rounded-md border px-3 text-base sm:h-9 md:text-sm"
           value={filters.sort}
           onChange={(event) => updateFilters({ sort: event.target.value as PeopleFilters["sort"] })}
         >
@@ -433,7 +433,7 @@ export default function PeoplePage() {
       )}
 
       <nav
-        className="flex items-center justify-between"
+        className="flex flex-wrap items-center justify-between gap-2"
         aria-label={bt("bloem.admin.organization.people.pages")}
       >
         <Button

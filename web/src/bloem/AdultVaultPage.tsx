@@ -186,36 +186,42 @@ export default function AdultVaultPage({ onNavigate = defaultNavigate }: AdultVa
             </p>
           ) : null}
 
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
+          <div className="flex min-h-11 items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
               <Label htmlFor="adult-vault-opt-in">{bt("bloem.adultVault.optInLabel")}</Label>
               <p className="text-muted-foreground text-sm">
                 {bt("bloem.adultVault.optInDescription")}
               </p>
             </div>
-            <Switch
-              id="adult-vault-opt-in"
-              checked={data.opted_in}
-              disabled={updateProfileAccess.isPending || (!data.opted_in && !data.pin_configured)}
-              onCheckedChange={handleOptInToggle}
-            />
+            <div className="flex min-h-11 shrink-0 items-center">
+              <Switch
+                id="adult-vault-opt-in"
+                className="shrink-0"
+                checked={data.opted_in}
+                disabled={updateProfileAccess.isPending || (!data.opted_in && !data.pin_configured)}
+                onCheckedChange={handleOptInToggle}
+              />
+            </div>
           </div>
 
           {!data.enabled && data.pin_configured ? (
             <div className="space-y-3 border-t pt-4">
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="adult-vault-age-confirm"
-                  checked={ageConfirmed}
-                  disabled={updateProfileAccess.isPending}
-                  onCheckedChange={(checked) => {
-                    setAgeConfirmed(checked === true);
-                    setOptInError(null);
-                  }}
-                />
+              <div className="flex min-h-11 items-start gap-3">
+                <div className="flex min-h-11 shrink-0 items-center">
+                  <Checkbox
+                    id="adult-vault-age-confirm"
+                    className="shrink-0"
+                    checked={ageConfirmed}
+                    disabled={updateProfileAccess.isPending}
+                    onCheckedChange={(checked) => {
+                      setAgeConfirmed(checked === true);
+                      setOptInError(null);
+                    }}
+                  />
+                </div>
                 <Label
                   htmlFor="adult-vault-age-confirm"
-                  className="text-sm leading-snug font-normal"
+                  className="flex min-h-11 min-w-0 items-center text-sm leading-snug font-normal"
                 >
                   {bt("bloem.adultVault.ageConfirmLabel")}
                 </Label>
@@ -224,6 +230,7 @@ export default function AdultVaultPage({ onNavigate = defaultNavigate }: AdultVa
                 <Button
                   type="button"
                   size="sm"
+                  className="min-h-11 sm:min-h-8"
                   disabled={!ageConfirmed || updateProfileAccess.isPending}
                   onClick={handleConfirmAge}
                 >
@@ -277,7 +284,11 @@ export default function AdultVaultPage({ onNavigate = defaultNavigate }: AdultVa
                 </p>
               ) : null}
 
-              <Button type="submit" disabled={launch.isPending || !pin.trim()}>
+              <Button
+                type="submit"
+                className="min-h-11 sm:min-h-8"
+                disabled={launch.isPending || !pin.trim()}
+              >
                 {launch.isPending
                   ? bt("bloem.adultVault.unlocking")
                   : bt("bloem.adultVault.unlockAndOpen")}

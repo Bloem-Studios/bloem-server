@@ -6,6 +6,7 @@ import { adminV2Api, adminV2QueryKey } from "@/api/adminV2Client";
 import { useBloemT, type BloemMessageKey } from "@/bloem/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   accessActionLabel,
   accessReasonLabel,
@@ -16,6 +17,7 @@ import {
 import { useAdminContext } from "@/contexts/AdminContextProvider";
 import { useOrganizationLibraries } from "@/hooks/queries/admin/organizationLibraries";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface DecisionExplanation {
   id: number;
@@ -40,6 +42,7 @@ const decisionFilters: [DecisionFilter, BloemMessageKey][] = [
 
 export default function PolicyDecisionsPage() {
   const bt = useBloemT();
+  const isDesktop = useMediaQuery("(min-width: 64rem)", true);
   const { active } = useAdminContext();
   const contextKey = active?.key ?? "organization:unavailable";
   const [selectedID, setSelectedID] = useState<number>();
@@ -138,6 +141,7 @@ export default function PolicyDecisionsPage() {
                   key={kind}
                   type="button"
                   size="sm"
+                  className="min-h-11 sm:min-h-8"
                   variant={filter === kind ? "default" : "outline"}
                   aria-pressed={filter === kind}
                   onClick={() => setFilter(kind)}
@@ -148,7 +152,7 @@ export default function PolicyDecisionsPage() {
             </div>
             <Input
               type="search"
-              className="max-w-xs"
+              className="h-11 w-full sm:h-9 sm:max-w-xs md:text-sm"
               value={search}
               aria-label={bt("bloem.admin.organization.decisions.searchPlaceholder")}
               placeholder={bt("bloem.admin.organization.decisions.searchPlaceholder")}
@@ -211,23 +215,51 @@ export default function PolicyDecisionsPage() {
                   </button>
                 ) : null}
               </div>
-              <div className="surface-panel min-h-48 rounded-2xl p-5 lg:sticky lg:top-4 lg:self-start">
-                {selectedID === undefined ? (
-                  <p className="text-muted-foreground text-sm">
-                    {bt("bloem.admin.organization.decisions.pickOne")}
-                  </p>
-                ) : selected.isLoading ? (
-                  <p className="text-muted-foreground text-sm">
-                    {bt("bloem.admin.organization.decisions.loading")}
-                  </p>
-                ) : selected.isError ? (
-                  <p className="text-destructive text-sm" role="alert">
-                    {bt("bloem.admin.organization.decisions.detailLoadFailed")}
-                  </p>
-                ) : selected.data ? (
-                  <DecisionDetails decision={selected.data} libraries={libraries} />
-                ) : null}
-              </div>
+              {isDesktop ? (
+                <div className="surface-panel min-h-48 rounded-2xl p-5 lg:sticky lg:top-4 lg:self-start">
+                  {selectedID === undefined ? (
+                    <p className="text-muted-foreground text-sm">
+                      {bt("bloem.admin.organization.decisions.pickOne")}
+                    </p>
+                  ) : selected.isLoading ? (
+                    <p className="text-muted-foreground text-sm">
+                      {bt("bloem.admin.organization.decisions.loading")}
+                    </p>
+                  ) : selected.isError ? (
+                    <p className="text-destructive text-sm" role="alert">
+                      {bt("bloem.admin.organization.decisions.detailLoadFailed")}
+                    </p>
+                  ) : selected.data ? (
+                    <DecisionDetails decision={selected.data} libraries={libraries} />
+                  ) : null}
+                </div>
+              ) : (
+                <Sheet
+                  open={selectedID !== undefined}
+                  onOpenChange={(open) => {
+                    if (!open) setSelectedID(undefined);
+                  }}
+                >
+                  <SheetContent className="w-full max-w-full overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-lg">
+                    <SheetHeader>
+                      <SheetTitle>{bt("bloem.admin.organization.decisions.details")}</SheetTitle>
+                    </SheetHeader>
+                    <div className="px-4 pb-6">
+                      {selected.isLoading ? (
+                        <p className="text-muted-foreground text-sm">
+                          {bt("bloem.admin.organization.decisions.loading")}
+                        </p>
+                      ) : selected.isError ? (
+                        <p className="text-destructive text-sm" role="alert">
+                          {bt("bloem.admin.organization.decisions.detailLoadFailed")}
+                        </p>
+                      ) : selected.data ? (
+                        <DecisionDetails decision={selected.data} libraries={libraries} />
+                      ) : null}
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              )}
             </div>
           )}
         </div>

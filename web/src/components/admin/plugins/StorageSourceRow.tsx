@@ -115,7 +115,7 @@ function ArtifactSelect({
   const bt = useBloemT();
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="sm:flex-1">
+      <SelectTrigger aria-label={label} className="w-full sm:flex-1">
         <SelectValue placeholder={bt("bloem.admin.storage.sourceRow.chooseAVersion")} />
       </SelectTrigger>
       <SelectContent>
@@ -512,7 +512,7 @@ function SummaryLine({ source }: { source: StorageSource }) {
   ].filter(Boolean);
   if (parts.length === 0) return null;
   return (
-    <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 ps-[26px] text-[0.78125rem]">
+    <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 text-[0.78125rem] sm:ps-[26px]">
       {parts.map((part) => (
         <span key={part}>{part}</span>
       ))}
@@ -536,7 +536,7 @@ function UsageLine({ source, status }: { source: StorageSource; status: SourceSt
   } else {
     text = bt("bloem.admin.storage.sourceRow.notUsed");
   }
-  return <p className="text-muted-foreground mt-1 ps-[26px] text-[0.78125rem]">{text}</p>;
+  return <p className="text-muted-foreground mt-1 text-[0.78125rem] sm:ps-[26px]">{text}</p>;
 }
 
 type Panel = "edit" | "rotate" | "upgrade" | null;
@@ -644,12 +644,13 @@ export function StorageSourceRow({
       <SummaryLine source={source} />
       <UsageLine source={source} status={status} />
 
-      <div className="mt-1.5 flex flex-wrap gap-1 ps-[26px]">
+      <div className="mt-1.5 flex flex-wrap gap-1 sm:ps-[26px]">
         {source.configured ? (
           <>
             <Button
               variant="ghost"
               size="sm"
+              className="min-h-11 sm:min-h-8"
               disabled={test.isPending || sourceDisabled}
               aria-describedby={sourceDisabled ? testHintId : undefined}
               onClick={() => {
@@ -679,21 +680,36 @@ export function StorageSourceRow({
           </>
         ) : null}
         {isS3 && canManage && !locked && !loopbackLocked ? (
-          <Button variant="ghost" size="sm" onClick={() => toggle("edit")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => toggle("edit")}
+          >
             {panel === "edit"
               ? bt("bloem.admin.storage.sourceRow.cancel")
               : bt("bloem.admin.storage.sourceRow.edit")}
           </Button>
         ) : null}
         {isS3 && canManage ? (
-          <Button variant="ghost" size="sm" onClick={() => toggle("rotate")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => toggle("rotate")}
+          >
             {panel === "rotate"
               ? bt("bloem.admin.storage.sourceRow.cancel")
               : bt("bloem.admin.storage.sourceRow.replaceKeys")}
           </Button>
         ) : null}
         {source.state === "attached" && canUpgrade ? (
-          <Button variant="ghost" size="sm" onClick={() => toggle("upgrade")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => toggle("upgrade")}
+          >
             <ArrowUpCircle className="h-3.5 w-3.5" />
             {panel === "upgrade"
               ? bt("bloem.admin.storage.sourceRow.cancel")
@@ -701,19 +717,31 @@ export function StorageSourceRow({
           </Button>
         ) : null}
         {status === "removed" && !platformBlocked && !usedByLibrary ? (
-          <Button variant="ghost" size="sm" onClick={() => setRemoving(true)} disabled={removing}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => setRemoving(true)}
+            disabled={removing}
+          >
             {bt("bloem.admin.storage.sourceRow.delete")}
           </Button>
         ) : null}
         {manageable && !platformBlocked && !usedByLibrary ? (
-          <Button variant="ghost" size="sm" onClick={() => setRemoving(true)} disabled={removing}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11 sm:min-h-8"
+            onClick={() => setRemoving(true)}
+            disabled={removing}
+          >
             {bt("bloem.admin.storage.sourceRow.remove")}
           </Button>
         ) : null}
       </div>
 
       {isS3 && canManage && loopbackLocked ? (
-        <p className="text-muted-foreground mt-1 ps-[26px] text-[0.8125rem]">
+        <p className="text-muted-foreground mt-1 text-[0.8125rem] sm:ps-[26px]">
           {bt("bloem.admin.storage.sourceRow.loopbackKeysOnly")}
         </p>
       ) : null}
@@ -721,7 +749,7 @@ export function StorageSourceRow({
       {testResult ? (
         <p
           role="status"
-          className={`mt-1 ps-[26px] text-[0.8125rem] ${testResult.ok ? "text-muted-foreground" : "text-destructive"}`}
+          className={`mt-1 text-[0.8125rem] sm:ps-[26px] ${testResult.ok ? "text-muted-foreground" : "text-destructive"}`}
         >
           <span>{testResult.message}</span>
           {typeof testResult.latencyMs === "number" ? (

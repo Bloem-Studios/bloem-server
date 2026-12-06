@@ -278,4 +278,78 @@ describe("LiveTVPlayer HLS bufferAppendError recovery", () => {
     expect(onNext).toHaveBeenCalledTimes(3);
     expect(onPrev).toHaveBeenCalledTimes(3);
   });
+
+  it("disables HUD pointer events when auto-hidden, restores HUD on touch tap, and re-arms hide timer", () => {
+    vi.useFakeTimers();
+    try {
+      const onPrev = vi.fn();
+      const onNext = vi.fn();
+      render(
+        <LiveTVPlayer
+          streamUrl="/api/bloem/v2/livetv/live-hls/sess/index.m3u8"
+          transport="hls"
+          hud={{
+            number: "4.1",
+            name: "KRON",
+            now: {
+              title: "Midday Report",
+              start: "2026-09-19T12:00:00Z",
+              stop: "2026-09-19T13:00:00Z",
+            },
+            nowMs: Date.parse("2026-09-19T12:30:00Z"),
+          }}
+          onPrevChannel={onPrev}
+          onNextChannel={onNext}
+          hideHudZapOnMobile
+        />,
+      );
+
+      const hud = screen.getByTestId("livetv-zapping-hud");
+      const guideSection = screen.getByRole("region", { name: "Channel guide overlay" });
+      const prevBtn = screen.getByRole("button", { name: "Previous channel" });
+      const zapBar = prevBtn.parentElement!;
+      const video = screen.getByLabelText("Live TV");
+
+      // Initially visible and interactive; zap bar hidden on narrow mobile viewports.
+      expect(hud).toHaveClass("opacity-100");
+      expect(guideSection).toHaveClass("pointer-events-auto");
+      expect(zapBar).toHaveClass("pointer-events-auto", "hidden", "sm:flex");
+
+      // After 6s idle, HUD fades out and inner controls switch to pointer-events-none.
+      act(() => {
+        vi.advanceTimersByTime(6_000);
+      });
+      expect(hud).toHaveClass("opacity-0");
+      expect(guideSection).toHaveClass("pointer-events-none");
+      expect(guideSection).not.toHaveClass("pointer-events-auto");
+      expect(zapBar).toHaveClass("pointer-events-none");
+      expect(zapBar).not.toHaveClass("pointer-events-auto");
+
+      // Tapping the video restores HUD visibility and interactivity.
+      fireEvent.pointerDown(video, { pointerType: "touch" });
+      expect(hud).toHaveClass("opacity-100");
+      expect(guideSection).toHaveClass("pointer-events-auto");
+      expect(zapBar).toHaveClass("pointer-events-auto");
+
+      // Interacting inside HUD controls keeps HUD open and re-arms the 6s timer.
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      fireEvent.pointerDown(prevBtn, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(hud).toHaveClass("opacity-100");
+
+      // Another 2s (total 6s since last HUD interaction) hides it again.
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(hud).toHaveClass("opacity-0");
+      expect(guideSection).toHaveClass("pointer-events-none");
+      expect(zapBar).toHaveClass("pointer-events-none");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -13,8 +13,6 @@ import {
 import { cn } from "@/lib/utils";
 import { Circle, Play } from "lucide-react";
 
-const CHANNEL_COL_WIDTH = 220;
-const ROW_HEIGHT = 88;
 const MOVIE_GENRE_RE = /\b(movie|movies|film|films)\b/i;
 
 export type GuideQuickFilter = "all" | "now" | "new" | "live" | "movies";
@@ -89,12 +87,11 @@ export function LiveTVGuideGrid({
 
   return (
     <div className="border-border overflow-hidden rounded-xl border">
-      <div className="max-h-[calc(100dvh-10rem)] overflow-auto">
+      <div className="max-h-[calc(100dvh-10rem)] overflow-auto overscroll-x-contain">
         <div className="sticky top-0 z-20 flex border-b bg-[color-mix(in_srgb,var(--background)_92%,transparent)] backdrop-blur-sm">
           <div
             // eslint-disable-next-line silo/no-physical-direction -- the guide is a time axis, which runs left to right in every language (as Silo's media timeline)
-            className="border-border text-muted-foreground sticky left-0 z-30 flex shrink-0 items-end border-r px-3 py-2.5 text-[0.625rem] font-semibold tracking-[0.18em] uppercase"
-            style={{ width: CHANNEL_COL_WIDTH }}
+            className="border-border text-muted-foreground sticky left-0 z-30 flex w-28 shrink-0 items-end border-r px-2.5 py-2.5 text-[0.625rem] font-semibold tracking-[0.18em] uppercase sm:w-44 sm:px-3 md:w-[220px]"
           >
             {bt("bloem.liveTv.guide.channelColumn")}
           </div>
@@ -128,11 +125,10 @@ export function LiveTVGuideGrid({
                 type="button"
                 onClick={() => onSelectChannel(channel.id)}
                 // eslint-disable-next-line silo/no-physical-direction -- the guide is a time axis, which runs left to right in every language (as Silo's media timeline)
-                className="border-border hover:bg-muted/60 sticky left-0 z-10 flex shrink-0 flex-col justify-center gap-1 border-r bg-[color-mix(in_srgb,var(--background)_96%,transparent)] px-3.5 text-left"
-                style={{ width: CHANNEL_COL_WIDTH, height: ROW_HEIGHT }}
+                className="border-border hover:bg-muted/60 sticky left-0 z-10 flex h-28 w-28 shrink-0 flex-col justify-center gap-1 border-r bg-[color-mix(in_srgb,var(--background)_96%,transparent)] px-2.5 text-left sm:h-[88px] sm:w-44 sm:px-3.5 md:w-[220px]"
               >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <span className="text-muted-foreground tabular-nums">
+                <span className="flex items-center gap-1.5 text-xs font-medium sm:gap-2 sm:text-sm">
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
                     {channelDisplayNumber(channel)}
                   </span>
                   <span className="truncate">{channel.callsign || channel.name}</span>
@@ -142,8 +138,8 @@ export function LiveTVGuideGrid({
                 </span>
               </button>
               <div
-                className="relative"
-                style={{ width: gridWidth, minWidth: gridWidth, height: ROW_HEIGHT }}
+                className="relative h-28 sm:h-[88px]"
+                style={{ width: gridWidth, minWidth: gridWidth }}
               >
                 <div
                   className="bg-primary/70 absolute top-1.5 bottom-1.5 z-10 w-px"
@@ -156,7 +152,7 @@ export function LiveTVGuideGrid({
                     <div
                       key={program.id}
                       className={cn(
-                        "border-border absolute top-2 bottom-2 overflow-hidden rounded-md border px-2.5 py-1.5",
+                        "border-border absolute top-1.5 bottom-1.5 overflow-clip rounded-md border px-2 py-1.5 sm:top-2 sm:bottom-2 sm:px-2.5",
                         program.isNow
                           ? "bg-primary/15 border-primary/40"
                           : "bg-muted/50 hover:bg-muted",
@@ -168,10 +164,15 @@ export function LiveTVGuideGrid({
                         stop: formatGuideTime(program.stop),
                       })}
                     >
-                      <div className="flex h-full items-center justify-between gap-2">
+                      <div
+                        // eslint-disable-next-line silo/no-physical-direction -- sticky offset tracks the physical left-to-right guide time axis
+                        className="sticky left-28 flex h-full w-fit max-w-[min(100%,calc(100vw-9.5rem))] flex-col justify-between gap-1 sm:left-44 sm:max-w-[min(100%,30rem)] sm:flex-row sm:items-center sm:gap-2 md:left-[220px]"
+                      >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <p className="truncate text-sm font-medium">{program.title}</p>
+                            <p className="truncate text-xs font-medium sm:text-sm">
+                              {program.title}
+                            </p>
                             {sourceProgram?.is_live ? (
                               <Badge
                                 variant="destructive"
@@ -196,13 +197,13 @@ export function LiveTVGuideGrid({
                             })}
                           </p>
                         </div>
-                        <div className="flex shrink-0 gap-1">
+                        <div className="flex shrink-0 items-center gap-1">
                           {program.isNow ? (
                             <Button
                               type="button"
                               size="sm"
                               variant="secondary"
-                              className="h-8 px-2.5"
+                              className="min-h-11 min-w-11 px-2.5 sm:h-8 sm:min-h-8 sm:min-w-0"
                               disabled={startingChannelId === channel.id}
                               aria-label={bt("bloem.liveTv.guide.watchChannel", {
                                 channel: channel.callsign || channel.name,
@@ -220,7 +221,7 @@ export function LiveTVGuideGrid({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 px-2"
+                              className="min-h-11 px-2.5 sm:h-8 sm:min-h-8 sm:px-2"
                               aria-label={bt("bloem.liveTv.guide.recordSeriesLabel", {
                                 title: program.title,
                               })}
@@ -236,7 +237,7 @@ export function LiveTVGuideGrid({
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-8 px-2.5"
+                              className="min-h-11 min-w-11 px-2.5 sm:h-8 sm:min-h-8 sm:min-w-0"
                               disabled={recordDisabled}
                               onClick={(e) => {
                                 e.stopPropagation();

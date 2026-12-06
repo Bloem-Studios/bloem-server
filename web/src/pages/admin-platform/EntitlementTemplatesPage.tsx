@@ -310,6 +310,7 @@ export default function EntitlementTemplatesPage() {
                       key={pill.id}
                       type="button"
                       size="sm"
+                      className="min-h-11 sm:min-h-8"
                       variant={statusFilter === pill.id ? "default" : "outline"}
                       aria-pressed={statusFilter === pill.id}
                       onClick={() => setStatusFilter(pill.id)}
@@ -320,7 +321,7 @@ export default function EntitlementTemplatesPage() {
               </div>
               <Input
                 type="search"
-                className="h-8 max-w-xs text-sm"
+                className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
                 value={search}
                 aria-label={bt("bloem.admin.plans.list.searchPlaceholder")}
                 placeholder={bt("bloem.admin.plans.list.searchPlaceholder")}
@@ -387,6 +388,7 @@ export default function EntitlementTemplatesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        className="min-h-11 sm:min-h-8"
                         aria-label={bt("bloem.admin.plans.list.editLabel", { name: template.name })}
                         onClick={() => {
                           revise.reset();
@@ -400,6 +402,7 @@ export default function EntitlementTemplatesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        className="min-h-11 sm:min-h-8"
                         aria-label={bt("bloem.admin.plans.list.copyLabel", { name: template.name })}
                         onClick={() => {
                           clone.reset();
@@ -415,6 +418,7 @@ export default function EntitlementTemplatesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        className="min-h-11 sm:min-h-8"
                         aria-label={bt("bloem.admin.plans.list.archiveLabel", {
                           name: template.name,
                         })}

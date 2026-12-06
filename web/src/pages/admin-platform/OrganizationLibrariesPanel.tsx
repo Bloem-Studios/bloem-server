@@ -20,10 +20,12 @@ import {
   useRevokePlatformOrganizationLibrary,
   type PlatformOrganizationLibrary,
 } from "@/hooks/queries/admin/organizations";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /** Platform-admin panel to grant or revoke platform-owned libraries for an organization. */
 export function OrganizationLibrariesPanel({ organizationID }: { organizationID: string }) {
   const bt = useBloemT();
+  const isDesktop = useMediaQuery("(min-width: 48rem)", true);
   const libraries = usePlatformOrganizationLibraries(organizationID);
   const grant = useGrantPlatformOrganizationLibrary(organizationID);
   const revoke = useRevokePlatformOrganizationLibrary(organizationID);
@@ -111,7 +113,7 @@ export function OrganizationLibrariesPanel({ organizationID }: { organizationID:
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Input
                 type="search"
-                className="h-8 max-w-xs text-sm"
+                className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
                 value={search}
                 aria-label={bt("bloem.admin.platformOrganizations.libraries.searchLabel")}
                 placeholder={bt("bloem.admin.platformOrganizations.libraries.searchPlaceholder")}
@@ -129,8 +131,8 @@ export function OrganizationLibrariesPanel({ organizationID }: { organizationID:
               <p className="text-muted-foreground text-sm">
                 {bt("bloem.admin.platformOrganizations.libraries.noMatches")}
               </p>
-            ) : (
-              <div className="overflow-x-auto">
+            ) : isDesktop ? (
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -174,6 +176,7 @@ export function OrganizationLibrariesPanel({ organizationID }: { organizationID:
                             <Button
                               type="button"
                               size="sm"
+                              className="min-h-11 sm:min-h-8"
                               variant={item.granted ? "outline" : "default"}
                               disabled={pendingFolderId !== null}
                               aria-label={
@@ -208,6 +211,66 @@ export function OrganizationLibrariesPanel({ organizationID }: { organizationID:
                   </TableBody>
                 </Table>
               </div>
+            ) : (
+              <ul
+                className="space-y-3 md:hidden"
+                aria-label={bt("bloem.admin.platformOrganizations.libraries.title")}
+              >
+                {filteredLibraries.map((item) => {
+                  const isRowPending = pendingFolderId === item.folder_id;
+                  return (
+                    <li
+                      key={item.folder_id}
+                      className="border-border space-y-3 rounded-xl border p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-medium break-words">{item.name}</div>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            <Badge variant="outline">
+                              {bt("bloem.admin.platformOrganizations.libraries.typeLabel", {
+                                type: item.type.toLowerCase(),
+                              })}
+                            </Badge>
+                            <Badge variant={item.granted ? "secondary" : "outline"}>
+                              {item.granted
+                                ? bt("bloem.admin.platformOrganizations.libraries.granted")
+                                : bt("bloem.admin.platformOrganizations.libraries.notGranted")}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                          variant={item.granted ? "outline" : "default"}
+                          disabled={pendingFolderId !== null}
+                          aria-label={
+                            item.granted
+                              ? bt("bloem.admin.platformOrganizations.libraries.revokeAriaLabel", {
+                                  name: item.name,
+                                })
+                              : bt("bloem.admin.platformOrganizations.libraries.grantAriaLabel", {
+                                  name: item.name,
+                                })
+                          }
+                          onClick={() => void handleToggle(item)}
+                        >
+                          {isRowPending
+                            ? item.granted
+                              ? bt("bloem.admin.platformOrganizations.libraries.revoking")
+                              : bt("bloem.admin.platformOrganizations.libraries.granting")
+                            : item.granted
+                              ? bt("bloem.admin.platformOrganizations.libraries.revoke")
+                              : bt("bloem.admin.platformOrganizations.libraries.grant")}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </>
         )}

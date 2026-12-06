@@ -21,17 +21,21 @@ export default function PreviewLanding() {
   const launch = safePreviewHref(status?.launch_url);
   const cta = subscriptionHref(status?.cta_url || status?.storefront_url || "");
   return (
-    <main className="page-shell flex min-h-[70vh] flex-col items-center justify-center gap-6 text-center">
+    <main className="page-shell flex min-h-[70dvh] flex-col items-center justify-center gap-6 text-center">
       <h1 className="text-3xl font-bold">{bt("bloem.preview.landing.title", { brand })}</h1>
       <p className="text-muted-foreground max-w-md">{bt("bloem.preview.landing.body")}</p>
       <div className="flex flex-wrap justify-center gap-3">
         {status?.enabled && launch && (
-          <Button variant="outline" asChild>
+          <Button
+            variant="outline"
+            className="h-auto min-h-11 py-2 text-center whitespace-normal"
+            asChild
+          >
             <a href={launch}>{bt("bloem.preview.landing.browse")}</a>
           </Button>
         )}
         {cta && (
-          <Button asChild>
+          <Button className="h-auto min-h-11 py-2 text-center whitespace-normal" asChild>
             <a href={cta}>
               {status?.cta_label || bt("bloem.preview.cta.subscribeToBrand", { brand })}
             </a>

@@ -64,7 +64,7 @@ export function PrePlaybackCampaign({
   if (skipped || bypass) return children;
   return (
     <section
-      className="bg-background fixed inset-0 z-50 overflow-y-auto p-6"
+      className="bg-background fixed inset-0 z-50 overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
       aria-label={bt("bloem.engagement.prePlayback.label")}
     >
       <div className="mx-auto max-w-5xl space-y-6">

@@ -31,6 +31,9 @@ describe("Bloem's phone header", () => {
     // Unlayered, so it wins over Silo's Tailwind utilities and glass-dark.
     expect(headerCss).not.toMatch(/@layer/);
     const rule = declarations(headerCss, ".mobile-header[data-sticky-header]");
+    expect(rule).toContain(
+      "top: calc(var(--impersonation-banner-height, 0px) + var(--bloem-preview-banner-height, 0px));",
+    );
     expect(rule).toContain("margin: 0;");
     expect(rule).toContain("border-radius: 0;");
     expect(rule).toContain("border-width: 0 0 1px;");
@@ -40,6 +43,9 @@ describe("Bloem's phone header", () => {
     expect(rule).toContain("padding-top: env(safe-area-inset-top);");
     expect(rule).toContain("padding-right: max(0.5rem, env(safe-area-inset-right));");
     expect(rule).toContain("padding-left: max(0.5rem, env(safe-area-inset-left));");
+    expect(declarations(headerCss, ".bloem-preview .mobile-header[data-sticky-header]")).toContain(
+      "padding-top: 0;",
+    );
   });
 
   it("packs the controls and shrinks the avatar to fit a narrow phone", () => {

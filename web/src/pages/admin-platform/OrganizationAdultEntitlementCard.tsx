@@ -59,7 +59,7 @@ export function OrganizationAdultEntitlementCard({ organizationID }: { organizat
         ) : (
           <div className="space-y-2">
             <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <Label htmlFor={switchId}>{bt("bloem.admin.adultBridge.label")}</Label>
                 <p className="text-muted-foreground text-sm">
                   {bt("bloem.admin.adultBridge.description")}
@@ -67,6 +67,7 @@ export function OrganizationAdultEntitlementCard({ organizationID }: { organizat
               </div>
               <Switch
                 id={switchId}
+                className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
                 checked={enabled}
                 disabled={save.isPending}
                 onCheckedChange={(nextEnabled) => {

@@ -469,8 +469,8 @@ function AccessGroupEditor({ group, defaultGroupName, onDeleted }: AccessGroupEd
       </section>
 
       <section className="surface-panel space-y-3 rounded-2xl border-0 p-5">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
             <h2 className="text-sm font-semibold">
               {bt("bloem.admin.orgAccessGroups.editor.permissions")}
             </h2>
@@ -483,6 +483,7 @@ function AccessGroupEditor({ group, defaultGroupName, onDeleted }: AccessGroupEd
               {bt("bloem.admin.orgAccessGroups.editor.allowAll")}
             </span>
             <Switch
+              className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
               checked={allPermissions}
               onCheckedChange={(checked) =>
                 setPermissions(checked ? null : ASSIGNABLE_PERMISSIONS.map((entry) => entry.value))
@@ -589,6 +590,7 @@ function ToggleRow({ label, description, checked, onCheckedChange, disabled }: T
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>
       <Switch
+        className="relative after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] sm:after:hidden"
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
@@ -609,7 +611,7 @@ interface LimitFieldProps {
 function LimitField({ id, label, hint, value, onChange }: LimitFieldProps) {
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
         <span className="text-muted-foreground text-xs">{hint}</span>
       </div>

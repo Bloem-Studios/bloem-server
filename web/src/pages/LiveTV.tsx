@@ -356,7 +356,7 @@ function LiveTVContent() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-6 py-2 sm:py-6">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-3">
           <Radio className="text-primary h-7 w-7" aria-hidden />
@@ -423,7 +423,7 @@ function LiveTVContent() {
             type="button"
             size="icon"
             variant="ghost"
-            className="h-7 w-7 shrink-0"
+            className="min-h-11 min-w-11 shrink-0 sm:h-8 sm:min-h-8 sm:w-8 sm:min-w-8"
             aria-label={bt("bloem.liveTv.page.dismissConflictWarning")}
             onClick={() => {
               setDismissedConflictWarning(activeConflictWarning);
@@ -461,11 +461,15 @@ function LiveTVContent() {
       <Tabs value={activeTab} onValueChange={setTab} className="gap-5">
         <TabsList
           variant="line"
-          className="border-border w-full justify-start overflow-x-auto border-b"
+          className="border-border w-full max-w-full justify-start overflow-x-auto overflow-y-hidden border-b pb-1.5"
         >
-          <TabsTrigger value="guide">{bt("bloem.liveTv.page.tabGuide")}</TabsTrigger>
-          <TabsTrigger value="channels">{bt("bloem.liveTv.page.tabChannels")}</TabsTrigger>
-          <TabsTrigger value="recordings">
+          <TabsTrigger value="guide" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.liveTv.page.tabGuide")}
+          </TabsTrigger>
+          <TabsTrigger value="channels" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.liveTv.page.tabChannels")}
+          </TabsTrigger>
+          <TabsTrigger value="recordings" className="min-h-11 shrink-0 sm:min-h-9">
             {bt("bloem.liveTv.page.tabRecordings")}
             {scheduled.length > 0 ? (
               <Badge variant="secondary" className="ms-1.5">
@@ -473,14 +477,16 @@ function LiveTVContent() {
               </Badge>
             ) : null}
           </TabsTrigger>
-          <TabsTrigger value="series-rules">{bt("bloem.liveTv.page.tabRules")}</TabsTrigger>
+          <TabsTrigger value="series-rules" className="min-h-11 shrink-0 sm:min-h-9">
+            {bt("bloem.liveTv.page.tabRules")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="guide" className="space-y-4">
           {channels.length > 0 && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative flex w-full max-w-sm items-center">
+                <div className="relative flex w-full items-center sm:max-w-sm">
                   <Search
                     className="text-muted-foreground pointer-events-none absolute start-3 h-4 w-4"
                     aria-hidden
@@ -491,7 +497,7 @@ function LiveTVContent() {
                     onChange={(e) => setGuideSearch(e.target.value)}
                     aria-label={bt("bloem.liveTv.guide.searchLabel")}
                     placeholder={bt("bloem.liveTv.guide.searchPlaceholder")}
-                    className="ps-9"
+                    className="h-11 ps-9 text-base sm:h-9 md:text-sm"
                   />
                 </div>
                 {guideSearch.trim() ? (
@@ -499,6 +505,7 @@ function LiveTVContent() {
                     type="button"
                     size="sm"
                     variant="ghost"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => {
                       setGuideSearch("");
                       setDebouncedGuideSearch("");
@@ -512,13 +519,14 @@ function LiveTVContent() {
                   value={channelFilter}
                   onChange={(e) => setChannelFilter(e.target.value)}
                   placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
-                  className="max-w-xs"
+                  className="h-11 w-full text-base sm:h-9 sm:max-w-xs md:text-sm"
                 />
                 <Button
                   type="button"
                   size="sm"
                   variant={favoritesOnly ? "default" : "outline"}
                   aria-pressed={favoritesOnly}
+                  className="min-h-11 sm:min-h-8"
                   onClick={() => setFavoritesOnly((prev) => !prev)}
                 >
                   <Star
@@ -539,7 +547,7 @@ function LiveTVContent() {
               <div
                 role="group"
                 aria-label={bt("bloem.liveTv.guide.quickFilter.label")}
-                className="flex flex-wrap gap-1.5"
+                className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"
               >
                 {GUIDE_QUICK_FILTERS.map(([kind, labelKey]) => (
                   <Button
@@ -548,6 +556,7 @@ function LiveTVContent() {
                     size="sm"
                     variant={guideQuickFilter === kind ? "default" : "outline"}
                     aria-pressed={guideQuickFilter === kind}
+                    className="min-h-11 shrink-0 sm:min-h-8"
                     onClick={() => setGuideQuickFilter(kind)}
                   >
                     {bt(labelKey)}
@@ -714,13 +723,14 @@ function LiveTVContent() {
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value)}
                 placeholder={bt("bloem.liveTv.page.filterChannelsOrPrograms")}
-                className="max-w-sm"
+                className="h-11 w-full text-base sm:h-9 sm:max-w-xs md:text-sm"
               />
               <Button
                 type="button"
                 size="sm"
                 variant={favoritesOnly ? "default" : "outline"}
                 aria-pressed={favoritesOnly}
+                className="min-h-11 sm:min-h-8"
                 onClick={() => setFavoritesOnly((prev) => !prev)}
               >
                 <Star className={cn("h-3.5 w-3.5", favoritesOnly && "fill-current")} aria-hidden />
@@ -827,13 +837,14 @@ function CategoryFilterPills({
     <div
       role="group"
       aria-label={bt("bloem.liveTv.page.categoryFilterLabel")}
-      className="flex flex-wrap gap-1.5"
+      className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"
     >
       <Button
         type="button"
         size="sm"
         variant={selected === null ? "default" : "outline"}
         aria-pressed={selected === null}
+        className="min-h-11 shrink-0 sm:min-h-8"
         onClick={() => onSelect(null)}
       >
         {bt("bloem.liveTv.page.categoryAll", { count: totalChannels })}
@@ -845,6 +856,7 @@ function CategoryFilterPills({
           size="sm"
           variant={selected === option.name ? "default" : "outline"}
           aria-pressed={selected === option.name}
+          className="min-h-11 shrink-0 sm:min-h-8"
           onClick={() => onSelect(option.name)}
         >
           {bt("bloem.liveTv.page.categoryOption", {
@@ -909,14 +921,14 @@ function ChannelListRow({
               <img
                 src={channel.logo_url}
                 alt=""
-                className="bg-muted h-10 w-10 rounded object-contain"
+                className="bg-muted h-10 w-10 shrink-0 rounded object-contain"
               />
             ) : (
-              <div className="bg-muted text-muted-foreground flex h-10 w-10 items-center justify-center rounded text-xs font-semibold">
+              <div className="bg-muted text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded text-xs font-semibold">
                 {channelDisplayNumber(channel)}
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 <span className="text-muted-foreground tabular-nums">
                   {channelDisplayNumber(channel)}
@@ -947,6 +959,7 @@ function ChannelListRow({
             type="button"
             size="icon"
             variant="ghost"
+            className="min-h-11 min-w-11 sm:h-8 sm:min-h-8 sm:w-8 sm:min-w-8"
             aria-label={bt(
               favorite ? "bloem.liveTv.page.unpinFavorite" : "bloem.liveTv.page.pinFavorite",
               { channel: channelLabel(channel) },
@@ -962,7 +975,7 @@ function ChannelListRow({
               aria-hidden
             />
           </Button>
-          <Button type="button" size="sm" onClick={onWatch}>
+          <Button type="button" size="sm" className="min-h-11 sm:min-h-8" onClick={onWatch}>
             <Play />
             {bt("bloem.liveTv.page.watch")}
           </Button>
@@ -970,6 +983,7 @@ function ChannelListRow({
             type="button"
             size="sm"
             variant="outline"
+            className="min-h-11 sm:min-h-8"
             disabled={!slot.now || recordBusy}
             onClick={() => slot.now && onRecordNow(slot.now.id)}
           >
@@ -980,6 +994,7 @@ function ChannelListRow({
             type="button"
             size="sm"
             variant="outline"
+            className="min-h-11 sm:min-h-8"
             disabled={!slot.next || recordBusy}
             onClick={() => slot.next && onRecordNext(slot.next.id)}
           >

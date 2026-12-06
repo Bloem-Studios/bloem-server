@@ -233,7 +233,7 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
             setError("");
           }}
         >
-          <TabsList>
+          <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="promotions">
               {bt("bloem.admin.engagement.tabCampaigns")}
             </TabsTrigger>
@@ -297,6 +297,7 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
                         key={pill.id}
                         type="button"
                         size="sm"
+                        className="min-h-11 sm:min-h-8"
                         variant={campaignFilter === pill.id ? "default" : "outline"}
                         aria-pressed={campaignFilter === pill.id}
                         onClick={() => setCampaignFilter(pill.id)}
@@ -307,7 +308,7 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
                 </div>
                 <Input
                   type="search"
-                  className="h-8 max-w-xs text-sm"
+                  className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
                   value={campaignSearch}
                   aria-label={bt("bloem.admin.engagement.searchCampaigns")}
                   placeholder={bt("bloem.admin.engagement.searchCampaigns")}
@@ -389,7 +390,7 @@ function EngagementRegistry({ context }: { context: AdminContextSummary }) {
             {allSeasons.length > 1 && (
               <Input
                 type="search"
-                className="h-8 max-w-xs text-sm"
+                className="h-11 w-full sm:h-8 sm:max-w-xs md:text-sm"
                 value={seasonSearch}
                 aria-label={bt("bloem.admin.engagement.searchSeasonalPacks")}
                 placeholder={bt("bloem.admin.engagement.searchSeasonalPacks")}
