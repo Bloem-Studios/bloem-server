@@ -1,5 +1,5 @@
 import { bloemT, useBloemT } from "@/bloem/i18n";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Megaphone } from "lucide-react";
 import { adminV2Api, adminV2QueryKey, captureAdminRequestContext } from "@/api/adminV2Client";
@@ -153,6 +153,10 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
   const [preview, setPreview] = useState<AnnouncementInput | null>(null);
   const [withdrawing, setWithdrawing] = useState<Announcement | null>(null);
   const [receipt, setReceipt] = useState("");
+  const [listFilter, setListFilter] = useState<"all" | "published" | "expired" | "withdrawn">(
+    "all",
+  );
+  const [listSearch, setListSearch] = useState("");
   useReportUnsavedChanges(
     Boolean(
       title ||
@@ -170,6 +174,25 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
       !dismissible,
     ),
   );
+  const allAnnouncements = useMemo(
+    () => listing.data?.announcements ?? [],
+    [listing.data?.announcements],
+  );
+  const activeCount = allAnnouncements.filter((item) => status(item) === "published").length;
+  const expiredCount = allAnnouncements.filter((item) => status(item) === "expired").length;
+  const withdrawnCount = allAnnouncements.filter((item) => status(item) === "withdrawn").length;
+  const filteredAnnouncements = useMemo(() => {
+    const q = listSearch.trim().toLowerCase();
+    return allAnnouncements.filter((item) => {
+      if (listFilter !== "all" && status(item) !== listFilter) return false;
+      if (!q) return true;
+      return (
+        item.body.title.toLowerCase().includes(q) ||
+        item.body.body.toLowerCase().includes(q) ||
+        item.body.severity.toLowerCase().includes(q)
+      );
+    });
+  }, [allAnnouncements, listFilter, listSearch]);
   const publish = useMutation({
     mutationFn: (input: AnnouncementInput) =>
       adminV2Api<Announcement>(
@@ -502,7 +525,67 @@ function AnnouncementsComposer({ context }: { context: AdminContextSummary }) {
             {bt("bloem.admin.announcements.noAnnouncementsHaveBeenPublished")}
           </p>
         )}
-        {listing.data?.announcements.map((item) => (
+        {allAnnouncements.length > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label={bt("bloem.admin.announcements.filterLabel")}
+              className="flex flex-wrap gap-1.5"
+            >
+              {(
+                [
+                  {
+                    id: "all" as const,
+                    count: allAnnouncements.length,
+                    key: "bloem.admin.announcements.filterAll" as const,
+                  },
+                  {
+                    id: "published" as const,
+                    count: activeCount,
+                    key: "bloem.admin.announcements.filterActive" as const,
+                  },
+                  {
+                    id: "expired" as const,
+                    count: expiredCount,
+                    key: "bloem.admin.announcements.filterExpired" as const,
+                  },
+                  {
+                    id: "withdrawn" as const,
+                    count: withdrawnCount,
+                    key: "bloem.admin.announcements.filterWithdrawn" as const,
+                  },
+                ] as const
+              )
+                .filter((pill) => pill.id === "all" || pill.count > 0)
+                .map((pill) => (
+                  <Button
+                    key={pill.id}
+                    type="button"
+                    size="sm"
+                    variant={listFilter === pill.id ? "default" : "outline"}
+                    aria-pressed={listFilter === pill.id}
+                    onClick={() => setListFilter(pill.id)}
+                  >
+                    {bt(pill.key, { count: pill.count })}
+                  </Button>
+                ))}
+            </div>
+            <Input
+              type="search"
+              className="h-8 max-w-xs text-sm"
+              value={listSearch}
+              aria-label={bt("bloem.admin.announcements.searchPlaceholder")}
+              placeholder={bt("bloem.admin.announcements.searchPlaceholder")}
+              onChange={(event) => setListSearch(event.target.value)}
+            />
+          </div>
+        )}
+        {allAnnouncements.length > 0 && filteredAnnouncements.length === 0 && (
+          <p className="text-muted-foreground text-sm">
+            {bt("bloem.admin.announcements.noFilterMatches")}
+          </p>
+        )}
+        {filteredAnnouncements.map((item) => (
           <article key={item.id} className="space-y-3 rounded-xl border p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h3 className="font-semibold">{item.body.title}</h3>

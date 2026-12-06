@@ -133,4 +133,51 @@ describe("server admin announcements", () => {
     expect(await screen.findByText("Announcements are unavailable")).toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toBeEnabled();
   });
+  it("filters published announcements by status pill and search query", async () => {
+    mockApi.mockResolvedValue({
+      announcements: [
+        {
+          id: "a-active",
+          type: "system.announcement",
+          body: {
+            title: "Server Upgrade",
+            body: "New features live",
+            severity: "info",
+            dismissible: true,
+          },
+          targeting: { audience: "all" },
+          recipient_count: 10,
+          created_at: "2026-12-01T09:00:00Z",
+          withdrawn_at: null,
+        },
+        {
+          id: "a-withdrawn",
+          type: "system.announcement",
+          body: {
+            title: "Old Outage",
+            body: "Resolved issue",
+            severity: "warning",
+            dismissible: true,
+          },
+          targeting: { audience: "all" },
+          recipient_count: 10,
+          created_at: "2026-11-01T09:00:00Z",
+          withdrawn_at: "2026-11-02T09:00:00Z",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Server Upgrade")).toBeInTheDocument();
+    expect(screen.getByText("Old Outage")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Withdrawn (1)" }));
+    expect(screen.getByText("Old Outage")).toBeInTheDocument();
+    expect(screen.queryByText("Server Upgrade")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "All (2)" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search announcements…" }), "upgrade");
+    expect(screen.getByText("Server Upgrade")).toBeInTheDocument();
+    expect(screen.queryByText("Old Outage")).not.toBeInTheDocument();
+  });
 });

@@ -1579,6 +1579,12 @@
       "value": "Only programs marked new in the guide"
     }
   ],
+  "bloem.liveTv.seriesRules.noSearchMatches": [
+    {
+      "type": 0,
+      "value": "No recording rules match your search."
+    }
+  ],
   "bloem.liveTv.seriesRules.reload": [
     {
       "type": 0,
@@ -1611,6 +1617,12 @@
     {
       "type": 0,
       "value": "Rule removed. Already scheduled recordings and recorded files are unchanged."
+    }
+  ],
+  "bloem.liveTv.seriesRules.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search recording rules…"
     }
   ],
   "bloem.liveTv.seriesRules.selectProfile": [

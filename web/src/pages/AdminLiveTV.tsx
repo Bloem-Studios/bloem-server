@@ -1125,55 +1125,144 @@ function RecordingsTab() {
   const bt = useBloemT();
   const recordings = useLiveTVRecordings();
   const cancelRecording = useCancelLiveTVRecording();
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "scheduled" | "recording" | "completed" | "failed"
+  >("all");
+  const [search, setSearch] = useState("");
+  const allRecordings = useMemo(() => recordings.data ?? [], [recordings.data]);
+  const scheduledCount = allRecordings.filter((r) => r.status === "scheduled").length;
+  const recordingCount = allRecordings.filter((r) => r.status === "recording").length;
+  const completedCount = allRecordings.filter((r) => r.status === "completed").length;
+  const failedCount = allRecordings.filter((r) => r.status === "failed").length;
+  const filteredRecordings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allRecordings.filter((rec) => {
+      if (statusFilter !== "all" && rec.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (rec.title ?? "").toLowerCase().includes(q) ||
+        (rec.last_error ?? "").toLowerCase().includes(q) ||
+        rec.status.toLowerCase().includes(q)
+      );
+    });
+  }, [allRecordings, search, statusFilter]);
 
   if (recordings.isLoading) {
     return <p className="text-muted-foreground text-sm">{bt("bloem.admin.liveTv.loading")}</p>;
   }
-  if ((recordings.data?.length ?? 0) === 0) {
+  if (allRecordings.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">{bt("bloem.admin.liveTv.recordings.none")}</p>
     );
   }
 
   return (
-    <ul className="divide-border divide-y border-y">
-      {recordings.data?.map((rec) => {
-        const start = new Date(rec.start).toLocaleString(formatLocale());
-        const stop = new Date(rec.stop).toLocaleString(formatLocale());
-        return (
-          <li key={rec.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">
-                  {rec.title || bt("bloem.admin.liveTv.recordings.untitled")}
-                </span>
-                <Badge variant="secondary">{statusLabel(bt, rec.status)}</Badge>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {rec.last_error
-                  ? bt("bloem.admin.liveTv.recordings.timeWithProblem", {
-                      start,
-                      stop,
-                      error: rec.last_error,
-                    })
-                  : bt("bloem.admin.liveTv.recordings.time", { start, stop })}
-              </p>
-            </div>
-            {rec.status === "scheduled" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={cancelRecording.isPending}
-                onClick={() => cancelRecording.mutate(rec.id)}
-              >
-                <X />
-                {bt("bloem.admin.liveTv.recordings.cancel")}
-              </Button>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-4">
+      {allRecordings.length > 1 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label={bt("bloem.admin.liveTv.recordings.filterLabel")}
+            className="flex flex-wrap gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: "all" as const,
+                  count: allRecordings.length,
+                  key: "bloem.admin.liveTv.recordings.filterAll" as const,
+                },
+                {
+                  id: "scheduled" as const,
+                  count: scheduledCount,
+                  key: "bloem.admin.liveTv.recordings.filterScheduled" as const,
+                },
+                {
+                  id: "recording" as const,
+                  count: recordingCount,
+                  key: "bloem.admin.liveTv.recordings.filterRecording" as const,
+                },
+                {
+                  id: "completed" as const,
+                  count: completedCount,
+                  key: "bloem.admin.liveTv.recordings.filterCompleted" as const,
+                },
+                {
+                  id: "failed" as const,
+                  count: failedCount,
+                  key: "bloem.admin.liveTv.recordings.filterFailed" as const,
+                },
+              ] as const
+            )
+              .filter((pill) => pill.id === "all" || pill.count > 0)
+              .map((pill) => (
+                <Button
+                  key={pill.id}
+                  type="button"
+                  size="sm"
+                  variant={statusFilter === pill.id ? "default" : "outline"}
+                  aria-pressed={statusFilter === pill.id}
+                  onClick={() => setStatusFilter(pill.id)}
+                >
+                  {bt(pill.key, { count: pill.count })}
+                </Button>
+              ))}
+          </div>
+          <Input
+            type="search"
+            className="h-8 max-w-xs text-sm"
+            value={search}
+            aria-label={bt("bloem.admin.liveTv.recordings.searchPlaceholder")}
+            placeholder={bt("bloem.admin.liveTv.recordings.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      ) : null}
+      {filteredRecordings.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          {bt("bloem.admin.liveTv.recordings.noFilterMatches")}
+        </p>
+      ) : (
+        <ul className="divide-border divide-y border-y">
+          {filteredRecordings.map((rec) => {
+            const start = new Date(rec.start).toLocaleString(formatLocale());
+            const stop = new Date(rec.stop).toLocaleString(formatLocale());
+            return (
+              <li key={rec.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {rec.title || bt("bloem.admin.liveTv.recordings.untitled")}
+                    </span>
+                    <Badge variant="secondary">{statusLabel(bt, rec.status)}</Badge>
+                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    {rec.last_error
+                      ? bt("bloem.admin.liveTv.recordings.timeWithProblem", {
+                          start,
+                          stop,
+                          error: rec.last_error,
+                        })
+                      : bt("bloem.admin.liveTv.recordings.time", { start, stop })}
+                  </p>
+                </div>
+                {rec.status === "scheduled" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={cancelRecording.isPending}
+                    onClick={() => cancelRecording.mutate(rec.id)}
+                  >
+                    <X />
+                    {bt("bloem.admin.liveTv.recordings.cancel")}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

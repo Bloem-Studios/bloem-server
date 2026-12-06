@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBranding } from "@/hooks/useBranding";
 import { endGuestSession, guestSession, markFreePlayEnded } from "./session";
 import { usePreviewMode } from "./usePreviewMode";
-import { safePreviewHref } from "./routes";
+import { safePreviewHref, subscriptionHref } from "./routes";
 import { previewEvent } from "./api";
 import { Button } from "@/components/ui/button";
 export default function PreviewBanner() {
@@ -107,8 +107,17 @@ export default function PreviewBanner() {
     if (href) window.location.assign(href);
   }
   // With a subscription link the banner offers it beside the trial, in place
-  // of the plain exit.
-  const subscribe = guest ? safePreviewHref(presentation?.subscribe_url) : null;
+  // of the plain exit, carrying the title the guest is currently viewing.
+  const currentRouteItem =
+    typeof window !== "undefined"
+      ? window.location.pathname.match(/^\/item\/(.+)$/)?.[1]
+      : undefined;
+  const subscribeItem = currentRouteItem
+    ? decodeURIComponent(currentRouteItem)
+    : guestSession()?.item || undefined;
+  const subscribe = guest
+    ? subscriptionHref(presentation?.subscribe_url ?? "", subscribeItem, guestSession()?.ref)
+    : null;
   // The operator's community (a chat server invite, say) opens beside the
   // preview: unlike the exit, following it keeps the visit going.
   const communityLabel = presentation?.community_label?.trim() ?? "";

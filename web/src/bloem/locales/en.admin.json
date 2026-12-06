@@ -235,6 +235,68 @@
       "value": "Expires at (your local time)"
     }
   ],
+  "bloem.admin.announcements.filterActive": [
+    {
+      "type": 0,
+      "value": "Active ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.announcements.filterAll": [
+    {
+      "type": 0,
+      "value": "All ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.announcements.filterExpired": [
+    {
+      "type": 0,
+      "value": "Expired ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.announcements.filterLabel": [
+    {
+      "type": 0,
+      "value": "Filter announcements"
+    }
+  ],
+  "bloem.admin.announcements.filterWithdrawn": [
+    {
+      "type": 0,
+      "value": "Withdrawn ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
   "bloem.admin.announcements.imageUrl": [
     {
       "type": 0,
@@ -357,6 +419,12 @@
     {
       "type": 0,
       "value": "No expiry"
+    }
+  ],
+  "bloem.admin.announcements.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "No announcements match the current filter."
     }
   ],
   "bloem.admin.announcements.orAccountNumbersSeparatedBy": [
@@ -513,6 +581,12 @@
     {
       "type": 0,
       "value": "” from delivery. Its publication record will remain here."
+    }
+  ],
+  "bloem.admin.announcements.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search announcements…"
     }
   ],
   "bloem.admin.announcements.selectThePlatformContextTo": [
@@ -5713,10 +5787,98 @@
       "value": "Cancel recording"
     }
   ],
+  "bloem.admin.liveTv.recordings.filterAll": [
+    {
+      "type": 0,
+      "value": "All ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterCompleted": [
+    {
+      "type": 0,
+      "value": "Completed ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterFailed": [
+    {
+      "type": 0,
+      "value": "Failed ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterLabel": [
+    {
+      "type": 0,
+      "value": "Filter recordings"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterRecording": [
+    {
+      "type": 0,
+      "value": "Recording ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterScheduled": [
+    {
+      "type": 0,
+      "value": "Scheduled ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "No recordings match the current filter."
+    }
+  ],
   "bloem.admin.liveTv.recordings.none": [
     {
       "type": 0,
       "value": "No recordings yet. People schedule them from the guide."
+    }
+  ],
+  "bloem.admin.liveTv.recordings.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search recordings…"
     }
   ],
   "bloem.admin.liveTv.recordings.time": [

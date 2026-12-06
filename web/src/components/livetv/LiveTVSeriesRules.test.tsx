@@ -285,4 +285,24 @@ describe("Live TV series rules", () => {
     await act(async () => pending.resolve({ series_rules: [initialRule] }));
     expect(screen.queryByText("Evening News")).not.toBeInTheDocument();
   });
+
+  it("filters multiple series recording rules by search query", async () => {
+    rules = [
+      initialRule,
+      {
+        ...initialRule,
+        id: "rule-2",
+        title_match: "Sunday Sports",
+      },
+    ];
+    setup();
+    expect(await screen.findByText("Evening News")).toBeInTheDocument();
+    expect(screen.getByText("Sunday Sports")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search recording rules…" }), {
+      target: { value: "sports" },
+    });
+    expect(screen.getByText("Sunday Sports")).toBeInTheDocument();
+    expect(screen.queryByText("Evening News")).not.toBeInTheDocument();
+  });
 });

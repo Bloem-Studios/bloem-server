@@ -51,7 +51,8 @@ export function PreviewShell({ children }: { children: ReactNode }) {
                   }
                   item={
                     dialog?.item ??
-                    (routeCta && routeItem ? decodeURIComponent(routeItem) : undefined)
+                    (routeItem ? decodeURIComponent(routeItem) : undefined) ??
+                    (guestSession()?.item || undefined)
                   }
                   ended={mode.ended}
                   freePlayEnded={

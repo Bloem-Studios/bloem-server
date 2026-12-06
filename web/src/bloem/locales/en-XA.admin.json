@@ -259,6 +259,68 @@
       "value": "⟦Éẋþîŕéš åţ (ýöûŕ ļöçåļ ţîɱé)~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.announcements.filterActive": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.filterExpired": [
+    {
+      "type": 0,
+      "value": "⟦Éẋþîŕéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ åññöûñçéɱéñţš~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.filterWithdrawn": [
+    {
+      "type": 0,
+      "value": "⟦Ŵîţĥđŕåŵñ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~⟧"
+    }
+  ],
   "bloem.admin.announcements.imageUrl": [
     {
       "type": 0,
@@ -385,6 +447,12 @@
     {
       "type": 0,
       "value": "⟦Ñö éẋþîŕý~~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö åññöûñçéɱéñţš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.announcements.orAccountNumbersSeparatedBy": [
@@ -557,6 +625,12 @@
     {
       "type": 0,
       "value": "” ƒŕöɱ đéļîṽéŕý. Îţš þûƀļîçåţîöñ ŕéçöŕđ ŵîļļ ŕéɱåîñ ĥéŕé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.announcements.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ åññöûñçéɱéñţš…~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.announcements.selectThePlatformContextTo": [
@@ -6213,10 +6287,98 @@
       "value": "⟦Çåñçéļ ŕéçöŕđîñĝ~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.liveTv.recordings.filterAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterCompleted": [
+    {
+      "type": 0,
+      "value": "⟦Çöɱþļéţéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ƒåîļéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ŕéçöŕđîñĝš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterRecording": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéçöŕđîñĝ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.filterScheduled": [
+    {
+      "type": 0,
+      "value": "⟦Šçĥéđûļéđ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.noFilterMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ŕéçöŕđîñĝš ɱåţçĥ ţĥé çûŕŕéñţ ƒîļţéŕ.~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.liveTv.recordings.none": [
     {
       "type": 0,
       "value": "⟦Ñö ŕéçöŕđîñĝš ýéţ. Þéöþļé šçĥéđûļé ţĥéɱ ƒŕöɱ ţĥé ĝûîđé.~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.recordings.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ŕéçöŕđîñĝš…~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.liveTv.recordings.time": [

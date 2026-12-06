@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { captureProfileRequestContext } from "@/api/client";
 import type { LiveTVChannel, LiveTVProgram, LiveTVSeriesRule } from "@/api/bloemTypes";
 import { useBloemT, type BloemTranslate } from "@/bloem/i18n";
@@ -70,7 +70,21 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
       .map((program) => [program.series_id, program.title]),
   );
   const [newOnly, setNewOnly] = useState(false);
+  const [ruleSearch, setRuleSearch] = useState("");
   const [confirmRule, setConfirmRule] = useState<LiveTVSeriesRule | null>(null);
+  const allRules = useMemo(() => rules.data ?? [], [rules.data]);
+  const filteredRules = useMemo(() => {
+    const q = ruleSearch.trim().toLowerCase();
+    if (!q) return allRules;
+    return allRules.filter((rule) => {
+      const channel = channels.find((item) => item.id === rule.channel_id);
+      const haystack = [rule.title_match, rule.series_id, channel ? channelLabel(channel) : ""]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [allRules, channels, ruleSearch]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const busy = create.isPending || remove.isPending;
@@ -227,47 +241,68 @@ function SeriesRulesContent({ channels, programs = [], selectedProgram }: Series
       {rules.isSuccess && rules.data.length === 0 && (
         <p className="text-muted-foreground text-sm">{bt("bloem.liveTv.seriesRules.empty")}</p>
       )}
-      {!rules.isError && rules.data && rules.data.length > 0 && (
-        <ul
-          className="divide-border divide-y border-y"
-          aria-label={bt("bloem.liveTv.seriesRules.listLabel")}
-        >
-          {rules.data.map((rule) => {
-            const channel = channels.find((item) => item.id === rule.channel_id);
-            const channelText = rule.channel_id
-              ? channel
-                ? channelLabel(channel)
-                : bt("bloem.liveTv.seriesRules.unavailableChannel")
-              : bt("bloem.liveTv.seriesRules.allChannels");
-            return (
-              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
-                <div className="min-w-0 space-y-1">
-                  <p className="font-medium break-words">{ruleLabel(rule, bt)}</p>
-                  <p className="text-muted-foreground text-sm">
-                    {rule.new_only
-                      ? bt("bloem.liveTv.seriesRules.summaryNewOnly", { channel: channelText })
-                      : bt("bloem.liveTv.seriesRules.summaryRepeats", { channel: channelText })}
-                  </p>
-                  <Badge variant={rule.enabled ? "secondary" : "outline"}>
-                    {rule.enabled
-                      ? bt("bloem.liveTv.seriesRules.enabled")
-                      : bt("bloem.liveTv.seriesRules.disabled")}
-                  </Badge>
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={unavailable}
-                  aria-label={bt("bloem.liveTv.seriesRules.removeRuleLabel", {
-                    rule: ruleLabel(rule, bt),
-                  })}
-                  onClick={() => setConfirmRule(rule)}
-                >
-                  {bt("bloem.liveTv.seriesRules.remove")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+      {!rules.isError && allRules.length > 0 && (
+        <div className="space-y-3">
+          {allRules.length > 1 && (
+            <Input
+              type="search"
+              className="h-8 max-w-xs text-sm"
+              value={ruleSearch}
+              aria-label={bt("bloem.liveTv.seriesRules.searchPlaceholder")}
+              placeholder={bt("bloem.liveTv.seriesRules.searchPlaceholder")}
+              onChange={(event) => setRuleSearch(event.target.value)}
+            />
+          )}
+          {filteredRules.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {bt("bloem.liveTv.seriesRules.noSearchMatches")}
+            </p>
+          ) : (
+            <ul
+              className="divide-border divide-y border-y"
+              aria-label={bt("bloem.liveTv.seriesRules.listLabel")}
+            >
+              {filteredRules.map((rule) => {
+                const channel = channels.find((item) => item.id === rule.channel_id);
+                const channelText = rule.channel_id
+                  ? channel
+                    ? channelLabel(channel)
+                    : bt("bloem.liveTv.seriesRules.unavailableChannel")
+                  : bt("bloem.liveTv.seriesRules.allChannels");
+                return (
+                  <li
+                    key={rule.id}
+                    className="flex flex-wrap items-center justify-between gap-4 py-4"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-medium break-words">{ruleLabel(rule, bt)}</p>
+                      <p className="text-muted-foreground text-sm">
+                        {rule.new_only
+                          ? bt("bloem.liveTv.seriesRules.summaryNewOnly", { channel: channelText })
+                          : bt("bloem.liveTv.seriesRules.summaryRepeats", { channel: channelText })}
+                      </p>
+                      <Badge variant={rule.enabled ? "secondary" : "outline"}>
+                        {rule.enabled
+                          ? bt("bloem.liveTv.seriesRules.enabled")
+                          : bt("bloem.liveTv.seriesRules.disabled")}
+                      </Badge>
+                    </div>
+                    <Button
+                      variant="outline"
+                      disabled={unavailable}
+                      aria-label={bt("bloem.liveTv.seriesRules.removeRuleLabel", {
+                        rule: ruleLabel(rule, bt),
+                      })}
+                      onClick={() => setConfirmRule(rule)}
+                    >
+                      {bt("bloem.liveTv.seriesRules.remove")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
       <ConfirmDialog
         open={confirmRule !== null}
