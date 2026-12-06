@@ -64,7 +64,7 @@ func init() {
 // (bloem_household_login_caps) are account policy and come back with its main
 // account.
 var bloemRestoredDataTables = strings.Fields(`
-	organizations organization_memberships organization_entitlements resource_owners platform_security
+	organizations organization_memberships organization_entitlements bloem_organization_libraries resource_owners platform_security
 	bloem_household_pools bloem_household_login_caps
 	entitlement_bundles entitlement_bundle_versions entitlement_bundle_members
 	entitlement_templates entitlement_template_revisions entitlement_policy_cohorts entitlement_policy_cohort_revisions
@@ -238,6 +238,7 @@ var bloemRestoredFlagColumns = map[string]string{
 	"livetv_recordings.interrupted":                                  whyHistory,
 	"livetv_series_rules.enabled":                                    "a profile's own recording rule",
 	"livetv_series_rules.new_only":                                   "what a profile's recording rule records",
+	"media_folders.include_in_new_organizations":                     "whether a platform library is granted to newly created organizations; " + whyOrganizations,
 	"organizations.is_default":                                       "the default organization; exactly one",
 	"platform_security.ownership_resolution_required":                "the platform owner rolls back with the accounts",
 	"platform_security.singleton":                                    whyKey,

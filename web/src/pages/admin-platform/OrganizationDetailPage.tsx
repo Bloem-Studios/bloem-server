@@ -5,9 +5,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Plus, ShieldCheck, Users } from "
 import { Link, useParams } from "react-router";
 import { OrganizationLifecyclePanel } from "@/components/admin/organizations/OrganizationLifecyclePanel";
 import { OrganizationEntitlementPanel } from "./OrganizationEntitlementPanel";
+import { OrganizationLibrariesPanel } from "./OrganizationLibrariesPanel";
 import { OrganizationBrandingPanel } from "./OrganizationBrandingPanel";
 import { OrganizationDomainsPanel } from "./OrganizationDomainsPanel";
 import { OrganizationIssueReportingPanel } from "./OrganizationIssueReportingPanel";
+import { OrganizationAdultEntitlementCard } from "./OrganizationAdultEntitlementCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -507,9 +509,11 @@ export default function OrganizationDetailPage() {
         }}
       />
       <OrganizationEntitlementPanel organizationID={current.id} />
+      <OrganizationLibrariesPanel organizationID={current.id} />
       <OrganizationDomainsPanel organizationID={current.id} />
       <OrganizationBrandingPanel organizationID={current.id} />
       <OrganizationIssueReportingPanel organizationID={current.id} />
+      <OrganizationAdultEntitlementCard organizationID={current.id} />
       <AddMembershipDialog
         organization={current}
         open={addMemberOpen}

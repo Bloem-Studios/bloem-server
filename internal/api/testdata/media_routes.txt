@@ -1430,6 +1430,7 @@ PUT /api/bloem/v2/admin/platform/organizations/{id}/issue-reporting	non-media
 GET /api/bloem/v2/admin/platform/organizations/{id}/libraries	non-media
 DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}	non-media
 PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}	non-media
+PATCH /api/bloem/v2/admin/platform/organizations/{id}/limits	non-media
 GET /api/bloem/v2/admin/platform/organizations/{id}/memberships	non-media
 POST /api/bloem/v2/admin/platform/organizations/{id}/memberships	non-media
 PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}	non-media

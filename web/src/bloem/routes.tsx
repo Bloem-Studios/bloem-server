@@ -24,6 +24,7 @@ import {
   OrganizationsPage,
   OrganizationInvitationsTab,
   LiveTV,
+  AdultVaultPage,
 } from "./lazyPages";
 
 /** Full-screen live TV playback, guarded by the App's profile gate. */
@@ -41,7 +42,12 @@ export function liveTVWatchRoute(RequireProfile: ComponentType<{ children: React
 }
 
 /** Bloem viewer pages inside the profile-gated app shell. */
-export const bloemViewerRoutes = <Route path="/livetv" caseSensitive element={<LiveTV />} />;
+export const bloemViewerRoutes = (
+  <>
+    <Route path="/livetv" caseSensitive element={<LiveTV />} />
+    <Route path="/vault" element={<AdultVaultPage />} />
+  </>
+);
 
 /** Platform-context admin pages, mounted inside the platform context guard. */
 export const bloemPlatformAdminRoutes = (

@@ -1,4 +1,100 @@
 {
+  "bloem.accountPlan.downloadsAllowed": [
+    {
+      "type": 0,
+      "value": "Downloads enabled"
+    }
+  ],
+  "bloem.accountPlan.downloadsDisabled": [
+    {
+      "type": 0,
+      "value": "Streaming only"
+    }
+  ],
+  "bloem.accountPlan.loadFailed": [
+    {
+      "type": 0,
+      "value": "Could not load organization membership."
+    }
+  ],
+  "bloem.accountPlan.manageOrganization": [
+    {
+      "type": 0,
+      "value": "Manage organization"
+    }
+  ],
+  "bloem.accountPlan.moreOrganizations": [
+    {
+      "type": 0,
+      "value": "+"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " more organization"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " more organizations"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.accountPlan.noOrganization": [
+    {
+      "type": 0,
+      "value": "Direct account (not part of an organization)"
+    }
+  ],
+  "bloem.accountPlan.requestsAllowed": [
+    {
+      "type": 0,
+      "value": "Requests enabled"
+    }
+  ],
+  "bloem.accountPlan.roleAdmin": [
+    {
+      "type": 0,
+      "value": "Organization admin"
+    }
+  ],
+  "bloem.accountPlan.roleMember": [
+    {
+      "type": 0,
+      "value": "Member"
+    }
+  ],
+  "bloem.accountPlan.statusActive": [
+    {
+      "type": 0,
+      "value": "Active"
+    }
+  ],
+  "bloem.accountPlan.title": [
+    {
+      "type": 0,
+      "value": "Your organization & plan"
+    }
+  ],
   "bloem.adminNav.announcements.description": [
     {
       "type": 0,
@@ -63,6 +159,44 @@
       "value": "Loading context…"
     }
   ],
+  "bloem.adminNav.contextSwitcher.matchingContexts": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " match — select to switch"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " matches — select to switch"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.noMatchingContexts": [
+    {
+      "type": 0,
+      "value": "No matching organizations"
+    }
+  ],
   "bloem.adminNav.contextSwitcher.organizationAdministrator": [
     {
       "type": 0,
@@ -119,6 +253,18 @@
     {
       "type": 1,
       "value": "status"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.searchOrganizations": [
+    {
+      "type": 0,
+      "value": "Filter workspaces"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Filter workspaces…"
     }
   ],
   "bloem.adminNav.contextSwitcher.selectContext": [
@@ -409,6 +555,150 @@
     {
       "type": 0,
       "value": "Organizations"
+    }
+  ],
+  "bloem.adultVault.ageConfirmLabel": [
+    {
+      "type": 0,
+      "value": "I confirm I am at least 18 years old and want to enable private vault access for this profile."
+    }
+  ],
+  "bloem.adultVault.ageConfirmRequired": [
+    {
+      "type": 0,
+      "value": "Confirm you are at least 18 years old before enabling private vault access."
+    }
+  ],
+  "bloem.adultVault.confirmAgeAction": [
+    {
+      "type": 0,
+      "value": "Confirm age & enable"
+    }
+  ],
+  "bloem.adultVault.description": [
+    {
+      "type": 0,
+      "value": "Manage private vault access for your current profile and launch a protected session."
+    }
+  ],
+  "bloem.adultVault.launchErrorGeneric": [
+    {
+      "type": 0,
+      "value": "Could not open the vault right now. Check your PIN and try again."
+    }
+  ],
+  "bloem.adultVault.launchErrorPin": [
+    {
+      "type": 0,
+      "value": "PIN verification failed. Enter your current profile PIN and try again."
+    }
+  ],
+  "bloem.adultVault.launchErrorRateLimit": [
+    {
+      "type": 0,
+      "value": "Too many PIN attempts. Wait a moment and try again."
+    }
+  ],
+  "bloem.adultVault.launchHint": [
+    {
+      "type": 0,
+      "value": "Enter your profile PIN to verify this session and open the vault."
+    }
+  ],
+  "bloem.adultVault.launchSectionTitle": [
+    {
+      "type": 0,
+      "value": "Open private vault"
+    }
+  ],
+  "bloem.adultVault.loading": [
+    {
+      "type": 0,
+      "value": "Checking access…"
+    }
+  ],
+  "bloem.adultVault.lockedBody": [
+    {
+      "type": 0,
+      "value": "Private vault access is not available for the current profile."
+    }
+  ],
+  "bloem.adultVault.lockedTitle": [
+    {
+      "type": 0,
+      "value": "Vault locked"
+    }
+  ],
+  "bloem.adultVault.optInDescription": [
+    {
+      "type": 0,
+      "value": "Turn this on for this profile only. Turning it off immediately revokes active vault sessions for this profile."
+    }
+  ],
+  "bloem.adultVault.optInLabel": [
+    {
+      "type": 0,
+      "value": "Enable private vault for this profile"
+    }
+  ],
+  "bloem.adultVault.optInSectionTitle": [
+    {
+      "type": 0,
+      "value": "Profile access"
+    }
+  ],
+  "bloem.adultVault.pageTitle": [
+    {
+      "type": 0,
+      "value": "Private Vault"
+    }
+  ],
+  "bloem.adultVault.pinLabel": [
+    {
+      "type": 0,
+      "value": "Profile PIN"
+    }
+  ],
+  "bloem.adultVault.pinPlaceholder": [
+    {
+      "type": 0,
+      "value": "Enter your profile PIN"
+    }
+  ],
+  "bloem.adultVault.pinSetupRequired": [
+    {
+      "type": 0,
+      "value": "Set a PIN on this profile in Profile Settings before enabling or unlocking private vault access."
+    }
+  ],
+  "bloem.adultVault.profileUpdateFailed": [
+    {
+      "type": 0,
+      "value": "Could not update private vault access for this profile. Try again."
+    }
+  ],
+  "bloem.adultVault.statusDisabled": [
+    {
+      "type": 0,
+      "value": "Not enabled"
+    }
+  ],
+  "bloem.adultVault.statusEnabled": [
+    {
+      "type": 0,
+      "value": "Enabled"
+    }
+  ],
+  "bloem.adultVault.unlockAndOpen": [
+    {
+      "type": 0,
+      "value": "Unlock & Open Vault"
+    }
+  ],
+  "bloem.adultVault.unlocking": [
+    {
+      "type": 0,
+      "value": "Unlocking…"
     }
   ],
   "bloem.audiobooks.partTitle": [
@@ -777,6 +1067,18 @@
       "value": "Live TV isn’t available on this server"
     }
   ],
+  "bloem.liveTv.guide.badgeLive": [
+    {
+      "type": 0,
+      "value": "Live"
+    }
+  ],
+  "bloem.liveTv.guide.badgeNew": [
+    {
+      "type": 0,
+      "value": "New"
+    }
+  ],
   "bloem.liveTv.guide.channelColumn": [
     {
       "type": 0,
@@ -805,6 +1107,54 @@
       "value": "stop"
     }
   ],
+  "bloem.liveTv.guide.quickFilter.all": [
+    {
+      "type": 0,
+      "value": "All"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.label": [
+    {
+      "type": 0,
+      "value": "Filter guide programmes"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.live": [
+    {
+      "type": 0,
+      "value": "Live"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.movies": [
+    {
+      "type": 0,
+      "value": "Movies"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.new": [
+    {
+      "type": 0,
+      "value": "New"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.noMatches": [
+    {
+      "type": 0,
+      "value": "No programmes match that filter."
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.now": [
+    {
+      "type": 0,
+      "value": "On now"
+    }
+  ],
+  "bloem.liveTv.guide.record": [
+    {
+      "type": 0,
+      "value": "Record"
+    }
+  ],
   "bloem.liveTv.guide.recordProgramLabel": [
     {
       "type": 0,
@@ -823,6 +1173,122 @@
     {
       "type": 1,
       "value": "title"
+    }
+  ],
+  "bloem.liveTv.guide.searchChannelTime": [
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " – "
+    },
+    {
+      "type": 1,
+      "value": "stop"
+    }
+  ],
+  "bloem.liveTv.guide.searchClear": [
+    {
+      "type": 0,
+      "value": "Clear search"
+    }
+  ],
+  "bloem.liveTv.guide.searchCount": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " match"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " matches"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " for “"
+    },
+    {
+      "type": 1,
+      "value": "query"
+    },
+    {
+      "type": 0,
+      "value": "”"
+    }
+  ],
+  "bloem.liveTv.guide.searchEmpty": [
+    {
+      "type": 0,
+      "value": "No programmes match “"
+    },
+    {
+      "type": 1,
+      "value": "query"
+    },
+    {
+      "type": 0,
+      "value": "”."
+    }
+  ],
+  "bloem.liveTv.guide.searchError": [
+    {
+      "type": 0,
+      "value": "Couldn’t search the guide right now."
+    }
+  ],
+  "bloem.liveTv.guide.searchLabel": [
+    {
+      "type": 0,
+      "value": "Search guide programmes"
+    }
+  ],
+  "bloem.liveTv.guide.searchLoading": [
+    {
+      "type": 0,
+      "value": "Searching guide…"
+    }
+  ],
+  "bloem.liveTv.guide.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "Search guide programmes…"
+    }
+  ],
+  "bloem.liveTv.guide.searchResultsLabel": [
+    {
+      "type": 0,
+      "value": "Guide search results"
     }
   ],
   "bloem.liveTv.guide.series": [
@@ -863,6 +1329,86 @@
     {
       "type": 0,
       "value": "Choose a channel"
+    }
+  ],
+  "bloem.liveTv.manualRecording.conflictDetails": [
+    {
+      "type": 1,
+      "value": "overlapping"
+    },
+    {
+      "type": 0,
+      "value": " overlapping "
+    },
+    {
+      "type": 6,
+      "value": "overlapping",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "recording"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "recordings"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " for "
+    },
+    {
+      "type": 1,
+      "value": "limit"
+    },
+    {
+      "type": 0,
+      "value": " tuner "
+    },
+    {
+      "type": 6,
+      "value": "limit",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "slot"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "slots"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": ". You can still schedule this recording."
+    }
+  ],
+  "bloem.liveTv.manualRecording.conflictTitle": [
+    {
+      "type": 0,
+      "value": "Tuner slot conflict warning"
     }
   ],
   "bloem.liveTv.manualRecording.couldNotConfirm": [
@@ -961,6 +1507,44 @@
       "value": "Cancel"
     }
   ],
+  "bloem.liveTv.page.categoryAll": [
+    {
+      "type": 0,
+      "value": "All ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
+  "bloem.liveTv.page.categoryFilterLabel": [
+    {
+      "type": 0,
+      "value": "Filter by channel category"
+    }
+  ],
+  "bloem.liveTv.page.categoryOption": [
+    {
+      "type": 1,
+      "value": "category"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")"
+    }
+  ],
   "bloem.liveTv.page.channelCount": [
     {
       "type": 6,
@@ -991,6 +1575,18 @@
       },
       "offset": 0,
       "pluralType": "cardinal"
+    }
+  ],
+  "bloem.liveTv.page.conflictWarningTitle": [
+    {
+      "type": 0,
+      "value": "Tuner slot conflict warning"
+    }
+  ],
+  "bloem.liveTv.page.dismissConflictWarning": [
+    {
+      "type": 0,
+      "value": "Dismiss conflict warning"
     }
   ],
   "bloem.liveTv.page.favoritesOnly": [

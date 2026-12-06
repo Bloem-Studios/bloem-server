@@ -73,13 +73,15 @@ type Policy struct {
 // Template combines stable template identity state with one immutable policy
 // revision.
 type Template struct {
-	Key       string
-	Name      string
-	Revision  int64
-	Enabled   bool
-	Archived  bool
-	Policy    Policy
-	CreatedAt time.Time
+	Key                string
+	Name               string
+	Revision           int64
+	Enabled            bool
+	Archived           bool
+	Policy             Policy
+	CreatedAt          time.Time
+	OrganizationCount  int
+	DirectAccountCount int
 }
 
 // CreateTemplateInput creates revision 1 of a new stable template key.
@@ -768,7 +770,15 @@ func (s *Store) Create(ctx context.Context, input CreateTemplateInput) (template
 
 // Get loads an exact immutable policy revision with current identity state.
 func (s *Store) Get(ctx context.Context, key string, revision int64) (Template, error) {
-	return getTemplate(ctx, s.pool, strings.TrimSpace(key), revision, false)
+	item, err := getTemplate(ctx, s.pool, strings.TrimSpace(key), revision, false)
+	if err != nil {
+		return Template{}, err
+	}
+	items := []Template{item}
+	if err := attachTemplateBlastRadius(ctx, s.pool, items); err != nil {
+		return Template{}, err
+	}
+	return items[0], nil
 }
 
 // GetInTx loads an exact immutable policy revision using the caller's
@@ -782,7 +792,15 @@ func (s *Store) GetInTx(ctx context.Context, tx pgx.Tx, key string, revision int
 
 // Latest loads the current revision for a stable key.
 func (s *Store) Latest(ctx context.Context, key string) (Template, error) {
-	return getTemplate(ctx, s.pool, strings.TrimSpace(key), 0, true)
+	item, err := getTemplate(ctx, s.pool, strings.TrimSpace(key), 0, true)
+	if err != nil {
+		return Template{}, err
+	}
+	items := []Template{item}
+	if err := attachTemplateBlastRadius(ctx, s.pool, items); err != nil {
+		return Template{}, err
+	}
+	return items[0], nil
 }
 
 // List returns current revisions, excluding archived identities unless asked.
@@ -816,6 +834,9 @@ func (s *Store) List(ctx context.Context, includeArchived bool) ([]Template, err
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("entitlements: iterate templates: %w", err)
 	}
+	if err := attachTemplateBlastRadius(ctx, s.pool, result); err != nil {
+		return nil, err
+	}
 	return result, nil
 }
 
@@ -848,6 +869,9 @@ func (s *Store) ListRevisions(ctx context.Context, key string) ([]Template, erro
 	}
 	if len(result) == 0 {
 		return nil, ErrTemplateNotFound
+	}
+	if err := attachTemplateBlastRadius(ctx, s.pool, result); err != nil {
+		return nil, err
 	}
 	return result, nil
 }
@@ -1317,6 +1341,85 @@ func scanResolvedLibraryIDs(rows pgx.Rows, policy Policy) (Policy, error) {
 
 type templateQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+type templateBlastRadiusQuerier interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func attachTemplateBlastRadius(ctx context.Context, db templateBlastRadiusQuerier, templates []Template) error {
+	if db == nil || len(templates) == 0 {
+		return nil
+	}
+	keys := uniqueTemplateKeys(templates)
+	if len(keys) == 0 {
+		return nil
+	}
+	orgCounts, err := queryTemplateKeyCounts(ctx, db, `
+		SELECT g.managed_template_key, COUNT(DISTINCT g.organization_id)::int
+		FROM access_groups g
+		JOIN organizations o ON o.id = g.organization_id
+		WHERE g.is_default
+		  AND g.managed_template_key = ANY($1)
+		GROUP BY g.managed_template_key`, keys, "organization blast radius")
+	if err != nil {
+		return err
+	}
+	directCounts, err := queryTemplateKeyCounts(ctx, db, `
+		SELECT g.managed_template_key, COUNT(DISTINCT u.id)::int
+		FROM users u
+		JOIN organization_memberships m ON m.account_id = u.id AND m.status = 'active'
+		JOIN organizations o ON o.id = m.organization_id AND o.is_default
+		JOIN access_groups g ON g.organization_id = o.id AND g.id = u.access_group_id
+		WHERE g.managed_template_key = ANY($1)
+		GROUP BY g.managed_template_key`, keys, "direct account blast radius")
+	if err != nil {
+		return err
+	}
+	for i := range templates {
+		templates[i].OrganizationCount = orgCounts[templates[i].Key]
+		templates[i].DirectAccountCount = directCounts[templates[i].Key]
+	}
+	return nil
+}
+
+func uniqueTemplateKeys(templates []Template) []string {
+	seen := make(map[string]struct{}, len(templates))
+	keys := make([]string, 0, len(templates))
+	for _, item := range templates {
+		if item.Key == "" {
+			continue
+		}
+		if _, ok := seen[item.Key]; ok {
+			continue
+		}
+		seen[item.Key] = struct{}{}
+		keys = append(keys, item.Key)
+	}
+	return keys
+}
+
+func queryTemplateKeyCounts(ctx context.Context, db templateBlastRadiusQuerier, query string, keys []string, label string) (map[string]int, error) {
+	rows, err := db.Query(ctx, query, keys)
+	if err != nil {
+		return nil, fmt.Errorf("entitlements: query %s: %w", label, err)
+	}
+	defer rows.Close()
+	counts := make(map[string]int, len(keys))
+	for rows.Next() {
+		var (
+			key   string
+			count int
+		)
+		if err := rows.Scan(&key, &count); err != nil {
+			return nil, fmt.Errorf("entitlements: scan %s: %w", label, err)
+		}
+		counts[key] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("entitlements: iterate %s: %w", label, err)
+	}
+	return counts, nil
 }
 
 func getTemplate(ctx context.Context, db templateQuerier, key string, revision int64, latest bool) (Template, error) {

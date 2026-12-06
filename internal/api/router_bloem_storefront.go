@@ -90,6 +90,7 @@ func mountBloemPlatformStorefront(r chi.Router, h bloemPlatformStorefrontHandler
 			r.Get("/admin/platform/tenants/{id}", tenants.HandleGet)
 			r.Delete("/admin/platform/tenants/{id}", tenants.HandleDelete)
 			r.Patch("/admin/platform/tenants/{id}/limits", tenants.HandleUpdateLimits)
+			r.Patch("/admin/platform/organizations/{id}/limits", tenants.HandleUpdateLimits)
 			r.Post("/admin/platform/tenants/{id}/freeze", tenants.HandleFreeze)
 			r.Post("/admin/platform/tenants/{id}/thaw", tenants.HandleThaw)
 		}
@@ -175,6 +176,14 @@ func mountBloemPlatformStorefront(r chi.Router, h bloemPlatformStorefrontHandler
 			r.Put("/admin/platform/tenants/{id}/branding", domains.HandleUpdateBranding)
 			r.Put("/admin/platform/tenants/{id}/branding/assets/{kind}", domains.HandleUploadBrandingAsset)
 			r.Delete("/admin/platform/tenants/{id}/branding/assets/{kind}", domains.HandleDeleteBrandingAsset)
+			r.Get("/admin/platform/organizations/{id}/domains", domains.HandleListDomains)
+			r.Post("/admin/platform/organizations/{id}/domains", domains.HandleAddDomain)
+			r.Put("/admin/platform/organizations/{id}/domains/{host}/primary", domains.HandleSetPrimaryDomain)
+			r.Delete("/admin/platform/organizations/{id}/domains/{host}", domains.HandleRemoveDomain)
+			r.Get("/admin/platform/organizations/{id}/branding", domains.HandleGetBranding)
+			r.Put("/admin/platform/organizations/{id}/branding", domains.HandleUpdateBranding)
+			r.Put("/admin/platform/organizations/{id}/branding/assets/{kind}", domains.HandleUploadBrandingAsset)
+			r.Delete("/admin/platform/organizations/{id}/branding/assets/{kind}", domains.HandleDeleteBrandingAsset)
 		}
 	})
 }

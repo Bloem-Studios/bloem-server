@@ -983,9 +983,11 @@ Public. Successful responses are not cacheable. Returns enabled on all served ho
 | --- | --- | --- | --- |
 | `archived` | boolean | yes |  |
 | `created_at` | string (date-time) | yes |  |
+| `direct_account_count` | integer (int64) | yes |  |
 | `enabled` | boolean | yes |  |
 | `key` | string | yes |  |
 | `name` | string | yes |  |
+| `organization_count` | integer (int64) | yes |  |
 | `policy` | [`BloemEntitlementPolicy`](#bloementitlementpolicy) | yes |  |
 | `revision` | integer (int64) | yes |  |
 | `status` | string | yes |  |

@@ -1766,6 +1766,34 @@
       "reason": "Server-admin tuner or guide configuration; native viewer clients use the registered channel, guide and session projections."
     },
     {
+      "type": "internal/livetv.ChannelHealth",
+      "reason": "In-memory Live TV channel tune and probe health status served to the embedded web admin UI; native viewer clients do not decode admin channel health."
+    },
+    {
+      "type": "internal/livetv.ChannelHealthListResponse",
+      "reason": "Admin list wrapper of ChannelHealth snapshots served to the embedded web admin UI; native viewer clients do not decode admin channel health."
+    },
+    {
+      "type": "internal/livetv.ChannelProbeResult",
+      "reason": "Admin on-demand channel connectivity probe response served to the embedded web admin UI; native viewer clients do not run channel probes."
+    },
+    {
+      "type": "internal/livetv.GuideSearchResponse",
+      "reason": "Embedded web EPG search response returning matching guide programs; native clients consume the registered guide window DTOs."
+    },
+    {
+      "type": "internal/livetv.RecordingConflictCheckResponse",
+      "reason": "Embedded web pre-schedule DVR tuner-slot conflict check response; native clients schedule recordings through the registered Recording DTO without a separate conflict preview call."
+    },
+    {
+      "type": "internal/livetv.RecordingConflictWarning",
+      "reason": "Additive tuner-slot conflict warning nested in ScheduleRecordingResponse and RecordingConflictCheckResponse for the embedded web UI; native clients ignore unknown optional fields."
+    },
+    {
+      "type": "internal/livetv.ScheduleRecordingResponse",
+      "reason": "Embedded Recording wrapper adding optional conflict_warning on POST /api/bloem/v2/livetv/recordings; native clients continue decoding the base Recording fields."
+    },
+    {
       "type": "internal/livetv.LiveSession",
       "reason": "Internal session model with custom delivery URL serialization. Clients decode SessionStartResponse when tuning and consume only the status of session release."
     },

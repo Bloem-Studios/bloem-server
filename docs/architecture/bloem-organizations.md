@@ -278,7 +278,23 @@ it.
   unique index on `organization_memberships.account_id` joined to
   `organizations`, with no process-local cache. Transcode-pool changes,
   suspensions and membership updates take effect immediately across every server
-  instance.
+  replica. `Store.UpdateOrganizationLimits` works for every organization
+  (including UI-created organizations without `external_service_id`).
+
+- **Canonical organization administration routes, additive schema and blast-radius counts:**
+  Domains, branding and limits are mounted under both the canonical
+  `/api/bloem/v2/admin/platform/organizations/{id}/{domains,branding,limits}` paths
+  and the storefront `/tenants/{id}/...` aliases (`internal/api/router_bloem_storefront.go`).
+  Additive migration `migrations/sql/20261210000000_bloem_org_phase3_additive.sql`
+  adds `owner_organization_id` on `media_folders`, `bloem_storage_installations`
+  and `bloem_storage_sources`, `media_folders.include_in_new_organizations`, and
+  `bloem_organization_libraries` (dual-written by `resourcetenancy.Store`,
+  classified in `internal/backup/bloem_classification.go`, and managed in Web
+  via `OrganizationLibrariesPanel.tsx`). Entitlement template summaries include
+  `organization_count` and `direct_account_count` (`EntitlementTemplatesPage.tsx`),
+  `AdminContextSwitcher.tsx` supports instant name/slug search with sub-route
+  preservation, and `AccountPlanSummaryCard.tsx` surfaces active organization
+  and org-admin links to viewers.
 
 - **Platform library grants and cross-organization isolation:** Platform
   administrators manage which platform-owned libraries an organization may use

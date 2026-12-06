@@ -16,25 +16,38 @@ package handlers
 // organization first is what clears that reference.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
 
-// AdminTenantsHandler serves /api/bloem/v2/admin/platform/tenants.
+type organizationLimitsStore interface {
+	UpdateOrganizationLimits(ctx context.Context, id uuid.UUID, slots, transcodes int) (tenancy.TenantOrganization, error)
+}
+
+// AdminTenantsHandler serves /api/bloem/v2/admin/platform/tenants and canonical
+// organization limits under /api/bloem/v2/admin/platform/organizations/{id}/limits.
 type AdminTenantsHandler struct {
 	store   *tenancy.Store
+	limits  organizationLimitsStore
 	members *tenancy.MemberService
 }
 
 // NewAdminTenantsHandler builds the handler.
 func NewAdminTenantsHandler(store *tenancy.Store, members *tenancy.MemberService) *AdminTenantsHandler {
-	return &AdminTenantsHandler{store: store, members: members}
+	var limits organizationLimitsStore
+	if store != nil {
+		limits = store
+	}
+	return &AdminTenantsHandler{store: store, limits: limits, members: members}
 }
 
 // tenantResponse is the wire shape the park adapter decodes. Field names
@@ -74,16 +87,30 @@ func toTenantResponse(t tenancy.TenantOrganization) tenantResponse {
 	return resp
 }
 
-// tenantID parses the path id as an organization UUID — an opaque string to
-// park. A malformed or unrecognized id is refused identically as 404: this
-// contract has nothing to disclose about which is which.
+// tenantID parses the path id (or organization_id) as an organization UUID —
+// accepting both chi URL params and standard net/http PathValue so routes work
+// cleanly under /admin/platform/tenants/{id} and /admin/platform/organizations/{id}.
+// A malformed or unrecognized id is refused identically as 404.
 func (h *AdminTenantsHandler) tenantID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
+	raw := organizationPathParam(r, "id", "organization_id")
+	id, err := uuid.Parse(raw)
+	if err != nil || id == uuid.Nil {
 		writeError(w, http.StatusNotFound, "not_found", "No such tenant")
 		return uuid.Nil, false
 	}
 	return id, true
+}
+
+func organizationPathParam(r *http.Request, names ...string) string {
+	for _, name := range names {
+		if v := strings.TrimSpace(chi.URLParam(r, name)); v != "" {
+			return v
+		}
+		if v := strings.TrimSpace(r.PathValue(name)); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // HandleCreate handles POST /admin/tenants — idempotent on
@@ -163,13 +190,18 @@ func (h *AdminTenantsHandler) HandleGet(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, toTenantResponse(tenant))
 }
 
-// HandleUpdateLimits handles PATCH /admin/tenants/{id}/limits — a plan
-// change applied in place. A downgrade below the members in use freezes
-// the tenant organization immediately (park's product ruling) until
-// members are removed.
+// HandleUpdateLimits handles PATCH /admin/platform/organizations/{id}/limits
+// and PATCH /admin/platform/tenants/{id}/limits — a limits change applied in
+// place for any organization (both reseller-provisioned and UI-created). A
+// downgrade below the members in use freezes the organization immediately
+// until members are removed.
 func (h *AdminTenantsHandler) HandleUpdateLimits(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.tenantID(w, r)
 	if !ok {
+		return
+	}
+	if h == nil || h.limits == nil {
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant limits update is temporarily unavailable")
 		return
 	}
 	body, err := io.ReadAll(r.Body)
@@ -189,7 +221,7 @@ func (h *AdminTenantsHandler) HandleUpdateLimits(w http.ResponseWriter, r *http.
 		writeError(w, http.StatusUnprocessableEntity, "validation", "A tenant needs at least one slot")
 		return
 	}
-	tenant, err := h.store.UpdateTenantOrganizationLimits(r.Context(), id, req.Slots, req.Transcodes)
+	tenant, err := h.limits.UpdateOrganizationLimits(r.Context(), id, req.Slots, req.Transcodes)
 	if err != nil {
 		if errors.Is(err, tenancy.ErrTenantOrganizationInvalid) {
 			writeError(w, http.StatusUnprocessableEntity, "validation", "A tenant needs at least one slot")
@@ -244,7 +276,7 @@ func (h *AdminTenantsHandler) HandleDelete(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *AdminTenantsHandler) writeRepoError(w http.ResponseWriter, err error, fallback string) {
-	if errors.Is(err, tenancy.ErrTenantOrganizationNotFound) {
+	if errors.Is(err, tenancy.ErrTenantOrganizationNotFound) || errors.Is(err, tenancy.ErrOrganizationNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "No such tenant")
 		return
 	}

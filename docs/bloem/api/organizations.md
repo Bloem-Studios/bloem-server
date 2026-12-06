@@ -14,7 +14,7 @@ For the plain-language picture, read the [Organizations and administration expla
 - [OPA tenant authorization](../../architecture/opa-tenant-authorization.md)
 - [Lifecycle safety](../../architecture/bloem-lifecycle-safety.md)
 
-## Operations (133)
+## Operations (142)
 
 | Method and path | Summary |
 | --- | --- |
@@ -90,6 +90,14 @@ For the plain-language picture, read the [Organizations and administration expla
 | [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/`](#patch-apibloemv2adminplatformorganizationsid) | Change organization name or slug. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`](#get-apibloemv2adminplatformorganizationsidadult-entitlement) | Read whether an organization is entitled to the federated adult bridge. |
 | [`PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`](#put-apibloemv2adminplatformorganizationsidadult-entitlement) | Enable or disable an organization's federated adult bridge entitlement. |
+| [`GET /api/bloem/v2/admin/platform/organizations/{id}/branding`](#get-apibloemv2adminplatformorganizationsidbranding) | Read an organization's branding. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/branding`](#put-apibloemv2adminplatformorganizationsidbranding) | Change an organization's branding. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}`](#put-apibloemv2adminplatformorganizationsidbrandingassetskind) | Upload an organization's branding image. |
+| [`DELETE /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}`](#delete-apibloemv2adminplatformorganizationsidbrandingassetskind) | Remove an organization's branding image. |
+| [`GET /api/bloem/v2/admin/platform/organizations/{id}/domains`](#get-apibloemv2adminplatformorganizationsiddomains) | List an organization's registered domains. |
+| [`POST /api/bloem/v2/admin/platform/organizations/{id}/domains`](#post-apibloemv2adminplatformorganizationsiddomains) | Register a domain to an organization. |
+| [`DELETE /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}`](#delete-apibloemv2adminplatformorganizationsiddomainshost) | Unregister a domain from an organization. |
+| [`PUT /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}/primary`](#put-apibloemv2adminplatformorganizationsiddomainshostprimary) | Make a domain the organization's primary. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement`](#get-apibloemv2adminplatformorganizationsidentitlement) | Read the managed organization entitlement. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply`](#post-apibloemv2adminplatformorganizationsidentitlementapply) | Apply a pinned entitlement template. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit`](#get-apibloemv2adminplatformorganizationsidentitlementaudit) | Read organization entitlement audit history. |
@@ -99,6 +107,7 @@ For the plain-language picture, read the [Organizations and administration expla
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/libraries`](#get-apibloemv2adminplatformorganizationsidlibraries) | List platform libraries and their grant status for an organization. |
 | [`PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`](#put-apibloemv2adminplatformorganizationsidlibrariesfolder_id) | Grant a platform-owned library to an organization. |
 | [`DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}`](#delete-apibloemv2adminplatformorganizationsidlibrariesfolder_id) | Revoke a platform-owned library from an organization. |
+| [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/limits`](#patch-apibloemv2adminplatformorganizationsidlimits) | Change seats and shared conversions for any organization. |
 | [`GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#get-apibloemv2adminplatformorganizationsidmemberships) | Page an organization membership directory. |
 | [`POST /api/bloem/v2/admin/platform/organizations/{id}/memberships`](#post-apibloemv2adminplatformorganizationsidmemberships) | Create an organization membership for an existing account. |
 | [`PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}`](#patch-apibloemv2adminplatformorganizationsidmembershipsmembership_id) | Change a membership role or status. |
@@ -1842,6 +1851,204 @@ Request body (required, `application/json`): [`BloemAdultOrgEntitlementRequest`]
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
 
+### `GET /api/bloem/v2/admin/platform/organizations/{id}/branding`
+
+Read an organization's branding.
+
+Operation ID: `getBloemPlatformOrganizationBranding`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). A malformed or unknown ID is not_found. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemOrganizationBranding`](#bloemorganizationbranding) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | default_organization: the default organization uses the server's branding settings. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/branding`
+
+Change an organization's branding.
+
+Operation ID: `updateBloemPlatformOrganizationBranding`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+
+Request body (required, `application/json`): [`BloemOrganizationBrandingUpdate`](#bloemorganizationbrandingupdate).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemOrganizationBranding`](#bloemorganizationbranding) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_json: the body is not valid JSON. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | default_organization: the default organization uses the server's branding settings. |
+| 422 | [`BloemNativeError`](README.md#bloemnativeerror) | validation: invalid branding fields. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}`
+
+Upload an organization's branding image.
+
+Operation ID: `uploadBloemPlatformOrganizationBrandingAsset`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+| `kind` | path | string: `wordmark`, `mark`, `favicon`, `login_bg` | yes | Branding asset slot |
+
+Request body (required, `multipart/form-data`): [`BloemOrganizationBrandingAssetForm`](#bloemorganizationbrandingassetform).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemOrganizationBrandingAssetResponse`](#bloemorganizationbrandingassetresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: an unknown kind, a malformed form, or an unsupported image. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | default_organization: the default organization uses the server's branding settings. |
+| 413 | [`BloemNativeError`](README.md#bloemnativeerror) | too_large: the image exceeds the kind's limit. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | unavailable: asset storage is not configured. |
+
+### `DELETE /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}`
+
+Remove an organization's branding image.
+
+Operation ID: `deleteBloemPlatformOrganizationBrandingAsset`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+| `kind` | path | string: `wordmark`, `mark`, `favicon`, `login_bg` | yes | Branding asset slot |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 204 |  | No Content |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: an unknown kind. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | default_organization: the default organization uses the server's branding settings. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `GET /api/bloem/v2/admin/platform/organizations/{id}/domains`
+
+List an organization's registered domains.
+
+Operation ID: `listBloemPlatformOrganizationDomains`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). A malformed or unknown ID is not_found. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`BloemOrganizationDomainsResponse`](#bloemorganizationdomainsresponse) | OK |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `POST /api/bloem/v2/admin/platform/organizations/{id}/domains`
+
+Register a domain to an organization.
+
+Operation ID: `addBloemPlatformOrganizationDomain`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+
+Request body (required, `application/json`): [`BloemOrganizationDomainRequest`](#bloemorganizationdomainrequest).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 201 | [`BloemOrganizationDomainResponse`](#bloemorganizationdomainresponse) | Created |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_json: the body is not valid JSON. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | domain_taken: the host is already registered. |
+| 422 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_host: a host is a lower-case name with at least one dot, without scheme, port or path. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `DELETE /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}`
+
+Unregister a domain from an organization.
+
+Operation ID: `removeBloemPlatformOrganizationDomain`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+| `host` | path | string | yes | A host registered to the organization, such as main.example.com. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 204 |  | No Content |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization, or it has no such domain. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
+### `PUT /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}/primary`
+
+Make a domain the organization's primary.
+
+Operation ID: `setBloemPlatformOrganizationPrimaryDomain`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The organization ID (UUID). |
+| `host` | path | string | yes | A host registered to the organization, such as main.example.com. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 204 |  | No Content |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization, or it has no such domain. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
+
 ### `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement`
 
 Read the managed organization entitlement.
@@ -2049,6 +2256,32 @@ Requires a current platform administrative context, except where the security al
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the context is not platform-scoped or its account is no longer a platform administrator; organization_suspended: an organization context names a suspended organization or membership. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: resource is invalid, absent or hidden from this administrative scope. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authorization or the administration store is unavailable. |
+
+### `PATCH /api/bloem/v2/admin/platform/organizations/{id}/limits`
+
+Change seats and shared conversions for any organization.
+
+Operation ID: `updateBloemPlatformOrganizationLimits`.
+Credentials: `bloemPlatformContext`; or `bearerAuth`.
+
+Requires a Platform administrative context or an enabled administrator's unscoped API key; scoped keys, organization contexts and account sessions are refused, and the account is checked again on every request.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The tenant's organization ID (UUID). |
+
+Request body (required, `application/json`): [`BloemTenantLimits`](#bloemtenantlimits).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`TenantResponse`](#tenantresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_json: the body is not valid JSON. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer current; unauthorized: the API key is invalid or its account is disabled. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: the credential is neither a Platform context nor an administrator's unscoped API key, or the account is no longer an enabled administrator. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: no such organization (a malformed ID answers the same). |
+| 422 | [`BloemNativeError`](README.md#bloemnativeerror) | validation: slots must be at least 1 and transcodes 0 or more. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the operation failed; details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable or service_unavailable: the credential or the account could not be checked. |
 
 ### `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships`
 
@@ -3869,6 +4102,12 @@ Type: object.
 | `default_theme` | string | yes |  |
 | `login_subtitle` | string | yes |  |
 | `server_name` | string | yes |  |
+
+### BloemOrganizationBrandingAssetForm
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string (binary) | yes | The image: PNG, JPEG or WebP for every kind; favicon also accepts ICO and SVG. Per-kind caps: 8 MiB (wordmark, mark), 1 MiB (favicon), 12 MiB (login_bg). |
 
 ### BloemOrganizationBrandingAssetResponse
 

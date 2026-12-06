@@ -138,14 +138,16 @@ func (p entitlementPolicyJSON) policy() entitlements.Policy {
 }
 
 type entitlementTemplateJSON struct {
-	Key       string                `json:"key"`
-	Name      string                `json:"name"`
-	Revision  int64                 `json:"revision"`
-	Enabled   bool                  `json:"enabled"`
-	Archived  bool                  `json:"archived"`
-	Status    string                `json:"status"`
-	Policy    entitlementPolicyJSON `json:"policy"`
-	CreatedAt time.Time             `json:"created_at"`
+	Key                string                `json:"key"`
+	Name               string                `json:"name"`
+	Revision           int64                 `json:"revision"`
+	Enabled            bool                  `json:"enabled"`
+	Archived           bool                  `json:"archived"`
+	Status             string                `json:"status"`
+	Policy             entitlementPolicyJSON `json:"policy"`
+	CreatedAt          time.Time             `json:"created_at"`
+	OrganizationCount  int                   `json:"organization_count"`
+	DirectAccountCount int                   `json:"direct_account_count"`
 }
 
 func templateToJSON(item entitlements.Template) entitlementTemplateJSON {
@@ -158,6 +160,7 @@ func templateToJSON(item entitlements.Template) entitlementTemplateJSON {
 	return entitlementTemplateJSON{
 		Key: item.Key, Name: item.Name, Revision: item.Revision, Enabled: item.Enabled,
 		Archived: item.Archived, Status: status, Policy: policyToJSON(item.Policy), CreatedAt: item.CreatedAt,
+		OrganizationCount: item.OrganizationCount, DirectAccountCount: item.DirectAccountCount,
 	}
 }
 

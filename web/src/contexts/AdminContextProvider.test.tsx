@@ -507,4 +507,67 @@ describe("AdminContextProvider", () => {
     await userEvent.click(screen.getByRole("button", { name: "Switch to Org C" }));
     expect(await screen.findByRole("heading", { name: "Org C" })).toBeInTheDocument();
   });
+
+  it("preserves compatible organization sub-routes when switching between organizations", async () => {
+    window.localStorage.setItem("silo-admin-context", "organization:org-a");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/bloem/v2/organizations") return Promise.resolve(organizationsResponse());
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          scope?: string;
+          organization_id?: string;
+        };
+        if (body.scope === "platform") return Promise.resolve(sessionResponse("platform"));
+        return Promise.resolve(
+          sessionResponse(
+            body.organization_id === "org-b" ? "organization:org-b" : "organization:org-a",
+          ),
+        );
+      }),
+    );
+
+    function PeopleHarness() {
+      const context = useAdminContext();
+      return (
+        <>
+          <h1 tabIndex={-1}>{context.active?.name ?? "Choose context"}</h1>
+          <span data-testid="subroute-marker">People page</span>
+          <button type="button" onClick={() => void context.switchContext("organization:org-b")}>
+            Switch to Org B
+          </button>
+          <button type="button" onClick={() => void context.switchContext("platform")}>
+            Switch to Platform
+          </button>
+        </>
+      );
+    }
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/admin/organization/people"]}>
+          <AdminContextProvider user={platformAdmin}>
+            <Routes>
+              <Route path="/admin" element={<h1>Platform overview</h1>} />
+              <Route element={<OrganizationContextGuard />}>
+                <Route path="/admin/organization/people" element={<PeopleHarness />} />
+              </Route>
+            </Routes>
+          </AdminContextProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Org A" })).toBeInTheDocument();
+    expect(screen.getByTestId("subroute-marker")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch to Org B" }));
+    expect(await screen.findByRole("heading", { name: "Org B" })).toBeInTheDocument();
+    expect(screen.getByTestId("subroute-marker")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch to Platform" }));
+    expect(await screen.findByRole("heading", { name: "Platform overview" })).toBeInTheDocument();
+  });
 });

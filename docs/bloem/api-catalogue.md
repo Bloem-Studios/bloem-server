@@ -9,7 +9,7 @@ artifacts; it is not a complete router inventory or evidence of live deployment.
 | Surface | Typed operations | Contract and usage |
 | --- | ---: | --- |
 | Silo native `/api/v2` | 1088 | [OpenAPI](../../contracts/api/v2/openapi.json); [interactive viewer](overlays/api-docs.md) |
-| Bloem extensions `/api/bloem/v2` | 342 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
+| Bloem extensions `/api/bloem/v2` | 355 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
 
 OpenAPI documents typed operations, including separately described raw transports.
 The inventory also observes mount adapters and all-method chi handlers. A dispatcher
@@ -198,6 +198,14 @@ security declaration and the wire reference before sending credentials or mutati
 | `PATCH /api/bloem/v2/admin/platform/organizations/{id}/` | `updateBloemPlatformOrganization` | Change organization name or slug. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement` | `getBloemPlatformOrganizationAdultEntitlement` | Read whether an organization is entitled to the federated adult bridge. |
 | `PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement` | `setBloemPlatformOrganizationAdultEntitlement` | Enable or disable an organization's federated adult bridge entitlement. |
+| `GET /api/bloem/v2/admin/platform/organizations/{id}/branding` | `getBloemPlatformOrganizationBranding` | Read an organization's branding. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/branding` | `updateBloemPlatformOrganizationBranding` | Change an organization's branding. |
+| `DELETE /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}` | `deleteBloemPlatformOrganizationBrandingAsset` | Remove an organization's branding image. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/branding/assets/{kind}` | `uploadBloemPlatformOrganizationBrandingAsset` | Upload an organization's branding image. |
+| `GET /api/bloem/v2/admin/platform/organizations/{id}/domains` | `listBloemPlatformOrganizationDomains` | List an organization's registered domains. |
+| `POST /api/bloem/v2/admin/platform/organizations/{id}/domains` | `addBloemPlatformOrganizationDomain` | Register a domain to an organization. |
+| `DELETE /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}` | `removeBloemPlatformOrganizationDomain` | Unregister a domain from an organization. |
+| `PUT /api/bloem/v2/admin/platform/organizations/{id}/domains/{host}/primary` | `setBloemPlatformOrganizationPrimaryDomain` | Make a domain the organization's primary. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement` | `getBloemPlatformOrganizationEntitlement` | Read the managed organization entitlement. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/entitlement/apply` | `applyBloemOrganizationEntitlement` | Apply a pinned entitlement template. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/entitlement/audit` | `listBloemPlatformOrganizationEntitlementAudit` | Read organization entitlement audit history. |
@@ -207,6 +215,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/libraries` | `listBloemPlatformOrganizationLibraries` | List platform libraries and their grant status for an organization. |
 | `DELETE /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}` | `revokeBloemPlatformOrganizationLibrary` | Revoke a platform-owned library from an organization. |
 | `PUT /api/bloem/v2/admin/platform/organizations/{id}/libraries/{folder_id}` | `grantBloemPlatformOrganizationLibrary` | Grant a platform-owned library to an organization. |
+| `PATCH /api/bloem/v2/admin/platform/organizations/{id}/limits` | `updateBloemPlatformOrganizationLimits` | Change seats and shared conversions for any organization. |
 | `GET /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `listBloemPlatformOrganizationMemberships` | Page an organization membership directory. |
 | `POST /api/bloem/v2/admin/platform/organizations/{id}/memberships` | `createBloemPlatformOrganizationMembership` | Create an organization membership for an existing account. |
 | `PATCH /api/bloem/v2/admin/platform/organizations/{id}/memberships/{membership_id}` | `updateBloemPlatformOrganizationMembership` | Change a membership role or status. |
@@ -315,6 +324,8 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/ebook-requests/{id}` | `getBloemEbookRequest` | Read an ebook request owned by this profile. |
 | `POST /api/bloem/v2/ebook-requests/{id}/cancel` | `cancelBloemEbookRequest` | Withdraw a pending or approved ebook request locally. |
 | `GET /api/bloem/v2/ebooks/{content_id}/export` | `exportBloemEbook` | Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics. |
+| `GET /api/bloem/v2/livetv/admin/channels/health` | `listBloemLiveTVChannelHealth` | Read in-memory tune and probe health status for Live TV channels. |
+| `POST /api/bloem/v2/livetv/admin/channels/{id}/test` | `probeBloemLiveTVChannel` | Run a bounded upstream connectivity probe for a Live TV channel. |
 | `GET /api/bloem/v2/livetv/capability` | `getBloemLiveTVCapability` | Whether this build and viewer support Live TV and a channel is available. |
 | `GET /api/bloem/v2/livetv/channels` | `listBloemLiveTVChannels` | The channel lineup this viewer may watch. |
 | `PATCH /api/bloem/v2/livetv/channels/{channelId}` | `patchBloemLiveTVChannel` | Change channel enablement, number override or guide mapping. |
@@ -327,10 +338,12 @@ security declaration and the wire reference before sending credentials or mutati
 | `DELETE /api/bloem/v2/livetv/guide-sources/{sourceId}` | `deleteBloemLiveTVGuideSource` | Delete a guide source. |
 | `PATCH /api/bloem/v2/livetv/guide-sources/{sourceId}` | `updateBloemLiveTVGuideSource` | Merge supplied guide-source fields with current configuration. |
 | `POST /api/bloem/v2/livetv/guide-sources/{sourceId}/sync` | `syncBloemLiveTVGuideSource` | Synchronize a saved guide source. |
+| `GET /api/bloem/v2/livetv/guide/search` | `searchBloemLiveTVGuide` | Search upcoming and airing Live TV guide programs across enabled channels. |
 | `GET /api/bloem/v2/livetv/live-hls/{playbackId}/{name}` | `getBloemLiveTVHLSMedia` | Fetch a session-bound HLS playlist or MPEG-TS segment. |
 | `GET /api/bloem/v2/livetv/programs/{programId}` | `getBloemLiveTVProgram` | Read a guide program. |
 | `GET /api/bloem/v2/livetv/recordings` | `listBloemLiveTVRecordings` | List recordings visible to this viewer. |
 | `POST /api/bloem/v2/livetv/recordings` | `scheduleBloemLiveTVRecording` | Schedule a guide-program or manual recording. |
+| `GET /api/bloem/v2/livetv/recordings/conflicts` | `checkBloemLiveTVRecordingConflicts` | Check whether scheduling a recording in a window would exceed the channel tuner or provider connection limit. |
 | `DELETE /api/bloem/v2/livetv/recordings/{recordingId}` | `cancelBloemLiveTVRecording` | Cancel an owned recording and return its updated record. |
 | `GET /api/bloem/v2/livetv/series-rules` | `listBloemLiveTVSeriesRules` | List viewer-owned DVR series rules. |
 | `POST /api/bloem/v2/livetv/series-rules` | `createBloemLiveTVSeriesRule` | Create a viewer-owned DVR series rule. |

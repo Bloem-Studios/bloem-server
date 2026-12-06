@@ -84,6 +84,7 @@ func platformEntitlementRouter(handler *EntitlementTemplatesHandler, authorized 
 	router.Post("/organizations/{id}/entitlement/dry-run", handler.HandleOrganizationDryRun)
 	router.Post("/organizations/{id}/entitlement/apply", handler.HandleOrganizationApply)
 	router.Get("/entitlement-templates", handler.HandleList)
+	router.Get("/entitlement-templates/{key}", handler.HandleGet)
 	return router
 }
 
@@ -242,6 +243,65 @@ func TestEntitlementApplyRejectsStalePreview(t *testing.T) {
 	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "confirmation_stale") {
 		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
 	}
+}
+
+func TestEntitlementTemplateBlastRadiusJSON(t *testing.T) {
+	t.Run("unused template serializes zero blast-radius counts", func(t *testing.T) {
+		store := &entitlementHandlerStoreStub{
+			template: entitlements.Template{Key: "unused-plan", Name: "Unused", Revision: 1, Enabled: true},
+		}
+		router := platformEntitlementRouter(NewEntitlementTemplatesHandler(store, []byte("secret")), true)
+
+		listRec := httptest.NewRecorder()
+		router.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/entitlement-templates", nil))
+		if listRec.Code != http.StatusOK {
+			t.Fatalf("list status = %d; body=%s", listRec.Code, listRec.Body.String())
+		}
+		rawList := listRec.Body.String()
+		if !strings.Contains(rawList, `"organization_count":0`) || !strings.Contains(rawList, `"direct_account_count":0`) {
+			t.Fatalf("expected explicit zero blast-radius counts in list JSON, got %s", rawList)
+		}
+	})
+
+	t.Run("assigned template serializes organization and direct account counts on list and get", func(t *testing.T) {
+		store := &entitlementHandlerStoreStub{
+			template: entitlements.Template{
+				Key:                "pro-plan",
+				Name:               "Pro",
+				Revision:           2,
+				Enabled:            true,
+				OrganizationCount:  5,
+				DirectAccountCount: 19,
+			},
+		}
+		router := platformEntitlementRouter(NewEntitlementTemplatesHandler(store, []byte("secret")), true)
+
+		listRec := httptest.NewRecorder()
+		router.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/entitlement-templates", nil))
+		if listRec.Code != http.StatusOK {
+			t.Fatalf("list status = %d; body=%s", listRec.Code, listRec.Body.String())
+		}
+		var listPayload struct {
+			Templates []entitlementTemplateJSON `json:"templates"`
+		}
+		requireJSONDecode(t, listRec.Body, &listPayload)
+		if len(listPayload.Templates) != 1 || listPayload.Templates[0].OrganizationCount != 5 || listPayload.Templates[0].DirectAccountCount != 19 {
+			t.Fatalf("list payload = %+v", listPayload)
+		}
+
+		getRec := httptest.NewRecorder()
+		router.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/entitlement-templates/pro-plan", nil))
+		if getRec.Code != http.StatusOK {
+			t.Fatalf("get status = %d; body=%s", getRec.Code, getRec.Body.String())
+		}
+		var getPayload struct {
+			Template entitlementTemplateJSON `json:"template"`
+		}
+		requireJSONDecode(t, getRec.Body, &getPayload)
+		if getPayload.Template.OrganizationCount != 5 || getPayload.Template.DirectAccountCount != 19 {
+			t.Fatalf("get payload = %+v", getPayload)
+		}
+	})
 }
 
 func requireJSONDecode(t *testing.T, body interface{ Read([]byte) (int, error) }, value any) {

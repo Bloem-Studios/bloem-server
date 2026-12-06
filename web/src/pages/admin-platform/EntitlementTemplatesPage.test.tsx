@@ -612,4 +612,23 @@ describe("AccountEntitlementPanel", () => {
     expect(screen.getByText("Premium")).toBeInTheDocument();
     expect(screen.queryByText("Standard")).not.toBeInTheDocument();
   });
+
+  it("renders optional blast-radius organization and direct-account badges when provided", async () => {
+    const withCounts = {
+      ...standard,
+      organization_count: 4,
+      direct_account_count: 1,
+    };
+    vi.mocked(adminV2Api).mockImplementation(async (path) => {
+      if (String(path).endsWith("/entitlement-templates")) {
+        return { templates: [withCounts, premium] } as never;
+      }
+      return { libraries: [] } as never;
+    });
+
+    renderWithQuery(<EntitlementTemplatesPage />);
+    expect(await screen.findByText("Standard")).toBeInTheDocument();
+    expect(screen.getByText("4 organizations")).toBeInTheDocument();
+    expect(screen.getByText("1 direct account")).toBeInTheDocument();
+  });
 });

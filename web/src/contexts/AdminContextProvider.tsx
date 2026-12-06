@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Navigate, Outlet, useNavigate } from "react-router";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AdminV2ClientError,
@@ -61,6 +61,7 @@ function buildAdminContexts(
       key: `organization:${organization.id}`,
       scope: "organization",
       organizationId: organization.id,
+      slug: organization.slug,
       name: organization.name,
       status: "active",
       authority: canUsePlatform ? "platform_admin" : "organization_admin",
@@ -91,8 +92,42 @@ function persistContextKey(key: AdminContextKey | null): void {
   }
 }
 
+const PRESERVABLE_ORGANIZATION_SUBROUTES = new Set([
+  "/admin/organization",
+  "/admin/organization/people",
+  "/admin/organization/policy-cohorts",
+  "/admin/organization/access-groups",
+  "/admin/organization/libraries",
+  "/admin/organization/invitations",
+  "/admin/organization/policy-decisions",
+  "/admin/organization/storage",
+  "/admin/organization/activity",
+]);
+
 function overviewFor(context: AdminContextSummary): string {
   return context.scope === "platform" ? "/admin" : "/admin/organization";
+}
+
+/**
+ * Resolves the navigation target after switching admin contexts.
+ * Preserves compatible static organization sub-routes when moving between
+ * two organizations, and falls back to the target scope's overview otherwise.
+ */
+export function resolveContextSwitchTarget(
+  previous: AdminContextSummary | null,
+  next: AdminContextSummary,
+  currentPathname: string,
+): string {
+  if (previous?.scope === "organization" && next.scope === "organization") {
+    const normalized =
+      currentPathname.length > 1 && currentPathname.endsWith("/")
+        ? currentPathname.slice(0, -1)
+        : currentPathname;
+    if (PRESERVABLE_ORGANIZATION_SUBROUTES.has(normalized)) {
+      return normalized;
+    }
+  }
+  return overviewFor(next);
 }
 
 function focusPageHeading(): void {
@@ -123,6 +158,8 @@ export function AdminContextProvider({
     platformAuthority ?? (user === undefined ? actingAdmin : user?.role === "admin");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const pathnameRef = useRef(location.pathname);
   const [available, setAvailable] = useState<AdminContextSummary[]>([]);
   const [active, setActive] = useState<AdminContextSummary | null>(null);
   const [switching, setSwitching] = useState(true);
@@ -136,6 +173,10 @@ export function AdminContextProvider({
   const controllerRef = useRef<AbortController | null>(null);
   const refreshControllerRef = useRef<AbortController | null>(null);
   const refreshPromiseRef = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   useEffect(() => {
     activeRef.current = active;
@@ -167,6 +208,7 @@ export function AdminContextProvider({
             const nextActive: AdminContextSummary = {
               ...currentActive,
               name: matched.name,
+              slug: matched.slug ?? currentActive.slug,
               status: matched.status,
               policyRevision: matched.policyRevision,
               securityRevision: matched.securityRevision,
@@ -256,13 +298,19 @@ export function AdminContextProvider({
       try {
         const session = await mintAdminContextSession(key, getAccessToken(), controller.signal);
         if (transition !== transitionRef.current || controller.signal.aborted) return;
-        activateAdminV2Context(session.accessToken, session.context.key);
-        setActive(session.context);
-        activeRef.current = session.context;
-        persistContextKey(session.context.key);
+        const resolvedContext: AdminContextSummary = {
+          ...session.context,
+          slug: session.context.slug ?? target.slug,
+        };
+        activateAdminV2Context(session.accessToken, resolvedContext.key);
+        setActive(resolvedContext);
+        activeRef.current = resolvedContext;
+        persistContextKey(resolvedContext.key);
         setSwitching(false);
         beforeNavigate?.();
-        navigate(overviewFor(session.context), { replace: true });
+        navigate(resolveContextSwitchTarget(previous, resolvedContext, pathnameRef.current), {
+          replace: true,
+        });
         focusPageHeading();
       } catch (error) {
         if (controller.signal.aborted || transition !== transitionRef.current) return;
@@ -385,10 +433,14 @@ export function AdminContextProvider({
           controller.signal,
         );
         if (controller.signal.aborted || transition !== transitionRef.current) return;
-        activateAdminV2Context(session.accessToken, session.context.key);
-        setActive(session.context);
-        activeRef.current = session.context;
-        persistContextKey(session.context.key);
+        const resolvedContext: AdminContextSummary = {
+          ...session.context,
+          slug: session.context.slug ?? initial.slug,
+        };
+        activateAdminV2Context(session.accessToken, resolvedContext.key);
+        setActive(resolvedContext);
+        activeRef.current = resolvedContext;
+        persistContextKey(resolvedContext.key);
         setFailure(null);
         setSwitching(false);
       })

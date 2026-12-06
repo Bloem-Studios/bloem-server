@@ -176,9 +176,22 @@ func (t *stubPlatformLibTx) Exec(_ context.Context, sql string, _ ...any) (pgcon
 		return pgconn.NewCommandTag(cmdTag("UPDATE", t.invitationsPruned)), nil
 	case strings.Contains(sql, "DELETE FROM user_profile_allowed_libraries"):
 		return pgconn.NewCommandTag("DELETE 1"), nil
+	case strings.Contains(sql, "INSERT INTO bloem_organization_libraries"):
+		return pgconn.NewCommandTag("INSERT 0 1"), nil
+	case strings.Contains(sql, "DELETE FROM bloem_organization_libraries"):
+		return pgconn.NewCommandTag("DELETE 1"), nil
 	default:
 		return pgconn.NewCommandTag("UPDATE 0"), nil
 	}
+}
+
+func hasExecSQL(sqls []string, substr string) bool {
+	for _, s := range sqls {
+		if strings.Contains(s, substr) {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdTag(verb string, n int64) string {
@@ -226,21 +239,21 @@ func TestPlatformLibraryListAndValidationUnit(t *testing.T) {
 	}
 }
 
+func newStubPlatformFolderTx(policyRevision int64, ownerKind OwnerKind, existing *LibraryEntitlement) *stubPlatformLibTx {
+	return &stubPlatformLibTx{
+		orgExists: true, policyRevision: policyRevision, folderExists: true,
+		folderName: "Platform Movies", folderType: "movies",
+		folderOwnerID: uuid.New(), folderOwnerKind: ownerKind, existingEnt: existing,
+	}
+}
+
 func TestGrantPlatformLibraryInTxUnit(t *testing.T) {
 	ctx := context.Background()
 	orgID := uuid.New()
 	actorID := 42
 
 	t.Run("rejects private organization library", func(t *testing.T) {
-		tx := &stubPlatformLibTx{
-			orgExists:       true,
-			policyRevision:  3,
-			folderExists:    true,
-			folderName:      "Private",
-			folderType:      "movies",
-			folderOwnerID:   uuid.New(),
-			folderOwnerKind: OwnerOrganization,
-		}
+		tx := newStubPlatformFolderTx(3, OwnerOrganization, nil)
 		if _, err := grantPlatformLibraryInTx(ctx, tx, orgID, 5, &actorID, nil); !errors.Is(err, ErrNotPlatformLibrary) {
 			t.Fatalf("err = %v, want ErrNotPlatformLibrary", err)
 		}
@@ -258,16 +271,8 @@ func TestGrantPlatformLibraryInTxUnit(t *testing.T) {
 
 	t.Run("fresh grant inserts entitlement and bumps policy revision", func(t *testing.T) {
 		entID := uuid.New()
-		tx := &stubPlatformLibTx{
-			orgExists:       true,
-			policyRevision:  3,
-			folderExists:    true,
-			folderName:      "Platform Movies",
-			folderType:      "movies",
-			folderOwnerID:   orgID,
-			folderOwnerKind: OwnerPlatform,
-			insertedEntID:   entID,
-		}
+		tx := newStubPlatformFolderTx(3, OwnerPlatform, nil)
+		tx.insertedEntID = entID
 		got, err := grantPlatformLibraryInTx(ctx, tx, orgID, 7, &actorID, nil)
 		if err != nil {
 			t.Fatalf("grant: %v", err)
@@ -275,20 +280,14 @@ func TestGrantPlatformLibraryInTxUnit(t *testing.T) {
 		if !got.Library.Granted || got.Library.Entitlement == nil || got.Library.Entitlement.ID != entID || got.PolicyRevision != 4 {
 			t.Fatalf("got = %+v", got)
 		}
+		if !hasExecSQL(tx.execSQLs, "INSERT INTO bloem_organization_libraries") || !hasExecSQL(tx.execSQLs, "DO UPDATE") {
+			t.Fatalf("expected bloem_organization_libraries upsert, got execSQLs=%v", tx.execSQLs)
+		}
 	})
 
 	t.Run("active grant is idempotent without bumping revision", func(t *testing.T) {
 		existing := &LibraryEntitlement{ID: uuid.New(), OrganizationID: orgID, Status: EntitlementActive, SecurityRevision: 2}
-		tx := &stubPlatformLibTx{
-			orgExists:       true,
-			policyRevision:  4,
-			folderExists:    true,
-			folderName:      "Platform Movies",
-			folderType:      "movies",
-			folderOwnerID:   uuid.New(),
-			folderOwnerKind: OwnerPlatform,
-			existingEnt:     existing,
-		}
+		tx := newStubPlatformFolderTx(4, OwnerPlatform, existing)
 		got, err := grantPlatformLibraryInTx(ctx, tx, orgID, 7, &actorID, nil)
 		if err != nil {
 			t.Fatalf("idempotent grant: %v", err)
@@ -296,26 +295,23 @@ func TestGrantPlatformLibraryInTxUnit(t *testing.T) {
 		if !got.Library.Granted || got.PolicyRevision != 4 || tx.bumpedRevision {
 			t.Fatalf("got = %+v bumped=%v, want unchanged policy revision 4", got, tx.bumpedRevision)
 		}
+		if !hasExecSQL(tx.execSQLs, "INSERT INTO bloem_organization_libraries") || !hasExecSQL(tx.execSQLs, "DO NOTHING") {
+			t.Fatalf("expected bloem_organization_libraries DO NOTHING sync on idempotent grant, got execSQLs=%v", tx.execSQLs)
+		}
 	})
 
 	t.Run("suspended grant is reactivated and bumps revision", func(t *testing.T) {
 		existing := &LibraryEntitlement{ID: uuid.New(), OrganizationID: orgID, Status: EntitlementSuspended, SecurityRevision: 2}
-		tx := &stubPlatformLibTx{
-			orgExists:       true,
-			policyRevision:  4,
-			folderExists:    true,
-			folderName:      "Platform Movies",
-			folderType:      "movies",
-			folderOwnerID:   uuid.New(),
-			folderOwnerKind: OwnerPlatform,
-			existingEnt:     existing,
-		}
+		tx := newStubPlatformFolderTx(4, OwnerPlatform, existing)
 		got, err := grantPlatformLibraryInTx(ctx, tx, orgID, 7, &actorID, nil)
 		if err != nil {
 			t.Fatalf("reactivate grant: %v", err)
 		}
 		if !got.Library.Granted || got.Library.Entitlement.Status != EntitlementActive || got.Library.Entitlement.SecurityRevision != 3 || got.PolicyRevision != 5 {
 			t.Fatalf("got = %+v", got)
+		}
+		if !hasExecSQL(tx.execSQLs, "INSERT INTO bloem_organization_libraries") || !hasExecSQL(tx.execSQLs, "DO UPDATE") {
+			t.Fatalf("expected bloem_organization_libraries upsert on reactivate, got execSQLs=%v", tx.execSQLs)
 		}
 	})
 }
@@ -344,6 +340,9 @@ func TestRevokePlatformLibraryInTxUnit(t *testing.T) {
 		}
 		if !tx.bumpedRevision {
 			t.Fatal("expected policy_revision bump on revoke")
+		}
+		if !hasExecSQL(tx.execSQLs, "DELETE FROM bloem_organization_libraries") {
+			t.Fatalf("expected bloem_organization_libraries delete on revoke, got execSQLs=%v", tx.execSQLs)
 		}
 	})
 
@@ -377,6 +376,17 @@ func TestRevokePlatformLibraryInTxUnit(t *testing.T) {
 	})
 }
 
+func assertOrgLibraryMirrorRow(t *testing.T, fixture resourceTenancyFixture, orgID uuid.UUID, folderID int64, want bool) {
+	t.Helper()
+	var present bool
+	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT EXISTS (SELECT 1 FROM bloem_organization_libraries WHERE organization_id = $1 AND folder_id = $2)`, orgID, folderID).Scan(&present); err != nil {
+		t.Fatalf("check bloem_organization_libraries: %v", err)
+	}
+	if present != want {
+		t.Fatalf("bloem_organization_libraries present=%v, want %v (org=%s folder=%d)", present, want, orgID, folderID)
+	}
+}
+
 func TestPlatformLibraryGrantAndRevokeLifecycleDB(t *testing.T) {
 	fixture := newResourceTenancyFixture(t)
 	store := NewStore(fixture.pool)
@@ -384,7 +394,6 @@ func TestPlatformLibraryGrantAndRevokeLifecycleDB(t *testing.T) {
 	platformFolderID := fixture.platformFolder.ID
 	privateFolderID := fixture.organizationFolder.ID
 
-	// Private org library must be rejected for grant and revoke.
 	if _, err := store.GrantPlatformLibrary(fixture.ctx, orgID, privateFolderID, Actor{Service: "platform-test"}); !errors.Is(err, ErrNotPlatformLibrary) {
 		t.Fatalf("grant private folder err = %v, want ErrNotPlatformLibrary", err)
 	}
@@ -392,7 +401,6 @@ func TestPlatformLibraryGrantAndRevokeLifecycleDB(t *testing.T) {
 		t.Fatalf("revoke private folder err = %v, want ErrNotPlatformLibrary", err)
 	}
 
-	// Initially ungranted in list.
 	beforeList, err := store.ListPlatformLibrariesForOrganization(fixture.ctx, orgID)
 	if err != nil {
 		t.Fatalf("ListPlatformLibrariesForOrganization: %v", err)
@@ -413,56 +421,35 @@ func TestPlatformLibraryGrantAndRevokeLifecycleDB(t *testing.T) {
 		t.Fatalf("foundPlatform=%v foundPrivate=%v", foundPlatform, foundPrivate)
 	}
 
-	// Grant platform library -> becomes visible in AvailableMediaFolderIDs and list.
 	granted, err := store.GrantPlatformLibrary(fixture.ctx, orgID, platformFolderID, Actor{Service: "platform-test"})
-	if err != nil {
-		t.Fatalf("GrantPlatformLibrary: %v", err)
+	if err != nil || !granted.Library.Granted || granted.Library.Entitlement == nil || granted.Library.Entitlement.Status != EntitlementActive {
+		t.Fatalf("GrantPlatformLibrary = %+v err=%v", granted, err)
 	}
-	if !granted.Library.Granted || granted.Library.Entitlement == nil || granted.Library.Entitlement.Status != EntitlementActive {
-		t.Fatalf("granted = %+v", granted)
-	}
+	assertOrgLibraryMirrorRow(t, fixture, orgID, platformFolderID, true)
 
-	// Repeating GrantPlatformLibrary is idempotent and leaves policy_revision unchanged.
 	grantedAgain, err := store.GrantPlatformLibrary(fixture.ctx, orgID, platformFolderID, Actor{Service: "platform-test"})
-	if err != nil {
-		t.Fatalf("idempotent GrantPlatformLibrary: %v", err)
-	}
-	if grantedAgain.PolicyRevision != granted.PolicyRevision || grantedAgain.Library.Entitlement.ID != granted.Library.Entitlement.ID {
-		t.Fatalf("idempotent grant drifted: first=%+v second=%+v", granted, grantedAgain)
+	if err != nil || grantedAgain.PolicyRevision != granted.PolicyRevision || grantedAgain.Library.Entitlement.ID != granted.Library.Entitlement.ID {
+		t.Fatalf("idempotent grant drifted: first=%+v second=%+v err=%v", granted, grantedAgain, err)
 	}
 
-	// Add an access group referencing the granted platform folder in this org.
 	var groupID int64
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		INSERT INTO access_groups (organization_id, name, library_ids)
-		VALUES ($1, 'Scoped Platform Library Group', ARRAY[$2::integer])
-		RETURNING id`, orgID, platformFolderID).Scan(&groupID); err != nil {
+	if err := fixture.pool.QueryRow(fixture.ctx, `INSERT INTO access_groups (organization_id, name, library_ids) VALUES ($1, 'Scoped Platform Library Group', ARRAY[$2::integer]) RETURNING id`, orgID, platformFolderID).Scan(&groupID); err != nil {
 		t.Fatalf("create scoped access group: %v", err)
 	}
 
-	// Revoke platform library -> prunes access_group library_ids to '{}' (NOT NULL!) and bumps policy_revision.
 	revoked, err := store.RevokePlatformLibrary(fixture.ctx, orgID, platformFolderID)
-	if err != nil {
-		t.Fatalf("RevokePlatformLibrary: %v", err)
+	if err != nil || !revoked.Revoked || revoked.AccessGroupsPruned != 1 || revoked.PolicyRevision != granted.PolicyRevision+1 {
+		t.Fatalf("revoked = %+v err=%v", revoked, err)
 	}
-	if !revoked.Revoked || revoked.AccessGroupsPruned != 1 || revoked.PolicyRevision != granted.PolicyRevision+1 {
-		t.Fatalf("revoked = %+v, want revoked=true groupsPruned=1 policyRevision=%d", revoked, granted.PolicyRevision+1)
-	}
+	assertOrgLibraryMirrorRow(t, fixture, orgID, platformFolderID, false)
 
 	var remaining []int32
-	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT library_ids FROM access_groups WHERE id = $1`, groupID).Scan(&remaining); err != nil {
-		t.Fatalf("read pruned access group: %v", err)
-	}
-	if remaining == nil || len(remaining) != 0 {
-		t.Fatalf("pruned library_ids = %#v, want non-nil empty slice", remaining)
+	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT library_ids FROM access_groups WHERE id = $1`, groupID).Scan(&remaining); err != nil || remaining == nil || len(remaining) != 0 {
+		t.Fatalf("pruned library_ids = %#v err=%v, want non-nil empty slice", remaining, err)
 	}
 
-	// Repeating RevokePlatformLibrary is idempotent and leaves policy_revision unchanged.
 	revokedAgain, err := store.RevokePlatformLibrary(fixture.ctx, orgID, platformFolderID)
-	if err != nil {
-		t.Fatalf("idempotent RevokePlatformLibrary: %v", err)
-	}
-	if revokedAgain.Revoked || revokedAgain.PolicyRevision != revoked.PolicyRevision {
-		t.Fatalf("idempotent revoke = %+v, want revoked=false policyRevision=%d", revokedAgain, revoked.PolicyRevision)
+	if err != nil || revokedAgain.Revoked || revokedAgain.PolicyRevision != revoked.PolicyRevision {
+		t.Fatalf("idempotent revoke = %+v err=%v", revokedAgain, err)
 	}
 }

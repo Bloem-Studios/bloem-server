@@ -50,6 +50,7 @@ func tenantTestServer(t *testing.T) (*httptest.Server, *pgxpool.Pool) {
 	r.Get("/api/bloem/v2/admin/platform/tenants", handler.HandleList)
 	r.Get("/api/bloem/v2/admin/platform/tenants/{id}", handler.HandleGet)
 	r.Patch("/api/bloem/v2/admin/platform/tenants/{id}/limits", handler.HandleUpdateLimits)
+	r.Patch("/api/bloem/v2/admin/platform/organizations/{id}/limits", handler.HandleUpdateLimits)
 	r.Post("/api/bloem/v2/admin/platform/tenants/{id}/freeze", handler.HandleFreeze)
 	r.Post("/api/bloem/v2/admin/platform/tenants/{id}/thaw", handler.HandleThaw)
 	r.Delete("/api/bloem/v2/admin/platform/tenants/{id}", handler.HandleDelete)
@@ -217,5 +218,42 @@ func TestTenantRetirementWithoutMemberServiceIsTenantUnavailable(t *testing.T) {
 	}
 	if rec.Code != http.StatusServiceUnavailable || body.Error != "tenant_unavailable" {
 		t.Fatalf("status %d error %q; want 503 tenant_unavailable", rec.Code, body.Error)
+	}
+}
+
+func TestCanonicalOrganizationLimitsWorksForNonResellerOrganizationDB(t *testing.T) {
+	server, pool := tenantTestServer(t)
+	ctx := context.Background()
+
+	var ownerID int
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO users (username, email, password_hash, role, enabled)
+		VALUES ($1, $2, 'x', 'user', true) RETURNING id`,
+		"org-limits-"+uuid.NewString()[:8], "org-limits-"+uuid.NewString()[:8]+"@example.test").Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	var orgID uuid.UUID
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO organizations (slug, name, status, owner_account_id)
+		VALUES ($1, 'UI Created Org', 'active', $2) RETURNING id`,
+		"ui-org-"+uuid.NewString()[:8], ownerID).Scan(&orgID); err != nil {
+		t.Fatal(err)
+	}
+
+	status, body := tenantCall(t, server, http.MethodPatch,
+		"/api/bloem/v2/admin/platform/organizations/"+orgID.String()+"/limits",
+		map[string]int{"slots": 15, "transcodes": 6})
+	if status != http.StatusOK {
+		t.Fatalf("canonical org limits = %d %s", status, body)
+	}
+	var updated struct {
+		TenantID string `json:"tenant_id"`
+		Limits   struct {
+			Slots      int `json:"slots"`
+			Transcodes int `json:"transcodes"`
+		} `json:"limits"`
+	}
+	if err := json.Unmarshal(body, &updated); err != nil || updated.TenantID != orgID.String() || updated.Limits.Slots != 15 || updated.Limits.Transcodes != 6 {
+		t.Fatalf("updated = %s (%v)", body, err)
 	}
 }

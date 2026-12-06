@@ -1,4 +1,112 @@
 {
+  "bloem.accountPlan.downloadsAllowed": [
+    {
+      "type": 0,
+      "value": "⟦Đöŵñļöåđš éñåƀļéđ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.downloadsDisabled": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱîñĝ öñļý~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.loadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ļöåđ öŕĝåñîžåţîöñ ɱéɱƀéŕšĥîþ.~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.manageOrganization": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåñåĝé öŕĝåñîžåţîöñ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.moreOrganizations": [
+    {
+      "type": 0,
+      "value": "⟦+"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱöŕé öŕĝåñîžåţîöñ~~~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱöŕé öŕĝåñîžåţîöñš~~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
+  "bloem.accountPlan.noOrganization": [
+    {
+      "type": 0,
+      "value": "⟦Đîŕéçţ åççöûñţ (ñöţ þåŕţ öƒ åñ öŕĝåñîžåţîöñ)~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.requestsAllowed": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţš éñåƀļéđ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.roleAdmin": [
+    {
+      "type": 0,
+      "value": "⟦Öŕĝåñîžåţîöñ åđɱîñ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.roleMember": [
+    {
+      "type": 0,
+      "value": "⟦Ṁéɱƀéŕ~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.statusActive": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé~~~⟧"
+    }
+  ],
+  "bloem.accountPlan.title": [
+    {
+      "type": 0,
+      "value": "⟦Ýöûŕ öŕĝåñîžåţîöñ & þļåñ~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.adminNav.announcements.description": [
     {
       "type": 0,
@@ -65,6 +173,60 @@
     {
       "type": 0,
       "value": "⟦Ļöåđîñĝ çöñţéẋţ…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.matchingContexts": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱåţçĥ — šéļéçţ ţö šŵîţçĥ~~~~~~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱåţçĥéš — šéļéçţ ţö šŵîţçĥ~~~~~~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.noMatchingContexts": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ɱåţçĥîñĝ öŕĝåñîžåţîöñš~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.adminNav.contextSwitcher.organizationAdministrator": [
@@ -147,6 +309,18 @@
     {
       "type": 0,
       "value": "~⟧"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.searchOrganizations": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ŵöŕķšþåçéš~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adminNav.contextSwitcher.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ŵöŕķšþåçéš…~~~~~~~~~⟧"
     }
   ],
   "bloem.adminNav.contextSwitcher.selectContext": [
@@ -453,6 +627,150 @@
     {
       "type": 0,
       "value": "⟦Öŕĝåñîžåţîöñš~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.ageConfirmLabel": [
+    {
+      "type": 0,
+      "value": "⟦Î çöñƒîŕɱ Î åɱ åţ ļéåšţ 18 ýéåŕš öļđ åñđ ŵåñţ ţö éñåƀļé þŕîṽåţé ṽåûļţ åççéšš ƒöŕ ţĥîš þŕöƒîļé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.ageConfirmRequired": [
+    {
+      "type": 0,
+      "value": "⟦Çöñƒîŕɱ ýöû åŕé åţ ļéåšţ 18 ýéåŕš öļđ ƀéƒöŕé éñåƀļîñĝ þŕîṽåţé ṽåûļţ åççéšš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.confirmAgeAction": [
+    {
+      "type": 0,
+      "value": "⟦Çöñƒîŕɱ åĝé & éñåƀļé~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.description": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåñåĝé þŕîṽåţé ṽåûļţ åççéšš ƒöŕ ýöûŕ çûŕŕéñţ þŕöƒîļé åñđ ļåûñçĥ å þŕöţéçţéđ šéššîöñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.launchErrorGeneric": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ öþéñ ţĥé ṽåûļţ ŕîĝĥţ ñöŵ. Çĥéçķ ýöûŕ ÞÎÑ åñđ ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.launchErrorPin": [
+    {
+      "type": 0,
+      "value": "⟦ÞÎÑ ṽéŕîƒîçåţîöñ ƒåîļéđ. Éñţéŕ ýöûŕ çûŕŕéñţ þŕöƒîļé ÞÎÑ åñđ ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.launchErrorRateLimit": [
+    {
+      "type": 0,
+      "value": "⟦Ţöö ɱåñý ÞÎÑ åţţéɱþţš. Ŵåîţ å ɱöɱéñţ åñđ ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.launchHint": [
+    {
+      "type": 0,
+      "value": "⟦Éñţéŕ ýöûŕ þŕöƒîļé ÞÎÑ ţö ṽéŕîƒý ţĥîš šéššîöñ åñđ öþéñ ţĥé ṽåûļţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.launchSectionTitle": [
+    {
+      "type": 0,
+      "value": "⟦Öþéñ þŕîṽåţé ṽåûļţ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.loading": [
+    {
+      "type": 0,
+      "value": "⟦Çĥéçķîñĝ åççéšš…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.lockedBody": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîṽåţé ṽåûļţ åççéšš îš ñöţ åṽåîļåƀļé ƒöŕ ţĥé çûŕŕéñţ þŕöƒîļé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.lockedTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ṽåûļţ ļöçķéđ~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.optInDescription": [
+    {
+      "type": 0,
+      "value": "⟦Ţûŕñ ţĥîš öñ ƒöŕ ţĥîš þŕöƒîļé öñļý. Ţûŕñîñĝ îţ öƒƒ îɱɱéđîåţéļý ŕéṽöķéš åçţîṽé ṽåûļţ šéššîöñš ƒöŕ ţĥîš þŕöƒîļé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.optInLabel": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļé þŕîṽåţé ṽåûļţ ƒöŕ ţĥîš þŕöƒîļé~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.optInSectionTitle": [
+    {
+      "type": 0,
+      "value": "⟦Þŕöƒîļé åççéšš~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.pageTitle": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîṽåţé Ṽåûļţ~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.pinLabel": [
+    {
+      "type": 0,
+      "value": "⟦Þŕöƒîļé ÞÎÑ~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.pinPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Éñţéŕ ýöûŕ þŕöƒîļé ÞÎÑ~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.pinSetupRequired": [
+    {
+      "type": 0,
+      "value": "⟦Šéţ å ÞÎÑ öñ ţĥîš þŕöƒîļé îñ Þŕöƒîļé Šéţţîñĝš ƀéƒöŕé éñåƀļîñĝ öŕ ûñļöçķîñĝ þŕîṽåţé ṽåûļţ åççéšš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.profileUpdateFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ûþđåţé þŕîṽåţé ṽåûļţ åççéšš ƒöŕ ţĥîš þŕöƒîļé. Ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.statusDisabled": [
+    {
+      "type": 0,
+      "value": "⟦Ñöţ éñåƀļéđ~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.statusEnabled": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļéđ~~~⟧"
+    }
+  ],
+  "bloem.adultVault.unlockAndOpen": [
+    {
+      "type": 0,
+      "value": "⟦Ûñļöçķ & Öþéñ Ṽåûļţ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.adultVault.unlocking": [
+    {
+      "type": 0,
+      "value": "⟦Ûñļöçķîñĝ…~~~~~⟧"
     }
   ],
   "bloem.audiobooks.partTitle": [
@@ -861,6 +1179,18 @@
       "value": "⟦Ļîṽé ŢṼ îšñ’ţ åṽåîļåƀļé öñ ţĥîš šéŕṽéŕ~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "bloem.liveTv.guide.badgeLive": [
+    {
+      "type": 0,
+      "value": "⟦Ļîṽé~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.badgeNew": [
+    {
+      "type": 0,
+      "value": "⟦Ñéŵ~⟧"
+    }
+  ],
   "bloem.liveTv.guide.channelColumn": [
     {
       "type": 0,
@@ -897,6 +1227,54 @@
       "value": "~~~⟧"
     }
   ],
+  "bloem.liveTv.guide.quickFilter.all": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.label": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ĝûîđé þŕöĝŕåɱɱéš~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.live": [
+    {
+      "type": 0,
+      "value": "⟦Ļîṽé~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.movies": [
+    {
+      "type": 0,
+      "value": "⟦Ṁöṽîéš~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.new": [
+    {
+      "type": 0,
+      "value": "⟦Ñéŵ~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö þŕöĝŕåɱɱéš ɱåţçĥ ţĥåţ ƒîļţéŕ.~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.quickFilter.now": [
+    {
+      "type": 0,
+      "value": "⟦Öñ ñöŵ~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.record": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéçöŕđ~~~⟧"
+    }
+  ],
   "bloem.liveTv.guide.recordProgramLabel": [
     {
       "type": 0,
@@ -923,6 +1301,142 @@
     {
       "type": 0,
       "value": "~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchChannelTime": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": " · "
+    },
+    {
+      "type": 1,
+      "value": "start"
+    },
+    {
+      "type": 0,
+      "value": " – "
+    },
+    {
+      "type": 1,
+      "value": "stop"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchClear": [
+    {
+      "type": 0,
+      "value": "⟦Çļéåŕ šéåŕçĥ~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchCount": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱåţçĥ~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " ɱåţçĥéš~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " ƒöŕ “"
+    },
+    {
+      "type": 1,
+      "value": "query"
+    },
+    {
+      "type": 0,
+      "value": "”~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchEmpty": [
+    {
+      "type": 0,
+      "value": "⟦Ñö þŕöĝŕåɱɱéš ɱåţçĥ “"
+    },
+    {
+      "type": 1,
+      "value": "query"
+    },
+    {
+      "type": 0,
+      "value": "”.~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchError": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđñ’ţ šéåŕçĥ ţĥé ĝûîđé ŕîĝĥţ ñöŵ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchLabel": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ĝûîđé þŕöĝŕåɱɱéš~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchLoading": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥîñĝ ĝûîđé…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ĝûîđé þŕöĝŕåɱɱéš…~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.guide.searchResultsLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ĝûîđé šéåŕçĥ ŕéšûļţš~~~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.guide.series": [
@@ -967,6 +1481,90 @@
     {
       "type": 0,
       "value": "⟦Çĥööšé å çĥåññéļ~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.manualRecording.conflictDetails": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "overlapping"
+    },
+    {
+      "type": 0,
+      "value": " öṽéŕļåþþîñĝ "
+    },
+    {
+      "type": 6,
+      "value": "overlapping",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦ŕéçöŕđîñĝ~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦ŕéçöŕđîñĝš~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": " ƒöŕ "
+    },
+    {
+      "type": 1,
+      "value": "limit"
+    },
+    {
+      "type": 0,
+      "value": " ţûñéŕ "
+    },
+    {
+      "type": 6,
+      "value": "limit",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦šļöţ~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦šļöţš~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": ". Ýöû çåñ šţîļļ šçĥéđûļé ţĥîš ŕéçöŕđîñĝ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.manualRecording.conflictTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ţûñéŕ šļöţ çöñƒļîçţ ŵåŕñîñĝ~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.manualRecording.couldNotConfirm": [
@@ -1069,6 +1667,48 @@
       "value": "⟦Çåñçéļ~~~⟧"
     }
   ],
+  "bloem.liveTv.page.categoryAll": [
+    {
+      "type": 0,
+      "value": "⟦Åļļ ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.categoryFilterLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ƀý çĥåññéļ çåţéĝöŕý~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.categoryOption": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "category"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "count"
+    },
+    {
+      "type": 0,
+      "value": ")~⟧"
+    }
+  ],
   "bloem.liveTv.page.channelCount": [
     {
       "type": 0,
@@ -1115,6 +1755,18 @@
     {
       "type": 0,
       "value": "⟧"
+    }
+  ],
+  "bloem.liveTv.page.conflictWarningTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ţûñéŕ šļöţ çöñƒļîçţ ŵåŕñîñĝ~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.liveTv.page.dismissConflictWarning": [
+    {
+      "type": 0,
+      "value": "⟦Đîšɱîšš çöñƒļîçţ ŵåŕñîñĝ~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.liveTv.page.favoritesOnly": [

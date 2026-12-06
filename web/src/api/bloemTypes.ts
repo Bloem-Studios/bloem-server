@@ -6,6 +6,7 @@ export interface AdminContextSummary {
   key: AdminContextKey;
   scope: "platform" | "organization";
   organizationId?: string;
+  slug?: string;
   name: string;
   status: "active" | "suspended";
   authority: "platform_admin" | "organization_admin";
@@ -57,6 +58,8 @@ export interface EntitlementTemplate {
   archived: boolean;
   created_at?: string;
   description?: string;
+  organization_count?: number;
+  direct_account_count?: number;
   policy: EntitlementTemplatePolicy;
 }
 

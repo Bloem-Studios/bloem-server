@@ -47,6 +47,86 @@
       "value": "⟦Åççéšš ĝŕöûþ ûþđåţéđ~~~~~~~~~~⟧"
     }
   ],
+  "bloem.admin.adultBridge.confirmCancel": [
+    {
+      "type": 0,
+      "value": "⟦Çåñçéļ~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmDescription": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîṽåţé ṽåûļţ éñţîţļéɱéñţ îš öƒƒ ƀý đéƒåûļţ ƒöŕ éṽéŕý öŕĝåñîžåţîöñ. Ţûŕñîñĝ ţĥîš öñ öñļý åļļöŵš éļîĝîƀļé åđûļţ åççöûñţš îñ ţĥîš öŕĝåñîžåţîöñ ţö öþţ îñ; ɱéɱƀéŕš šţîļļ ŕéǫûîŕé åççöûñţ þéŕɱîššîöñ, å þŕöƒîļé ÞÎÑ, 18+ çöñƒîŕɱåţîöñ, åñđ þéŕ-þŕöƒîļé öþţ-îñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmEnable": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļé éñţîţļéɱéñţ~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmTitle": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļé þŕîṽåţé ṽåûļţ éñţîţļéɱéñţ ƒöŕ ţĥîš öŕĝåñîžåţîöñ?~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.description": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒ ƀý đéƒåûļţ ƒöŕ éṽéŕý öŕĝåñîžåţîöñ. Éñåƀļîñĝ åļļöŵš éļîĝîƀļé åççöûñţš îñ ţĥîš öŕĝåñîžåţîöñ ţö öþţ îñ ŵîţĥ å þŕöƒîļé ÞÎÑ åñđ 18+ åĝé çöñƒîŕɱåţîöñ. Đîšåƀļîñĝ îɱɱéđîåţéļý ƀļöçķš ñéŵ ļåûñçĥéš åñđ îñṽåļîđåţéš åçţîṽé ṽåûļţ šéššîöñš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.label": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵ þŕîṽåţé ṽåûļţ åççéšš ƒöŕ ţĥîš öŕĝåñîžåţîöñ~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.lastUpdated": [
+    {
+      "type": 0,
+      "value": "⟦Ļåšţ ûþđåţéđ "
+    },
+    {
+      "type": 1,
+      "value": "timestamp"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.loadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ļöåđ þŕîṽåţé ṽåûļţ éñţîţļéɱéñţ.~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.saveFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ûþđåţé þŕîṽåţé ṽåûļţ éñţîţļéɱéñţ. Ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.statusEnabled": [
+    {
+      "type": 0,
+      "value": "⟦Éñåƀļéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.statusOff": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒ ƀý đéƒåûļţ~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.adultBridge.title": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîṽåţé ṽåûļţ éñţîţļéɱéñţ~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.admin.announcements.accountRole": [
     {
       "type": 0,
@@ -5547,6 +5627,148 @@
       "value": "⟦ĤĐ~⟧"
     }
   ],
+  "bloem.admin.liveTv.channels.health.degraded": [
+    {
+      "type": 0,
+      "value": "⟦Đéĝŕåđéđ~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.degradedLatency": [
+    {
+      "type": 0,
+      "value": "⟦Đéĝŕåđéđ · "
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": " ɱš~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.healthy": [
+    {
+      "type": 0,
+      "value": "⟦Ĥéåļţĥý~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.healthyLatency": [
+    {
+      "type": 0,
+      "value": "⟦Ĥéåļţĥý · "
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": " ɱš~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.offline": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒļîñé~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.offlineLatency": [
+    {
+      "type": 0,
+      "value": "⟦Öƒƒļîñé · "
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": " ɱš~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeFailed": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱ ţéšţ ƒåîļéđ ("
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": " ɱš): "
+    },
+    {
+      "type": 1,
+      "value": "error"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeFailedNoLatency": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱ ţéšţ ƒåîļéđ: "
+    },
+    {
+      "type": 1,
+      "value": "error"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probePassed": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱ ţéšţ þåššéđ ("
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": " ɱš)~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeUnknownError": [
+    {
+      "type": 0,
+      "value": "⟦Ûþšţŕéåɱ šţŕéåɱ đîđ ñöţ ŕéšþöñđ~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.test": [
+    {
+      "type": 0,
+      "value": "⟦Ţéšţ~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.testChannelLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ţéšţ "
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    },
+    {
+      "type": 0,
+      "value": "~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.testing": [
+    {
+      "type": 0,
+      "value": "⟦Ţéšţîñĝ…~~~~⟧"
+    }
+  ],
   "bloem.admin.liveTv.channels.intro": [
     {
       "type": 0,
@@ -6611,6 +6833,12 @@
     {
       "type": 0,
       "value": "⟦Çĥåññéļ ļîñéûþ ŕéšçåññéđ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.liveTv.toasts.probeChannelFailed": [
+    {
+      "type": 0,
+      "value": "⟦Ƒåîļéđ ţö ţéšţ çĥåññéļ~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.liveTv.toasts.scanTunerFailed": [
@@ -12747,6 +12975,54 @@
       "value": "~~⟧"
     }
   ],
+  "bloem.admin.plans.list.directAccountsCount": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " đîŕéçţ åççöûñţ~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " đîŕéçţ åççöûñţš~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
   "bloem.admin.plans.list.edit": [
     {
       "type": 0,
@@ -12889,6 +13165,54 @@
     {
       "type": 0,
       "value": "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.plans.list.organizationsCount": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öŕĝåñîžåţîöñ~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": " öŕĝåñîžåţîöñš~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    },
+    {
+      "type": 0,
+      "value": "⟧"
     }
   ],
   "bloem.admin.plans.list.searchPlaceholder": [
@@ -13733,6 +14057,292 @@
     {
       "type": 0,
       "value": "⟦Îššûé ŕéþöŕţîñĝ~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.actionColumn": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîöñ~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.countSummary": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "granted"
+    },
+    {
+      "type": 0,
+      "value": " öƒ "
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": " ĝŕåñţéđ~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.description": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕåñţ öŕ ŕéṽöķé åççéšš ţö þļåţƒöŕɱ-öŵñéđ ļîƀŕåŕîéš ƒöŕ ţĥîš öŕĝåñîžåţîöñ. Þŕîṽåţé ļîƀŕåŕîéš öŵñéđ ƀý ţĥé öŕĝåñîžåţîöñ åŕé ɱåñåĝéđ îñ îţš öŵñ ŵöŕķšþåçé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.empty": [
+    {
+      "type": 0,
+      "value": "⟦Ñö þļåţƒöŕɱ-öŵñéđ ļîƀŕåŕîéš åŕé åṽåîļåƀļé ţö ĝŕåñţ.~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.grant": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕåñţ~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.grantAriaLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕåñţ "
+    },
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.granted": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕåñţéđ~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.granting": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕåñţîñĝ…~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.libraryColumn": [
+    {
+      "type": 0,
+      "value": "⟦Ļîƀŕåŕý~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.loadFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ļöåđ þļåţƒöŕɱ ļîƀŕåŕîéš.~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.noMatches": [
+    {
+      "type": 0,
+      "value": "⟦Ñö þļåţƒöŕɱ ļîƀŕåŕîéš ɱåţçĥ ýöûŕ šéåŕçĥ.~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.notGranted": [
+    {
+      "type": 0,
+      "value": "⟦Ñöţ ĝŕåñţéđ~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revoke": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéṽöķé~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revokeAriaLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéṽöķé "
+    },
+    {
+      "type": 1,
+      "value": "name"
+    },
+    {
+      "type": 0,
+      "value": "~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revoking": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéṽöķîñĝ…~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.searchLabel": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ þļåţƒöŕɱ ļîƀŕåŕîéš~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "⟦Ƒîļţéŕ ļîƀŕåŕîéš…~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.statusColumn": [
+    {
+      "type": 0,
+      "value": "⟦Šţåţûš~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.title": [
+    {
+      "type": 0,
+      "value": "⟦Þļåţƒöŕɱ ļîƀŕåŕîéš~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.typeColumn": [
+    {
+      "type": 0,
+      "value": "⟦Ţýþé~~⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.typeLabel": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 5,
+      "value": "type",
+      "options": {
+        "movies": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ṁöṽîéš~~~⟧"
+            }
+          ]
+        },
+        "movie": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ṁöṽîéš~~~⟧"
+            }
+          ]
+        },
+        "shows": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Šĥöŵš~~⟧"
+            }
+          ]
+        },
+        "tv": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Šĥöŵš~~⟧"
+            }
+          ]
+        },
+        "tvshows": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Šĥöŵš~~⟧"
+            }
+          ]
+        },
+        "series": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Šĥöŵš~~⟧"
+            }
+          ]
+        },
+        "music": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ṁûšîç~~⟧"
+            }
+          ]
+        },
+        "books": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ɓööķš~~⟧"
+            }
+          ]
+        },
+        "ebooks": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ɓööķš~~⟧"
+            }
+          ]
+        },
+        "audiobooks": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Åûđîöƀööķš~~~~~⟧"
+            }
+          ]
+        },
+        "photos": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Þĥöţöš~~~⟧"
+            }
+          ]
+        },
+        "mixed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦Ṁîẋéđ~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "type"
+            },
+            {
+              "type": 0,
+              "value": "⟧"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": 0,
+      "value": "⟧"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.updateFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđ ñöţ ûþđåţé ļîƀŕåŕý åççéšš. Ţŕý åĝåîñ.~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "bloem.admin.platformOrganizations.list.actions": [

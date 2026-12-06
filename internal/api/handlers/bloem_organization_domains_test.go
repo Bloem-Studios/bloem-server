@@ -276,3 +276,31 @@ func TestCapabilityAdvertisesOrganizationDomains(t *testing.T) {
 		t.Fatalf("capabilities = %s", rec.Body)
 	}
 }
+
+func TestCanonicalOrganizationDomainsAndBrandingRoutesDB(t *testing.T) {
+	f := newOrgDomainsFixture(t)
+	router := chi.NewRouter()
+	router.Get("/api/bloem/v2/admin/platform/organizations/{id}/domains", f.handler.HandleListDomains)
+	router.Post("/api/bloem/v2/admin/platform/organizations/{id}/domains", f.handler.HandleAddDomain)
+	router.Put("/api/bloem/v2/admin/platform/organizations/{id}/domains/{host}/primary", f.handler.HandleSetPrimaryDomain)
+	router.Delete("/api/bloem/v2/admin/platform/organizations/{id}/domains/{host}", f.handler.HandleRemoveDomain)
+	router.Get("/api/bloem/v2/admin/platform/organizations/{id}/branding", f.handler.HandleGetBranding)
+	router.Put("/api/bloem/v2/admin/platform/organizations/{id}/branding", f.handler.HandleUpdateBranding)
+
+	// f.org2 is a UI-created (non-reseller, external_service_id IS NULL) organization.
+	req := httptest.NewRequest(http.MethodPost, "/api/bloem/v2/admin/platform/organizations/"+f.org2.String()+"/domains", jsonBody(map[string]any{"host": "canon.example.org"}))
+	req = req.WithContext(apimw.SetClaims(req.Context(), platformClaims))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add domain via canonical org route = %d %s", rec.Code, rec.Body)
+	}
+
+	req = httptest.NewRequest(http.MethodPut, "/api/bloem/v2/admin/platform/organizations/"+f.org2.String()+"/branding", jsonBody(map[string]any{"server_name": "Canonical Brand"}))
+	req = req.WithContext(apimw.SetClaims(req.Context(), &auth.Claims{UserID: 1, Role: "admin", TokenType: auth.TokenTypeAPIKey}))
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"Canonical Brand"`) {
+		t.Fatalf("update branding via canonical org route with API key = %d %s", rec.Code, rec.Body)
+	}
+}

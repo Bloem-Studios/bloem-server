@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { randomUUID } from "@/lib/uuid";
 import { RequestMediaTabs } from "./RequestMediaTabs";
 import { BookRequestProgress } from "./BookRequestProgress";
+import { AccountPlanSummaryCard } from "./AccountPlanSummaryCard";
 
 export default function BloemRequests() {
   const bt = useBloemT();
@@ -40,6 +41,7 @@ export default function BloemRequests() {
   const audio = params.get("kind") === "audiobook";
   return (
     <>
+      <AccountPlanSummaryCard hideWhenEmpty className="mx-4 mt-4 sm:mx-6" />
       {(audioSupported || ebookSupported) && (
         <RequestMediaTabs audiobooks={audioSupported} ebooks={ebookSupported} />
       )}

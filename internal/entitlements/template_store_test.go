@@ -836,6 +836,66 @@ func TestRegularOrganizationEntitlementReadAndApply(t *testing.T) {
 	require.ErrorIs(t, err, entitlements.ErrTenantNotFound)
 }
 
+func TestTemplateBlastRadiusCountsDB(t *testing.T) {
+	ctx, pool, store := entitlementTestStore(t)
+	usedKey := entitlementTestKey(t, "blast-used")
+	unusedKey := entitlementTestKey(t, "blast-unused")
+
+	used, err := store.Create(ctx, entitlements.CreateTemplateInput{
+		Key: usedKey, Name: "Blast Used " + usedKey, Enabled: true, Policy: standardPolicy([]int{}),
+	})
+	require.NoError(t, err)
+	unused, err := store.Create(ctx, entitlements.CreateTemplateInput{
+		Key: unusedKey, Name: "Blast Unused " + unusedKey, Enabled: true, Policy: standardPolicy([]int{}),
+	})
+	require.NoError(t, err)
+
+	gotUnused, err := store.Latest(ctx, unused.Key)
+	require.NoError(t, err)
+	require.Equal(t, 0, gotUnused.OrganizationCount)
+	require.Equal(t, 0, gotUnused.DirectAccountCount)
+
+	tenancyStore := tenancy.NewStore(pool)
+	for i := 0; i < 2; i++ {
+		tenant, err := tenancyStore.CreateTenantOrganization(ctx, tenancy.CreateTenantOrganizationInput{
+			Name:               fmt.Sprintf("Blast Tenant %d", i),
+			ExternalOperatorID: "op-blast",
+			ExternalServiceID:  "svc-blast-" + uuid.NewString(),
+			Slots:              5,
+			Transcodes:         2,
+		})
+		require.NoError(t, err)
+		_, err = store.ApplyTemplate(ctx, tenant.ID, used.Key, used.Revision, false)
+		require.NoError(t, err)
+	}
+
+	var defaultOrgID uuid.UUID
+	var defaultGroupID int64
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM organizations WHERE is_default`).Scan(&defaultOrgID))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM access_groups WHERE organization_id=$1 AND is_default`, defaultOrgID).Scan(&defaultGroupID))
+
+	actorID := insertEntitlementActor(t, ctx, pool)
+	for i := 0; i < 2; i++ {
+		accountID := insertDirectEntitlementAccount(t, ctx, pool, defaultOrgID, defaultGroupID, fmt.Sprintf("blast-direct-%d", i))
+		_, err := store.ApplyDefaultAccountTemplate(ctx, actorID, accountID, used.Key, used.Revision, false)
+		require.NoError(t, err)
+	}
+
+	gotUsed, err := store.Latest(ctx, used.Key)
+	require.NoError(t, err)
+	require.Equal(t, 2, gotUsed.OrganizationCount)
+	require.Equal(t, 2, gotUsed.DirectAccountCount)
+
+	listed, err := store.List(ctx, false)
+	require.NoError(t, err)
+	countsByKey := map[string][2]int{}
+	for _, item := range listed {
+		countsByKey[item.Key] = [2]int{item.OrganizationCount, item.DirectAccountCount}
+	}
+	require.Equal(t, [2]int{2, 2}, countsByKey[used.Key])
+	require.Equal(t, [2]int{0, 0}, countsByKey[unused.Key])
+}
+
 func insertDirectEntitlementAccount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, organizationID uuid.UUID, defaultGroupID int64, label string) int {
 	t.Helper()
 	var accountID int

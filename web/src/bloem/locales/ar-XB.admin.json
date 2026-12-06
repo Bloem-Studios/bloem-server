@@ -47,6 +47,82 @@
       "value": "‏‮Access group updated‬"
     }
   ],
+  "bloem.admin.adultBridge.confirmCancel": [
+    {
+      "type": 0,
+      "value": "‏‮Cancel‬"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmDescription": [
+    {
+      "type": 0,
+      "value": "‏‮Private vault entitlement is off by default for every organization. Turning this on only allows eligible adult accounts in this organization to opt in; members still require account permission, a profile PIN, 18+ confirmation, and per-profile opt-in.‬"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmEnable": [
+    {
+      "type": 0,
+      "value": "‏‮Enable entitlement‬"
+    }
+  ],
+  "bloem.admin.adultBridge.confirmTitle": [
+    {
+      "type": 0,
+      "value": "‏‮Enable private vault entitlement for this organization?‬"
+    }
+  ],
+  "bloem.admin.adultBridge.description": [
+    {
+      "type": 0,
+      "value": "‏‮Off by default for every organization. Enabling allows eligible accounts in this organization to opt in with a profile PIN and 18+ age confirmation. Disabling immediately blocks new launches and invalidates active vault sessions.‬"
+    }
+  ],
+  "bloem.admin.adultBridge.label": [
+    {
+      "type": 0,
+      "value": "‏‮Allow private vault access for this organization‬"
+    }
+  ],
+  "bloem.admin.adultBridge.lastUpdated": [
+    {
+      "type": 0,
+      "value": "‏‮Last updated ‬"
+    },
+    {
+      "type": 1,
+      "value": "timestamp"
+    }
+  ],
+  "bloem.admin.adultBridge.loadFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not load private vault entitlement.‬"
+    }
+  ],
+  "bloem.admin.adultBridge.saveFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not update private vault entitlement. Try again.‬"
+    }
+  ],
+  "bloem.admin.adultBridge.statusEnabled": [
+    {
+      "type": 0,
+      "value": "‏‮Enabled‬"
+    }
+  ],
+  "bloem.admin.adultBridge.statusOff": [
+    {
+      "type": 0,
+      "value": "‏‮Off by default‬"
+    }
+  ],
+  "bloem.admin.adultBridge.title": [
+    {
+      "type": 0,
+      "value": "‏‮Private vault entitlement‬"
+    }
+  ],
   "bloem.admin.announcements.accountRole": [
     {
       "type": 0,
@@ -5343,6 +5419,136 @@
       "value": "‏‮HD‬"
     }
   ],
+  "bloem.admin.liveTv.channels.health.degraded": [
+    {
+      "type": 0,
+      "value": "‏‮Degraded‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.degradedLatency": [
+    {
+      "type": 0,
+      "value": "‏‮Degraded · ‬"
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": "‮ ms‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.healthy": [
+    {
+      "type": 0,
+      "value": "‏‮Healthy‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.healthyLatency": [
+    {
+      "type": 0,
+      "value": "‏‮Healthy · ‬"
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": "‮ ms‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.offline": [
+    {
+      "type": 0,
+      "value": "‏‮Offline‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.offlineLatency": [
+    {
+      "type": 0,
+      "value": "‏‮Offline · ‬"
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": "‮ ms‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Stream test failed (‬"
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": "‮ ms): ‬"
+    },
+    {
+      "type": 1,
+      "value": "error"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeFailedNoLatency": [
+    {
+      "type": 0,
+      "value": "‏‮Stream test failed: ‬"
+    },
+    {
+      "type": 1,
+      "value": "error"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probePassed": [
+    {
+      "type": 0,
+      "value": "‏‮Stream test passed (‬"
+    },
+    {
+      "type": 1,
+      "value": "latencyMs"
+    },
+    {
+      "type": 0,
+      "value": "‮ ms)‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.probeUnknownError": [
+    {
+      "type": 0,
+      "value": "‏‮Upstream stream did not respond‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.test": [
+    {
+      "type": 0,
+      "value": "‏‮Test‬"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.testChannelLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Test ‬"
+    },
+    {
+      "type": 1,
+      "value": "channel"
+    }
+  ],
+  "bloem.admin.liveTv.channels.health.testing": [
+    {
+      "type": 0,
+      "value": "‏‮Testing…‬"
+    }
+  ],
   "bloem.admin.liveTv.channels.intro": [
     {
       "type": 0,
@@ -6375,6 +6581,12 @@
     {
       "type": 0,
       "value": "‏‮Channel lineup rescanned‬"
+    }
+  ],
+  "bloem.admin.liveTv.toasts.probeChannelFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Failed to test channel‬"
     }
   ],
   "bloem.admin.liveTv.toasts.scanTunerFailed": [
@@ -12223,6 +12435,50 @@
       "value": "name"
     }
   ],
+  "bloem.admin.plans.list.directAccountsCount": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ direct account‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ direct accounts‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
   "bloem.admin.plans.list.edit": [
     {
       "type": 0,
@@ -12357,6 +12613,50 @@
           "value": "‏‮Go to organizations‬"
         }
       ]
+    }
+  ],
+  "bloem.admin.plans.list.organizationsCount": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ organization‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 7
+            },
+            {
+              "type": 0,
+              "value": "‮ organizations‬"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
     }
   ],
   "bloem.admin.plans.list.searchPlaceholder": [
@@ -13149,6 +13449,276 @@
     {
       "type": 0,
       "value": "‏‮Issue reporting‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.actionColumn": [
+    {
+      "type": 0,
+      "value": "‏‮Action‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.countSummary": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 1,
+      "value": "granted"
+    },
+    {
+      "type": 0,
+      "value": "‮ of ‬"
+    },
+    {
+      "type": 1,
+      "value": "total"
+    },
+    {
+      "type": 0,
+      "value": "‮ granted‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.description": [
+    {
+      "type": 0,
+      "value": "‏‮Grant or revoke access to platform-owned libraries for this organization. Private libraries owned by the organization are managed in its own workspace.‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.empty": [
+    {
+      "type": 0,
+      "value": "‏‮No platform-owned libraries are available to grant.‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.grant": [
+    {
+      "type": 0,
+      "value": "‏‮Grant‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.grantAriaLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Grant ‬"
+    },
+    {
+      "type": 1,
+      "value": "name"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.granted": [
+    {
+      "type": 0,
+      "value": "‏‮Granted‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.granting": [
+    {
+      "type": 0,
+      "value": "‏‮Granting…‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.libraryColumn": [
+    {
+      "type": 0,
+      "value": "‏‮Library‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.loadFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not load platform libraries.‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.noMatches": [
+    {
+      "type": 0,
+      "value": "‏‮No platform libraries match your search.‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.notGranted": [
+    {
+      "type": 0,
+      "value": "‏‮Not granted‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revoke": [
+    {
+      "type": 0,
+      "value": "‏‮Revoke‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revokeAriaLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Revoke ‬"
+    },
+    {
+      "type": 1,
+      "value": "name"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.revoking": [
+    {
+      "type": 0,
+      "value": "‏‮Revoking…‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.searchLabel": [
+    {
+      "type": 0,
+      "value": "‏‮Filter platform libraries‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.searchPlaceholder": [
+    {
+      "type": 0,
+      "value": "‏‮Filter libraries…‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.statusColumn": [
+    {
+      "type": 0,
+      "value": "‏‮Status‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.title": [
+    {
+      "type": 0,
+      "value": "‏‮Platform libraries‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.typeColumn": [
+    {
+      "type": 0,
+      "value": "‏‮Type‬"
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.typeLabel": [
+    {
+      "type": 0,
+      "value": "‏"
+    },
+    {
+      "type": 5,
+      "value": "type",
+      "options": {
+        "movies": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Movies‬"
+            }
+          ]
+        },
+        "movie": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Movies‬"
+            }
+          ]
+        },
+        "shows": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Shows‬"
+            }
+          ]
+        },
+        "tv": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Shows‬"
+            }
+          ]
+        },
+        "tvshows": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Shows‬"
+            }
+          ]
+        },
+        "series": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Shows‬"
+            }
+          ]
+        },
+        "music": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Music‬"
+            }
+          ]
+        },
+        "books": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Books‬"
+            }
+          ]
+        },
+        "ebooks": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Books‬"
+            }
+          ]
+        },
+        "audiobooks": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Audiobooks‬"
+            }
+          ]
+        },
+        "photos": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Photos‬"
+            }
+          ]
+        },
+        "mixed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏‮Mixed‬"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "‏"
+            },
+            {
+              "type": 1,
+              "value": "type"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "bloem.admin.platformOrganizations.libraries.updateFailed": [
+    {
+      "type": 0,
+      "value": "‏‮Could not update library access. Try again.‬"
     }
   ],
   "bloem.admin.platformOrganizations.list.actions": [

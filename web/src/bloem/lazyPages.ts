@@ -37,3 +37,4 @@ export const OrganizationInvitationsTab = lazy(
   () => import("@/pages/admin-settings/OrganizationInvitationsTab"),
 );
 export const LiveTV = lazy(() => import("@/pages/LiveTV"));
+export const AdultVaultPage = lazy(() => import("./AdultVaultPage"));

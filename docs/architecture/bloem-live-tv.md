@@ -149,6 +149,29 @@ Good to know:
   when more than one recording exists. `LiveTVSeriesRules`
   (`web/src/components/livetv/LiveTVSeriesRules.tsx`) provides inline search by
   title, `series_id` or channel label when more than one rule exists.
+- **EPG full-text search, category filters and quick filters:**
+  `GET /api/bloem/v2/livetv/guide/search` (`PgStore.SearchGuide` in
+  `internal/livetv/store.go`, `LiveTVHandler.HandleSearchGuide` in
+  `internal/api/handlers/livetv.go`) matches `title`, `subtitle`, `description`
+  and `genres` across enabled channels (`limit` default 50, max 200). The web
+  Guide tab (`web/src/pages/LiveTV.tsx`, `LiveTVGuideGrid.tsx`) adds debounced
+  EPG search with 1-click **Watch** / **Record** actions, counted channel
+  category filter pills (`group_title` / `category`) and quick-filter pills
+  (**All**, **On now**, **New**, **Live**, **Movies**).
+- **Channel health telemetry and admin connectivity probe:**
+  `ChannelHealthTracker` (`internal/livetv/channel_health.go`, bounded 4,096
+  entries) records tune success and failure in memory without DB writes.
+  `GET /api/bloem/v2/livetv/admin/channels/health` reports `unknown`,
+  `healthy`, `degraded` or `offline` status and latency;
+  `POST /api/bloem/v2/livetv/admin/channels/{id}/test` runs a bounded 8-second
+  SSRF-safe upstream probe (sanitizing credentials) surfaced as live badges and
+  a 1-click **Test** control in `web/src/pages/AdminLiveTV.tsx`.
+- **DVR tuner-slot conflict detection:** `Service.DetectRecordingConflicts`
+  (`internal/livetv/recorder.go`) runs sweep-line overlap counting against the
+  tuner or Xtream provider slot limit. `GET /api/bloem/v2/livetv/recordings/conflicts`
+  lets `ManualRecordingForm.tsx` warn before scheduling, and
+  `POST /api/bloem/v2/livetv/recordings` includes an additive optional
+  `conflict_warning` object while keeping `201 Created` scheduling intact.
 
 Technical pages, each with pictures of its own:
 

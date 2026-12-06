@@ -94,14 +94,16 @@ func (*BloemEntitlementPolicyInput) TransformSchema(_ huma.Registry, schema *hum
 }
 
 type BloemEntitlementTemplate struct {
-	Key       string                 `json:"key"`
-	Name      string                 `json:"name"`
-	Revision  int64                  `json:"revision"`
-	Enabled   bool                   `json:"enabled"`
-	Archived  bool                   `json:"archived"`
-	Status    string                 `json:"status"`
-	Policy    BloemEntitlementPolicy `json:"policy"`
-	CreatedAt time.Time              `json:"created_at"`
+	Key                string                 `json:"key"`
+	Name               string                 `json:"name"`
+	Revision           int64                  `json:"revision"`
+	Enabled            bool                   `json:"enabled"`
+	Archived           bool                   `json:"archived"`
+	Status             string                 `json:"status"`
+	Policy             BloemEntitlementPolicy `json:"policy"`
+	CreatedAt          time.Time              `json:"created_at"`
+	OrganizationCount  int                    `json:"organization_count"`
+	DirectAccountCount int                    `json:"direct_account_count"`
 }
 
 type BloemEntitlementApplyRequest struct {

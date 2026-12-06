@@ -66,6 +66,15 @@ function entitlementRead(path: unknown) {
       audit_history_href: null,
     };
   }
+  if (url.endsWith(`/organizations/${organization.id}/libraries`)) {
+    return { libraries: [] };
+  }
+  if (url.endsWith(`/organizations/${organization.id}/adult-entitlement`)) {
+    return { organization_id: organization.id, enabled: false };
+  }
+  if (url.endsWith(`/organizations/${organization.id}/issue-reporting`)) {
+    return { enabled: true };
+  }
   return null;
 }
 

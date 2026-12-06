@@ -14,10 +14,12 @@ For the plain-language picture, read the [Live TV explainer](../../architecture/
 - [Live TV tuner discovery](../../livetv-tuner-discovery.md)
 - [Media ownership across API replicas](../../architecture/bloem-cluster-media.md)
 
-## Operations (30)
+## Operations (34)
 
 | Method and path | Summary |
 | --- | --- |
+| [`GET /api/bloem/v2/livetv/admin/channels/health`](#get-apibloemv2livetvadminchannelshealth) | Read in-memory tune and probe health status for Live TV channels. |
+| [`POST /api/bloem/v2/livetv/admin/channels/{id}/test`](#post-apibloemv2livetvadminchannelsidtest) | Run a bounded upstream connectivity probe for a Live TV channel. |
 | [`GET /api/bloem/v2/livetv/capability`](#get-apibloemv2livetvcapability) | Whether this build and viewer support Live TV and a channel is available. |
 | [`GET /api/bloem/v2/livetv/channels`](#get-apibloemv2livetvchannels) | The channel lineup this viewer may watch. |
 | [`PATCH /api/bloem/v2/livetv/channels/{channelId}`](#patch-apibloemv2livetvchannelschannelid) | Change channel enablement, number override or guide mapping. |
@@ -30,10 +32,12 @@ For the plain-language picture, read the [Live TV explainer](../../architecture/
 | [`PATCH /api/bloem/v2/livetv/guide-sources/{sourceId}`](#patch-apibloemv2livetvguide-sourcessourceid) | Merge supplied guide-source fields with current configuration. |
 | [`DELETE /api/bloem/v2/livetv/guide-sources/{sourceId}`](#delete-apibloemv2livetvguide-sourcessourceid) | Delete a guide source. |
 | [`POST /api/bloem/v2/livetv/guide-sources/{sourceId}/sync`](#post-apibloemv2livetvguide-sourcessourceidsync) | Synchronize a saved guide source. |
+| [`GET /api/bloem/v2/livetv/guide/search`](#get-apibloemv2livetvguidesearch) | Search upcoming and airing Live TV guide programs across enabled channels. |
 | [`GET /api/bloem/v2/livetv/live-hls/{playbackId}/{name}`](#get-apibloemv2livetvlive-hlsplaybackidname) | Fetch a session-bound HLS playlist or MPEG-TS segment. |
 | [`GET /api/bloem/v2/livetv/programs/{programId}`](#get-apibloemv2livetvprogramsprogramid) | Read a guide program. |
 | [`GET /api/bloem/v2/livetv/recordings`](#get-apibloemv2livetvrecordings) | List recordings visible to this viewer. |
 | [`POST /api/bloem/v2/livetv/recordings`](#post-apibloemv2livetvrecordings) | Schedule a guide-program or manual recording. |
+| [`GET /api/bloem/v2/livetv/recordings/conflicts`](#get-apibloemv2livetvrecordingsconflicts) | Check whether scheduling a recording in a window would exceed the channel tuner or provider connection limit. |
 | [`DELETE /api/bloem/v2/livetv/recordings/{recordingId}`](#delete-apibloemv2livetvrecordingsrecordingid) | Cancel an owned recording and return its updated record. |
 | [`GET /api/bloem/v2/livetv/series-rules`](#get-apibloemv2livetvseries-rules) | List viewer-owned DVR series rules. |
 | [`POST /api/bloem/v2/livetv/series-rules`](#post-apibloemv2livetvseries-rules) | Create a viewer-owned DVR series rule. |
@@ -50,6 +54,58 @@ For the plain-language picture, read the [Live TV explainer](../../architecture/
 | [`POST /api/bloem/v2/livetv/tuners/{tunerId}/scan`](#post-apibloemv2livetvtunerstuneridscan) | Scan a saved tuner and refresh its channel lineup. |
 
 ## Reference
+
+### `GET /api/bloem/v2/livetv/admin/channels/health`
+
+Read in-memory tune and probe health status for Live TV channels.
+
+Operation ID: `listBloemLiveTVChannelHealth`.
+Credentials: `bearerAuth`.
+
+Uses native account authentication and selected-profile authority, including PIN verification when required. Administrative-context tokens do not replace this authority. Requires acting-administrator authority: the admin role, exercised through the account's primary profile.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`ChannelHealthListResponse`](#channelhealthlistresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. forbidden: the caller lacks the admin role or is not acting through the account's primary profile. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access or acting-administrator authority could not be resolved, or the Live TV request failed; internal details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `POST /api/bloem/v2/livetv/admin/channels/{id}/test`
+
+Run a bounded upstream connectivity probe for a Live TV channel.
+
+Operation ID: `probeBloemLiveTVChannel`.
+Credentials: `bearerAuth`.
+
+Uses native account authentication and selected-profile authority, including PIN verification when required. Administrative-context tokens do not replace this authority. Requires acting-administrator authority: the admin role, exercised through the account's primary profile.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+| `id` | path | integer (int64) | yes |  |
+| `id` | path | integer (int64) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`ChannelProbeResult`](#channelproberesult) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. forbidden: the caller lacks the admin role or is not acting through the account's primary profile. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access or acting-administrator authority could not be resolved, or the Live TV request failed; internal details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
 
 ### `GET /api/bloem/v2/livetv/capability`
 
@@ -376,6 +432,35 @@ Uses native account authentication and selected-profile authority, including PIN
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access or acting-administrator authority could not be resolved, the guide provider could not be reached, or saving failed; internal details are withheld. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. dependency_unavailable: encrypted Xtream provider storage is unavailable. |
 
+### `GET /api/bloem/v2/livetv/guide/search`
+
+Search upcoming and airing Live TV guide programs across enabled channels.
+
+Operation ID: `searchBloemLiveTVGuide`.
+Credentials: `bearerAuth`.
+
+Uses native account authentication and selected-profile authority, including PIN verification when required. Administrative-context tokens do not replace this authority. Requires the freshly resolved Live TV permission.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+| `q` | query | string |  | Case-insensitive search text matched against title, subtitle, description, and genres. |
+| `from` | query | string |  | RFC3339 start of search window (defaults to now). |
+| `to` | query | string |  | RFC3339 end of search window (defaults to 7 days from start). |
+| `limit` | query | integer |  | Maximum results (default 50, max 200). |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`GuideSearchResponse`](#guidesearchresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. live_tv_forbidden: Live TV permission is not granted. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved, or the Live TV request failed; internal details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
 ### `GET /api/bloem/v2/livetv/live-hls/{playbackId}/{name}`
 
 Fetch a session-bound HLS playlist or MPEG-TS segment.
@@ -479,6 +564,34 @@ Request body (required, `application/json`): [`BloemLiveTVScheduleRecordingReque
 | 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. live_tv_forbidden: Live TV permission is not granted. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: program_id names no guide program, or X-Profile-Id names no profile of this account. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved, or the Live TV request failed; internal details are withheld. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
+
+### `GET /api/bloem/v2/livetv/recordings/conflicts`
+
+Check whether scheduling a recording in a window would exceed the channel tuner or provider connection limit.
+
+Operation ID: `checkBloemLiveTVRecordingConflicts`.
+Credentials: `bearerAuth`.
+
+Uses native account authentication and selected-profile authority, including PIN verification when required. Administrative-context tokens do not replace this authority. Requires the freshly resolved Live TV permission.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string | yes | The household profile acting for this request; it must belong to the authenticated account. |
+| `X-Profile-Token` | header | string |  | Verification proof for a PIN-locked profile; required only when the selected profile is locked. API keys skip PIN verification. |
+| `channel_id` | query | string |  | Channel ID to check. |
+| `start` | query | string |  | RFC3339 recording start time. |
+| `stop` | query | string |  | RFC3339 recording stop time. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`RecordingConflictCheckResponse`](#recordingconflictcheckresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is missing. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: the bearer credential is missing, invalid or expired, its login session ended, or the account's role changed since the token was issued. tenant_session_required: the account's organization could not be resolved. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | forbidden: API key scopes, a preview session, a remote-playback binding or a device binding does not permit this request. password_change_required: the session must replace its temporary password first. organization_suspended: the account's organization is suspended. profile_unverified: the selected profile is PIN-locked and X-Profile-Token is missing or invalid. live_tv_forbidden: Live TV permission is not granted. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: X-Profile-Id names no profile of this account. |
 | 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | The configured rate limit was exceeded. |
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the viewer's access could not be resolved, or the Live TV request failed; internal details are withheld. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable: the credential or the viewer's access policy could not be checked right now; retry after Retry-After. tenant_unavailable: tenant authorization is unavailable. |
@@ -1066,6 +1179,35 @@ Uses native account authentication and selected-profile authority, including PIN
 | `supported` | boolean | yes |  |
 | `xtream_supported` | boolean |  |  |
 
+### ChannelHealth
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string | yes |  |
+| `consecutive_failures` | integer (int64) | yes |  |
+| `last_error` | string |  |  |
+| `last_failure_at` | string (date-time) |  |  |
+| `last_probe_latency_ms` | integer (int64) |  |  |
+| `last_success_at` | string (date-time) |  |  |
+| `status` | string | yes |  |
+
+### ChannelHealthListResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channels` | object of [`ChannelHealth`](#channelhealth) | yes |  |
+
+### ChannelProbeResult
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string | yes |  |
+| `content_type` | string |  |  |
+| `error` | string |  |  |
+| `latency_ms` | integer (int64) | yes |  |
+| `ok` | boolean | yes |  |
+| `status` | string | yes |  |
+
 ### ChannelResponse
 
 | Field | Type | Required | Description |
@@ -1117,6 +1259,13 @@ Uses native account authentication and selected-profile authority, including PIN
 | `end` | string (date-time) | yes |  |
 | `programs` | array of [`Program`](#program) | yes |  |
 | `start` | string (date-time) | yes |  |
+
+### GuideSearchResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `programs` | array of [`Program`](#program) | yes |  |
+| `query` | string | yes |  |
 
 ### GuideSource
 
@@ -1170,6 +1319,28 @@ Uses native account authentication and selected-profile authority, including PIN
 | `stop` | string (date-time) | yes |  |
 | `title` | string | yes |  |
 | `user_id` | integer (int64) |  |  |
+
+### RecordingConflictCheckResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `channel_id` | string | yes |  |
+| `conflict_warning` | [`RecordingConflictWarning`](#recordingconflictwarning) |  |  |
+| `has_conflict` | boolean | yes |  |
+| `message` | string |  |  |
+| `overlapping_count` | integer (int64) | yes |  |
+| `overlapping_ids` | array of string | yes |  |
+| `slot_limit` | integer (int64) | yes |  |
+| `tuner_id` | string | yes |  |
+
+### RecordingConflictWarning
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | string | yes |  |
+| `overlapping_count` | integer (int64) | yes |  |
+| `overlapping_ids` | array of string | yes |  |
+| `slot_limit` | integer (int64) | yes |  |
 
 ### RecordingsResponse
 

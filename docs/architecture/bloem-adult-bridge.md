@@ -274,6 +274,13 @@ Platform administrators manage Tier 2 entitlements under the Platform administra
 - `GET /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement`
 - `PUT /api/bloem/v2/admin/platform/organizations/{id}/adult-entitlement` with `{"enabled": true|false}`
 
+In Bloem Web, platform administrators toggle Tier 2 per organization from
+`OrganizationAdultEntitlementCard` (`web/src/pages/admin-platform/OrganizationAdultEntitlementCard.tsx`,
+mounted on `OrganizationDetailPage.tsx`) with an explicit default-off confirmation dialog.
+Eligible viewers manage Tier 4 opt-in, age confirmation and interactive PIN-verified
+launch from the discreet `noindex, nofollow` route `/vault` (`web/src/bloem/AdultVaultPage.tsx`,
+using `web/src/api/bloemAdultBridge.ts` and `web/src/hooks/queries/useBloemAdultBridge.ts`).
+
 Migration `migrations/sql/20261209000000_bloem_adult_bridge.sql` creates two default-deny
 tables (`internal/adultbridge/store.go`):
 

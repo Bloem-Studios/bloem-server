@@ -77,8 +77,8 @@ type CreateTenantOrganizationInput struct {
 	EntitlementTemplateRevision int64
 }
 
-const tenantOrganizationColumns = `id, name, external_operator_id, external_service_id, slots, transcodes,
-	status, suspension_reason, owner_account_id, created_at, updated_at`
+const tenantOrganizationColumns = `id, name, COALESCE(external_operator_id, ''), COALESCE(external_service_id, ''), COALESCE(slots, 0), COALESCE(transcodes, 0),
+	status, COALESCE(suspension_reason, ''), owner_account_id, created_at, updated_at`
 
 func scanTenantOrganization(row rowScanner) (TenantOrganization, error) {
 	var (
@@ -306,14 +306,57 @@ func (s *Store) UpdateTenantOrganizationLimits(ctx context.Context, id uuid.UUID
 	return organization, nil
 }
 
+// UpdateOrganizationLimits applies a slot/transcode limit update to any
+// organization (both reseller-provisioned tenants and UI-created organizations).
+// A downgrade below the members currently in use freezes the organization
+// immediately (reason quota) until members are removed; returning under quota
+// lifts a quota freeze while preserving any admin freeze.
+func (s *Store) UpdateOrganizationLimits(ctx context.Context, id uuid.UUID, slots, transcodes int) (organization TenantOrganization, err error) {
+	if slots < 1 || transcodes < 0 {
+		return TenantOrganization{}, ErrTenantOrganizationInvalid
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return TenantOrganization{}, fmt.Errorf("tenancy: begin organization limits update: %w", err)
+	}
+	defer rollbackOnError(ctx, tx, &err)
+	organization, err = s.UpdateOrganizationLimitsInTransaction(ctx, tx, id, slots, transcodes)
+	if err != nil {
+		return TenantOrganization{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return TenantOrganization{}, fmt.Errorf("tenancy: commit organization limits update: %w", err)
+	}
+	s.CompleteTenantOrganizationMutationAfterCommit()
+	return organization, nil
+}
+
+// UpdateOrganizationLimitsInTransaction updates slot and transcode limits for
+// any organization inside a caller-owned transaction.
+func (s *Store) UpdateOrganizationLimitsInTransaction(ctx context.Context, tx pgx.Tx, id uuid.UUID, slots, transcodes int) (TenantOrganization, error) {
+	return s.updateOrganizationLimitsInTx(ctx, tx, id, slots, transcodes, false)
+}
+
 // UpdateTenantOrganizationLimitsInTransaction applies a plan change inside a
 // caller-owned transaction so the mutation and its lifecycle receipt commit
 // atomically.
 func (s *Store) UpdateTenantOrganizationLimitsInTransaction(ctx context.Context, tx pgx.Tx, id uuid.UUID, slots, transcodes int) (TenantOrganization, error) {
+	return s.updateOrganizationLimitsInTx(ctx, tx, id, slots, transcodes, true)
+}
+
+func (s *Store) updateOrganizationLimitsInTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, slots, transcodes int, requireExternalService bool) (TenantOrganization, error) {
 	if slots < 1 || transcodes < 0 {
 		return TenantOrganization{}, ErrTenantOrganizationInvalid
 	}
-	current, err := s.lockTenantOrganization(ctx, tx, id)
+	var (
+		current tenantOrganizationWithOwner
+		err     error
+	)
+	if requireExternalService {
+		current, err = s.lockTenantOrganization(ctx, tx, id)
+	} else {
+		current, err = lockOrganizationForLimits(ctx, tx, id)
+	}
 	if err != nil {
 		return TenantOrganization{}, err
 	}
@@ -328,7 +371,7 @@ func (s *Store) UpdateTenantOrganizationLimitsInTransaction(ctx context.Context,
 		WHERE id = $1
 		RETURNING `+tenantOrganizationColumns, id, slots, transcodes, status, reason))
 	if err != nil {
-		return TenantOrganization{}, fmt.Errorf("tenancy: update tenant organization limits: %w", err)
+		return TenantOrganization{}, fmt.Errorf("tenancy: update organization limits: %w", err)
 	}
 	updated.SlotsUsed = used
 	return updated, nil
@@ -640,6 +683,26 @@ func (s *Store) ProvisionTenantMembershipInTransaction(ctx context.Context, tx p
 		}
 	}
 	return membership, nil
+}
+
+func lockOrganizationForLimits(ctx context.Context, tx pgx.Tx, id uuid.UUID) (tenantOrganizationWithOwner, error) {
+	var (
+		t      tenantOrganizationWithOwner
+		status OrganizationStatus
+	)
+	err := tx.QueryRow(ctx, `
+		SELECT `+tenantOrganizationColumns+`
+		FROM organizations WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&t.ID, &t.Name, &t.ExternalOperatorID, &t.ExternalServiceID, &t.Slots, &t.Transcodes,
+		&status, &t.FrozenReason, &t.ownerAccountID, &t.CreatedAt, &t.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return tenantOrganizationWithOwner{}, ErrTenantOrganizationNotFound
+	}
+	if err != nil {
+		return tenantOrganizationWithOwner{}, fmt.Errorf("tenancy: lock organization for limits: %w", err)
+	}
+	t.Frozen = status == OrganizationSuspended
+	return t, nil
 }
 
 // lockTenantOrganization loads a tenant organization FOR UPDATE inside tx,

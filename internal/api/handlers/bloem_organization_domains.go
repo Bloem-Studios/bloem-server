@@ -1,7 +1,8 @@
 package handlers
 
 // Bloem-owned. An organization's domains and branding, managed from the
-// platform routes under /api/bloem/v2/admin/platform/tenants/{id}: by the
+// canonical platform routes under /api/bloem/v2/admin/platform/organizations/{id}
+// and the storefront alias /api/bloem/v2/admin/platform/tenants/{id}: by the
 // platform administrator's web pages and by the storefront (Bloem HQ)
 // with its API key. See docs/architecture/bloem-organization-domains.md.
 
@@ -15,7 +16,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
@@ -99,8 +99,8 @@ var (
 
 // organization is the path's organization; false once a 404 is written.
 func (h *BloemOrganizationDomainsHandler) organization(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	org, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
+	org, err := uuid.Parse(organizationPathParam(r, "id", "organization_id"))
+	if err != nil || org == uuid.Nil {
 		writeError(w, http.StatusNotFound, "not_found", "No such organization")
 		return uuid.Nil, false
 	}
@@ -189,13 +189,14 @@ func (h *BloemOrganizationDomainsHandler) HandleAddDomain(w http.ResponseWriter,
 	writeJSON(w, http.StatusCreated, BloemOrganizationDomainResponse{Domain: bloemOrganizationDomain(domain)})
 }
 
-// HandleSetPrimaryDomain handles PUT /admin/platform/tenants/{id}/domains/{host}/primary.
+// HandleSetPrimaryDomain handles PUT /admin/platform/organizations/{id}/domains/{host}/primary
+// and PUT /admin/platform/tenants/{id}/domains/{host}/primary.
 func (h *BloemOrganizationDomainsHandler) HandleSetPrimaryDomain(w http.ResponseWriter, r *http.Request) {
 	org, ok := h.organization(w, r)
 	if !ok {
 		return
 	}
-	if err := h.store.SetPrimary(r.Context(), org, chi.URLParam(r, "host")); err != nil {
+	if err := h.store.SetPrimary(r.Context(), org, organizationPathParam(r, "host")); err != nil {
 		h.writeDomainError(w, err)
 		return
 	}
@@ -203,13 +204,14 @@ func (h *BloemOrganizationDomainsHandler) HandleSetPrimaryDomain(w http.Response
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// HandleRemoveDomain handles DELETE /admin/platform/tenants/{id}/domains/{host}.
+// HandleRemoveDomain handles DELETE /admin/platform/organizations/{id}/domains/{host}
+// and DELETE /admin/platform/tenants/{id}/domains/{host}.
 func (h *BloemOrganizationDomainsHandler) HandleRemoveDomain(w http.ResponseWriter, r *http.Request) {
 	org, ok := h.organization(w, r)
 	if !ok {
 		return
 	}
-	if err := h.store.RemoveDomain(r.Context(), org, chi.URLParam(r, "host")); err != nil {
+	if err := h.store.RemoveDomain(r.Context(), org, organizationPathParam(r, "host")); err != nil {
 		h.writeDomainError(w, err)
 		return
 	}
@@ -311,14 +313,15 @@ func (h *BloemOrganizationDomainsHandler) HandleUpdateBranding(w http.ResponseWr
 	writeJSON(w, http.StatusOK, out)
 }
 
-// HandleUploadBrandingAsset handles PUT /admin/platform/tenants/{id}/branding/assets/{kind},
+// HandleUploadBrandingAsset handles PUT /admin/platform/organizations/{id}/branding/assets/{kind}
+// and PUT /admin/platform/tenants/{id}/branding/assets/{kind},
 // with the limits and answers of Silo's branding upload.
 func (h *BloemOrganizationDomainsHandler) HandleUploadBrandingAsset(w http.ResponseWriter, r *http.Request) {
 	org, ok := h.brandable(w, r)
 	if !ok {
 		return
 	}
-	kind := chi.URLParam(r, "kind")
+	kind := organizationPathParam(r, "kind")
 	if !branding.IsValidKind(kind) {
 		writeError(w, http.StatusBadRequest, "bad_request", "Unknown branding asset")
 		return
@@ -368,13 +371,14 @@ func (h *BloemOrganizationDomainsHandler) HandleUploadBrandingAsset(w http.Respo
 	writeJSON(w, http.StatusOK, BloemOrganizationBrandingAssetResponse{Kind: kind, Ref: ref})
 }
 
-// HandleDeleteBrandingAsset handles DELETE /admin/platform/tenants/{id}/branding/assets/{kind}.
+// HandleDeleteBrandingAsset handles DELETE /admin/platform/organizations/{id}/branding/assets/{kind}
+// and DELETE /admin/platform/tenants/{id}/branding/assets/{kind}.
 func (h *BloemOrganizationDomainsHandler) HandleDeleteBrandingAsset(w http.ResponseWriter, r *http.Request) {
 	org, ok := h.brandable(w, r)
 	if !ok {
 		return
 	}
-	kind := chi.URLParam(r, "kind")
+	kind := organizationPathParam(r, "kind")
 	key, valid := branding.AssetSettingKey(branding.AssetKind(kind))
 	if !valid {
 		writeError(w, http.StatusBadRequest, "bad_request", "Unknown branding asset")

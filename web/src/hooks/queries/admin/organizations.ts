@@ -1,6 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminV2Api, adminV2QueryKey } from "@/api/adminV2Client";
+import {
+  grantPlatformOrganizationLibrary,
+  listPlatformOrganizationLibraries,
+  revokePlatformOrganizationLibrary,
+  type PlatformLibraryGrantResult,
+  type PlatformLibraryRevokeResult,
+  type PlatformOrganizationLibrary,
+} from "@/api/bloemOrgLibraries";
 import { ADMIN_CONTEXTS_QUERY_KEY } from "@/contexts/AdminContextProvider";
+
+export type {
+  PlatformLibraryGrantResult,
+  PlatformLibraryRevokeResult,
+  PlatformOrganizationLibrary,
+};
 
 export type OrganizationStatus = "initializing" | "active" | "suspended";
 export type MembershipStatus = "invited" | "active" | "suspended";
@@ -58,6 +72,7 @@ export const organizationKeys = {
   memberships: (id: string, cursor = "") =>
     [...platformKey, "organizations", id, "memberships", cursor] as const,
   membershipPages: (id: string) => [...platformKey, "organizations", id, "memberships"] as const,
+  libraries: (id: string) => [...platformKey, "organizations", id, "libraries"] as const,
 };
 
 function organizationPath(id: string, suffix = ""): string {
@@ -215,5 +230,30 @@ export function useUpdateOrganizationMembership(id: string) {
     },
     () => organizationKeys.detail(id),
     () => organizationKeys.membershipPages(id),
+  );
+}
+
+export function usePlatformOrganizationLibraries(id: string) {
+  return useQuery({
+    queryKey: organizationKeys.libraries(id),
+    queryFn: () => listPlatformOrganizationLibraries(id),
+    enabled: Boolean(id),
+    retry: false,
+  });
+}
+
+export function useGrantPlatformOrganizationLibrary(id: string) {
+  return usePlatformMutation(
+    (folderId: number) => grantPlatformOrganizationLibrary(id, folderId),
+    () => organizationKeys.libraries(id),
+    () => organizationKeys.detail(id),
+  );
+}
+
+export function useRevokePlatformOrganizationLibrary(id: string) {
+  return usePlatformMutation(
+    (folderId: number) => revokePlatformOrganizationLibrary(id, folderId),
+    () => organizationKeys.libraries(id),
+    () => organizationKeys.detail(id),
   );
 }

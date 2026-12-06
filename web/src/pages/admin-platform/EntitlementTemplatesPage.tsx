@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Copy, History, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Building2, Copy, History, Plus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { EntitlementTemplate } from "@/api/bloemTypes";
@@ -361,6 +361,27 @@ export default function EntitlementTemplatesPage() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <p className="text-sm">{policySummary(bt, template)}</p>
+                    {typeof template.organization_count === "number" ||
+                    typeof template.direct_account_count === "number" ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {typeof template.organization_count === "number" ? (
+                          <Badge variant="secondary" className="gap-1">
+                            <Building2 className="size-3" aria-hidden="true" />
+                            {bt("bloem.admin.plans.list.organizationsCount", {
+                              count: template.organization_count,
+                            })}
+                          </Badge>
+                        ) : null}
+                        {typeof template.direct_account_count === "number" ? (
+                          <Badge variant="outline" className="gap-1">
+                            <Users className="size-3" aria-hidden="true" />
+                            {bt("bloem.admin.plans.list.directAccountsCount", {
+                              count: template.direct_account_count,
+                            })}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"

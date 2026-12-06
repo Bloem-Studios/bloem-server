@@ -1,5 +1,6 @@
+import { useMemo, useState } from "react";
+import { Building2, Search, ShieldCheck } from "lucide-react";
 import { useBloemT } from "@/bloem/i18n";
-import { Building2, ShieldCheck } from "lucide-react";
 import { useAdminContext, useOptionalAdminContext } from "@/contexts/AdminContextProvider";
 
 /** The context chooser; nothing outside an AdminContextProvider (Silo's own sidebar tests). */
@@ -10,6 +11,26 @@ export default function AdminContextSwitcher(props: { onSwitchSuccess?: () => vo
 function ContextSwitcher({ onSwitchSuccess }: { onSwitchSuccess?: () => void }) {
   const bt = useBloemT();
   const { active, available, switching, switchContext, failure } = useAdminContext();
+  const [search, setSearch] = useState("");
+
+  const organizationCount = useMemo(
+    () => available.filter((context) => context.scope === "organization").length,
+    [available],
+  );
+  const showSearch = organizationCount > 1;
+  const trimmedSearch = search.trim().toLowerCase();
+
+  const visibleContexts = useMemo(() => {
+    if (!showSearch || !trimmedSearch) return available;
+    return available.filter((context) => {
+      const nameMatch = context.name.toLowerCase().includes(trimmedSearch);
+      const slugMatch = context.slug?.toLowerCase().includes(trimmedSearch) ?? false;
+      return nameMatch || slugMatch;
+    });
+  }, [available, showSearch, trimmedSearch]);
+
+  const activeVisible = visibleContexts.some((context) => context.key === active?.key);
+  const selectValue = active && activeVisible ? active.key : "";
 
   return (
     <div className="border-sidebar-border/70 bg-sidebar-accent/35 mx-3 mb-4 rounded-xl border p-3">
@@ -47,26 +68,55 @@ function ContextSwitcher({ onSwitchSuccess }: { onSwitchSuccess?: () => void }) 
           ) : null}
         </div>
       </div>
-      <label className="text-muted-foreground mt-3 block text-[0.625rem] font-semibold tracking-[0.14em] uppercase">
+
+      {showSearch ? (
+        <div className="relative mt-3">
+          <Search
+            className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            disabled={switching}
+            aria-label={bt("bloem.adminNav.contextSwitcher.searchOrganizations")}
+            placeholder={bt("bloem.adminNav.contextSwitcher.searchPlaceholder")}
+            onChange={(event) => setSearch(event.target.value)}
+            className="border-sidebar-border bg-sidebar text-sidebar-foreground placeholder:text-muted-foreground focus:ring-ring/50 h-8 w-full rounded-lg border ps-8 pe-2 text-xs focus:ring-2 focus:outline-none"
+          />
+        </div>
+      ) : null}
+
+      <label
+        className={`text-muted-foreground ${showSearch ? "mt-2" : "mt-3"} block text-[0.625rem] font-semibold tracking-[0.14em] uppercase`}
+      >
         <span className="sr-only">
           {bt("bloem.adminNav.contextSwitcher.administrativeContext")}
         </span>
         <select
           aria-label={bt("bloem.adminNav.contextSwitcher.administrativeContext")}
-          value={active?.key ?? ""}
-          disabled={switching || available.length === 0}
-          onChange={(event) =>
-            void switchContext(
-              event.target.value as (typeof available)[number]["key"],
-              onSwitchSuccess,
-            )
-          }
+          value={selectValue}
+          disabled={switching || visibleContexts.length === 0}
+          onChange={(event) => {
+            const nextKey = event.target.value as (typeof available)[number]["key"];
+            if (!nextKey) return;
+            setSearch("");
+            void switchContext(nextKey, onSwitchSuccess);
+          }}
           className="border-sidebar-border bg-sidebar text-sidebar-foreground focus:ring-ring/50 mt-1 h-10 w-full rounded-lg border px-2 text-xs font-medium normal-case focus:ring-2 focus:outline-none"
         >
           {!active ? (
             <option value="">{bt("bloem.adminNav.contextSwitcher.selectContext")}</option>
+          ) : !activeVisible ? (
+            <option value="" disabled>
+              {visibleContexts.length === 0
+                ? bt("bloem.adminNav.contextSwitcher.noMatchingContexts")
+                : bt("bloem.adminNav.contextSwitcher.matchingContexts", {
+                    count: visibleContexts.length,
+                  })}
+            </option>
           ) : null}
-          {available.map((context) => (
+          {visibleContexts.map((context) => (
             <option key={context.key} value={context.key}>
               {context.name}
             </option>

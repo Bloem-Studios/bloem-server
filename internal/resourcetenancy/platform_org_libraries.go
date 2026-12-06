@@ -162,47 +162,14 @@ func (s *Store) GrantPlatformLibrary(ctx context.Context, organizationID uuid.UU
 	return result, nil
 }
 
-func grantPlatformLibraryInTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	organizationID uuid.UUID,
-	folderID int64,
-	accountID *int,
-	service *string,
-) (PlatformLibraryGrantResult, error) {
-	var policyRevision int64
-	if err := tx.QueryRow(ctx, `
-		SELECT policy_revision
-		FROM organizations
-		WHERE id = $1
-		FOR UPDATE`, organizationID).Scan(&policyRevision); errors.Is(err, pgx.ErrNoRows) {
-		return PlatformLibraryGrantResult{}, tenancy.ErrOrganizationNotFound
-	} else if err != nil {
-		return PlatformLibraryGrantResult{}, fmt.Errorf("%w: lock organization for library grant: %w", ErrResourceUnavailable, err)
-	}
-
-	var (
-		folderName  string
-		folderType  string
-		rootOwnerID uuid.UUID
-		ownerKind   OwnerKind
-	)
-	if err := tx.QueryRow(ctx, `
-		SELECT f.name, f.type, ro.id, ro.kind
-		FROM media_folders f
-		JOIN resource_owners ro ON ro.id = f.owner_id
-		WHERE f.id = $1
-		FOR KEY SHARE OF f`, folderID).Scan(&folderName, &folderType, &rootOwnerID, &ownerKind); errors.Is(err, pgx.ErrNoRows) {
-		return PlatformLibraryGrantResult{}, ErrResourceHidden
-	} else if err != nil {
-		return PlatformLibraryGrantResult{}, fmt.Errorf("%w: load folder for library grant: %w", ErrResourceUnavailable, err)
-	}
-	if ownerKind != OwnerPlatform {
-		return PlatformLibraryGrantResult{}, ErrNotPlatformLibrary
+func grantPlatformLibraryInTx(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, folderID int64, accountID *int, service *string) (PlatformLibraryGrantResult, error) {
+	policyRevision, folderName, folderType, rootOwnerID, err := lockOrganizationAndPlatformFolder(ctx, tx, organizationID, folderID, "grant")
+	if err != nil {
+		return PlatformLibraryGrantResult{}, err
 	}
 
 	var existing LibraryEntitlement
-	err := tx.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		SELECT id, organization_id, status, security_revision
 		FROM organization_entitlements
 		WHERE organization_id = $1
@@ -217,7 +184,12 @@ func grantPlatformLibraryInTx(
 	var entitlement LibraryEntitlement
 	switch {
 	case err == nil && existing.Status == EntitlementActive:
-		// Idempotent: already granted and active.
+		// Idempotent: already granted and active. Ensure the additive
+		// bloem_organization_libraries mirror stays populated without bumping
+		// policy_revision.
+		if err := upsertOrganizationLibraryGrant(ctx, tx, organizationID, folderID, accountID, false); err != nil {
+			return PlatformLibraryGrantResult{}, err
+		}
 		return PlatformLibraryGrantResult{
 			Library: PlatformLibraryGrant{
 				FolderID:    folderID,
@@ -255,12 +227,12 @@ func grantPlatformLibraryInTx(
 		}
 	}
 
-	if err := tx.QueryRow(ctx, `
-		UPDATE organizations
-		SET policy_revision = policy_revision + 1, updated_at = now()
-		WHERE id = $1
-		RETURNING policy_revision`, organizationID).Scan(&policyRevision); err != nil {
-		return PlatformLibraryGrantResult{}, fmt.Errorf("%w: bump organization policy revision: %w", ErrResourceUnavailable, err)
+	if err := upsertOrganizationLibraryGrant(ctx, tx, organizationID, folderID, accountID, true); err != nil {
+		return PlatformLibraryGrantResult{}, err
+	}
+	policyRevision, err = bumpOrganizationPolicyRevision(ctx, tx, organizationID)
+	if err != nil {
+		return PlatformLibraryGrantResult{}, err
 	}
 
 	return PlatformLibraryGrantResult{
@@ -355,8 +327,10 @@ func revokePlatformLibraryInTx(
 	if err != nil {
 		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: revoke library entitlement: %w", ErrResourceUnavailable, err)
 	}
+	if err := deleteOrganizationLibraryGrant(ctx, tx, organizationID, folderID); err != nil {
+		return PlatformLibraryRevokeResult{}, err
+	}
 	if tag.RowsAffected() == 0 {
-		// Idempotent: no live entitlement existed for this organization/folder.
 		return PlatformLibraryRevokeResult{
 			FolderID:       folderID,
 			Revoked:        false,
@@ -364,6 +338,77 @@ func revokePlatformLibraryInTx(
 		}, nil
 	}
 
+	groupsPruned, usersPruned, invitationsPruned, err := pruneRevokedLibraryReferences(ctx, tx, organizationID, folderID)
+	if err != nil {
+		return PlatformLibraryRevokeResult{}, err
+	}
+	policyRevision, err = bumpOrganizationPolicyRevision(ctx, tx, organizationID)
+	if err != nil {
+		return PlatformLibraryRevokeResult{}, err
+	}
+
+	return PlatformLibraryRevokeResult{
+		FolderID:           folderID,
+		Revoked:            true,
+		AccessGroupsPruned: groupsPruned,
+		UsersPruned:        usersPruned,
+		InvitationsPruned:  invitationsPruned,
+		PolicyRevision:     policyRevision,
+	}, nil
+}
+
+func lockOrganizationAndPlatformFolder(
+	ctx context.Context,
+	tx pgx.Tx,
+	organizationID uuid.UUID,
+	folderID int64,
+	op string,
+) (policyRevision int64, folderName, folderType string, rootOwnerID uuid.UUID, err error) {
+	if err = tx.QueryRow(ctx, `
+		SELECT policy_revision
+		FROM organizations
+		WHERE id = $1
+		FOR UPDATE`, organizationID).Scan(&policyRevision); errors.Is(err, pgx.ErrNoRows) {
+		return 0, "", "", uuid.Nil, tenancy.ErrOrganizationNotFound
+	} else if err != nil {
+		return 0, "", "", uuid.Nil, fmt.Errorf("%w: lock organization for library %s: %w", ErrResourceUnavailable, op, err)
+	}
+
+	var ownerKind OwnerKind
+	if err = tx.QueryRow(ctx, `
+		SELECT f.name, f.type, ro.id, ro.kind
+		FROM media_folders f
+		JOIN resource_owners ro ON ro.id = f.owner_id
+		WHERE f.id = $1
+		FOR KEY SHARE OF f`, folderID).Scan(&folderName, &folderType, &rootOwnerID, &ownerKind); errors.Is(err, pgx.ErrNoRows) {
+		return 0, "", "", uuid.Nil, ErrResourceHidden
+	} else if err != nil {
+		return 0, "", "", uuid.Nil, fmt.Errorf("%w: load folder for library %s: %w", ErrResourceUnavailable, op, err)
+	}
+	if ownerKind != OwnerPlatform {
+		return 0, "", "", uuid.Nil, ErrNotPlatformLibrary
+	}
+	return policyRevision, folderName, folderType, rootOwnerID, nil
+}
+
+func bumpOrganizationPolicyRevision(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID) (int64, error) {
+	var policyRevision int64
+	if err := tx.QueryRow(ctx, `
+		UPDATE organizations
+		SET policy_revision = policy_revision + 1, updated_at = now()
+		WHERE id = $1
+		RETURNING policy_revision`, organizationID).Scan(&policyRevision); err != nil {
+		return 0, fmt.Errorf("%w: bump organization policy revision: %w", ErrResourceUnavailable, err)
+	}
+	return policyRevision, nil
+}
+
+func pruneRevokedLibraryReferences(
+	ctx context.Context,
+	tx pgx.Tx,
+	organizationID uuid.UUID,
+	folderID int64,
+) (groupsPruned, usersPruned, invitationsPruned int64, err error) {
 	// Prune explicit library_ids references scoped strictly to this
 	// organization. array_remove turns a single-element list into '{}', never
 	// NULL, so revocation never widens access to "all libraries".
@@ -375,7 +420,7 @@ func revokePlatformLibraryInTx(
 		  AND library_ids IS NOT NULL
 		  AND $2::integer = ANY(library_ids)`, organizationID, folderID)
 	if err != nil {
-		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: prune access group library references: %w", ErrResourceUnavailable, err)
+		return 0, 0, 0, fmt.Errorf("%w: prune access group library references: %w", ErrResourceUnavailable, err)
 	}
 
 	usersTag, err := tx.Exec(ctx, `
@@ -388,7 +433,7 @@ func revokePlatformLibraryInTx(
 		  AND u.library_ids IS NOT NULL
 		  AND $2::integer = ANY(u.library_ids)`, organizationID, folderID)
 	if err != nil {
-		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: prune member library references: %w", ErrResourceUnavailable, err)
+		return 0, 0, 0, fmt.Errorf("%w: prune member library references: %w", ErrResourceUnavailable, err)
 	}
 
 	invitationsTag, err := tx.Exec(ctx, `
@@ -399,7 +444,7 @@ func revokePlatformLibraryInTx(
 		  AND library_ids IS NOT NULL
 		  AND $2::integer = ANY(library_ids)`, organizationID, folderID)
 	if err != nil {
-		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: prune invitation library references: %w", ErrResourceUnavailable, err)
+		return 0, 0, 0, fmt.Errorf("%w: prune invitation library references: %w", ErrResourceUnavailable, err)
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -409,23 +454,49 @@ func revokePlatformLibraryInTx(
 		  AND l.profile_id = p.id
 		  AND p.organization_id = $1
 		  AND l.library_id = $2::integer`, organizationID, folderID); err != nil {
-		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: prune profile library allowlists: %w", ErrResourceUnavailable, err)
+		return 0, 0, 0, fmt.Errorf("%w: prune profile library allowlists: %w", ErrResourceUnavailable, err)
 	}
+	return groupsTag.RowsAffected(), usersTag.RowsAffected(), invitationsTag.RowsAffected(), nil
+}
 
-	if err := tx.QueryRow(ctx, `
-		UPDATE organizations
-		SET policy_revision = policy_revision + 1, updated_at = now()
-		WHERE id = $1
-		RETURNING policy_revision`, organizationID).Scan(&policyRevision); err != nil {
-		return PlatformLibraryRevokeResult{}, fmt.Errorf("%w: bump organization policy revision: %w", ErrResourceUnavailable, err)
+func upsertOrganizationLibraryGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	organizationID uuid.UUID,
+	folderID int64,
+	accountID *int,
+	updateExisting bool,
+) error {
+	query := `
+		INSERT INTO bloem_organization_libraries (
+			organization_id, folder_id, granted_at, granted_by_account_id
+		) VALUES ($1, $2, now(), $3)
+		ON CONFLICT (organization_id, folder_id) DO NOTHING`
+	if updateExisting {
+		query = `
+		INSERT INTO bloem_organization_libraries (
+			organization_id, folder_id, granted_at, granted_by_account_id
+		) VALUES ($1, $2, now(), $3)
+		ON CONFLICT (organization_id, folder_id) DO UPDATE
+		SET granted_at = EXCLUDED.granted_at,
+		    granted_by_account_id = EXCLUDED.granted_by_account_id`
 	}
+	if _, err := tx.Exec(ctx, query, organizationID, folderID, accountID); err != nil {
+		return fmt.Errorf("%w: dual-write organization library grant: %w", ErrResourceUnavailable, err)
+	}
+	return nil
+}
 
-	return PlatformLibraryRevokeResult{
-		FolderID:           folderID,
-		Revoked:            true,
-		AccessGroupsPruned: groupsTag.RowsAffected(),
-		UsersPruned:        usersTag.RowsAffected(),
-		InvitationsPruned:  invitationsTag.RowsAffected(),
-		PolicyRevision:     policyRevision,
-	}, nil
+func deleteOrganizationLibraryGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	organizationID uuid.UUID,
+	folderID int64,
+) error {
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM bloem_organization_libraries
+		WHERE organization_id = $1 AND folder_id = $2`, organizationID, folderID); err != nil {
+		return fmt.Errorf("%w: dual-delete organization library grant: %w", ErrResourceUnavailable, err)
+	}
+	return nil
 }
