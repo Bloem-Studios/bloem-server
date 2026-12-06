@@ -5,16 +5,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LiveTV from "./LiveTV";
-import type { LiveTVRecording } from "@/api/bloemTypes";
+import type { LiveTVChannel, LiveTVRecording } from "@/api/bloemTypes";
 
 const state = vi.hoisted(() => ({
   allowed: true,
+  channels: [] as Partial<LiveTVChannel>[],
   recordings: [] as Partial<LiveTVRecording>[],
   blocked: false,
   pending: false,
   reload: vi.fn(),
   schedule: vi.fn(),
   cancel: vi.fn(),
+  guideParams: vi.fn(),
 }));
 const ruleSurface = vi.hoisted(() => vi.fn());
 vi.mock("@/components/livetv/LiveTVAccessGate", () => ({
@@ -42,8 +44,11 @@ vi.mock("@/components/livetv/LiveTVGuideGrid", () => ({
 }));
 vi.mock("@/components/livetv/ManualRecordingForm", () => ({ ManualRecordingForm: () => null }));
 vi.mock("@/hooks/queries/useLiveTV", () => ({
-  useLiveTVChannels: () => ({ data: [], isLoading: false, isError: false }),
-  useLiveTVGuide: () => ({ data: { programs: [] }, isLoading: false }),
+  useLiveTVChannels: () => ({ data: state.channels, isLoading: false, isError: false }),
+  useLiveTVGuide: (params: unknown, enabled?: boolean) => {
+    state.guideParams(params, enabled);
+    return { data: { programs: [] }, isLoading: false };
+  },
   useLiveTVRecordings: () => ({ data: state.recordings, isLoading: false }),
   useScheduleLiveTVRecording: () => ({
     mutate: state.schedule,
@@ -72,12 +77,14 @@ function setup(path: string) {
 }
 beforeEach(() => {
   state.allowed = true;
+  state.channels = [];
   state.recordings = [];
   state.blocked = false;
   state.pending = false;
   state.reload.mockReset().mockResolvedValue(undefined);
   state.schedule.mockReset();
   state.cancel.mockReset();
+  state.guideParams.mockReset();
   ruleSurface.mockClear();
 });
 afterEach(cleanup);
@@ -160,4 +167,29 @@ it("blocks cancellation with an actionable recovery when no request is pending",
   expect(screen.getByRole("button", { name: "Reload recordings" })).toBeEnabled();
   fireEvent.click(cancel);
   expect(state.cancel).not.toHaveBeenCalled();
+});
+
+it("omits channelIds from guide queries so large IPTV lineups do not hit 414 URI Too Long", () => {
+  state.channels = Array.from({ length: 1200 }, (_, i) => ({
+    id: `ch-${i + 1}`,
+    number: String(i + 1),
+    callsign: `CH${i + 1}`,
+    name: `Channel ${i + 1}`,
+    enabled: true,
+    tuner_id: "tuner-1",
+    logo_url: "",
+    hd: true,
+    stream_url: "",
+    guide_station_id: "",
+  }));
+  setup("/livetv");
+  expect(state.guideParams).toHaveBeenCalled();
+  const [params, enabled] = state.guideParams.mock.calls.at(-1) as [
+    { channelIds?: string[]; start?: string; end?: string },
+    boolean,
+  ];
+  expect(enabled).toBe(true);
+  expect(params.channelIds).toBeUndefined();
+  expect(params.start).toBeTruthy();
+  expect(params.end).toBeTruthy();
 });

@@ -26,7 +26,7 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
 }));
 
-import { useLiveTVGuide, useLiveTVRecordings } from "./useLiveTV";
+import { MAX_GUIDE_CHANNEL_QUERY_IDS, useLiveTVGuide, useLiveTVRecordings } from "./useLiveTV";
 
 describe("useLiveTV guide and recordings", () => {
   beforeEach(() => {
@@ -46,6 +46,20 @@ describe("useLiveTV guide and recordings", () => {
     await queryOptions.queryFn();
     expect(mockApi).toHaveBeenCalledWith(
       "/livetv/guide?channels=ch1%2Cch2&start=2026-07-25T18%3A00%3A00Z&end=2026-07-26T00%3A00%3A00Z",
+    );
+  });
+
+  it("omits channels query param when channel count exceeds URI-safe threshold", async () => {
+    const many = Array.from({ length: MAX_GUIDE_CHANNEL_QUERY_IDS + 1 }, (_, i) => `ch-${i}`);
+    useLiveTVGuide({
+      channelIds: many,
+      start: "2026-07-25T18:00:00Z",
+      end: "2026-07-26T00:00:00Z",
+    });
+    const queryOptions = mockUseQuery.mock.calls[0]?.[0] as { queryFn: () => Promise<unknown> };
+    await queryOptions.queryFn();
+    expect(mockApi).toHaveBeenCalledWith(
+      "/livetv/guide?start=2026-07-25T18%3A00%3A00Z&end=2026-07-26T00%3A00%3A00Z",
     );
   });
 

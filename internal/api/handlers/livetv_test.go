@@ -14,7 +14,10 @@ import (
 )
 
 type fakeLiveTVStore struct {
-	tuners []livetv.Tuner
+	tuners          []livetv.Tuner
+	programs        []livetv.Program
+	lastGuideIDs    []string
+	listGuideCalled bool
 }
 
 func (s *fakeLiveTVStore) GetRecording(context.Context, string) (*livetv.Recording, error) {
@@ -64,8 +67,23 @@ func (s *fakeLiveTVStore) SetGuideSourceSyncStatus(context.Context, string, stri
 func (s *fakeLiveTVStore) UpsertPrograms(context.Context, string, []livetv.Program) error {
 	return nil
 }
-func (s *fakeLiveTVStore) ListGuide(context.Context, []string, time.Time, time.Time) ([]livetv.Program, error) {
-	return nil, nil
+func (s *fakeLiveTVStore) ListGuide(_ context.Context, channelIDs []string, _, _ time.Time) ([]livetv.Program, error) {
+	s.listGuideCalled = true
+	s.lastGuideIDs = append([]string(nil), channelIDs...)
+	if len(channelIDs) == 0 {
+		return s.programs, nil
+	}
+	want := make(map[string]struct{}, len(channelIDs))
+	for _, id := range channelIDs {
+		want[id] = struct{}{}
+	}
+	var out []livetv.Program
+	for _, p := range s.programs {
+		if _, ok := want[p.ChannelID]; ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 func (s *fakeLiveTVStore) GetProgram(context.Context, string) (*livetv.Program, error) {
 	return nil, nil
@@ -151,5 +169,54 @@ func TestLiveTVHandlerGetProgramNotFound(t *testing.T) {
 	h.HandleGetProgram(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLiveTVHandlerListGuideOmittedAndFilteredChannels(t *testing.T) {
+	now := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
+	store := &fakeLiveTVStore{
+		programs: []livetv.Program{
+			{ID: "p1", ChannelID: "ch1", Title: "News", Start: now, Stop: now.Add(time.Hour)},
+			{ID: "p2", ChannelID: "ch2", Title: "Sports", Start: now, Stop: now.Add(time.Hour)},
+			{ID: "p3", ChannelID: "ch3", Title: "Drama", Start: now, Stop: now.Add(time.Hour)},
+		},
+	}
+	svc := livetv.NewServiceWithStore(store)
+	h := NewLiveTVHandler(svc)
+
+	// Omitted channels returns all enabled-channel programs without URI bloat.
+	req := httptest.NewRequest(http.MethodGet, "/api/bloem/v2/livetv/guide?start=2026-09-19T12:00:00Z&end=2026-09-19T18:00:00Z", nil)
+	rec := httptest.NewRecorder()
+	h.HandleListGuide(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("omitted channels status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if !store.listGuideCalled || len(store.lastGuideIDs) != 0 {
+		t.Fatalf("expected empty channelIDs when omitted, got %v", store.lastGuideIDs)
+	}
+	var all livetv.GuideResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil {
+		t.Fatalf("decode omitted guide: %v", err)
+	}
+	if len(all.Programs) != 3 {
+		t.Fatalf("omitted guide programs = %d, want 3", len(all.Programs))
+	}
+
+	// Explicit channels filters and deduplicates as expected.
+	req2 := httptest.NewRequest(http.MethodGet, "/api/bloem/v2/livetv/guide?channels=ch1,%20ch2,ch1,&start=2026-09-19T12:00:00Z&end=2026-09-19T18:00:00Z", nil)
+	rec2 := httptest.NewRecorder()
+	h.HandleListGuide(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("filtered channels status = %d, body = %s", rec2.Code, rec2.Body.String())
+	}
+	if len(store.lastGuideIDs) != 2 || store.lastGuideIDs[0] != "ch1" || store.lastGuideIDs[1] != "ch2" {
+		t.Fatalf("filtered channelIDs = %v, want [ch1 ch2]", store.lastGuideIDs)
+	}
+	var filtered livetv.GuideResponse
+	if err := json.Unmarshal(rec2.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode filtered guide: %v", err)
+	}
+	if len(filtered.Programs) != 2 {
+		t.Fatalf("filtered guide programs = %d, want 2", len(filtered.Programs))
 	}
 }

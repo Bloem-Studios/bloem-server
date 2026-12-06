@@ -149,3 +149,65 @@ func TestClientCapabilitiesDeclared(t *testing.T) {
 		t.Fatal("audio codecs should count as declared")
 	}
 }
+
+// Unprobed IPTV / Xtream streams default to copy-first H.264/AAC planning so
+// browsers and native players remux directly without burning CPU.
+func TestPlanLiveStreamCopiesUnprobedIPTVForCompatibleClients(t *testing.T) {
+	browser := ClientCapabilities{
+		CodecsVideo:   []string{"h264", "vp9"},
+		CodecsAudio:   []string{"aac", "opus"},
+		MaxResolution: "1080p",
+	}
+	for name, source := range map[string]SourceCodecs{
+		"empty": {},
+		"iptv":  IPTVSourceCodecs,
+	} {
+		t.Run(name, func(t *testing.T) {
+			plan := PlanLiveStream(browser, source)
+			if plan.VideoCodec != "copy" || plan.AudioCodec != "copy" {
+				t.Fatalf("plan = %+v, want copy/copy", plan)
+			}
+			if plan.MaxResolution != "" {
+				t.Fatalf("max resolution = %q, want empty", plan.MaxResolution)
+			}
+			if plan.Transcodes() {
+				t.Fatal("copy-first IPTV plan must not report transcoding")
+			}
+		})
+	}
+}
+
+// Explicit downscale caps or missing client codecs still trigger transcoding
+// on unprobed / IPTV sources.
+func TestPlanLiveStreamIPTVTranscodeFallbacks(t *testing.T) {
+	downscaled := PlanLiveStream(ClientCapabilities{
+		CodecsVideo:   []string{"h264"},
+		CodecsAudio:   []string{"aac"},
+		MaxResolution: "720p",
+	}, SourceCodecs{})
+	if downscaled.VideoCodec != "h264" || downscaled.MaxResolution != "720p" {
+		t.Fatalf("downscaled plan = %+v, want h264@720p", downscaled)
+	}
+	if downscaled.AudioCodec != "copy" {
+		t.Fatalf("downscaled audio = %q, want copy", downscaled.AudioCodec)
+	}
+	if !downscaled.TranscodesVideo() {
+		t.Fatal("downscaled plan must report video transcoding")
+	}
+
+	noH264 := PlanLiveStream(ClientCapabilities{
+		CodecsVideo: []string{"vp9"},
+		CodecsAudio: []string{"opus"},
+	}, IPTVSourceCodecs)
+	if noH264.VideoCodec != "h264" || noH264.AudioCodec != "aac" || noH264.AudioChannels != 2 {
+		t.Fatalf("incompatible client plan = %+v, want h264/aac stereo", noH264)
+	}
+
+	forced := TranscodeSettings{PlayMethod: PlayMethodTranscode}.applyTo(PlanLiveStream(ClientCapabilities{
+		CodecsVideo: []string{"h264"},
+		CodecsAudio: []string{"aac"},
+	}, IPTVSourceCodecs))
+	if forced.VideoCodec != "h264" || forced.AudioCodec != "aac" || !forced.Transcodes() {
+		t.Fatalf("forced transcode plan = %+v, want h264/aac", forced)
+	}
+}

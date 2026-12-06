@@ -40,7 +40,7 @@ func (s *PgStore) replaceXtreamPrograms(ctx context.Context, source *GuideSource
 	columns := []string{"id", "channel_id", "source_id", "series_id", "external_id", "start_at", "stop_at", "title", "subtitle", "description", "season", "episode", "genres", "image_url", "is_new", "is_live"}
 	_, err = tx.CopyFrom(ctx, pgx.Identifier{"bloem_xtream_program_stage"}, columns, pgx.CopyFromSlice(len(programs), func(i int) ([]any, error) {
 		p := programs[i]
-		return []any{p.ID, p.ChannelID, source.ID, p.SeriesID, p.ExternalID, p.Start, p.Stop, p.Title, p.Subtitle, p.Description, p.Season, p.Episode, nonNilStringSlice(p.Genres), "", p.IsNew, p.IsLive}, nil
+		return []any{p.ID, p.ChannelID, source.ID, p.SeriesID, p.ExternalID, p.Start, p.Stop, p.Title, p.Subtitle, p.Description, p.Season, p.Episode, nonNilStringSlice(p.Genres), p.ImageURL, p.IsNew, p.IsLive}, nil
 	}))
 	if err != nil {
 		return err
@@ -54,9 +54,9 @@ func (s *PgStore) replaceXtreamPrograms(ctx context.Context, source *GuideSource
 		FROM bloem_xtream_program_stage n
 		WHERE EXISTS(SELECT 1 FROM livetv_channels c WHERE c.id=n.channel_id AND c.tuner_id=$1 AND c.enabled)
 		ON CONFLICT(id) DO UPDATE SET
-			stop_at=EXCLUDED.stop_at,title=EXCLUDED.title,subtitle=EXCLUDED.subtitle,
+			series_id=EXCLUDED.series_id,stop_at=EXCLUDED.stop_at,title=EXCLUDED.title,subtitle=EXCLUDED.subtitle,
 			description=EXCLUDED.description,season=EXCLUDED.season,episode=EXCLUDED.episode,
-			genres=EXCLUDED.genres,is_new=EXCLUDED.is_new,is_live=EXCLUDED.is_live,updated_at=now()
+			genres=EXCLUDED.genres,image_url=EXCLUDED.image_url,is_new=EXCLUDED.is_new,is_live=EXCLUDED.is_live,updated_at=now()
 		WHERE livetv_programs.source_id=EXCLUDED.source_id AND livetv_programs.channel_id=EXCLUDED.channel_id AND livetv_programs.start_at=EXCLUDED.start_at`, source.Config["tuner_id"])
 	if err != nil {
 		return err

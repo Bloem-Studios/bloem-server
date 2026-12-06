@@ -450,6 +450,8 @@ func (s *PgStore) ListGuide(ctx context.Context, channelIDs []string, start, end
 	if len(channelIDs) > 0 {
 		sqlText += ` AND channel_id = ANY($3)`
 		args = append(args, channelIDs)
+	} else {
+		sqlText += ` AND EXISTS (SELECT 1 FROM livetv_channels c WHERE c.id = livetv_programs.channel_id AND c.enabled)`
 	}
 	sqlText += ` ORDER BY start_at, channel_id`
 	return s.listPrograms(ctx, sqlText, args...)

@@ -114,11 +114,10 @@ func newXtreamClient(raw string, credentials xtreamCredentials) (*xtreamClient, 
 	}
 	metadata := NewMediaHTTPClient()
 	stream := NewStreamHTTPClient()
-	// Provider credentials appear in both queries and paths. Never forward
-	// them to a redirect target, including another path on the same host.
-	// Providers that require redirects need an explicit reviewed delivery
-	// integration, not automatic credential or SSRF trust expansion.
-	metadata.CheckRedirect, stream.CheckRedirect = xtreamRefuseRedirect, xtreamRefuseRedirect
+	// Allow bounded load-balancer/CDN redirects (max 3 hops of 301/302/307/308)
+	// with per-hop scheme + SSRF/private-IP validation and cross-origin auth
+	// header stripping.
+	metadata.CheckRedirect, stream.CheckRedirect = xtreamCheckRedirect, xtreamCheckRedirect
 	guide := newXtreamGuideHTTPClient(mediaFetchTimeout)
 	return &xtreamClient{base: base, credentials: credentials, metadata: metadata, stream: stream, guide: guide}, nil
 }

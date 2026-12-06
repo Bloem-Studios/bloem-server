@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveTVPlayer } from "./LiveTVPlayer";
 import Hls from "hls.js";
@@ -112,6 +112,7 @@ describe("LiveTVPlayer HLS bufferAppendError recovery", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
@@ -215,5 +216,66 @@ describe("LiveTVPlayer HLS bufferAppendError recovery", () => {
     );
     expect(screen.getByText(/This browser can’t play this channel/)).toBeInTheDocument();
     expect(screen.getByLabelText("Live TV")).not.toHaveAttribute("src");
+  });
+
+  it("renders Now & Next EPG HUD with progress bar and handles Prev/Next clicks and keyboard zapping", () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    const nowMs = Date.parse("2026-09-19T12:30:00Z");
+    render(
+      <div>
+        <input aria-label="Search input" />
+        <LiveTVPlayer
+          streamUrl="/api/bloem/v2/livetv/live-hls/sess/index.m3u8"
+          transport="hls"
+          hud={{
+            number: "4.1",
+            name: "KRON",
+            now: {
+              title: "Midday Report",
+              start: "2026-09-19T12:00:00Z",
+              stop: "2026-09-19T13:00:00Z",
+            },
+            next: {
+              title: "Afternoon Cinema",
+              start: "2026-09-19T13:00:00Z",
+              stop: "2026-09-19T15:00:00Z",
+            },
+            nowMs,
+          }}
+          onPrevChannel={onPrev}
+          onNextChannel={onNext}
+          prevChannelLabel="2.1 · KTVU"
+          nextChannelLabel="5.1 · KPIX"
+        />
+      </div>,
+    );
+
+    expect(screen.getByTestId("livetv-zapping-hud")).toBeInTheDocument();
+    expect(screen.getByText("4.1")).toBeInTheDocument();
+    expect(screen.getByText("KRON")).toBeInTheDocument();
+    expect(screen.getByText("Midday Report")).toBeInTheDocument();
+    expect(screen.getByText("Afternoon Cinema")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "Program progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous channel: 2.1 · KTVU" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next channel: 5.1 · KPIX" }));
+    expect(onPrev).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    fireEvent.keyDown(window, { key: "PageUp" });
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    fireEvent.keyDown(window, { key: "PageDown" });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    expect(onPrev).toHaveBeenCalledTimes(3);
+
+    // Typing inside an input must not trigger channel zapping.
+    const input = screen.getByLabelText("Search input");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    fireEvent.keyDown(input, { key: "PageDown" });
+    expect(onNext).toHaveBeenCalledTimes(3);
+    expect(onPrev).toHaveBeenCalledTimes(3);
   });
 });

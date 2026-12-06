@@ -1,6 +1,8 @@
 package livetv
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"net/http"
@@ -169,5 +171,138 @@ func TestBloemXtreamBlockedDestinations(t *testing.T) {
 		if err := ValidateMediaFetchURL("http://" + host); err != nil {
 			t.Fatalf("legitimate LAN tuner rejected: %v", err)
 		}
+	}
+}
+
+func TestBloemXtreamSeriesDetection(t *testing.T) {
+	start := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
+	channels := []Channel{{ID: "ch-1", Number: "1", GuideStationID: "st-1", Enabled: true}}
+	feed := `<tv>` +
+		// Episode markers in title should share one deterministic SeriesID
+		`<programme channel="st-1" start="20260919120000 +0000" stop="20260919130000 +0000"><title>The Bear S02E05</title></programme>` +
+		`<programme channel="st-1" start="20260919130000 +0000" stop="20260919140000 +0000"><title>The Bear S02E06</title></programme>` +
+		// Episode N / Ep. N markers
+		`<programme channel="st-1" start="20260919140000 +0000" stop="20260919150000 +0000"><title>Planet Earth - Episode 3</title></programme>` +
+		`<programme channel="st-1" start="20260919150000 +0000" stop="20260919160000 +0000"><title>Succession</title><sub-title>Ep. 4: Honeymoon States</sub-title></programme>` +
+		// Non-movie/non-news subtitle indicator
+		`<programme channel="st-1" start="20260919160000 +0000" stop="20260919170000 +0000"><title>Breaking Bad</title><sub-title>Pilot</sub-title><category>Drama</category></programme>` +
+		// Recurring multi-airing show without subtitle or episode marker
+		`<programme channel="st-1" start="20260919170000 +0000" stop="20260919180000 +0000"><title>Daily Cooking Hour</title><category>Lifestyle</category></programme>` +
+		`<programme channel="st-1" start="20260920170000 +0000" stop="20260920180000 +0000"><title>Daily Cooking Hour</title><category>Lifestyle</category></programme>` +
+		// One-off movie (even airing twice) must NOT be flagged as a series
+		`<programme channel="st-1" start="20260919180000 +0000" stop="20260919200000 +0000"><title>Inception (2010)</title><sub-title>Your mind is the scene of the crime</sub-title><category>Movie</category></programme>` +
+		`<programme channel="st-1" start="20260920180000 +0000" stop="20260920200000 +0000"><title>Inception (2010)</title><category>Movie</category></programme>` +
+		// News broadcast airing twice without episode numbers must NOT be flagged
+		`<programme channel="st-1" start="20260919200000 +0000" stop="20260919210000 +0000"><title>Evening News</title><sub-title>Live Edition</sub-title><category>News</category></programme>` +
+		`<programme channel="st-1" start="20260920200000 +0000" stop="20260920210000 +0000"><title>Evening News</title><category>News</category></programme>` +
+		// Single standalone non-episodic special
+		`<programme channel="st-1" start="20260919210000 +0000" stop="20260919220000 +0000"><title>One-Off Documentary</title></programme>` +
+		`</tv>`
+
+	programs, _, err := parseXtreamGuide(strings.NewReader(feed), "src-1", channels, start.Add(-time.Hour), start.Add(48*time.Hour))
+	if err != nil {
+		t.Fatalf("parseXtreamGuide: %v", err)
+	}
+	byTitle := map[string][]Program{}
+	for _, p := range programs {
+		byTitle[p.Title] = append(byTitle[p.Title], p)
+	}
+
+	if got := byTitle["The Bear S02E05"][0].SeriesID; got != "xtream-series:the-bear" {
+		t.Fatalf("The Bear S02E05 SeriesID = %q, want xtream-series:the-bear", got)
+	}
+	if got := byTitle["The Bear S02E06"][0].SeriesID; got != "xtream-series:the-bear" {
+		t.Fatalf("The Bear S02E06 SeriesID = %q, want xtream-series:the-bear", got)
+	}
+	if got := byTitle["Planet Earth - Episode 3"][0].SeriesID; got != "xtream-series:planet-earth" {
+		t.Fatalf("Planet Earth SeriesID = %q, want xtream-series:planet-earth", got)
+	}
+	if got := byTitle["Succession"][0].SeriesID; got != "xtream-series:succession" {
+		t.Fatalf("Succession SeriesID = %q, want xtream-series:succession", got)
+	}
+	if got := byTitle["Breaking Bad"][0].SeriesID; got != "xtream-series:breaking-bad" {
+		t.Fatalf("Breaking Bad SeriesID = %q, want xtream-series:breaking-bad", got)
+	}
+	for i, p := range byTitle["Daily Cooking Hour"] {
+		if p.SeriesID != "xtream-series:daily-cooking-hour" {
+			t.Fatalf("Daily Cooking Hour[%d] SeriesID = %q, want xtream-series:daily-cooking-hour", i, p.SeriesID)
+		}
+	}
+	for i, p := range byTitle["Inception (2010)"] {
+		if p.SeriesID != "" {
+			t.Fatalf("Movie Inception[%d] should not get SeriesID, got %q", i, p.SeriesID)
+		}
+	}
+	for i, p := range byTitle["Evening News"] {
+		if p.SeriesID != "" {
+			t.Fatalf("News Evening News[%d] should not get SeriesID, got %q", i, p.SeriesID)
+		}
+	}
+	if got := byTitle["One-Off Documentary"][0].SeriesID; got != "" {
+		t.Fatalf("One-Off Documentary should not get SeriesID, got %q", got)
+	}
+}
+
+func TestBloemXtreamXMLTVGzipAndIcons(t *testing.T) {
+	start := time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC)
+	channels := []Channel{{ID: "ch-a", Number: "10", GuideStationID: "station-a", Enabled: true}}
+	xmlDoc := `<?xml version="1.0" encoding="UTF-8"?><tv>` +
+		`<channel id="station-a"><display-name>Station A</display-name><icon src="http://10.0.0.5/private.png"/><icon src="https://cdn.example/channel-a.png"/></channel>` +
+		`<programme channel="station-a" start="20260919120000 +0000" stop="20260919130000 +0000">` +
+		`<title>Space Odyssey S01E01</title>` +
+		`<icon src="http://169.254.169.254/latest/meta-data"/>` +
+		`<icon src="https://cdn.example/show-poster.jpg"/>` +
+		`</programme>` +
+		`</tv>`
+
+	var compressed bytes.Buffer
+	gz := gzip.NewWriter(&compressed)
+	if _, err := gz.Write([]byte(xmlDoc)); err != nil {
+		t.Fatalf("gzip write: %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("gzip close: %v", err)
+	}
+
+	programs, icons, _, err := parseXtreamGuideWithIcons(bytes.NewReader(compressed.Bytes()), "src-gz", channels, start.Add(-time.Hour), start.Add(2*time.Hour))
+	if err != nil {
+		t.Fatalf("parseXtreamGuideWithIcons gzip: %v", err)
+	}
+	if len(programs) != 1 {
+		t.Fatalf("programs = %d, want 1", len(programs))
+	}
+	if programs[0].ImageURL != "https://cdn.example/show-poster.jpg" {
+		t.Fatalf("program ImageURL = %q, want https://cdn.example/show-poster.jpg", programs[0].ImageURL)
+	}
+	if icons["ch-a"] != "https://cdn.example/channel-a.png" {
+		t.Fatalf("channel icon = %q, want https://cdn.example/channel-a.png", icons["ch-a"])
+	}
+}
+
+func TestBloemXtreamXMLTVGzipZipBombRejected(t *testing.T) {
+	start, channels, entry := xtreamGuideFixture()
+	// Build a small compressed gzip payload that decompresses to > xtreamXMLLimit.
+	var bomb bytes.Buffer
+	gz, err := gzip.NewWriterLevel(&bomb, gzip.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = gz.Write([]byte("<tv>" + entry))
+	chunk := bytes.Repeat([]byte(" "), 1<<20)
+	for written := 0; written <= xtreamXMLLimit; written += len(chunk) {
+		if _, err := gz.Write(chunk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = gz.Write([]byte("</tv>"))
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Sanity check: compressed payload itself is tiny (< 1 MiB).
+	if bomb.Len() >= 1<<20 {
+		t.Fatalf("compressed fixture unexpectedly large: %d bytes", bomb.Len())
+	}
+	if _, _, err := parseXtreamGuide(bytes.NewReader(bomb.Bytes()), "src-bomb", channels, start, start.Add(time.Hour)); err == nil {
+		t.Fatal("gzip zip-bomb exceeding xtreamXMLLimit was accepted")
 	}
 }

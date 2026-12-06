@@ -358,11 +358,17 @@ func (h *LiveTVHandler) HandleListGuide(w http.ResponseWriter, r *http.Request) 
 	q := r.URL.Query()
 	var channelIDs []string
 	if raw := strings.TrimSpace(q.Get("channels")); raw != "" {
+		seen := map[string]struct{}{}
 		for _, part := range strings.Split(raw, ",") {
 			part = strings.TrimSpace(part)
-			if part != "" {
-				channelIDs = append(channelIDs, part)
+			if part == "" {
+				continue
 			}
+			if _, ok := seen[part]; ok {
+				continue
+			}
+			seen[part] = struct{}{}
+			channelIDs = append(channelIDs, part)
 		}
 	}
 	start, err := parseOptionalTime(q.Get("start"), time.Now().UTC())

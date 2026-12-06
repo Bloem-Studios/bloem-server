@@ -113,9 +113,10 @@ function LiveTVContent() {
     };
   }, [nowMs]);
 
+  // Request the guide for all enabled channels without serializing every ID
+  // into `?channels=`, which hits HTTP 414 URI Too Long on large IPTV lineups.
   const guide = useLiveTVGuide(
     {
-      channelIds: channels.map((ch) => ch.id),
       start: guideWindow.start,
       end: guideWindow.end,
     },

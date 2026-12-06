@@ -1472,7 +1472,7 @@ func (s *Service) startChannelSession(
 		open := s.xtreamChannelOpener(channel)
 		source := BroadcastSourceCodecs
 		if open != nil {
-			source = SourceCodecs{}
+			source = IPTVSourceCodecs
 		}
 		plan := PlanLiveStream(caps, source)
 		var err error

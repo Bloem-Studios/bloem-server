@@ -15,6 +15,7 @@ var testingAllowLoopback bool
 var (
 	livetvNAT64 = netip.MustParsePrefix("64:ff9b::/96")
 	livetv6to4  = netip.MustParsePrefix("2002::/16")
+	livetvCGNAT = netip.MustParsePrefix("100.64.0.0/10")
 )
 
 // ValidateMediaFetchURL guards server-side fetches of tuner/guide/stream URLs.
@@ -108,4 +109,100 @@ func isBlockedMetadataAddr(addr netip.Addr) bool {
 		return true
 	}
 	return false
+}
+
+// ValidatePublicMediaFetchURL extends ValidateMediaFetchURL by also rejecting
+// private/RFC1918, IPv6 ULA, and CGNAT addresses. Used for untrusted third-party
+// URLs such as XMLTV artwork icons and cross-host redirects.
+func ValidatePublicMediaFetchURL(raw string) error {
+	if err := ValidateMediaFetchURL(raw); err != nil {
+		return err
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return fmt.Errorf("%w: invalid URL", ErrInvalidArgument)
+	}
+	host := parsed.Hostname()
+	cleanHost := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if addr, err := netip.ParseAddr(cleanHost); err == nil {
+		if isPrivateMediaAddr(addr) {
+			return fmt.Errorf("%w: private address is not allowed", ErrInvalidArgument)
+		}
+	} else if ip := net.ParseIP(host); ip != nil {
+		if addr, ok := netip.AddrFromSlice(ip); ok && isPrivateMediaAddr(addr) {
+			return fmt.Errorf("%w: private address is not allowed", ErrInvalidArgument)
+		}
+	}
+	return nil
+}
+
+// ValidateMediaRedirectURL guards each hop of an HTTP redirect chain.
+// Every hop must pass ValidateMediaFetchURL; cross-host hops additionally
+// reject private/LAN/CGNAT IPs so an external provider cannot pivot into the
+// internal network via a 302 redirect.
+func ValidateMediaRedirectURL(raw string, origin *url.URL) error {
+	if err := ValidateMediaFetchURL(raw); err != nil {
+		return err
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return fmt.Errorf("%w: invalid URL", ErrInvalidArgument)
+	}
+	if origin == nil || !sameNormalizedHost(origin, parsed) {
+		return ValidatePublicMediaFetchURL(raw)
+	}
+	return nil
+}
+
+func isPrivateMediaAddr(addr netip.Addr) bool {
+	addr = addr.WithZone("").Unmap()
+	if !addr.IsValid() {
+		return true
+	}
+	if addr.IsPrivate() || livetvCGNAT.Contains(addr) {
+		return true
+	}
+	if addr.Is6() {
+		raw := addr.As16()
+		if livetvNAT64.Contains(addr) {
+			return isPrivateMediaAddr(netip.AddrFrom4([4]byte(raw[12:16])))
+		}
+		if livetv6to4.Contains(addr) {
+			return isPrivateMediaAddr(netip.AddrFrom4([4]byte(raw[2:6])))
+		}
+	}
+	return false
+}
+
+func sameNormalizedHost(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSuffix(a.Hostname(), "."), strings.TrimSuffix(b.Hostname(), "."))
+}
+
+func effectivePort(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return "443"
+	case "http":
+		return "80"
+	default:
+		return ""
+	}
+}
+
+func sameNormalizedOrigin(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		sameNormalizedHost(a, b) &&
+		effectivePort(a) == effectivePort(b)
 }

@@ -1,10 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { getAccessToken, getProfileToken } from "@/api/client";
 import { getProfileId } from "@/api/bloemClient";
 import { bloemT, useBloemT } from "@/bloem/i18n";
+import { formatGuideTime, progressFraction } from "@/lib/liveTVGuide";
 import { cn } from "@/lib/utils";
+
+export type LiveTVPlayerProgram = {
+  title: string;
+  start: string;
+  stop: string;
+};
+
+export type LiveTVPlayerChannelHud = {
+  number?: string;
+  name: string;
+  now?: LiveTVPlayerProgram | null;
+  next?: LiveTVPlayerProgram | null;
+  /** Optional epoch ms for deterministic progress bar calculation. */
+  nowMs?: number;
+};
 
 type LiveTVPlayerProps = {
   streamUrl: string;
@@ -14,10 +31,27 @@ type LiveTVPlayerProps = {
   className?: string;
   /** Hide native controls when the host draws its own chrome (fullscreen watch). */
   hideNativeControls?: boolean;
+  /** Compact Now & Next channel/program HUD overlay. */
+  hud?: LiveTVPlayerChannelHud;
+  /** Zap to previous channel. */
+  onPrevChannel?: () => void;
+  /** Zap to next channel. */
+  onNextChannel?: () => void;
+  prevChannelLabel?: string;
+  nextChannelLabel?: string;
+  /** Set when a parent page already handles global keyboard channel zapping. */
+  disableKeyboardZapping?: boolean;
   onPlayingChange?: (playing: boolean) => void;
   onErrorChange?: (error: string | null) => void;
   onStartingChange?: (starting: boolean) => void;
 };
+
+export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return target.isContentEditable || target.closest("[contenteditable='true']") !== null;
+}
 
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -56,6 +90,12 @@ export function LiveTVPlayer({
   title,
   className,
   hideNativeControls = false,
+  hud,
+  onPrevChannel,
+  onNextChannel,
+  prevChannelLabel,
+  nextChannelLabel,
+  disableKeyboardZapping = false,
   onPlayingChange,
   onErrorChange,
   onStartingChange,
@@ -66,8 +106,36 @@ export function LiveTVPlayer({
   const hlsRef = useRef<Hls | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(true);
+  const [hudActive, setHudActive] = useState(true);
   const networkRecoveryRef = useRef(0);
   const lastRecoveryAtRef = useRef(0);
+
+  useEffect(() => {
+    if (!hud && !onPrevChannel && !onNextChannel) return;
+    const hideTimer = window.setTimeout(() => setHudActive(false), 6_000);
+    return () => window.clearTimeout(hideTimer);
+  }, [hud, hud?.number, hud?.name, onPrevChannel, onNextChannel]);
+
+  useEffect(() => {
+    if (disableKeyboardZapping || (!onPrevChannel && !onNextChannel)) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (isEditableKeyboardTarget(event.target)) return;
+      if (event.key === "ArrowUp" || event.key === "PageUp") {
+        if (!onNextChannel) return;
+        event.preventDefault();
+        setHudActive(true);
+        onNextChannel();
+      } else if (event.key === "ArrowDown" || event.key === "PageDown") {
+        if (!onPrevChannel) return;
+        event.preventDefault();
+        setHudActive(true);
+        onPrevChannel();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [disableKeyboardZapping, onPrevChannel, onNextChannel]);
 
   useEffect(() => {
     onErrorChange?.(error);
@@ -316,8 +384,16 @@ export function LiveTVPlayer({
     };
   }, [streamUrl, transport, onPlayingChange]);
 
+  const showOverlay = Boolean(hud || onPrevChannel || onNextChannel);
+  const nowDate = hud?.nowMs !== undefined ? new Date(hud.nowMs) : new Date();
+  const progress = hud?.now ? progressFraction(hud.now.start, hud.now.stop, nowDate) : 0;
+  const progressPct = Math.round(progress * 100);
+
   return (
-    <div className={cn("relative overflow-hidden bg-black", className)}>
+    <div
+      className={cn("group relative overflow-hidden bg-black", className)}
+      onMouseMove={showOverlay ? () => setHudActive(true) : undefined}
+    >
       <video
         ref={videoRef}
         className="h-full w-full object-contain"
@@ -330,6 +406,106 @@ export function LiveTVPlayer({
             : bt("bloem.liveTv.player.label")
         }
       />
+      {showOverlay ? (
+        <div
+          data-testid="livetv-zapping-hud"
+          className={cn(
+            "pointer-events-none absolute inset-x-4 top-4 z-10 flex flex-wrap items-start justify-between gap-3 transition-opacity duration-300",
+            hudActive
+              ? "opacity-100"
+              : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+          )}
+        >
+          {hud ? (
+            <section
+              aria-label="Channel guide overlay"
+              className="pointer-events-auto max-w-md min-w-0 rounded-xl border border-white/15 bg-black/75 px-4 py-3 text-white shadow-lg backdrop-blur-md"
+            >
+              <div className="flex items-center gap-2">
+                {hud.number ? (
+                  <span className="rounded bg-orange-500/20 px-2 py-0.5 text-xs font-semibold text-orange-300 tabular-nums">
+                    {hud.number}
+                  </span>
+                ) : null}
+                <p className="truncate text-sm font-semibold">{hud.name}</p>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                <div className="flex items-baseline justify-between gap-3 text-xs">
+                  <span className="truncate font-medium text-white">
+                    <span className="mr-1.5 text-[10px] font-semibold tracking-wide text-orange-300 uppercase">
+                      Now
+                    </span>
+                    {hud.now ? hud.now.title : bt("bloem.liveTv.noGuideData")}
+                  </span>
+                  {hud.now ? (
+                    <span className="shrink-0 text-[11px] text-white/70 tabular-nums">
+                      {formatGuideTime(hud.now.start)} – {formatGuideTime(hud.now.stop)}
+                    </span>
+                  ) : null}
+                </div>
+                {hud.now ? (
+                  <div
+                    role="progressbar"
+                    aria-label="Program progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressPct}
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-white/15"
+                  >
+                    <div
+                      className="h-full rounded-full bg-orange-400 transition-[width] duration-300"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                ) : null}
+                {hud.next ? (
+                  <div className="flex items-baseline justify-between gap-3 text-xs text-white/75">
+                    <span className="truncate">
+                      <span className="mr-1.5 text-[10px] font-semibold tracking-wide text-white/55 uppercase">
+                        Next
+                      </span>
+                      {hud.next.title}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-white/60 tabular-nums">
+                      {formatGuideTime(hud.next.start)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          ) : (
+            <div />
+          )}
+          {onPrevChannel || onNextChannel ? (
+            <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-white/15 bg-black/75 p-1 shadow-lg backdrop-blur-md">
+              <button
+                type="button"
+                onClick={onPrevChannel}
+                disabled={!onPrevChannel}
+                aria-label={
+                  prevChannelLabel ? `Previous channel: ${prevChannelLabel}` : "Previous channel"
+                }
+                title="Previous channel (ArrowDown / PageDown)"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
+              >
+                <ChevronDown className="h-4 w-4" aria-hidden />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                onClick={onNextChannel}
+                disabled={!onNextChannel}
+                aria-label={nextChannelLabel ? `Next channel: ${nextChannelLabel}` : "Next channel"}
+                title="Next channel (ArrowUp / PageUp)"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none disabled:opacity-40"
+              >
+                <span>Next</span>
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {starting && !hideNativeControls ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />

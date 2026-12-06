@@ -92,8 +92,21 @@ func TestBloemXtreamLiveProtocol(t *testing.T) {
 	}
 }
 
-func TestBloemXtreamRefusesCredentialRedirectsAndRedactsErrors(t *testing.T) {
-	for _, location := range []string{"https://other.invalid/live", "http://169.254.169.254/latest/meta-data", "https://provider.invalid/another-path"} {
+func TestBloemXtreamRefusesUnsafeRedirectsAndRedactsErrors(t *testing.T) {
+	unsafeLocations := []string{
+		"http://169.254.169.254/latest/meta-data",
+		"http://127.0.0.1/internal",
+		"http://[::1]/internal",
+		"http://localhost/internal",
+		"http://10.0.0.5/live",
+		"http://172.16.0.1/live",
+		"http://192.168.1.50/live",
+		"http://[fc00::1]/live",
+		"http://100.64.0.1/live",
+		"file:///etc/passwd",
+		"https://user:secret@edge.invalid/live",
+	}
+	for _, location := range unsafeLocations {
 		t.Run(location, func(t *testing.T) {
 			c := xtreamFixtureClient(t)
 			calls := 0
@@ -106,18 +119,19 @@ func TestBloemXtreamRefusesCredentialRedirectsAndRedactsErrors(t *testing.T) {
 			c.metadata.Transport, c.stream.Transport, c.guide.Transport = transport, transport, transport
 			_, err := c.authenticate(t.Context())
 			if err == nil || calls != 1 || strings.Contains(err.Error(), c.credentials.Password) {
-				t.Fatalf("metadata redirect was followed or exposed credentials: calls=%d err=%v", calls, err)
+				t.Fatalf("metadata unsafe redirect was followed or exposed credentials: calls=%d err=%v", calls, err)
 			}
 			_, err = c.openLive(t.Context(), "42")
 			if err == nil || calls != 2 || strings.Contains(err.Error(), c.credentials.Password) {
-				t.Fatal("stream redirect was followed or exposed credentials")
+				t.Fatalf("stream unsafe redirect was followed or exposed credentials: calls=%d err=%v", calls, err)
 			}
 			_, err = c.openEPG(t.Context())
 			if err == nil || calls != 3 || strings.Contains(err.Error(), c.credentials.Password) {
-				t.Fatal("guide redirect was followed or exposed credentials")
+				t.Fatalf("guide unsafe redirect was followed or exposed credentials: calls=%d err=%v", calls, err)
 			}
 		})
 	}
+
 	c := xtreamFixtureClient(t)
 	c.metadata.Transport = xtreamRoundTrip(func(r *http.Request) (*http.Response, error) {
 		return nil, &url.Error{Op: "Get", URL: r.URL.String(), Err: errors.New(c.credentials.Password)}
@@ -132,6 +146,146 @@ func TestBloemXtreamRefusesCredentialRedirectsAndRedactsErrors(t *testing.T) {
 	if _, err := c.authenticate(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation lost: %v", err)
 	}
+}
+
+func TestBloemXtreamBoundedLoadBalancerRedirects(t *testing.T) {
+	packets := make([]byte, 3*188)
+	packets[0], packets[188], packets[376] = 0x47, 0x47, 0x47
+
+	t.Run("valid 3-hop chain across 301/302/307/308 succeeds", func(t *testing.T) {
+		c := xtreamFixtureClient(t)
+		hops := 0
+		c.stream.Transport = xtreamRoundTrip(func(r *http.Request) (*http.Response, error) {
+			hops++
+			switch hops {
+			case 1:
+				resp := xtreamFixtureResponse(http.StatusMovedPermanently, "")
+				resp.Header.Set("Location", "https://lb1.cdn.invalid/stream/42.ts")
+				return resp, nil
+			case 2:
+				resp := xtreamFixtureResponse(http.StatusFound, "")
+				resp.Header.Set("Location", "https://lb2.cdn.invalid/stream/42.ts")
+				return resp, nil
+			case 3:
+				resp := xtreamFixtureResponse(http.StatusTemporaryRedirect, "")
+				resp.Header.Set("Location", "https://edge.cdn.invalid/stream/42.ts")
+				return resp, nil
+			default:
+				if r.URL.Host != "edge.cdn.invalid" {
+					t.Fatalf("final hop host = %q, want edge.cdn.invalid", r.URL.Host)
+				}
+				return xtreamFixtureResponse(http.StatusOK, string(packets)), nil
+			}
+		})
+		body, err := c.openLive(t.Context(), "42")
+		if err != nil {
+			t.Fatalf("3-hop redirect failed: %v", err)
+		}
+		data, err := io.ReadAll(body)
+		_ = body.Close()
+		if err != nil || string(data) != string(packets) || hops != 4 {
+			t.Fatalf("stream after 3 hops failed: hops=%d err=%v", hops, err)
+		}
+	})
+
+	t.Run("308 redirect on metadata and guide succeeds", func(t *testing.T) {
+		c := xtreamFixtureClient(t)
+		transport := xtreamRoundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "provider.invalid" {
+				resp := xtreamFixtureResponse(http.StatusPermanentRedirect, "")
+				resp.Header.Set("Location", "https://edge.cdn.invalid"+r.URL.Path)
+				return resp, nil
+			}
+			if strings.HasSuffix(r.URL.Path, "/xmltv.php") {
+				return xtreamFixtureResponse(http.StatusOK, "<tv/>"), nil
+			}
+			return xtreamFixtureResponse(http.StatusOK, `{"user_info":{"auth":1,"status":"Active","max_connections":"2","allowed_output_formats":["ts"]}}`), nil
+		})
+		c.metadata.Transport = transport
+		c.guide.Transport = transport
+
+		max, err := c.authenticate(t.Context())
+		if err != nil || max != 2 {
+			t.Fatalf("metadata 308 redirect failed: max=%d err=%v", max, err)
+		}
+		epg, err := c.openEPG(t.Context())
+		if err != nil {
+			t.Fatalf("guide 308 redirect failed: %v", err)
+		}
+		raw, _ := io.ReadAll(epg)
+		_ = epg.Close()
+		if string(raw) != "<tv/>" {
+			t.Fatalf("guide body = %q, want <tv/>", string(raw))
+		}
+	})
+}
+
+func TestBloemXtreamRedirectLimitsAndHeaderStripping(t *testing.T) {
+	t.Run("more than 3 hops rejected without leaking credentials", func(t *testing.T) {
+		c := xtreamFixtureClient(t)
+		hops := 0
+		c.stream.Transport = xtreamRoundTrip(func(r *http.Request) (*http.Response, error) {
+			hops++
+			resp := xtreamFixtureResponse(http.StatusFound, "secret "+c.credentials.Password)
+			resp.Header.Set("Location", "https://lb.cdn.invalid/hop")
+			return resp, nil
+		})
+		_, err := c.openLive(t.Context(), "42")
+		if err == nil {
+			t.Fatal("expected >3 hop redirect chain to fail")
+		}
+		if hops != 4 {
+			t.Fatalf("expected 4 requests (initial + 3 hops before 4th refused), got %d", hops)
+		}
+		if strings.Contains(err.Error(), c.credentials.Password) {
+			t.Fatalf("redirect error exposed credentials: %v", err)
+		}
+	})
+
+	t.Run("disallowed redirect status 303 rejected", func(t *testing.T) {
+		c := xtreamFixtureClient(t)
+		hops := 0
+		c.stream.Transport = xtreamRoundTrip(func(*http.Request) (*http.Response, error) {
+			hops++
+			resp := xtreamFixtureResponse(http.StatusSeeOther, "")
+			resp.Header.Set("Location", "https://edge.cdn.invalid/live/42.ts")
+			return resp, nil
+		})
+		if _, err := c.openLive(t.Context(), "42"); err == nil || hops != 1 {
+			t.Fatalf("303 redirect should be rejected immediately: hops=%d err=%v", hops, err)
+		}
+	})
+
+	t.Run("cross-origin hop strips sensitive auth headers", func(t *testing.T) {
+		c := xtreamFixtureClient(t)
+		var forwardedAuth, forwardedCookie, forwardedProxyAuth string
+		c.stream.Transport = xtreamRoundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "provider.invalid" {
+				resp := xtreamFixtureResponse(http.StatusFound, "")
+				resp.Header.Set("Location", "https://edge.cdn.invalid/live/42.ts")
+				return resp, nil
+			}
+			forwardedAuth = r.Header.Get("Authorization")
+			forwardedCookie = r.Header.Get("Cookie")
+			forwardedProxyAuth = r.Header.Get("Proxy-Authorization")
+			return xtreamFixtureResponse(http.StatusOK, "ok"), nil
+		})
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://provider.invalid/live/42.ts", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer top-secret")
+		req.Header.Set("Cookie", "session=top-secret")
+		req.Header.Set("Proxy-Authorization", "Basic top-secret")
+		resp, err := c.stream.Do(req)
+		if err != nil {
+			t.Fatalf("cross-origin redirect failed: %v", err)
+		}
+		_ = resp.Body.Close()
+		if forwardedAuth != "" || forwardedCookie != "" || forwardedProxyAuth != "" {
+			t.Fatalf("sensitive headers leaked across origins: auth=%q cookie=%q proxy=%q", forwardedAuth, forwardedCookie, forwardedProxyAuth)
+		}
+	})
 }
 
 func TestBloemXtreamRejectsUnsafeConfiguration(t *testing.T) {
@@ -212,9 +366,9 @@ func TestBloemXtreamGuideDownloadOutlivesMetadataTimeout(t *testing.T) {
 			time.Sleep(3 * headerTimeout)
 			_, _ = io.WriteString(w, "<tv/>")
 		case "/redirect/xmltv.php":
-			http.Redirect(w, r, "/elsewhere", http.StatusFound)
-		case "/elsewhere":
-			t.Error("guide redirect was followed")
+			http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
+		case "/safe-redirect/xmltv.php":
+			http.Redirect(w, r, "/portal/xmltv.php", http.StatusFound)
 		default:
 			slowBody(w, 8) // ~400ms total, 4x the injected timeout
 		}
@@ -271,9 +425,16 @@ func TestBloemXtreamGuideDownloadOutlivesMetadataTimeout(t *testing.T) {
 	if _, err := client("/slow-headers").openEPG(t.Context()); err == nil || strings.Contains(err.Error(), creds.Password) {
 		t.Fatalf("slow response headers accepted or error leaked credentials: %v", err)
 	}
-	// Redirects stay refused.
+	// Unsafe SSRF redirects stay refused without leaking credentials.
 	if _, err := client("/redirect").openEPG(t.Context()); err == nil || strings.Contains(err.Error(), creds.Password) {
-		t.Fatalf("guide redirect accepted or error leaked credentials: %v", err)
+		t.Fatalf("unsafe guide redirect accepted or error leaked credentials: %v", err)
+	}
+	// Bounded same-host redirects are followed cleanly.
+	if redirectedBody, err := client("/safe-redirect").openEPG(t.Context()); err != nil {
+		t.Fatalf("safe guide redirect failed: %v", err)
+	} else {
+		_, _ = io.ReadAll(redirectedBody)
+		_ = redirectedBody.Close()
 	}
 	// Outbound SSRF guard stays on the guide transport.
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://169.254.169.254/latest/meta-data", nil)

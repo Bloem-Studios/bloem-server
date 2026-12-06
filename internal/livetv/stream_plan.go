@@ -41,6 +41,13 @@ type SourceCodecs struct {
 // that can decode them keeps the zero-cost copy.
 var BroadcastSourceCodecs = SourceCodecs{Video: "mpeg2video", Audio: "ac3", Channels: 6}
 
+// IPTVSourceCodecs is the baseline assumption for unprobed IPTV / Xtream live
+// streams: H.264 video with stereo AAC audio. Standard commercial IPTV feeds
+// deliver H.264/AAC MPEG-TS, so planning copy-first avoids needless software
+// transcoding when the client already decodes H.264/AAC. Clients that cannot
+// decode H.264/AAC or that request an explicit downscale still transcode.
+var IPTVSourceCodecs = SourceCodecs{Video: "h264", Audio: "aac", Channels: 2}
+
 // StreamPlan is the per-stream copy-or-encode decision for one live session.
 type StreamPlan struct {
 	// VideoCodec is "copy" or a target codec such as "h264".
@@ -76,9 +83,17 @@ func PlanLiveStream(caps ClientCapabilities, source SourceCodecs) StreamPlan {
 		return plan
 	}
 
-	if !supportsCodec(caps.CodecsVideo, source.Video) {
+	// Unprobed IPTV / Xtream sources have no pre-tune codec probe; assume
+	// standard H.264/AAC so compatible clients remux copy-first instead of
+	// burning CPU on software transcodes.
+	if strings.TrimSpace(source.Video) == "" && strings.TrimSpace(source.Audio) == "" {
+		source = IPTVSourceCodecs
+	}
+
+	downscale := liveDownscaleResolution(caps.MaxResolution)
+	if !supportsCodec(caps.CodecsVideo, source.Video) || downscale != "" {
 		plan.VideoCodec = "h264"
-		plan.MaxResolution = liveDownscaleResolution(caps.MaxResolution)
+		plan.MaxResolution = downscale
 	}
 
 	audioSupported := supportsCodec(caps.CodecsAudio, source.Audio) ||

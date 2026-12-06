@@ -297,6 +297,8 @@ export function useLookupXMLSyncLineups() {
   });
 }
 
+export const MAX_GUIDE_CHANNEL_QUERY_IDS = 100;
+
 export type LiveTVGuideParams = {
   channelIds?: string[];
   start?: string;
@@ -304,14 +306,22 @@ export type LiveTVGuideParams = {
 };
 
 export function useLiveTVGuide(params: LiveTVGuideParams = {}, enabled = true) {
+  // Omit `?channels=` when all enabled channels or >100 IDs are requested so
+  // large IPTV lineups never hit HTTP 414 URI Too Long.
+  const queryChannelIds =
+    params.channelIds &&
+    params.channelIds.length > 0 &&
+    params.channelIds.length <= MAX_GUIDE_CHANNEL_QUERY_IDS
+      ? params.channelIds
+      : undefined;
   const search = new URLSearchParams();
-  if (params.channelIds?.length) search.set("channels", params.channelIds.join(","));
+  if (queryChannelIds?.length) search.set("channels", queryChannelIds.join(","));
   if (params.start) search.set("start", params.start);
   if (params.end) search.set("end", params.end);
   const qs = search.toString();
   return useQuery({
     queryKey: liveTVKeys.liveTVGuide({
-      channels: params.channelIds?.join(",") ?? "",
+      channels: queryChannelIds?.join(",") ?? "",
       start: params.start ?? "",
       end: params.end ?? "",
     }),
