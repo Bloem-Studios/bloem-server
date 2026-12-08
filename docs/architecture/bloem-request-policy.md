@@ -28,8 +28,8 @@ platform. Audiobooks and ebooks have their own lanes, described in
 4. **Count per account.** All of an account's profiles share one count. Switching
    profiles does not reset it.
 
-Organization administrators are not held to their group's limits, but a setting
-made on their own account still applies.
+Administrators are not capped by server, group, or account request quotas, though
+an account block, the requests switch, and approval rules still apply.
 
 A request without a confirmed profile is refused. The one exception is an older
 app that signs in to the default organization without choosing a profile; it
