@@ -27,7 +27,7 @@ func bloemParsedRotation(header string) float64 {
 	return p.info.Rotation
 }
 
-// bloemFFmpegMajor reads the jellyfin-ffmpeg major a file installs.
+// bloemFFmpegMajor reads the FFmpeg major a file installs.
 func bloemFFmpegMajor(t *testing.T, path string, pattern *regexp.Regexp) string {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -36,7 +36,7 @@ func bloemFFmpegMajor(t *testing.T, path string, pattern *regexp.Regexp) string 
 	}
 	match := pattern.FindSubmatch(raw)
 	if match == nil {
-		t.Fatalf("%s names no jellyfin-ffmpeg package", path)
+		t.Fatalf("%s names no pinned FFmpeg major matching %s", path, pattern)
 	}
 	return string(match[1])
 }
@@ -44,12 +44,13 @@ func bloemFFmpegMajor(t *testing.T, path string, pattern *regexp.Regexp) string 
 // TestBloemCIFFmpegPinTracksTheDisplayMatrixParse keeps the gap between CI's
 // FFmpeg and the runtime image's tied to its one reason.
 //
-// The runtime image ships jellyfin-ffmpeg8, which prints a display matrix as
-// "Display Matrix: rotation of N degrees". This package's input parser reads
-// only FFmpeg 7's "displaymatrix: rotation of N degrees", so on the shipped
-// image rotated (phone) video gets landscape trickplay tiles. That is a
-// production bug in Silo-owned code, an upstream contribution candidate, and
-// the reason scripts/ci/bloem-install-test-tools.sh pins jellyfin-ffmpeg7.
+// The runtime image ships Silo FFmpeg 8 (SILO_FFMPEG_VERSION in Dockerfile),
+// which prints a display matrix as "Display Matrix: rotation of N degrees".
+// This package's input parser reads only FFmpeg 7's
+// "displaymatrix: rotation of N degrees", so on the shipped image rotated
+// (phone) video gets landscape trickplay tiles. That is a production bug in
+// Silo-owned code, an upstream contribution candidate, and the reason
+// scripts/ci/bloem-install-test-tools.sh pins jellyfin-ffmpeg7.
 // When the pin was set, TestGenerateRotatedManifestEndToEndDB failed with
 // FFmpeg 8; Silo removed that test in 174fb9a44.
 //
@@ -61,17 +62,17 @@ func TestBloemCIFFmpegPinTracksTheDisplayMatrixParse(t *testing.T) {
 	if got := bloemParsedRotation(bloemRotatedHeader("displaymatrix: rotation of")); got != 90 {
 		t.Fatalf("FFmpeg 7 display matrix parsed as rotation %v, want 90", got)
 	}
-	runtime := bloemFFmpegMajor(t, "../../Dockerfile", regexp.MustCompile(`jellyfin-ffmpeg(\d+)=`))
+	runtime := bloemFFmpegMajor(t, "../../Dockerfile", regexp.MustCompile(`(?m)^ARG SILO_FFMPEG_VERSION=(\d+)\.`))
 	ci := bloemFFmpegMajor(t, "../../scripts/ci/bloem-install-test-tools.sh", regexp.MustCompile(`(?m)^ffmpeg_package=jellyfin-ffmpeg(\d+)$`))
 	readsFFmpeg8 := bloemParsedRotation(bloemRotatedHeader("Display Matrix: rotation of")) == 90
 	switch {
 	case runtime == ci:
 		return
 	case readsFFmpeg8:
-		t.Fatalf("the input parser now reads FFmpeg 8's display matrix: move CI from jellyfin-ffmpeg%s to the Dockerfile's jellyfin-ffmpeg%s "+
+		t.Fatalf("the input parser now reads FFmpeg 8's display matrix: move CI from jellyfin-ffmpeg%s to the Dockerfile's FFmpeg %s "+
 			"(scripts/ci/bloem-install-test-tools.sh, docs/bloem/ci.md)", ci, runtime)
 	default:
-		t.Skipf("known bug: the runtime image ships jellyfin-ffmpeg%s, whose \"Display Matrix: rotation of\" line this parser does not read, "+
+		t.Skipf("known bug: the runtime image ships Silo FFmpeg %s, whose \"Display Matrix: rotation of\" line this parser does not read, "+
 			"so rotated video gets landscape trickplay tiles in production; CI pins jellyfin-ffmpeg%s until the parser accepts both spellings "+
 			"(upstream contribution candidate, docs/bloem/ci.md)", runtime, ci)
 	}

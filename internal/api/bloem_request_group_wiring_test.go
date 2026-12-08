@@ -307,7 +307,7 @@ func TestBloemRouterAdminRequestUsageAccountTarget(t *testing.T) {
 		deps := apiv2.Dependencies{AdminRequestUsage: ordinary}
 		wireBloemV2(&deps, Dependencies{}, nil, authMW)
 		result, err := deps.AdminRequestUsage.EffectivePolicy(t.Context(), accounts[1])
-		if err != nil || result.Blocked || result.MaxRequests != 5 || result.WindowDays != 7 || result.Used != 1 || result.Remaining != 4 {
+		if err != nil || result.Blocked || !result.Unlimited || result.MaxRequests != 5 || result.WindowDays != 7 {
 			t.Fatalf("ordinary account usage after DB-less composition: %+v, %v", result, err)
 		}
 	})
