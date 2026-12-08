@@ -480,7 +480,7 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 		var movies []scanner.StorageMovie
 		var sidecars []scanner.StorageSeriesSidecar
 		var audio []scanner.StorageAudioTrack
-		var skipped int
+		var skipped, unreadable int
 		var excluded []string
 		if pipeline != nil {
 			page, audio, skipped = prepared.page, prepared.tracks, prepared.skipped
@@ -490,7 +490,7 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 			following.stop()
 			following = nil
 			if !ahead {
-				page, books, movies, sidecars, skipped, excluded, restart, err = c.fetchAndPrepare(job, folder, selection, source, lease, checkpoint, provider, media, probeGate)
+				page, books, movies, sidecars, skipped, unreadable, excluded, restart, err = c.fetchAndPrepare(job, folder, selection, source, lease, checkpoint, provider, media, probeGate)
 			}
 			if restart {
 				continue
@@ -614,7 +614,7 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 				c.matchMovies(job, folder.ID, matches, matchStats)
 			}()
 		}
-		result.ScanResult.Errors += audioRejected
+		result.ScanResult.Errors += audioRejected + unreadable
 		result.ScanResult.New += published.New
 		result.ScanResult.Updated += published.Updated
 		result.ScanResult.Unchanged += published.Unchanged + skipped
@@ -626,27 +626,27 @@ func (c *StorageScanner) scanStorageFolderOnce(ctx context.Context, folder *mode
 
 // fetchAndPrepare lists a directory's next page and prepares its ebooks or
 // movies. restart reports a checkpoint the journal reset; list it again.
-func (c *StorageScanner) fetchAndPrepare(ctx context.Context, folder *models.MediaFolder, selection storagesource.LocationSelection, source storagesource.SourceConfig, lease storagesource.Lease, checkpoint storagesource.Checkpoint, provider storagev1.StorageProviderClient, media mediasource.Source, probes *seriesProbeGate) (page *storagev1.ListResponse, books []scanner.StorageEbook, movies []scanner.StorageMovie, sidecars []scanner.StorageSeriesSidecar, skipped int, excluded []string, restart bool, err error) {
+func (c *StorageScanner) fetchAndPrepare(ctx context.Context, folder *models.MediaFolder, selection storagesource.LocationSelection, source storagesource.SourceConfig, lease storagesource.Lease, checkpoint storagesource.Checkpoint, provider storagev1.StorageProviderClient, media mediasource.Source, probes *seriesProbeGate) (page *storagev1.ListResponse, books []scanner.StorageEbook, movies []scanner.StorageMovie, sidecars []scanner.StorageSeriesSidecar, skipped, unreadable int, excluded []string, restart bool, err error) {
 	page, err = c.fetchPage(ctx, lease, checkpoint, provider)
 	if errors.Is(err, storagesource.ErrCheckpointRestart) {
-		return nil, nil, nil, nil, 0, nil, true, nil
+		return nil, nil, nil, nil, 0, 0, nil, true, nil
 	}
 	if err != nil {
-		return nil, nil, nil, nil, 0, nil, false, err
+		return nil, nil, nil, nil, 0, 0, nil, false, err
 	}
 	switch {
 	case librarykind.IsTV(folder.Type):
 		var prepared preparedSeries
 		prepared, err = c.prepareSeries(ctx, folder, selection, source, lease, checkpoint, page, probes)
-		movies, sidecars, skipped, excluded = prepared.episodes, prepared.sidecars, prepared.skipped, prepared.excluded
+		movies, sidecars, skipped, unreadable, excluded = prepared.episodes, prepared.sidecars, prepared.skipped, prepared.unreadable, prepared.excluded
 	case librarykind.IsMovie(folder.Type):
 		var prepared preparedMovies
 		prepared, err = c.prepareMovies(ctx, folder, selection.Location, source, lease, checkpoint, page)
-		movies, sidecars, skipped, excluded = prepared.movies, prepared.sidecars, prepared.skipped, prepared.excluded
+		movies, sidecars, skipped, unreadable, excluded = prepared.movies, prepared.sidecars, prepared.skipped, prepared.unreadable, prepared.excluded
 	default:
 		books, skipped, err = c.prepare(ctx, folder.Type, media, source, page.GetEntries())
 	}
-	return page, books, movies, sidecars, skipped, excluded, false, err
+	return page, books, movies, sidecars, skipped, unreadable, excluded, false, err
 }
 
 // releaseLease runs after the scan has stopped, possibly because ctx was

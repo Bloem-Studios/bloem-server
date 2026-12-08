@@ -52,8 +52,10 @@ carries its length and format is not opened at all.
 
 A probe that runs out of any of these fails. For a movie, that stops the scan
 with a message naming the file and the reason, such as "read budget exhausted";
-the scan's retries then pick up where it stopped. For an audiobook track, it
-rejects only that track's book, and the scan goes on.
+the scan's retries then pick up where it stopped. A movie whose own bytes fail,
+such as an MP4 behind a `.mkv` name, is left out instead: the scan logs it,
+counts it as an error and goes on. For an audiobook track, a failure rejects
+only that track's book, and the scan goes on.
 
 ## What keeps it safe
 
@@ -155,9 +157,16 @@ uses the same budgets with 1 MiB chunks, because every probe read is a provider
 range request. A movie probe failure fails the page and the scan attempt, with
 an error that names the entry and a reason chosen from typed causes only
 (`storageMovieProbeError` in `internal/libraryingest/storage_movie.go`: timed
-out, read budget exhausted, too many concurrent reads, probe output too large,
-the file changed, the scan lost its lease, source unavailable, or the provider's
-gRPC code). Immutable versions or verified snapshots remain required for native
+out, read budget exhausted, too many concurrent reads, the file changed, the
+scan lost its lease, source unavailable, or the provider's gRPC code), unless
+the failure is the file's own (`classifyStorageMovieProbe`): ffprobe exits, no
+readable video, probe output too large, a short read, or the provider answers
+`DataLoss`, or `NotFound` for a file gone since the listing. Such a file is
+left out of the page, as the probe gate leaves files out: it stays listed, a row
+an earlier scan published is kept, and the scan counts it in `errors`. The demuxer
+is still chosen by extension, so an MP4 named `.mkv` is one of these. A provider
+that answers a sick file `Unavailable` (Infinidysk does) still fails the page,
+because that cannot be told from an outage. Immutable versions or verified snapshots remain required for native
 content reads. Synthetic pinned fixtures do not certify a live backend.
 
 ### Native audio

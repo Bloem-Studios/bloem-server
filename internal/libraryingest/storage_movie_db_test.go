@@ -257,7 +257,7 @@ func bytesContainAll(data []byte, terms ...string) bool {
 // catalog commit, even if ffprobe could have accepted its earlier output.
 func TestNativeMovieStorageProbeFailureCommitsNothing(t *testing.T) {
 	binary, manifest := nativeMovieScanArtifact(t)
-	for _, mode := range []string{"movies-late", "movies-stat-conflict", "movies-no-pin", "movies-invalid"} {
+	for _, mode := range []string{"movies-late", "movies-stat-conflict", "movies-no-pin"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newNativeMovieScanFixture(t, binary, manifest, true, mode)
 			if _, err := f.scan.ScanStorageFolder(t.Context(), f.folder, storagesource.LocationSelection{Location: f.location}); err == nil {
@@ -271,6 +271,34 @@ func TestNativeMovieStorageProbeFailureCommitsNothing(t *testing.T) {
 				t.Fatalf("failed probe committed files=%d memberships=%d entries=%d", files, memberships, entries)
 			}
 		})
+	}
+}
+
+// A movie whose own bytes fail the probe is left out and counted as an error;
+// the rest of the location is still published and the run completes. One bad
+// fallback copy (an MP4 behind a .mkv name) failed every Movies scan on
+// 2026-12-08. Storage and read failures still fail the scan (above).
+func TestNativeMovieStorageUnreadableMovieIsLeftOut(t *testing.T) {
+	binary, manifest := nativeMovieScanArtifact(t)
+	f := newNativeMovieScanFixture(t, binary, manifest, true, "movies-invalid")
+	result, err := f.scan.ScanStorageFolder(t.Context(), f.folder, storagesource.LocationSelection{Location: f.location})
+	if err != nil {
+		t.Fatalf("one unreadable movie failed the scan: %v", err)
+	}
+	if result.ScanResult.Errors != 1 {
+		t.Fatalf("errors = %d, want 1 (the unreadable movie)", result.ScanResult.Errors)
+	}
+	// Of the two movies only the readable one (Native.Second.2025.mkv) is published.
+	var probed int
+	var state string
+	if err := f.pool.QueryRow(t.Context(), `SELECT
+		(SELECT count(*) FROM media_files WHERE media_folder_id=$1 AND codec_video IS NOT NULL),
+		(SELECT state FROM bloem_storage_scan_runs WHERE source_key=$2 ORDER BY created_at DESC LIMIT 1)`,
+		f.folder.ID, f.installed.Source.Key).Scan(&probed, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state != "complete" || probed != 1 {
+		t.Fatalf("run %s, probed movies published %d (want complete, 1)", state, probed)
 	}
 }
 

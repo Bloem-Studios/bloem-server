@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os/exec"
 
 	"github.com/jackc/pgx/v5"
@@ -50,6 +51,9 @@ type preparedMovies struct {
 	sidecars []scanner.StorageSeriesSidecar
 	skipped  int
 	excluded []string
+	// unreadable counts files left out because their own bytes failed the
+	// probe (classifyStorageMovieProbe); the scan reports them as errors.
+	unreadable int
 }
 
 // prepareMovies probes the page's movie files and keeps its subtitle
@@ -90,10 +94,11 @@ func (c *StorageScanner) prepareMovies(ctx context.Context, folder *models.Media
 			candidates = append(candidates, i)
 		}
 	}
-	movies, err := c.prepareVideos(ctx, folder, location, source, lease, checkpoint, page, candidates, nil)
+	movies, unreadable, err := c.prepareVideos(ctx, folder, location, source, lease, checkpoint, page, candidates, nil)
 	if err != nil {
 		return out, err
 	}
+	out.unreadable = unreadable
 	remote, refused, err := c.prepareStrms(ctx, location, source, lease, checkpoint, page, strms, nil)
 	if err != nil {
 		return out, err
@@ -107,11 +112,15 @@ func (c *StorageScanner) prepareMovies(ctx context.Context, folder *models.Media
 // prepareVideos probes the page's candidate video files. A file whose
 // published row is current for the same listed entry is not opened again: it
 // is returned unprobed, and publication keeps its rows. A file the probe gate
-// refuses is left out: it stays listed but unpublished. page must be the
-// caller's own clone.
-func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.MediaFolder, location storagesource.Location, source storagesource.SourceConfig, lease storagesource.Lease, checkpoint storagesource.Checkpoint, page *storagev1.ListResponse, candidates []int, probes *seriesProbeGate) ([]scanner.StorageMovie, error) {
+// refuses is left out: it stays listed but unpublished. So is a file whose own
+// bytes fail the probe (classifyStorageMovieProbe), counted in unreadable and
+// logged, so one bad file no longer fails its whole location: an MP4 behind a
+// .mkv name, or a zero-filled fallback copy, did on 2026-12-08. A failure of the
+// storage, the run or the scan still fails the page. page must be the caller's
+// own clone.
+func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.MediaFolder, location storagesource.Location, source storagesource.SourceConfig, lease storagesource.Lease, checkpoint storagesource.Checkpoint, page *storagev1.ListResponse, candidates []int, probes *seriesProbeGate) (videos []scanner.StorageMovie, unreadable int, err error) {
 	if len(candidates) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	entries := make([]*storagev1.Entry, len(candidates))
 	for j, i := range candidates {
@@ -119,9 +128,9 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 	}
 	unchanged, err := c.scanner.StorageVideosUnchanged(ctx, folder, location, source.ConfigurationRevision, entries)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	videos := make([]scanner.StorageMovie, 0, len(candidates))
+	videos = make([]scanner.StorageMovie, 0, len(candidates))
 	var probe []int
 	for _, i := range candidates {
 		entry := page.GetEntries()[i]
@@ -132,7 +141,7 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 		if location.FallbackScoped {
 			mirrored, ok, err := c.scanner.MirrorStorageVideo(ctx, folder, location, entry)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if ok {
 				videos = append(videos, mirrored)
@@ -144,20 +153,27 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 		}
 	}
 	if len(probe) == 0 {
-		return videos, nil
+		return videos, 0, nil
 	}
 	sealed, err := c.movieReader.AdmitScanPage(ctx, location, source, lease, checkpoint, page)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	for _, i := range probe {
 		entry := page.GetEntries()[i]
 		if err := probes.wait(ctx); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		file, err := c.movieReader.OpenScanEntry(ctx, sealed, i)
 		if err != nil {
-			return nil, fmt.Errorf("open storage video %q: %w", entry.GetName(), err)
+			if ctx.Err() == nil && status.Code(err) == codes.NotFound {
+				// Removed since the listing: the next listing omits it.
+				slog.WarnContext(ctx, "storage scan: video gone since listing; left out", "component", "libraryingest",
+					"library_id", folder.ID, "location_id", location.ID, "entry", entry.GetName())
+				unreadable++
+				continue
+			}
+			return nil, 0, fmt.Errorf("open storage video %q: %w", entry.GetName(), err)
 		}
 		cfg := c.movieProbeConfig
 		cfg.Input.CancelSource, cfg.Input.Reauthorize, cfg.Input.ReleaseHost = file.Cancel, file.Reauthorize, nil
@@ -165,11 +181,17 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 		// ScanEntryFile.Close is idempotent: successful ToolInput owns cleanup;
 		// failed admission/configuration still leaves this handle with us.
 		if err := errors.Join(probeErr, file.Close()); err != nil {
-			return nil, storageMovieProbeError(entry.GetName(), err)
+			if reason, fault := classifyStorageMovieProbe(err); fault && ctx.Err() == nil {
+				slog.WarnContext(ctx, "storage scan: video unreadable; left out", "component", "libraryingest",
+					"library_id", folder.ID, "location_id", location.ID, "entry", entry.GetName(), "reason", reason)
+				unreadable++
+				continue
+			}
+			return nil, 0, storageMovieProbeError(entry.GetName(), err)
 		}
 		videos = append(videos, video)
 	}
-	return videos, nil
+	return videos, unreadable, nil
 }
 
 // storageMovieProbeError names the entry and adds a reason an operator can act
@@ -184,37 +206,52 @@ func storageMovieProbeError(name string, err error) error {
 }
 
 func storageMovieProbeReason(err error) string {
+	reason, _ := classifyStorageMovieProbe(err)
+	return reason
+}
+
+// classifyStorageMovieProbe gives storageMovieProbeError's reason and whether
+// the failure is the file's own: its bytes are not a movie under its name
+// (ffprobe exits, the probe finds no readable video, its output is too large),
+// it reads short, or the provider reports it lost (DataLoss) or gone
+// (NotFound). Timeouts, read budgets, a changed file, a lost lease, an
+// unavailable source (infinidysk also answers a sick file Unavailable, which
+// cannot be told from an outage) and a canceled read are not: they fail the
+// page, which the scan retries.
+func classifyStorageMovieProbe(err error) (reason string, fileFault bool) {
 	var exit *exec.ExitError
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return "timed out reading the file"
+		return "timed out reading the file", false
 	case errors.Is(err, nativestorage.ErrToolInputBudget):
-		return "read budget exhausted"
+		return "read budget exhausted", false
 	case errors.Is(err, nativestorage.ErrToolInputBusy):
-		return "too many concurrent reads"
+		return "too many concurrent reads", false
 	case errors.Is(err, scanner.ErrNativeProbeOutputBudget):
-		return "probe output too large"
+		return "probe output too large", true
 	case errors.Is(err, storagesource.ErrReferenceConflict):
-		return "the file changed during the scan"
+		return "the file changed during the scan", false
 	case errors.Is(err, storagesource.ErrStaleLease):
-		return "the scan lost its lease"
+		return "the scan lost its lease", false
 	case errors.Is(err, storageplugin.ErrUnavailable), errors.Is(err, storagesource.ErrSourceUnavailable):
-		return "storage source unavailable"
+		return "storage source unavailable", false
 	}
+	// A canceled read also kills ffprobe: never the file's fault.
+	canceled := errors.Is(err, context.Canceled)
 	if code := status.Code(err); code != codes.OK && code != codes.Unknown {
-		return "provider read failed: " + code.String()
+		return "provider read failed: " + code.String(), !canceled && (code == codes.DataLoss || code == codes.NotFound)
 	}
 	switch {
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		return "provider returned a short read"
+		return "provider returned a short read", !canceled
 	case errors.As(err, &exit):
-		return "ffprobe could not read the file"
+		return "ffprobe could not read the file", !canceled
 	case errors.Is(err, scanner.ErrNativeProbeInvalid):
-		return "not a readable movie"
-	case errors.Is(err, context.Canceled):
-		return "the read was interrupted"
+		return "not a readable movie", !canceled
+	case canceled:
+		return "the read was interrupted", false
 	}
-	return ""
+	return "", false
 }
 
 // publishMoviePage publishes a movie page and records the sidecars that now

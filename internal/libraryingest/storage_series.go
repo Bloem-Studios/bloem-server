@@ -39,6 +39,8 @@ type preparedSeries struct {
 	sidecars []scanner.StorageSeriesSidecar
 	skipped  int
 	excluded []string
+	// unreadable: as preparedMovies.unreadable.
+	unreadable int
 }
 
 // prepareSeries sorts a TV page's files. Subtitle sidecars are kept for their
@@ -98,10 +100,11 @@ func (c *StorageScanner) prepareSeries(ctx context.Context, folder *models.Media
 			videos = append(videos, i)
 		}
 	}
-	episodes, err := c.prepareVideos(ctx, folder, selection.Location, source, lease, checkpoint, page, videos, probes)
+	episodes, unreadable, err := c.prepareVideos(ctx, folder, selection.Location, source, lease, checkpoint, page, videos, probes)
 	if err != nil {
 		return out, err
 	}
+	out.unreadable = unreadable
 	remote, refused, err := c.prepareStrms(ctx, selection.Location, source, lease, checkpoint, page, strms, probes)
 	if err != nil {
 		return out, err
