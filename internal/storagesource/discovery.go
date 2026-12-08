@@ -50,8 +50,38 @@ func (r *Repository) FetchPage(ctx context.Context, lease Lease, checkpoint Chec
 		}
 		return fetchPage(ctx, client, sourceID, checkpoint, "")
 	}
+	if status.Code(err) == codes.NotFound {
+		return r.vanishedDirectory(ctx, lease, checkpoint, mode, err)
+	}
 
 	return page, err
+}
+
+// vanishedDirectory answers a provider's NotFound for a queued directory. A
+// directory removed after its parent listed it would otherwise fail the run on
+// every resume, because a running run is resumed while its revisions hold.
+// Outside the location's selected roots it lists as complete and empty, in
+// full mode, so what it held is absent when the run completes (absence is
+// only ever confirmed then). A selected root keeps the error: a missing root
+// is an outage, never an empty library. An incremental listing is reset to
+// full first, because an empty incremental page would mean "no changes".
+func (r *Repository) vanishedDirectory(ctx context.Context, lease Lease, checkpoint Checkpoint, mode string, notFound error) (*storagev1.ListResponse, error) {
+	var root bool
+	if err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM bloem_storage_selected_roots WHERE location_id=$1 AND directory_id=$2)`, lease.LocationID, checkpoint.DirectoryID).Scan(&root); err != nil {
+		return nil, err
+	}
+	if root {
+		return nil, notFound
+	}
+	if mode == "incremental" {
+		if err := r.resetDirectoryFull(ctx, lease, checkpoint); err != nil {
+			return nil, err
+		}
+		if checkpoint.Cursor != "" {
+			return nil, ErrCheckpointRestart
+		}
+	}
+	return &storagev1.ListResponse{Complete: true}, nil
 }
 
 // FetchFollowingPage lists the page after checkpoint's, at next, as FetchPage

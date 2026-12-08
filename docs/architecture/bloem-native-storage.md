@@ -774,7 +774,13 @@ A book listed again before deletion is restored. A token the provider refuses
 seven days (`maxChangeTokenAge`) falls back to a full listing, which also
 reconciles anything a change feed missed. Each directory retains its effective
 full or incremental mode before provider I/O, including token-refusal fallback
-and resumed cursors.
+and resumed cursors. A queued directory the provider answers `NotFound` for
+(removed after its parent listed it) lists as complete and empty in full mode,
+an incremental one being reset to full first (`vanishedDirectory` in
+`internal/storagesource/discovery.go`); before, the run failed on every resume.
+Like any empty full listing it confirms nothing on its own; what it held goes
+once its parent stops listing it. A selected root answering `NotFound` still
+fails the run: a missing root is an outage.
 
 `complete` certifies traversal termination, not a point-in-time inventory.
 Bookwarehouse fixes an upper bound when a listing starts and can defer a

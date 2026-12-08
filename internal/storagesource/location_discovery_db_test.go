@@ -447,3 +447,98 @@ func TestLocationOmissionCannotUseStaleSelectionEvidenceDB(t *testing.T) {
 		t.Fatal("two current-selection omissions did not retire the file")
 	}
 }
+
+// A directory removed after its parent listed it must not fail the run forever
+// (2026-12-08: a fallback folder unloaded mid-run stalled every Movies scan with
+// NotFound). It lists as complete and empty in full mode, which, like any empty
+// full listing, proves nothing on its own. What it held goes the usual way once
+// the parent stops listing it (two complete runs). A missing selected root
+// stays an error.
+func TestVanishedDirectoryListsEmptyAndConfirmsAbsenceDB(t *testing.T) {
+	r, _, l := scopedFixture(t, "root")
+	var calls int
+	stage := 1
+	client := providerClient(t, func(_ context.Context, q *storagev1.ListRequest) (*storagev1.ListResponse, error) {
+		switch q.DirectoryId {
+		case "root":
+			if stage >= 3 { // the folder is gone from its parent too
+				return &storagev1.ListResponse{Complete: true, Entries: []*storagev1.Entry{bookEntry("other")}}, nil
+			}
+			return &storagev1.ListResponse{Complete: true, Entries: []*storagev1.Entry{dirEntry("sub")}}, nil
+		case "sub":
+			if stage >= 2 {
+				return nil, status.Error(codes.NotFound, "entry not found")
+			}
+			// a change token makes the next listing of sub incremental
+			return &storagev1.ListResponse{Complete: true, Entries: []*storagev1.Entry{bookEntry("book")}, ChangeToken: "T"}, nil
+		}
+		return nil, status.Error(codes.InvalidArgument, "outside selected roots")
+	})
+	absent := func() bool {
+		var confirmed bool
+		if err := r.pool.QueryRow(t.Context(), `SELECT absence_confirmed_at IS NOT NULL FROM bloem_storage_location_entries WHERE location_id=$1 AND entry_id='book'`, l.ID).Scan(&confirmed); err != nil {
+			t.Fatal(err)
+		}
+		return confirmed
+	}
+	scopedRun(t, r, l, client, scopedPublisher(t, l, &calls))
+
+	// The parent still lists sub, but sub is gone: the run completes.
+	stage = 2
+	lease := scopedBegin(t, r, l)
+	for steps := 0; ; steps++ {
+		if steps > 30 {
+			t.Fatal("directory graph did not terminate")
+		}
+		cp, more, err := r.NextDirectory(t.Context(), lease)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !more {
+			if err = r.Complete(t.Context(), lease); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+		page, err := r.FetchPage(t.Context(), lease, cp, client)
+		if errors.Is(err, ErrCheckpointRestart) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("vanished directory failed the run: %v", err)
+		}
+		if err = r.ApplyPage(t.Context(), lease, cp, page, scopedPublisher(t, l, &calls)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var state, mode string
+	if err := r.pool.QueryRow(t.Context(), `SELECT r.state,d.listing_mode FROM bloem_storage_scan_runs r JOIN bloem_storage_scan_directories d ON d.run_id=r.id AND d.directory_id='sub' WHERE r.id=$1`, lease.RunID).Scan(&state, &mode); err != nil || state != "complete" || mode != "full" {
+		t.Fatalf("run %q, sub listed %q: %v", state, mode, err)
+	}
+	if absent() {
+		t.Fatal("an empty listing confirmed absence on its own")
+	}
+
+	// Once the parent no longer lists sub, two complete runs confirm the book absent.
+	stage = 3
+	scopedRun(t, r, l, client, scopedPublisher(t, l, &calls))
+	scopedRun(t, r, l, client, scopedPublisher(t, l, &calls))
+	if !absent() {
+		t.Fatal("the vanished directory's book is still present")
+	}
+}
+
+func TestVanishedSelectedRootStaysAnErrorDB(t *testing.T) {
+	r, _, l := scopedFixture(t, "root")
+	client := providerClient(t, func(context.Context, *storagev1.ListRequest) (*storagev1.ListResponse, error) {
+		return nil, status.Error(codes.NotFound, "entry not found")
+	})
+	lease := scopedBegin(t, r, l)
+	cp, more, err := r.NextDirectory(t.Context(), lease)
+	if err != nil || !more {
+		t.Fatalf("root checkpoint: %v", err)
+	}
+	if _, err = r.FetchPage(t.Context(), lease, cp, client); status.Code(err) != codes.NotFound {
+		t.Fatalf("missing root answered %v, want NotFound", err)
+	}
+}
