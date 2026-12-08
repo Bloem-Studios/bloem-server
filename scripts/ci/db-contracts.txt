@@ -144,6 +144,10 @@
 ./internal/catalog TestCuratedProviderIDEditsStayInCurationScopeDB
 ./internal/metadata TestCuratorRefreshReanchorStaysInScopePostgres
 
+# The artwork storage sweep walks every prefix the revision GC tracks artwork
+# under, so plugin and core fallback prefixes are swept without being named.
+./internal/metadata TestArtworkSweepPrefixesPostgres
+
 # A corrected match empties an item's localized text, keeping locks and manual translations.
 ./internal/catalog TestClearMatchTextDB
 
@@ -1320,6 +1324,11 @@
 ./internal/historyimport TestStaleSweepRequeuesOnlyRunsThatCanContinue
 ./internal/historyimport TestOnlyOneLargeImportSlot
 
+# A history import adds the source's movie and series ratings only where the
+# profile has none, persists their count on the run, and reports episode
+# ratings in one warning.
+./internal/historyimport TestImportedRatingsKeepSiloRatingsPostgres
+
 # Buffering quality: a learned limit expires after seven days, a reset keeps the
 # probe and plan summary, rows go with the device's last registration (in either
 # user store, also when two deletions race) and after 30 days without an
@@ -1600,6 +1609,7 @@
 ./internal/backup TestCustomPoliciesComeFromTheLiveServerDB
 ./internal/backup TestCarryMatchesAProfileWithinItsAccountDB
 ./internal/backup TestFullRestoreCarriesCredentialsOnlyOntoTheSameAccountDB
+./internal/backup TestServerCollectionAuthorityDB
 ./internal/backup TestFullRestoreKeepsTheLiveAccountIDSequenceDB
 ./internal/backup TestFullRestoreLeavingOutCredentialsKeepsTheLiveAccountIDSequenceDB
 ./internal/backup TestFullRestoreOfAnotherDeploymentKeepsItsAccountIDSequenceDB
