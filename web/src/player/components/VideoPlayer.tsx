@@ -54,6 +54,11 @@ import { useSubtitleSyncFeedback } from "../hooks/useSubtitleSyncFeedback";
 import { syncKeyOf } from "../utils/subtitleSync";
 import { SubtitleSyncIndicator } from "./SubtitleSyncIndicator";
 import { useSubtitleAppearance } from "../hooks/useSubtitleAppearance";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useSubtitleBrightnessSetting } from "@/hooks/queries/subtitleBrightness";
+import { isWebKitEngine } from "@/hooks/useImmediateSidebarCollapse";
+import { brightnessForRange, subtitleBrightnessFilter } from "@/lib/subtitleBrightness";
+import { resolveWebSubtitleDynamicRange } from "../utils/subtitleDynamicRange";
 import { useSubtitleDelay } from "../hooks/useSubtitleDelay";
 import { useSubtitleLayout } from "../hooks/useSubtitleLayout";
 import { useCoarsePointer } from "../hooks/useCoarsePointer";
@@ -4040,6 +4045,18 @@ export function VideoPlayer({
 
   // -- Subtitle appearance --
   const { settings: subtitleSettings, containerStyle, cueStyle } = useSubtitleAppearance();
+  // The same output queries the capability probe reads, without a second probe.
+  const hdrOutput = useMediaQuery("(dynamic-range: high)");
+  const hdrVideoOutput = useMediaQuery("(video-dynamic-range: high)");
+  const { brightness } = useSubtitleBrightnessSetting();
+  const activeDynamicRange = resolveWebSubtitleDynamicRange({
+    browserEngineActive,
+    plan,
+    displaySupportsHdr: hdrOutput || hdrVideoOutput,
+    isWebKit: typeof navigator !== "undefined" && isWebKitEngine(navigator.userAgent),
+  });
+  const activeBrightness = brightnessForRange(brightness, activeDynamicRange);
+  const brightnessFilter = subtitleBrightnessFilter(activeBrightness);
   const {
     positionStyle: subtitlePositionStyle,
     fontScale: subtitleFontScale,
@@ -4147,6 +4164,7 @@ export function VideoPlayer({
     coverCrop,
     activeSubtitleCueRevision,
     engineTransportRevision,
+    activeBrightness,
   );
 
   // -- PGS rendering (client-side Blu-ray bitmaps) --
@@ -6083,7 +6101,7 @@ export function VideoPlayer({
         ref={pgsCanvasRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
-        style={isPGSActive ? undefined : { display: "none" }}
+        style={{ display: isPGSActive ? undefined : "none", filter: brightnessFilter }}
       />
 
       {subtitleSyncNotice && (
@@ -6123,6 +6141,7 @@ export function VideoPlayer({
           style={{
             ...containerStyle,
             ...subtitlePositionStyle,
+            filter: brightnessFilter,
             transform: `translateY(-${subtitleLiftPx}px)`,
             transition: "transform 200ms ease",
           }}
@@ -6210,6 +6229,7 @@ export function VideoPlayer({
           muted={muted}
           isFullscreen={isFullscreen}
           subtitleTracks={effectiveSubtitleTracks}
+          activeDynamicRange={activeDynamicRange}
           preferredSubtitleLanguage={preferredSubtitleLanguage}
           activeSubtitleIndex={activeSubtitleIndex}
           onSubtitleSelect={handleMenuSubtitleSelect}
