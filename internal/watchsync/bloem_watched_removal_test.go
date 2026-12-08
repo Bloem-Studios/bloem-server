@@ -137,6 +137,18 @@ func watched(t *testing.T, store *userdb.SQLiteUserStore, profileID string, ids 
 	return out
 }
 
+type watchedLeafMatcherStub struct {
+	matches []historyimport.Match
+}
+
+func (m watchedLeafMatcherStub) Match(context.Context, historyimport.Record) (*historyimport.Match, string, error) {
+	return nil, "unexpected single-item match", nil
+}
+
+func (m watchedLeafMatcherStub) MatchLeaves(context.Context, historyimport.Record) ([]historyimport.Match, string, error) {
+	return m.matches, "", nil
+}
+
 func removalService(t *testing.T, store *userdb.SQLiteUserStore, matcher mediaMatcher) *Service {
 	t.Helper()
 	return NewService(newServiceFakeRepo(), NewRegistry()).

@@ -66,7 +66,7 @@ func (s *Service) bloemResolvePolicy(ctx context.Context, userID int, resolver r
 		return EffectivePolicy{}, err
 	}
 
-	policy := LayeredPolicy(settings, viewerAccess.allowed, viewerAccess.group, limit)
+	policy := LayeredPolicy(settings, viewerAccess.allowed, viewerAccess.group, limit, viewerAccess.admin)
 	policy.WindowStart = s.now().AddDate(0, 0, -policy.WindowDays)
 	if !policy.Unlimited {
 		used, err := s.store.CountUserRequestsSince(ctx, userID, policy.WindowStart)
@@ -142,7 +142,7 @@ func (p *tenantRequestPolicyProvider) resolveRequestAccess(ctx context.Context, 
 	if err != nil {
 		return requestAccess{}, fmt.Errorf("resolve tenant request policy: %w", err)
 	}
-	out := requestAccess{allowed: access.ApplyGroupPolicy(&member, &groupPolicy).RequestsAllowed}
+	out := requestAccess{allowed: access.ApplyGroupPolicy(&member, &groupPolicy).RequestsAllowed, admin: member.Role == models.RoleAdmin}
 	if groupID != nil && member.Role != models.RoleAdmin && limit.Revision > 0 {
 		limit.GroupID = *groupID
 		out.group = &limit

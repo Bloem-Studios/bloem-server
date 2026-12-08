@@ -86,6 +86,9 @@ func prepareSourceFile(ctx context.Context, opts TranscodeOpts, outputPath strin
 	if opts, err = resolveNVENCOverlayCUDAContext(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)
 	}
+	if opts, err = resolveGPUTextSubtitleContext(ctx, opts); err != nil {
+		return fmt.Errorf("prepare-file: %w", err)
+	}
 	opts = resolveBitmapSubtitleFit(opts)
 	if opts, err = resolveHardwareDeinterlace(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)

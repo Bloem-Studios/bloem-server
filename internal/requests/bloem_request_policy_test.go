@@ -425,3 +425,35 @@ func TestValidateRequestAccessSubjectNonDefaultAndDefaultOrganizations(t *testin
 		})
 	}
 }
+
+type stubRequestAccessResolver struct {
+	access.GroupPolicyProvider
+	access requestAccess
+}
+
+func (r stubRequestAccessResolver) resolveRequestAccess(context.Context, int, *string) (requestAccess, error) {
+	return r.access, nil
+}
+
+func TestBloemResolvePolicyHonorsAdminUnlimited(t *testing.T) {
+	store := newFakeStore()
+	store.settings = Settings{RequestsEnabled: true, GlobalMaxRequests: 2, GlobalWindowDays: 7}
+	store.limit = &UserLimit{UserID: 1, LimitMode: LimitModeCustom, MaxRequests: intPtr(1), WindowDays: intPtr(7)}
+	service := NewService(store, nil, nil)
+
+	adminPolicy, err := service.bloemResolvePolicy(t.Context(), 1, stubRequestAccessResolver{access: requestAccess{allowed: true, admin: true}})
+	if err != nil {
+		t.Fatalf("admin bloemResolvePolicy: %v", err)
+	}
+	if !adminPolicy.Unlimited {
+		t.Fatalf("admin policy = %+v, want Unlimited=true", adminPolicy)
+	}
+
+	userPolicy, err := service.bloemResolvePolicy(t.Context(), 2, stubRequestAccessResolver{access: requestAccess{allowed: true, admin: false}})
+	if err != nil {
+		t.Fatalf("user bloemResolvePolicy: %v", err)
+	}
+	if userPolicy.Unlimited || userPolicy.MaxRequests != 1 {
+		t.Fatalf("user policy = %+v, want Unlimited=false MaxRequests=1", userPolicy)
+	}
+}

@@ -10,6 +10,10 @@ import (
 	"github.com/Silo-Server/silo-server/internal/config"
 )
 
+type fakeCatalogSettings map[string]string
+
+func (f fakeCatalogSettings) Get(_ context.Context, key string) (string, error) { return f[key], nil }
+
 // scopeRecordingWatch is fakeWatch that also keeps the options each watch
 // read asked its access filter for.
 type scopeRecordingWatch struct {

@@ -77,7 +77,7 @@ func (s *TenantAdminRequestUsageService) EffectivePolicy(ctx context.Context, ta
 	if err != nil {
 		return EffectivePolicy{}, fmt.Errorf("resolve tenant admin request usage: %w", err)
 	}
-	resolved := requestAccess{allowed: access.ApplyGroupPolicy(&target, &group).RequestsAllowed}
+	resolved := requestAccess{allowed: access.ApplyGroupPolicy(&target, &group).RequestsAllowed, admin: target.Role == models.RoleAdmin}
 	if groupID != nil && target.Role != models.RoleAdmin && limit.Revision > 0 {
 		limit.GroupID = *groupID
 		resolved.group = &limit

@@ -1105,7 +1105,7 @@
   },
   "internal/backup/credentials_authority_test.go": {
    "func TestAuthorityComparisonCoversEveryField(t *testing.T) {": "b7c7f11e0eda3bc1",
-   "func TestProfileComparisonCoversEveryField(t *testing.T) {": "aa656b2bb99ea12e"
+   "func TestProfileComparisonCoversEveryField(t *testing.T) {": "d7732958d77c3b02"
   },
   "internal/backup/restoreset_users.go": {
    "func (b *restoreSetBuild) addUsers(ctx context.Context, tx pgx.Tx, spec sectionS": "9f3c448cbd4c8949",
@@ -1220,7 +1220,7 @@
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
   },
   "internal/playback/prepare_file.go": {
-   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "3f8ed9987001cfb7"
+   "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "689aed57d99204e2"
   },
   "internal/playback/remux.go": {
    "func ServeRemuxWithOptions(w http.ResponseWriter, r *http.Request, filePath, out": "7e16dcc09f98f5c9"
@@ -1247,7 +1247,7 @@
    "func (s *TranscodeSession) getManifest(currentGeneration bool) ([]byte, error) {": "93ddbd630ee68b06",
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
    "func (s *TranscodeSession) restart(": "c0044612efb78dba",
-   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "2e92935b94aa69f9",
+   "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "fae8e70871b76310",
    "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "5187f8d598ae053f",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "620f8fc08d55fc0d",
    "func videoPreset(opts TranscodeOpts, hwAccel string) string {": "26de6afe1452a97b"
@@ -1300,7 +1300,7 @@
    "func (s *Service) UpdateSettings(ctx context.Context, viewer Viewer, settings Se": "f53fc703c2c48175",
    "func (s *Service) UpsertUserLimit(ctx context.Context, viewer Viewer, limit User": "1dde332854352a9e",
    "func (s *Service) ownedRequest(ctx context.Context, viewer Viewer, id string) (*": "169dc5de7ef40585",
-   "func (s *Service) resolvePolicy(ctx context.Context, userID int) (EffectivePolic": "5f281ba7b6ce1ff2"
+   "func (s *Service) resolvePolicy(ctx context.Context, userID int) (EffectivePolic": "7689f3b10f5026d0"
   },
   "internal/routeinventory/analyze.go": {
    "func (a *Analyzer) followHelper(call *ast.CallExpr, env *walkEnv) error {": "747cf92cf78e6166",
@@ -1406,5 +1406,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "835131fe13053363273196eaa29ac503e15aa350"
+ "silo": "7d7e0b0ce87492549db97a7d49523144c6320244"
 }
