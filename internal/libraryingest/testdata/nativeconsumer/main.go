@@ -360,6 +360,9 @@ func (s *server) Stat(_ context.Context, r *storagev1.StatRequest) (*storagev1.S
 	if err != nil {
 		return nil, err
 	}
+	if s.mode == "movies-dataloss" && r.EntryId == "01-movie" {
+		return nil, status.Error(codes.DataLoss, "file unhealthy")
+	}
 	if s.mode == "movies-stat-conflict" || s.mode == "audio-stat-conflict" {
 		copy := proto.CloneOf(o.entry)
 		copy.Revision = "unlisted-version"
@@ -372,6 +375,9 @@ func (s *server) Read(r *storagev1.ReadRequest, out grpc.ServerStreamingServer[s
 	o, err := s.find(r.SourceId, r.EntryId, r.ExpectedRevision)
 	if err != nil {
 		return err
+	}
+	if s.mode == "movies-dataloss" && r.EntryId == "01-movie" {
+		return status.Error(codes.DataLoss, "file unhealthy")
 	}
 	if s.mode == "readblock" {
 		s.signal("read")

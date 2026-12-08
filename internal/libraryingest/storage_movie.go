@@ -166,10 +166,11 @@ func (c *StorageScanner) prepareVideos(ctx context.Context, folder *models.Media
 		}
 		file, err := c.movieReader.OpenScanEntry(ctx, sealed, i)
 		if err != nil {
-			if ctx.Err() == nil && status.Code(err) == codes.NotFound {
-				// Removed since the listing: the next listing omits it.
-				slog.WarnContext(ctx, "storage scan: video gone since listing; left out", "component", "libraryingest",
-					"library_id", folder.ID, "location_id", location.ID, "entry", entry.GetName())
+			// Gone since the listing (NotFound), or lost (DataLoss): the file's
+			// own fault, as for a probe (classifyStorageMovieProbe).
+			if reason, fault := classifyStorageMovieProbe(err); fault && ctx.Err() == nil {
+				slog.WarnContext(ctx, "storage scan: video cannot be opened; left out", "component", "libraryingest",
+					"library_id", folder.ID, "location_id", location.ID, "entry", entry.GetName(), "reason", reason)
 				unreadable++
 				continue
 			}

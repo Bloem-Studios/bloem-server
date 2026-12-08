@@ -280,7 +280,16 @@ func TestNativeMovieStorageProbeFailureCommitsNothing(t *testing.T) {
 // 2026-12-08. Storage and read failures still fail the scan (above).
 func TestNativeMovieStorageUnreadableMovieIsLeftOut(t *testing.T) {
 	binary, manifest := nativeMovieScanArtifact(t)
-	f := newNativeMovieScanFixture(t, binary, manifest, true, "movies-invalid")
+	// movies-invalid: bytes that are not a movie; movies-dataloss: the provider
+	// reports the file lost (Infinidysk's terminally unhealthy files).
+	for _, mode := range []string{"movies-invalid", "movies-dataloss"} {
+		t.Run(mode, func(t *testing.T) { unreadableMovieIsLeftOut(t, binary, manifest, mode) })
+	}
+}
+
+func unreadableMovieIsLeftOut(t *testing.T, binary []byte, manifest *publicv1.PluginManifest, mode string) {
+	t.Helper()
+	f := newNativeMovieScanFixture(t, binary, manifest, true, mode)
 	result, err := f.scan.ScanStorageFolder(t.Context(), f.folder, storagesource.LocationSelection{Location: f.location})
 	if err != nil {
 		t.Fatalf("one unreadable movie failed the scan: %v", err)
