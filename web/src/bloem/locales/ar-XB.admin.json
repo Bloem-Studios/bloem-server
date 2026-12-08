@@ -867,6 +867,42 @@
       "value": "‏‮Announcement withdrawn.‬"
     }
   ],
+  "bloem.admin.bookEmbeddings.description": [
+    {
+      "type": 0,
+      "value": "‏‮Generate vector embeddings for ebooks and audiobooks for semantic search and vector recommendations. Keyword search by title, author, narrator, and genre still works when off. Turning this off stops new book embeddings immediately; turning it on lets the backfill job embed books again.‬"
+    }
+  ],
+  "bloem.admin.bookEmbeddings.discard": [
+    {
+      "type": 0,
+      "value": "‏‮Discard‬"
+    }
+  ],
+  "bloem.admin.bookEmbeddings.heading": [
+    {
+      "type": 0,
+      "value": "‏‮Book embeddings‬"
+    }
+  ],
+  "bloem.admin.bookEmbeddings.label": [
+    {
+      "type": 0,
+      "value": "‏‮Embed ebooks and audiobooks‬"
+    }
+  ],
+  "bloem.admin.bookEmbeddings.save": [
+    {
+      "type": 0,
+      "value": "‏‮Save‬"
+    }
+  ],
+  "bloem.admin.bookEmbeddings.saving": [
+    {
+      "type": 0,
+      "value": "‏‮Saving…‬"
+    }
+  ],
   "bloem.admin.bookRequests.acquisitions.closeReview": [
     {
       "type": 0,

@@ -282,10 +282,13 @@ var bloemServerSpecificSettings = strings.Fields(`livetv.dvr_path livetv.hw_acce
 var bloemRestoredSettings = strings.Fields(`livetv.`)
 
 // bloemStricterSettings are switches a restore keeps at the stricter value:
-// announcing the server on the LAN (as server.lan_discovery) and whether
-// accounts may request ebooks (as Silo's request switches).
+// announcing the server on the LAN (as server.lan_discovery), whether
+// accounts may request ebooks (as Silo's request switches), whether .strm
+// URLs may reach private addresses, and whether book embeddings are enabled
+// (so restoring an older backup cannot turn bulk book embedding back on).
 var bloemStricterSettings = []string{
 	"lan.advertisement_enabled", "bloem.requests.ebooks_enabled",
+	"bloem.recommendations.embed_books_enabled",
 	"bloem.strm.allow_private_addresses",
 }
 
@@ -295,13 +298,14 @@ const pageLiveTV = "livetv"
 var bloemSettingsPages = []SettingsPage{{pageLiveTV, "Live TV"}}
 
 var bloemSettingRules = map[string]settingRule{
-	"lan.advertisement_enabled":          {page: "general", class: SettingPortable},
-	"bloem.requests.ebooks_enabled":      {page: pageRequests, class: SettingPortable},
-	"bloem.strm.allow_private_addresses": {page: "general", class: SettingPortable},
-	"livetv.":                            {page: pageLiveTV, class: SettingPortable},
-	"livetv.dvr_path":                    {page: pageLiveTV, class: SettingServerSpecific},
-	"livetv.hw_accel":                    {page: pageLiveTV, class: SettingServerSpecific},
-	"livetv.hw_decode":                   {page: pageLiveTV, class: SettingServerSpecific},
+	"lan.advertisement_enabled":                 {page: "general", class: SettingPortable},
+	"bloem.requests.ebooks_enabled":             {page: pageRequests, class: SettingPortable},
+	"bloem.recommendations.embed_books_enabled": {page: "search", class: SettingPortable},
+	"bloem.strm.allow_private_addresses":        {page: "general", class: SettingPortable},
+	"livetv.":                                   {page: pageLiveTV, class: SettingPortable},
+	"livetv.dvr_path":                           {page: pageLiveTV, class: SettingServerSpecific},
+	"livetv.hw_accel":                           {page: pageLiveTV, class: SettingServerSpecific},
+	"livetv.hw_decode":                          {page: pageLiveTV, class: SettingServerSpecific},
 	// Whether this server's push relay has the live_activity mode, as the relay
 	// settings beside it are this server's.
 	"bloem.notifications.admin_live_activities_enabled": {page: "notifications", class: SettingServerSpecific},

@@ -1147,6 +1147,13 @@
   "internal/catalog/query_cursor.go": {
    "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "29dd2952a3c99eed"
   },
+  "internal/catalog/search_indexer.go": {
+   "func countCatalogSearchVectorDocuments(ctx context.Context, q coverageQuerier, i": "fae5242fb08a6e93",
+   "func loadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, contentID": "caec6a5af54d9b72"
+  },
+  "internal/catalog/semantic_coverage.go": {
+   "func catalogSemanticCoverageByType(ctx context.Context, q coverageQuerier, itemT": "26ad538e45dad6fc"
+  },
   "internal/catalogseed/service.go": {
    "func (s *Service) ImportReader(ctx context.Context, r io.Reader, opts ImportOpti": "8e3ec088080f045c"
   },
@@ -1274,6 +1281,11 @@
    "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "4302372c24cc27be",
    "func (s *Server) serveDirectPlayClaims(w http.ResponseWriter, r *http.Request, c": "df6e236539add45c",
    "func (s *Server) serveRemuxClaims(w http.ResponseWriter, r *http.Request, claims": "8780451c688d92da"
+  },
+  "internal/recommendations/repo.go": {
+   "func (r *Repo) ItemsNeedingEmbedding(ctx context.Context, currentModel, afterID": "19c7a35bbdb411a3",
+   "func (r *Repo) ListEmbeddingTextCandidates(ctx context.Context, afterID, current": "53dbf5cab452dd78",
+   "func (r *Repo) TotalMediaItemCount(ctx context.Context) (int, error) {": "890d1921f7381c66"
   },
   "internal/requests/editor_concurrency.go": {
    "func (s *Service) DeleteIntegrationConditional(ctx context.Context, v Viewer, id": "45e00c240b3a66e4",
@@ -1406,5 +1418,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "7d7e0b0ce87492549db97a7d49523144c6320244"
+ "silo": "b121178c303eccaae565829816175aa496e32009"
 }

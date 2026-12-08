@@ -1,3 +1,4 @@
+import { BookEmbeddingsToggle } from "@/bloem/admin/BookEmbeddingsToggle";
 import { SearchMirrorStatus } from "@/bloem/admin/SearchMirrorStatus";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -298,6 +299,7 @@ export default function SearchSettings() {
             <SearchMirrorStatus />
           </AdvancedSection>
         </FieldGroup>
+        <BookEmbeddingsToggle />
       </div>
 
       <SaveBar

@@ -86,6 +86,9 @@ func catalogSemanticCoverageByType(ctx context.Context, q coverageQuerier, itemT
 	if q == nil {
 		return nil, nil
 	}
+	if out, handled, err := bloemCatalogSemanticCoverageByType(ctx, q, itemTypes, model); handled { // Bloem: bloem_book_embeddings.go
+		return out, err
+	}
 	typeFilter := normalizeCatalogSearchItemTypes(itemTypes)
 	var typeArg any
 	if len(typeFilter) > 0 {

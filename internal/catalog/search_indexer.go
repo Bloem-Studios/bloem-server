@@ -1380,6 +1380,9 @@ func (i *CatalogSearchIndexer) countIndexedVectors(ctx context.Context, itemType
 // model ("" => any model). An item whose vector came from another model is
 // absent, so its document opts out of semantic search until it is re-embedded.
 func loadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, contentIDs []string, model string) (map[string][]float32, error) {
+	if vectors, handled, err := bloemLoadCatalogSearchVectors(ctx, pool, contentIDs, model); handled { // Bloem: bloem_book_embeddings.go
+		return vectors, err
+	}
 	contentIDs = compactNonEmptyStrings(contentIDs)
 	if pool == nil || len(contentIDs) == 0 {
 		return nil, nil
@@ -1466,6 +1469,9 @@ func catalogSearchVectorDocumentCount(docs []catalogSearchDocument) int {
 func countCatalogSearchVectorDocuments(ctx context.Context, q coverageQuerier, itemTypes []string, model string) (int, error) {
 	if q == nil {
 		return 0, nil
+	}
+	if count, handled, err := bloemCountCatalogSearchVectorDocuments(ctx, q, itemTypes, model); handled { // Bloem: bloem_book_embeddings.go
+		return count, err
 	}
 	// Shares the eligibility + model + type predicate with
 	// semanticCoverageVectorizedByTypeSQL (the per-type numerator); this is the

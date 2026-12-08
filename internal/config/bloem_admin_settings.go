@@ -25,6 +25,13 @@ const (
 	// only when the primary copy cannot play. Empty by default;
 	// internal/fallbackroots reads it and registers the roots.
 	FallbackRootsSettingKey = fallbackroots.SettingKey
+
+	// EmbedBooksEnabledSettingKey controls whether ebooks and audiobooks are
+	// embedded into media_item_embeddings (and counted toward semantic search
+	// coverage). True by default to match Silo; turning it off restricts
+	// embeddings to video items without affecting keyword search or non-vector
+	// book recommendations.
+	EmbedBooksEnabledSettingKey = "bloem.recommendations.embed_books_enabled"
 )
 
 // bloemAdminSettingDefaults extends Silo's adminSettingDefaults.
@@ -33,6 +40,7 @@ var bloemAdminSettingDefaults = map[string]string{
 	StrmAllowPrivateAddressesSettingKey: "false",
 	AdminLiveActivitiesSettingKey:       "false",
 	FallbackRootsSettingKey:             "[]",
+	EmbedBooksEnabledSettingKey:         "true",
 	"livetv.dvr_path":                   DefaultLiveTVDVRPath,
 	"livetv.max_transcodes":             "3",
 	"livetv.hw_accel":                   DefaultLiveTVHWAccel,
@@ -63,7 +71,7 @@ func normalizeBloemAdminSetting(key, value string) (string, bool, error) {
 		err        error
 	)
 	switch key {
-	case EbookRequestsEnabledSettingKey, StrmAllowPrivateAddressesSettingKey, AdminLiveActivitiesSettingKey, "lan.advertisement_enabled":
+	case EbookRequestsEnabledSettingKey, StrmAllowPrivateAddressesSettingKey, AdminLiveActivitiesSettingKey, EmbedBooksEnabledSettingKey, "lan.advertisement_enabled":
 		normalized, err = normalizeAdminBool(key, value)
 	case FallbackRootsSettingKey:
 		normalized, err = fallbackroots.Normalize(value)

@@ -852,6 +852,9 @@ func buildItemsNeedingEmbeddingSQL() string {
 // Books bypass the status='matched' gate because their scanner/plugin-derived
 // metadata is authoritative as soon as the scan/enrichment completes.
 func (r *Repo) ItemsNeedingEmbedding(ctx context.Context, currentModel, afterID string, limit int) ([]string, error) {
+	if ids, handled, err := r.bloemItemsNeedingEmbedding(ctx, currentModel, afterID, limit); handled { // Bloem: bloem_book_embeddings.go
+		return ids, err
+	}
 	rows, err := r.pool.Query(ctx, buildItemsNeedingEmbeddingSQL(), currentModel, afterID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("items needing embedding: %w", err)
@@ -878,6 +881,9 @@ func (r *Repo) ItemsNeedingEmbedding(ctx context.Context, currentModel, afterID 
 // approximates embeddings.BuildEmbeddingText, so callers re-check each row in
 // Go before re-embedding it.
 func (r *Repo) ListEmbeddingTextCandidates(ctx context.Context, afterID, currentModel string, limit int) ([]EmbeddingTextCandidate, error) {
+	if candidates, handled, err := r.bloemListEmbeddingTextCandidates(ctx, afterID, currentModel, limit); handled { // Bloem: bloem_book_embeddings.go
+		return candidates, err
+	}
 	query := fmt.Sprintf(`
 		-- Keep current_text in sync with embeddings.BuildEmbeddingText.
 		-- Book lines map to embeddings.mediaTypeLabel + the author/narrator
@@ -1023,6 +1029,9 @@ func (r *Repo) EmbeddingCount(ctx context.Context) (int, error) {
 // Mirrors the status/type gate in ItemsNeedingEmbedding so progress reporting
 // (used by the admin worker UI) lines up with what the job actually does.
 func (r *Repo) TotalMediaItemCount(ctx context.Context) (int, error) {
+	if count, handled, err := r.bloemTotalMediaItemCount(ctx); handled { // Bloem: bloem_book_embeddings.go
+		return count, err
+	}
 	var count int
 	query := fmt.Sprintf(`SELECT COUNT(*) FROM media_items mi WHERE %s`, embeddingEligibilityWhereClause())
 	err := r.pool.QueryRow(ctx, query).Scan(&count)

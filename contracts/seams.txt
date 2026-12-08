@@ -125,6 +125,8 @@ internal/catalog/library_repo.go
 internal/catalog/playable_targets.go  # one hook line in ResolveTargets' quality-ceiling branch: the ceiling condition gains fallbackHiddenCondition (andFallbackHiddenCondition, bloem_fallback_sql.go), so a capped viewer gets no play target from a hidden fallback copy under the cap beside a healthy primary above it; uncapped queries are unchanged (2026-12-02 storage fallback)
 internal/catalog/query_cursor.go  # one hook line: episode lists sorted by air date page through episode_catalog_entries (bloem_episode_cursor_page.go); temporary, "Explore all" on a home row of 815k English TV episodes took 9-10 s a page and often timed out, now milliseconds, 2026-11-11, drop when Silo's cursor page has the projection path
 internal/catalog/recent_tv.go  # one hook line in buildRecentTVConditions' quality-ceiling branch: the mf_event ceiling gains fallbackHiddenCondition (andFallbackHiddenCondition, bloem_fallback_sql.go), so a hidden fallback copy under the cap brings a capped viewer no Recently Added arrival; uncapped queries are unchanged (2026-12-02 storage fallback)
+internal/catalog/search_indexer.go  # two early-return hooks (loadCatalogSearchVectors, countCatalogSearchVectorDocuments): exclude ebook/audiobook vectors when bloem.recommendations.embed_books_enabled is false (bloem_book_embeddings.go, 2026-12-08)
+internal/catalog/semantic_coverage.go  # one early-return hook in catalogSemanticCoverageByType: exclude ebooks/audiobooks from semantic coverage gating when bloem.recommendations.embed_books_enabled is false so unscoped searches keep semantic search active for video (bloem_book_embeddings.go, 2026-12-08)
 internal/catalogseed/service.go
 internal/chapterthumbs/service.go  # three hook lines in processRequest, after the cooldown check: a file under a fallback root is skipped and deferred unread (bloemSkipFallbackFile, bloem_fallback.go) (fallbackroots.SkipsBackgroundReads, 2026-12-03 storage fallback: no whole-file background reads of fallback copies)
 internal/config/admin_settings.go
@@ -209,6 +211,7 @@ internal/procgroup/procgroup.go  # one hook line: CommandContext refuses (cmd.Er
 internal/progresssync/service.go
 internal/proxy/server.go
 internal/recommendations/embeddings/client.go  # label catalog text and search queries for gemini-embedding-2 (EmbedQueries); temporary, gemini-embedding-2 task labels (search MRR 0.774 -> 0.923 on a 6,432-item sample, 2026-11-09), drop when Silo's version merges
+internal/recommendations/repo.go  # three early-return hooks (ItemsNeedingEmbedding, ListEmbeddingTextCandidates, TotalMediaItemCount): exclude ebooks and audiobooks when bloem.recommendations.embed_books_enabled is false (bloem_book_embeddings.go, 2026-12-08)
 internal/recommendations/search_query_vector.go  # embed search queries with EmbedQueries when the client has it; temporary, gemini-embedding-2 task labels (search MRR 0.774 -> 0.923 on a 6,432-item sample, 2026-11-09), drop when Silo's version merges
 internal/requests/editor_concurrency.go
 internal/requests/repository.go
