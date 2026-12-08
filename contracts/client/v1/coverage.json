@@ -3286,6 +3286,10 @@
       "reason": "Upstream Silo wire type taken as shipped in the 2026-11-06 sync (Silo through 6791aac86: titles a household allows above a profile's rating limit). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
     },
     {
+      "type": "internal/apiv2.TitleAllowanceCapability",
+      "reason": "Upstream Silo wire type taken as shipped in the 2026-12-08 sync (Silo through 7d7e0b0ce: server collection allowances for restricted profiles). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
+    },
+    {
       "type": "internal/apiv2.TitleAllowanceProfile",
       "reason": "Upstream Silo wire type taken as shipped in the 2026-11-06 sync (Silo through 6791aac86: titles a household allows above a profile's rating limit). Bloem's clients are unreleased and follow Silo's v2 API, so it is not registered separately."
     },
@@ -3523,6 +3527,14 @@
     },
     {
       "type": "internal/apiv2.DirectConnectionsCapabilities",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionsEndpointCandidate",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.DirectConnectionsEndpointCandidates",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
     },
     {
