@@ -962,7 +962,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "7eb1a8997e826e3b"
+   "func main() {": "6b5c503e5c701b42"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1070,7 +1070,7 @@
    "func scopedRecoveryDB(t *testing.T) *pgxpool.Pool {": "0d8774140f674c18"
   },
   "internal/apiv2/artwork.go": {
-   "func (reg *Registry) serveArtwork(w http.ResponseWriter, r *http.Request) {": "6fbebbd2b50fb435"
+   "func (reg *Registry) serveArtwork(w http.ResponseWriter, r *http.Request) {": "f540e8d8e65c327e"
   },
   "internal/apiv2/gates.go": {
    "func (d *denialWriter) problem() *Problem {": "e031aa27600af402",
@@ -1418,5 +1418,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "b121178c303eccaae565829816175aa496e32009"
+ "silo": "656dc017706b8447116fde0e0b26b001ae225154"
 }
