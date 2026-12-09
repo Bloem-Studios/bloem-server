@@ -13,6 +13,11 @@ func Merge(lists ...[]Book) []Book {
 	index := map[string]int{}
 	for _, list := range lists {
 		for _, b := range list {
+			if NormalizeTitle(b.Title) == "" {
+				// Untitled books have no identity to merge on.
+				out = append(out, b)
+				continue
+			}
 			key := BookKey(b)
 			if i, ok := index[key]; ok {
 				out[i] = combine(out[i], b)

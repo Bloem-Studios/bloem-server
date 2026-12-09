@@ -66,3 +66,10 @@ func TestMergeRanksTypoTolerantFirstAndCaps20(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeKeepsUntitledBooksSeparate(t *testing.T) {
+	got := Merge([]Book{{Title: "", Source: "a"}, {Title: "!!!", Source: "b"}, {Title: ":x", Source: "c"}})
+	if len(got) != 3 {
+		t.Fatalf("len = %d, want 3: %+v", len(got), got)
+	}
+}

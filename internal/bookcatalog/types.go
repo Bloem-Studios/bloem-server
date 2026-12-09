@@ -26,6 +26,6 @@ type Book struct {
 	OpenLibraryWork string
 	// LibraryItemID is set for books that come from the library itself.
 	LibraryItemID string
-	// TypoTolerant marks results from a source that tolerates misspelt queries.
+	// TypoTolerant marks results from a source that tolerates misspelled queries.
 	TypoTolerant bool
 }
