@@ -125,7 +125,7 @@ func NewItemsHandler(content ContentService, userData UserDataService, codec *Re
 type itemPersonRepository interface {
 	GetVisible(ctx context.Context, id int64, filter catalog.AccessFilter) (*models.Person, error)
 	EnsureAccessible(ctx context.Context, id int64, filter catalog.AccessFilter) error
-	CountItemsByType(ctx context.Context, personID int64) (map[string]int, error)
+	CountVisibleItemsByType(ctx context.Context, personID int64, filter catalog.AccessFilter) (map[string]int, error)
 }
 
 // HandleViews serves GET /Users/{userId}/Views.
@@ -606,7 +606,7 @@ func (h *ItemsHandler) handlePersonItem(w http.ResponseWriter, r *http.Request, 
 	dto.LockedFields = []string{}
 	dto.BackdropImageTags = []string{}
 
-	if counts, err := h.personRepo.CountItemsByType(r.Context(), personID); err != nil {
+	if counts, err := h.personRepo.CountVisibleItemsByType(r.Context(), personID, access); err != nil {
 		slog.WarnContext(r.Context(), "failed to load filmography counts", "component", "jellycompat", "person_id", personID, "error", err)
 	} else {
 		dto.MovieCount = counts["movie"]
