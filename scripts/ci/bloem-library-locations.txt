@@ -246,3 +246,8 @@
 ./internal/bookrequests TestAudiobookBookwarehouseTitleMatchWhileDownloadingDatabase
 ./internal/bookrequests TestAudiobookBookwarehouseTitleMatchesGoToReviewDatabase
 ./internal/bookrequests TestAudiobookBookwarehouseTitleMatchRespectsPluginReviewDatabase
+./internal/bookcatalog TestMarksInLibraryOnlyAccessibleLibraries
+./internal/bookcatalog TestMarksRequestedHereNeverNamesRequester
+./internal/bookcatalog TestMarksRequestedByYou
+./internal/bookcatalog TestPopularThresholdThreeAccounts
+./internal/bookcatalog TestPopularWindows
