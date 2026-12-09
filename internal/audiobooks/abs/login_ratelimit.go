@@ -3,12 +3,14 @@ package abs
 import (
 	"net"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
 
 	"github.com/Silo-Server/silo-server/internal/clientip"
+	"github.com/Silo-Server/silo-server/internal/netaccess"
 	"github.com/Silo-Server/silo-server/internal/ratelimit"
 )
 
@@ -23,6 +25,12 @@ const (
 	loginLimitPerToken = 6 * time.Second
 	loginLimitIdle     = 10 * time.Minute
 	loginLimitGCEvery  = 5 * time.Minute
+	// loginPeerBudgetMultiplier sizes the budget every forwarded client behind
+	// one transport peer shares, in client budgets, as the native listener's
+	// sign-in limiter does: a reverse proxy fronting many listeners needs more
+	// than one client's allowance, and a client rotating forwarding headers
+	// gets no more than this.
+	loginPeerBudgetMultiplier = 10
 )
 
 type loginLimiterEntry struct {
@@ -59,6 +67,16 @@ func NewLoginLimiter() *LoginLimiter {
 func (l *LoginLimiter) Stop() { l.stopOnce.Do(func() { close(l.stopCh) }) }
 
 func (l *LoginLimiter) allow(key string) bool {
+	return l.allowAt(key, loginLimitPerToken, loginLimitBurst)
+}
+
+// allowPeer spends the looser budget that every forwarded client behind one
+// transport peer shares (loginPeerBudgetMultiplier client budgets).
+func (l *LoginLimiter) allowPeer(key string) bool {
+	return l.allowAt(key, loginLimitPerToken/loginPeerBudgetMultiplier, loginLimitBurst*loginPeerBudgetMultiplier)
+}
+
+func (l *LoginLimiter) allowAt(key string, every time.Duration, burst int) bool {
 	if key == "" {
 		return true
 	}
@@ -66,7 +84,7 @@ func (l *LoginLimiter) allow(key string) bool {
 	e, ok := l.buckets[key]
 	if !ok {
 		e = &loginLimiterEntry{
-			limiter: rate.NewLimiter(rate.Every(loginLimitPerToken), loginLimitBurst),
+			limiter: rate.NewLimiter(rate.Every(every), burst),
 		}
 		l.buckets[key] = e
 	}
@@ -116,4 +134,34 @@ func clientIP(r *http.Request) string {
 		return ratelimit.SourceKey(addr)
 	}
 	return ratelimit.SourceKey(host)
+}
+
+// authAttemptKeys returns the budgets an ABS sign-in, token refresh or
+// password change spends. The client's own budget is keyed by the address the
+// trusted-proxy resolver found (clientip.FromContext), so listeners behind one
+// reverse proxy or edge no longer share one small budget; a peer outside the
+// trusted proxies resolves to itself. When that address came from forwarding
+// headers, the request also spends peer, the looser budget all clients behind
+// that transport peer share, so a client that can rotate forwarding headers
+// (behind Docker's userland proxy, say) gains at most that. A request through a
+// network access ingress counts by the peer its provider vouched for, as
+// password sign-in does, and spends no peer budget: the provider writes those
+// headers itself. Without the clientip middleware the key is clientIP's.
+func authAttemptKeys(r *http.Request) (client, peer string) {
+	ctx := r.Context()
+	if path := netaccess.PathFromContext(ctx); !path.IsDefault() {
+		if path.Peer.IsValid() {
+			return "overlay:" + strconv.Itoa(path.InstallationID) + ":" + ratelimit.SourceKey(path.Peer.String()), ""
+		}
+		return clientIP(r), ""
+	}
+	resolved := clientip.FromContext(ctx)
+	if resolved == "" {
+		return clientIP(r), ""
+	}
+	client = ratelimit.SourceKey(resolved)
+	if peerIP := clientip.PeerIP(ctx); peerIP != "" && peerIP != resolved {
+		peer = "peer:" + ratelimit.SourceKey(peerIP)
+	}
+	return client, peer
 }

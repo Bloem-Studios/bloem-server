@@ -292,6 +292,18 @@
     "\tif len(body.LibraryItemIDs) == 0 {"
    ]
   },
+  "internal/audiobooks/abs/login.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif h.deps.LoginLimiter.allow(clientIP(r)) {"
+   ]
+  },
+  "internal/audiobooks/abs/login_ratelimit.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\t\tlimiter: rate.NewLimiter(rate.Every(loginLimitPerToken), loginLimitBurst),"
+   ]
+  },
   "internal/audiobooks/abs/rss_feeds_handler.go": {
    "kind": "lines",
    "lines": [
@@ -1112,6 +1124,9 @@
   },
   "internal/audiobooks/abs/handler.go": {
    "func (h *Handler) sessionPlaybackOwnerAccess(ctx context.Context, sess ABSPlayba": "63c85ba6f88549fa"
+  },
+  "internal/audiobooks/abs/login_ratelimit.go": {
+   "func (l *LoginLimiter) allow(key string) bool {": "2a3d9420c56ee2cb"
   },
   "internal/audiobooks/abs/play_response.go": {
    "func (h *Handler) handlePlayStart(w http.ResponseWriter, r *http.Request) {": "4fb561fa516de951"
