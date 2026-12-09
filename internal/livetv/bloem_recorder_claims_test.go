@@ -56,7 +56,7 @@ func dvrStore(tunerCount int) *memoryStore {
 	tuner := testDVRTuner()
 	tuner.TunerCount = tunerCount
 	store.tuners["t1"] = tuner
-	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 	return store
 }
 

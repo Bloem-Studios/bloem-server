@@ -313,6 +313,8 @@ func (r *Recorder) startRecording(ctx context.Context, store recordingClaimStore
 		if err := ValidateMediaFetchURL(ch.StreamURL); err != nil {
 			return err
 		}
+		// FFmpeg reads the tuner through the guarded client, never by URL.
+		open = tunerStreamOpener(ch.StreamURL)
 	}
 	if err := lifecycleCtx.Err(); err != nil {
 		return ErrRecorderClosed
@@ -326,7 +328,6 @@ func (r *Recorder) startRecording(ctx context.Context, store recordingClaimStore
 	basePath := r.basePath(rec)
 	sess, err := playback.StartLiveRecord(lifecycleCtx, playback.LiveRecordOpts{
 		ID:         rec.ID,
-		InputURL:   ch.StreamURL,
 		OpenMPEGTS: open,
 		OutputPath: segmentPath(basePath, rec.Segments),
 		FFmpegPath: r.ffmpegPath,

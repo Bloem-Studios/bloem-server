@@ -2,6 +2,7 @@ package livetv
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -60,8 +61,8 @@ type HLSBridge struct {
 	// settings is read per tune so admin changes apply to the next channel
 	// start rather than waiting for a restart.
 	settings SettingsProvider
-	// httpClient asks the tuner why it refused a channel. Nil is fine --
-	// DescribeTunerRefusal falls back to a default client.
+	// httpClient asks the tuner why it refused a channel. It must be a
+	// guarded Live TV client (NewMediaHTTPClient).
 	httpClient *http.Client
 
 	// cleanupDelay and leaseCheckInterval are fixed at construction; tests
@@ -122,6 +123,7 @@ func NewHLSBridge(opts HLSBridgeOptions) *HLSBridge {
 		root:       filepath.Join(root, "livetv-hls"),
 		ffmpegPath: opts.FFmpegPath,
 		settings:   settings,
+		httpClient: NewMediaHTTPClient(),
 		sessions:   map[string]*bridgeSession{},
 
 		cleanupDelay:       defaultBridgeCleanupDelay,
@@ -155,15 +157,20 @@ func (b *HLSBridge) StartLiveStream(
 	if b == nil {
 		return "", "", fmt.Errorf("hls bridge not configured")
 	}
-	if req.OpenMPEGTS == nil {
+	tuner := req.OpenMPEGTS == nil
+	open := req.OpenMPEGTS
+	if tuner {
 		if err := ValidateMediaFetchURL(req.SourceURL); err != nil {
 			return "", "", err
 		}
+		// FFmpeg never gets a tuner URL: it would resolve the name, follow
+		// redirects and open playlist entries outside the dial check.
+		open = tunerStreamOpener(req.SourceURL)
 	}
 	settings := b.currentSettings(ctx)
 	codecs := BroadcastSourceCodecs
 	hwDecode := settings.HWDecode
-	if req.OpenMPEGTS != nil {
+	if !tuner {
 		// An IPTV provider is not an ATSC tuner. Do not force an MPEG-2
 		// hardware decoder onto its unknown source codec.
 		codecs = SourceCodecs{}
@@ -195,8 +202,7 @@ func (b *HLSBridge) StartLiveStream(
 	dir := filepath.Join(b.root, id)
 	live, err := playback.StartLiveHLS(ctx, playback.LiveHLSOpts{
 		ID:               id,
-		InputURL:         req.SourceURL,
-		OpenMPEGTS:       req.OpenMPEGTS,
+		OpenMPEGTS:       open,
 		OutputDir:        dir,
 		FFmpegPath:       b.ffmpegPath,
 		VideoCodec:       plan.VideoCodec,
@@ -214,11 +220,10 @@ func (b *HLSBridge) StartLiveStream(
 	if err != nil {
 		b.releaseTranscodeSlot(transcoding)
 		_ = os.RemoveAll(dir)
-		// FFmpeg reports a tuner refusal as "Server returned 5XX Server Error
-		// reply" and drops the header that says why, so the raw error reaches the
-		// viewer as an unactionable exit status. Ask the tuner for its own reason
-		// and answer with that instead.
-		if req.OpenMPEGTS == nil {
+		// A refusal at open already carries the tuner's reason. When FFmpeg
+		// failed after the tuner accepted, ask the tuner whether it refuses now,
+		// so the viewer gets an actionable reason instead of an exit status.
+		if tuner && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrNoTuner) && ctx.Err() == nil {
 			if refusal := DescribeTunerRefusal(ctx, b.httpClient, req.SourceURL); refusal != nil {
 				slog.WarnContext(ctx, "livetv tuner refused the channel",
 					"playback_session_id", id, "error", refusal, "ffmpeg_error", err)

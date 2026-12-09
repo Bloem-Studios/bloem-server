@@ -3,9 +3,12 @@ package livetv
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -63,7 +66,7 @@ func TestHLSBridgeStartStopAndAuthorize(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	id, url, err := bridge.StartLiveStream(ctx, LiveStreamRequest{ChannelID: "ch1", SourceURL: "http://127.0.0.1/auto/v5.1", UserID: 7, ProfileID: "prof"})
+	id, url, err := bridge.StartLiveStream(ctx, LiveStreamRequest{ChannelID: "ch1", SourceURL: fakeTunerURL("/auto/v5.1"), UserID: 7, ProfileID: "prof"})
 	if err != nil {
 		t.Fatalf("StartLiveStream: %v", err)
 	}
@@ -137,7 +140,7 @@ echo boom >&2
 exit 1
 `)
 	bridge := NewHLSBridge(HLSBridgeOptions{Root: root, FFmpegPath: ffmpeg})
-	_, _, err := bridge.StartLiveStream(context.Background(), LiveStreamRequest{ChannelID: "ch", SourceURL: "http://127.0.0.1/auto/v1", UserID: 1, ProfileID: "p"})
+	_, _, err := bridge.StartLiveStream(context.Background(), LiveStreamRequest{ChannelID: "ch", SourceURL: fakeTunerURL("/auto/v1"), UserID: 1, ProfileID: "p"})
 	if err == nil {
 		t.Fatal("expected start failure")
 	}
@@ -152,7 +155,7 @@ func TestRecorderProcessStartFinishAndFail(t *testing.T) {
 	store.tuners["t1"] = Tuner{ID: "t1", Type: TunerTypeHDHomeRun, DeviceID: "d1", TunerCount: 2, Status: "ready"}
 	store.channels["ch1"] = Channel{
 		ID: "ch1", TunerID: "t1", Number: "5.1", Name: "KING", Enabled: true,
-		StreamURL: "http://127.0.0.1/auto/v5.1",
+		StreamURL: fakeTunerURL("/auto/v5.1"),
 	}
 	svc := NewServiceWithStore(store)
 	// Use wall clock so StopAt deadlines inside StartLiveRecord remain valid.
@@ -253,7 +256,7 @@ func TestRecorderStartFailuresAndCancel(t *testing.T) {
 	store.channels["ch-file"] = Channel{ID: "ch-file", Enabled: true, StreamURL: "file:///etc/passwd"}
 	store.tuners["t1"] = testDVRTuner()
 	store.channels["ch1"] = Channel{
-		ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1",
+		ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1"),
 	}
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -485,7 +488,7 @@ exit 1
 `)
 	store := newMemoryStore()
 	store.tuners["t1"] = testDVRTuner()
-	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)
 	svc.now = func() time.Time { return now }
@@ -542,7 +545,7 @@ func TestRecorderReapCompletedActive(t *testing.T) {
 	root := t.TempDir()
 	ffmpeg := writeFakeFFmpeg(t, root, fakeFFmpegStayAlive)
 	store := newMemoryStore()
-	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 	store.tuners["t1"] = testDVRTuner()
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -583,7 +586,7 @@ func TestFinishRecordingUsesSessionPath(t *testing.T) {
 	root := t.TempDir()
 	ffmpeg := writeFakeFFmpeg(t, root, fakeFFmpegStayAlive)
 	store := newMemoryStore()
-	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+	store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 	store.tuners["t1"] = testDVRTuner()
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -684,7 +687,7 @@ func TestRecorderStoreErrorPaths(t *testing.T) {
 
 	t.Run("get channel", func(t *testing.T) {
 		store := &recorderBoomStore{memoryStore: newMemoryStore(), getChannelErr: true}
-		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 		store.tuners["t1"] = testDVRTuner()
 		svc := NewServiceWithStore(store)
 		svc.now = func() time.Time { return now }
@@ -706,7 +709,7 @@ func TestRecorderStoreErrorPaths(t *testing.T) {
 
 	t.Run("claim error", func(t *testing.T) {
 		store := &recorderBoomStore{memoryStore: newMemoryStore(), claimErr: true}
-		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 		store.tuners["t1"] = testDVRTuner()
 		svc := NewServiceWithStore(store)
 		svc.now = func() time.Time { return now }
@@ -740,7 +743,7 @@ func TestRecorderStoreErrorPaths(t *testing.T) {
 
 	t.Run("reap get recording error", func(t *testing.T) {
 		store := &recorderBoomStore{memoryStore: newMemoryStore()}
-		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: "http://127.0.0.1/auto/v1"}
+		store.channels["ch1"] = Channel{ID: "ch1", TunerID: "t1", Enabled: true, StreamURL: fakeTunerURL("/auto/v1")}
 		store.tuners["t1"] = testDVRTuner()
 		svc := NewServiceWithStore(store)
 		svc.now = func() time.Time { return now }
@@ -760,4 +763,28 @@ func TestRecorderStoreErrorPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// fakeTunerOnce serves every path as an endless MPEG-TS stream, standing in
+// for an HDHomeRun tuner now that the bridge and recorder open tuner streams
+// themselves and pipe them to FFmpeg.
+var fakeTunerOnce = sync.OnceValue(func() string {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/mp2t")
+		w.WriteHeader(http.StatusOK)
+		packet := make([]byte, 188)
+		packet[0] = 0x47
+		_, _ = w.Write(packet)
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-r.Context().Done()
+	}))
+	return srv.URL
+})
+
+// fakeTunerURL returns a loopback stream URL; callers must allow loopback
+// media fetches (allowLoopbackMediaFetch).
+func fakeTunerURL(path string) string {
+	return fakeTunerOnce() + path
 }

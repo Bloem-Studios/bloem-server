@@ -225,6 +225,11 @@ refused with `400 invalid_argument`; Xtream providers use
   (`internal/livetv/fetch_url.go`). Use a reachable permitted LAN address; a loopback
   fixture is not a supported tuner deployment. Do not disable these guards for
   acceptance testing.
+- FFmpeg never receives a tuner URL. The HLS bridge and the DVR recorder open the
+  channel stream with the guarded Go client (dial-time address check, per-hop redirect
+  check, 2xx required) and pipe the MPEG-TS body to FFmpeg as `pipe:0` under
+  `-protocol_whitelist pipe` (`internal/livetv/tuner_input.go`). A tuner refusal is read
+  from that response. The post-failure refusal probe also uses the guarded client.
 - Do not expose HDHR/Dispatcharr discover or stream URLs to the public internet.
 - Tuner listing, discovery, add, scan and removal are administrator-only.
 

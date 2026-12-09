@@ -53,7 +53,7 @@ func TestHLSBridgeEncodesForBrowserPlan(t *testing.T) {
 
 	id, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
 		ChannelID: "ch1",
-		SourceURL: "http://127.0.0.1/auto/v4.1",
+		SourceURL: fakeTunerURL("/auto/v4.1"),
 		UserID:    7,
 		ProfileID: "prof",
 		Plan:      StreamPlan{VideoCodec: "h264", AudioCodec: "aac"},
@@ -81,7 +81,7 @@ func TestHLSBridgeCopiesForNativePlan(t *testing.T) {
 
 	id, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
 		ChannelID: "ch1",
-		SourceURL: "http://127.0.0.1/auto/v4.1",
+		SourceURL: fakeTunerURL("/auto/v4.1"),
 	})
 	if err != nil {
 		t.Fatalf("StartLiveStream: %v", err)
@@ -104,21 +104,21 @@ func TestHLSBridgeLimitsConcurrentTranscodes(t *testing.T) {
 	encodePlan := StreamPlan{VideoCodec: "h264", AudioCodec: "aac"}
 
 	first, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch1", SourceURL: "http://127.0.0.1/auto/v4.1", Plan: encodePlan,
+		ChannelID: "ch1", SourceURL: fakeTunerURL("/auto/v4.1"), Plan: encodePlan,
 	})
 	if err != nil {
 		t.Fatalf("first transcode: %v", err)
 	}
 
 	if _, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch2", SourceURL: "http://127.0.0.1/auto/v5.1", Plan: encodePlan,
+		ChannelID: "ch2", SourceURL: fakeTunerURL("/auto/v5.1"), Plan: encodePlan,
 	}); !errors.Is(err, ErrLimitExceeded) {
 		t.Fatalf("second transcode = %v, want ErrLimitExceeded", err)
 	}
 
 	// A copy session is cheap and must not be blocked by the encode cap.
 	copyID, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch3", SourceURL: "http://127.0.0.1/auto/v6.1",
+		ChannelID: "ch3", SourceURL: fakeTunerURL("/auto/v6.1"),
 	})
 	if err != nil {
 		t.Fatalf("copy session while transcodes are full: %v", err)
@@ -130,7 +130,7 @@ func TestHLSBridgeLimitsConcurrentTranscodes(t *testing.T) {
 		t.Fatalf("StopLiveStream: %v", err)
 	}
 	third, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch4", SourceURL: "http://127.0.0.1/auto/v7.1", Plan: encodePlan,
+		ChannelID: "ch4", SourceURL: fakeTunerURL("/auto/v7.1"), Plan: encodePlan,
 	})
 	if err != nil {
 		t.Fatalf("transcode after release: %v", err)
@@ -148,7 +148,7 @@ func TestHLSBridgeUnlimitedTranscodes(t *testing.T) {
 
 	for _, channel := range []string{"ch1", "ch2", "ch3", "ch4"} {
 		id, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-			ChannelID: channel, SourceURL: "http://127.0.0.1/auto/" + channel, Plan: encodePlan,
+			ChannelID: channel, SourceURL: fakeTunerURL("/auto/") + channel, Plan: encodePlan,
 		})
 		if err != nil {
 			t.Fatalf("start %s: %v", channel, err)
@@ -173,7 +173,7 @@ func TestHLSBridgeAppliesSettingsPerTune(t *testing.T) {
 	browserPlan := StreamPlan{VideoCodec: "h264", AudioCodec: "aac"}
 
 	first, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch1", SourceURL: "http://127.0.0.1/auto/v4.1", Plan: browserPlan,
+		ChannelID: "ch1", SourceURL: fakeTunerURL("/auto/v4.1"), Plan: browserPlan,
 	})
 	if err != nil {
 		t.Fatalf("StartLiveStream: %v", err)
@@ -186,7 +186,7 @@ func TestHLSBridgeAppliesSettingsPerTune(t *testing.T) {
 	// Operator forces copy; the next tune must respect it without a restart.
 	settings.PlayMethod = PlayMethodCopy
 	second, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-		ChannelID: "ch1", SourceURL: "http://127.0.0.1/auto/v4.1", Plan: browserPlan,
+		ChannelID: "ch1", SourceURL: fakeTunerURL("/auto/v4.1"), Plan: browserPlan,
 	})
 	if err != nil {
 		t.Fatalf("StartLiveStream after settings change: %v", err)
@@ -218,7 +218,7 @@ func TestHLSBridgeForcedCopySkipsTranscodeLimit(t *testing.T) {
 
 	for _, channel := range []string{"ch1", "ch2", "ch3"} {
 		id, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-			ChannelID: channel, SourceURL: "http://127.0.0.1/auto/" + channel, Plan: browserPlan,
+			ChannelID: channel, SourceURL: fakeTunerURL("/auto/") + channel, Plan: browserPlan,
 		})
 		if err != nil {
 			t.Fatalf("forced-copy tune %s: %v", channel, err)
@@ -238,7 +238,7 @@ func TestHLSBridgeReleasesSlotWhenStartFails(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		if _, _, err := bridge.StartLiveStream(ctx, LiveStreamRequest{
-			ChannelID: "ch1", SourceURL: "http://127.0.0.1/auto/v4.1", Plan: encodePlan,
+			ChannelID: "ch1", SourceURL: fakeTunerURL("/auto/v4.1"), Plan: encodePlan,
 		}); err == nil {
 			t.Fatal("expected ffmpeg start failure")
 		} else if errors.Is(err, ErrLimitExceeded) {

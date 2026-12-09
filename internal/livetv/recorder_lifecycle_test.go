@@ -21,7 +21,7 @@ func newRunningRecorder(t *testing.T) (*Service, *Recorder, *memoryStore, contex
 		Number:    "5.1",
 		Name:      "Test",
 		Enabled:   true,
-		StreamURL: "http://127.0.0.1/auto/v5.1",
+		StreamURL: fakeTunerURL("/auto/v5.1"),
 	}
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)

@@ -42,7 +42,9 @@ func DescribeTunerRefusal(ctx context.Context, client *http.Client, sourceURL st
 		return nil
 	}
 	if client == nil {
-		client = &http.Client{}
+		// Never an unguarded client: the probe must not reach an address
+		// the Live TV dial check refuses.
+		client = NewMediaHTTPClient()
 	}
 	ctx, cancel := context.WithTimeout(ctx, tunerDiagnoseTimeout)
 	defer cancel()
