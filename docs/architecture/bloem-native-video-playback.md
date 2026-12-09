@@ -377,7 +377,10 @@ mints its own grant and answers both routes for it, in Bloem-owned code
   images or subtitle sync could mint, would otherwise serve the text that names
   the address. Only a node's resolve finds a native row active, and its grant
   issuer (`GrantIssuer`) then mints a Bloem grant from the recipe card's playback
-  session.
+  session. The bytes route refuses the same grant too:
+  `RefuseNativeSiloSourceGrants`, in the base middleware, answers 410 to a node
+  presenting a verified Silo grant that names a native location, so a node that
+  skips `sources/open` still never reads a `.strm` file's text.
 - **Placement.** `nativeVideoWorkerAdmissionV3` admits a native input only to a
   node with `source_access=core`, and only without subtitle burn-in, which a
   core-access node refuses (409); a refusal is an ineligible executor, so the
@@ -392,8 +395,10 @@ mints its own grant and answers both routes for it, in Bloem-owned code
   declared seam in `internal/jellycompat/handlers_playback.go`) and run on the API
   server: jellycompat takes the concrete `*nodesource.Grants`, so wrapping its
   granter needs a new seam. Progressive remux and direct play stay on the API
-  servers. Trickplay, chapter images and subtitle sync keep Silo's granter; a
-  node job for a native file fails at `sources/open` (410).
+  servers. Trickplay, chapter images and subtitle sync wrap their granters with
+  `NativeNodeSources.Granter`, as the download preparer does, so a native file
+  never gets a Silo grant; with no playback or preparation to bind, the grant is
+  refused and the node job fails before it is sent.
 
 Tests: `TestNativeNodeGrantOpensAndServesBytes`,
 `TestNativeNodeSourceThroughSilosOpenerAndRelay` (Silo's own `nodesource.Opener`,

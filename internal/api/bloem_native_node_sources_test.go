@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -129,4 +131,53 @@ func openStatus(err error) int {
 		return status.Status
 	}
 	return 0
+}
+
+// A Silo source grant over a local `.strm` file never gets the file's text,
+// which is its remote address: the bytes route answers 410 even to a node
+// that skips sources/open. An ordinary file under a Silo grant still reads.
+func TestSiloSourceGrantNeverServesStrmText(t *testing.T) {
+	dir := t.TempDir()
+	strm := filepath.Join(dir, "Movie (2020).strm")
+	plain := filepath.Join(dir, "Movie (2020).mkv")
+	if err := os.WriteFile(strm, []byte("https://media.example.invalid/movie.mkv?token=DUMMY-SECRET\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plain, strmBlob(4096), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := nodepool.GenerateNodeKey(7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := strmNodeKeys{7: key}
+	grants := nodesource.NewGrants(func() string { return "grant-secret" })
+	siloRoutes := nodecontrol.NewServer(nodecontrol.Options{Grants: grants})
+	mux := http.NewServeMux()
+	mux.Handle(nodesource.PathSources, nodecontrol.RequireNode(keys)(http.HandlerFunc(siloRoutes.HandleSource)))
+	core := httptest.NewServer(handlers.RefuseNativeSiloSourceGrants(keys, grants)(mux))
+	t.Cleanup(core.Close)
+	client, err := nodecontrol.NewClient(core.URL, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(file *models.MediaFile) (int, string) {
+		grant, err := grants.ForFile(t.Context(), 7, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.ReadSource(t.Context(), nodesource.ReadRequest{Grant: grant, Offset: 0, Length: 4096})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode, string(body)
+	}
+	if status, body := read(&models.MediaFile{ID: 77, FilePath: strm}); status != http.StatusGone || strings.Contains(body, "DUMMY-SECRET") || strings.Contains(body, "example.invalid") {
+		t.Fatalf("Silo grant for a .strm file = %d %q, want 410 without the address", status, body)
+	}
+	if status, body := read(&models.MediaFile{ID: 78, FilePath: plain}); status != http.StatusPartialContent && status != http.StatusOK || len(body) != 4096 {
+		t.Fatalf("Silo grant for an ordinary file = %d, %d bytes", status, len(body))
+	}
 }

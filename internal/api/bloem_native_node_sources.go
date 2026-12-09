@@ -18,9 +18,16 @@ import (
 // docs/architecture/bloem-native-video-playback.md#where-native-inputs-run.
 
 // useBloemNativeNodeSources takes Silo's source bytes route for a Bloem
-// grant; every other request goes on through Silo's middleware and routes.
+// grant and refuses it a Silo grant for a native file; every other request
+// goes on through Silo's middleware and routes.
 func useBloemNativeNodeSources(r chi.Router, deps Dependencies) {
-	if deps.NativeNodeSources == nil || deps.NodeKeyRegistry == nil || deps.NodeRepo == nil {
+	if deps.NativeNodeSources == nil || deps.NodeKeyRegistry == nil {
+		return
+	}
+	if deps.SourceGrants != nil {
+		r.Use(handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants))
+	}
+	if deps.NodeRepo == nil {
 		return
 	}
 	r.Use(deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry))

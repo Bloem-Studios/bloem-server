@@ -636,6 +636,43 @@ func (s *NativeNodeSources) SourceBytesMiddleware(keys nodecontrol.KeySource) fu
 	}
 }
 
+// SiloSourceGrantVerifier verifies Silo's source grants (*nodesource.Grants).
+type SiloSourceGrantVerifier interface {
+	Verify(token string) (nodesource.Grant, error)
+}
+
+// RefuseNativeSiloSourceGrants sits in front of Silo's source bytes route and
+// answers 410 to an authenticated node presenting a Silo grant that names a
+// native location. Silo's route serves the granted path's bytes, and a `.strm`
+// file's text is the remote address it names, which no node may read. A node
+// that skips sources/open (which refuses the same grant) still gets nothing.
+// Native files reach nodes only under Bloem grants. Every other request goes
+// on untouched, a grant that does not verify included: Silo answers it.
+func RefuseNativeSiloSourceGrants(keys nodecontrol.KeySource, silo SiloSourceGrantVerifier) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if keys == nil || silo == nil {
+			return next
+		}
+		refuse := nodecontrol.RequireNode(keys)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			nodeID, _ := nodecontrol.NodeID(r.Context())
+			slog.WarnContext(r.Context(), "refused a Silo source grant for a native file", "component", "nativevideo", "node_id", nodeID)
+			refuseNativeNodeSource(w, http.StatusGone)
+		}))
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == nodesource.PathSources {
+				token := strings.TrimSpace(r.Header.Get(nodesource.HeaderSourceGrant))
+				if !IsNativeNodeGrant(token) {
+					if claims, err := silo.Verify(token); err == nil && storagesource.IsNativeLocation(claims.Path) {
+						refuse.ServeHTTP(w, r)
+						return
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 // nativeNodeIgnoredConditions are dropped as Silo's source route drops them:
 // If-Match on the grant's entity tag is the only condition a node may set.
 var nativeNodeIgnoredConditions = []string{"If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range"}

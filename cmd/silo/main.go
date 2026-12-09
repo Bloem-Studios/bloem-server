@@ -2018,6 +2018,7 @@ func main() {
 		if chapterThumbService != nil {
 			chapterThumbService.SetNodeKeys(deps.NodeKeys)
 			chapterThumbService.SetSourceGrants(deps.SourceGrants)
+			chapterThumbService.SetSourceGrants(deps.NativeNodeSources.Granter(deps.SourceGrants)) // Bloem: native files get Bloem grants, never Silo's (handlers.NativeNodeSources)
 			if queue := blobgc.NewQueue(deps.DB); queue != nil {
 				chapterThumbService.SetBlobQueue(queue)
 			}
@@ -3797,6 +3798,7 @@ func main() {
 			}
 			trickplayExtractor := trickplay.NewNodeExtractor(trickplay.NewLocalExtractor(settingsRepo), deps.NodePlanner, settingsRepo, deps.NodeKeys)
 			trickplayExtractor.SetSourceGrants(deps.SourceGrants)
+			trickplayExtractor.SetSourceGrants(deps.NativeNodeSources.Granter(deps.SourceGrants)) // Bloem: native files get Bloem grants, never Silo's (handlers.NativeNodeSources)
 			if trickplayService := trickplay.NewService(deps.DB, deps.Blobs.Assets, settingsRepo, trickplayExtractor, deps.NodeID); trickplayService != nil {
 				trickplayReader := trickplay.NewReader(deps.DB, deps.Blobs.Assets, trickplayURLResolver(&deps))
 				if checker, ok := deps.Blobs.Assets.(trickplay.DeliveryChecker); ok && deps.ArtworkDelivery.External {

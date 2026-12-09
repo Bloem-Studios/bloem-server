@@ -40,6 +40,7 @@ func newSubtitleSyncService(
 		d.NodeKeys = deps.NodeKeys
 		if deps.SourceGrants != nil {
 			d.SourceGrants = deps.SourceGrants
+			d.SourceGrants = deps.NativeNodeSources.Granter(deps.SourceGrants) // Bloem: native files get Bloem grants, never Silo's (handlers.NativeNodeSources)
 		}
 	}
 	if notifier != nil {
