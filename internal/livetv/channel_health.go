@@ -409,6 +409,7 @@ func (s *Service) probeHDHomeRunChannel(ctx context.Context, rawURL string) (str
 		return "", "upstream address is not allowed"
 	}
 	client := s.newProbeHTTPClient()
+	defer client.CloseIdleConnections()
 	contentType, statusCode, err := probeHTTPHeaders(ctx, client, http.MethodHead, target)
 	if err == nil && (statusCode == http.StatusMethodNotAllowed || statusCode == http.StatusNotImplemented) {
 		contentType, statusCode, err = probeHTTPHeaders(ctx, client, http.MethodGet, target)
@@ -440,13 +441,13 @@ func probeHTTPHeaders(ctx context.Context, client *http.Client, method, target s
 	return contentType, statusCode, nil
 }
 
+// newProbeHTTPClient builds a client with its own connection pool. The
+// service's shared client also talks to LAN tuners, and a pooled connection to
+// a LAN host would let a cross-host redirect skip the dial-time private-address
+// check that probeCheckRedirect asks for. Callers close its idle connections.
 func (s *Service) newProbeHTTPClient() *http.Client {
-	transport := http.RoundTripper(newMediaTransport())
-	if s != nil && s.httpClient != nil && s.httpClient.Transport != nil {
-		transport = s.httpClient.Transport
-	}
 	return &http.Client{
-		Transport:     transport,
+		Transport:     newMediaTransport(),
 		CheckRedirect: probeCheckRedirect,
 	}
 }
@@ -459,7 +460,11 @@ func probeCheckRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) > 0 {
 		origin = via[0].URL
 	}
-	return ValidateMediaRedirectURL(req.URL.String(), origin)
+	if err := ValidateMediaRedirectURL(req.URL.String(), origin); err != nil {
+		return err
+	}
+	markCrossHostHop(req, origin)
+	return nil
 }
 
 func classifyProbeError(ctx context.Context, err error) string {

@@ -3,6 +3,7 @@ package livetv
 import (
 	"fmt"
 	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -17,6 +18,17 @@ var (
 	livetv6to4  = netip.MustParsePrefix("2002::/16")
 	livetvCGNAT = netip.MustParsePrefix("100.64.0.0/10")
 )
+
+// markCrossHostHop makes a redirect hop whose host differs from origin dial
+// only public addresses (see mediaDialControl). ValidateMediaRedirectURL
+// checks a Location's spelling; this enforces the same rule on the address
+// its host name resolves to. Call it from CheckRedirect after validation.
+func markCrossHostHop(req *http.Request, origin *url.URL) {
+	if req == nil || sameNormalizedHost(origin, req.URL) {
+		return
+	}
+	*req = *req.WithContext(withPublicOnlyDial(req.Context()))
+}
 
 // ValidateMediaFetchURL guards server-side fetches of tuner/guide/stream URLs.
 // Allows http(s) for LAN HDHomeRun devices, but blocks credentialed URLs,

@@ -34,6 +34,7 @@ func xtreamCheckRedirect(req *http.Request, via []*http.Request) error {
 	if err := ValidateMediaRedirectURL(req.URL.String(), origin); err != nil {
 		return err
 	}
+	markCrossHostHop(req, origin)
 	if len(via) > 0 && !sameNormalizedOrigin(via[len(via)-1].URL, req.URL) {
 		req.Header.Del("Authorization")
 		req.Header.Del("Cookie")

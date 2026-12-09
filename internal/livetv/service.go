@@ -102,7 +102,6 @@ type Service struct {
 	hdhr            HDHomeRunClient
 	sd              SchedulesDirectClient
 	gn              GracenoteClient
-	httpClient      *http.Client
 	xtreamCipher    atomic.Pointer[secret.Cipher]
 	xtreamTransport http.RoundTripper
 	playbackBridge  PlaybackBridge
@@ -133,14 +132,13 @@ func NewServiceWithStore(store Store) *Service {
 	sdHTTP := &http.Client{Timeout: 2 * time.Minute}
 	gnHTTP := &http.Client{Timeout: 2 * time.Minute}
 	svc := &Service{
-		store:      store,
-		hdhr:       hdhomerun.NewClient(httpClient),
-		sd:         schedulesdirect.NewClient(sdHTTP),
-		gn:         gracenote.NewClient(gnHTTP),
-		httpClient: httpClient,
-		now:        time.Now,
-		lastTouch:  map[string]time.Time{},
-		health:     NewChannelHealthTracker(defaultChannelHealthCapacity),
+		store:     store,
+		hdhr:      hdhomerun.NewClient(httpClient),
+		sd:        schedulesdirect.NewClient(sdHTTP),
+		gn:        gracenote.NewClient(gnHTTP),
+		now:       time.Now,
+		lastTouch: map[string]time.Time{},
+		health:    NewChannelHealthTracker(defaultChannelHealthCapacity),
 	}
 	svc.health.now = func() time.Time { return svc.now() }
 	return svc

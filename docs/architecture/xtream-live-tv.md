@@ -180,7 +180,12 @@ across tabs or page reloads.
   `http`/`https`, blocks credentialed URLs, loopback, link-local, unspecified and cloud
   metadata destinations, and on cross-host hops additionally applies
   `ValidatePublicMediaFetchURL` to reject RFC 1918 private networks, IPv6 ULA, CGNAT
-  (`100.64.0.0/10`) and mapped NAT64/6to4 ranges. When a hop changes normalized origin
+  (`100.64.0.0/10`) and mapped NAT64/6to4 ranges. That lexical check only sees IP
+  literals, so the redirect check also marks a cross-host hop's request
+  (`markCrossHostHop`) and the dialer refuses those ranges for the address the hop's
+  host name resolves to (`mediaDialControl` in `internal/livetv/http_client.go`).
+  The admin channel probe (`probeCheckRedirect`) does the same, on a connection pool
+  of its own. Same-host hops and LAN origins keep LAN addresses. When a hop changes normalized origin
   (scheme, host or effective port), `Authorization`, `Cookie` and `Proxy-Authorization`
   headers are stripped.
 - Validation and dial-time checks reject loopback, unspecified addresses and the
