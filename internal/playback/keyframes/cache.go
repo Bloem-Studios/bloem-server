@@ -72,7 +72,7 @@ func Load(ctx context.Context, path string) (Index, error) {
 		return idx, err
 	}
 
-	idx, err := readPlanIndex(contextReaderAt{ctx: ctx, r: f}, info.Size())
+	idx, err := readPlanIndex(contextReaderAt{err: ctx.Err, r: f}, info.Size())
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return Index{}, ctxErr // a cancelled read says nothing about the file
 	}
@@ -176,12 +176,12 @@ func storeLocked(key Version, idx Index, err error) {
 // contextReaderAt stops reading once ctx ends, so a cancelled or timed-out
 // Load stops reading a local file too.
 type contextReaderAt struct {
-	ctx context.Context
+	err func() error // the context's Err
 	r   io.ReaderAt
 }
 
 func (c contextReaderAt) ReadAt(p []byte, off int64) (int, error) {
-	if err := c.ctx.Err(); err != nil {
+	if err := c.err(); err != nil {
 		return 0, err
 	}
 	return c.r.ReadAt(p, off)

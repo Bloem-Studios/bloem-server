@@ -44,7 +44,7 @@ func refusedSharedFileWrite(message string) error {
 	return &handlers.APIError{Status: http.StatusForbidden, Code: "forbidden", Message: message}
 }
 
-var sharedFileWriteUnavailable = &handlers.APIError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: http.StatusText(http.StatusServiceUnavailable), RetryAfter: 5}
+var errSharedFileWriteUnavailable = &handlers.APIError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: http.StatusText(http.StatusServiceUnavailable), RetryAfter: 5}
 
 // allow reports, as an error, whether the caller may write shared per-file
 // state of a file platformOwned describes.
@@ -56,7 +56,7 @@ func (g sharedFileWriteGuard) allow(ctx context.Context, refusal string, platfor
 	shared, err := platformOwned()
 	if err != nil {
 		slog.ErrorContext(ctx, "reading a file's library owner", "component", "api", "error", err)
-		return sharedFileWriteUnavailable
+		return errSharedFileWriteUnavailable
 	}
 	if !shared {
 		return nil
@@ -71,7 +71,7 @@ func (g sharedFileWriteGuard) allow(ctx context.Context, refusal string, platfor
 	platformAdmin, err := g.platform.IsPlatformAdmin(ctx, claims.UserID)
 	if err != nil {
 		slog.ErrorContext(ctx, "checking platform admin authority", "component", "api", "error", err)
-		return sharedFileWriteUnavailable
+		return errSharedFileWriteUnavailable
 	}
 	if !platformAdmin {
 		return refusedSharedFileWrite(refusal)
@@ -102,7 +102,7 @@ func (m bloemSharedMarkers) SetMarkers(ctx context.Context, access catalogpkg.Ac
 	if target.ItemID != "" || fileID <= 0 {
 		// An item names the file the write lands on only through the
 		// service's own resolution; a read resolves it the same way.
-		view, err := m.MarkerService.GetMarkers(ctx, access, target)
+		view, err := m.GetMarkers(ctx, access, target)
 		if err != nil {
 			return handlers.FileMarkersView{}, err
 		}

@@ -58,8 +58,8 @@ func TestBlockGroupWalksAreBounded(t *testing.T) {
 // cancelAfterOpen is a context that ends right after Load opens the file, so
 // only the reads see it cancelled.
 type cancelAfterOpen struct {
-	context.Context
-	checks int
+	context.Context //nolint:containedctx // it is a context, ending after Load's open
+	checks          int
 }
 
 func (c *cancelAfterOpen) Err() error {

@@ -167,31 +167,30 @@ func TestSharedFileWritesOnPlatformLibrariesArePlatformAdminOnly(t *testing.T) {
 		}
 	}
 
-	for name, ctx := range map[string]context.Context{
-		"platform admin": sharedWriteContext(1, models.RoleAdmin, true),
-	} {
-		deps, inner := guardedSharedWrites()
-		for i, err := range sharedWrites(ctx, deps, true) {
-			if err != nil {
-				t.Errorf("%s write %d on a platform library: %v", name, i, err)
-			}
+	admin := sharedWriteContext(1, models.RoleAdmin, true)
+	deps, inner = guardedSharedWrites()
+	for i, err := range sharedWrites(admin, deps, true) {
+		if err != nil {
+			t.Errorf("platform admin write %d on a platform library: %v", i, err)
 		}
-		if inner.writes != 9 {
-			t.Errorf("%s: %d writes reached the services, want 9", name, inner.writes)
-		}
+	}
+	if inner.writes != 9 {
+		t.Errorf("platform admin: %d writes reached the services, want 9", inner.writes)
 	}
 }
 
 func TestSharedFileWritesStayOpenOnOwnLibrariesAndPlainSilo(t *testing.T) {
-	for name, c := range map[string]struct {
-		ctx      context.Context
-		platform bool
+	for _, c := range []struct {
+		name         string
+		organization bool
+		platform     bool
 	}{
-		"member on own library":        {sharedWriteContext(2, models.RoleUser, true), false},
-		"no organization (plain Silo)": {sharedWriteContext(2, models.RoleUser, false), true},
+		{"member on own library", true, false},
+		{"no organization (plain Silo)", false, true},
 	} {
+		name := c.name
 		deps, inner := guardedSharedWrites()
-		for i, err := range sharedWrites(c.ctx, deps, c.platform) {
+		for i, err := range sharedWrites(sharedWriteContext(2, models.RoleUser, c.organization), deps, c.platform) {
 			if err != nil {
 				t.Errorf("%s write %d: %v", name, i, err)
 			}
