@@ -134,7 +134,10 @@ and **2 shared video conversions** on the storefront. Early on, eight seats are 
 - **What the members can watch.** Members get the platform's starting set of
   libraries plus the club's own library, all on the club's plan. Riverside Club
   never sees another organization's people or libraries, and no other organization
-  sees Riverside Club's.
+  sees Riverside Club's. That holds for watch-together rooms too: a room code,
+  invite link or room proof from a room whose host is not a member of the
+  organization the caller acts in reads as a room that does not exist
+  (`internal/api/handlers/bloem_watch_together_organization.go`).
 
 Over a year, the club, the storefront and Bloem each play their part:
 

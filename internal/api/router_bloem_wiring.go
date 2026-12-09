@@ -341,6 +341,7 @@ func wireBloemV2(v2deps *apiv2.Dependencies, deps Dependencies, tenantMiddleware
 			platform = auth.NewPlatformAdminAuthorizer(auth.NewUserRepository(deps.DB))
 		}
 		wireBloemSharedFileWrites(v2deps, resourcetenancy.NewStore(deps.DB), platform)
+		wireBloemWatchTogetherOrganization(v2deps, deps)
 	}
 	if tenantMiddleware != nil {
 		v2deps.TenantIdentity = tenantMiddleware.ResolveNative
