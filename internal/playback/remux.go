@@ -326,6 +326,9 @@ const (
 	// stalls they all wait on it, and later starts skip the primer at once
 	// rather than queue.
 	maxRemuxIDRPrimerLookups = 8
+	// remuxIDRPrimerLookupTimeout bounds how long a lookup that outlived
+	// remuxIDRPrimerBudget keeps its slot reading a cold index.
+	remuxIDRPrimerLookupTimeout = 10 * time.Second
 	// remuxIDRPrimerOriginTolerance is how far the plan's origin may sit from
 	// its keyframe's cue time. The origin counts from the source's start
 	// time and the cue from zero; in a file whose first keyframe is at
@@ -383,7 +386,9 @@ func findRemuxIDRPrimer(filePath string, origin float64) *remuxIDRPrimer {
 	if err != nil {
 		return nil
 	}
-	idx, err := keyframes.Load(context.Background(), filePath)
+	ctx, cancel := context.WithTimeout(context.Background(), remuxIDRPrimerLookupTimeout)
+	defer cancel()
+	idx, err := keyframes.Load(ctx, filePath)
 	if err != nil || len(idx.Keyframes) < 2 || idx.Keyframes[0] > remuxIDRPrimerMaxFirstKeyframe {
 		return nil
 	}

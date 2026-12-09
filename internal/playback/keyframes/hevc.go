@@ -203,7 +203,11 @@ func cueBlockData(r io.ReaderAt, at int64) (int64, int64, error) {
 	case id == idSimpleBlock:
 		return at + headerLen, size, nil
 	case id == idBlockGroup:
+		children := 0
 		for child, end := at+headerLen, at+headerLen+size; child < end; {
+			if children++; children > maxBlockGroupChildren {
+				break
+			}
 			id, childSize, childHeaderLen, err := matroska.ReadElementHeader(r, child)
 			if err != nil {
 				return 0, 0, err

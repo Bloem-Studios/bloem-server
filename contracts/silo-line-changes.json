@@ -589,6 +589,18 @@
     "\tstore := &lockedRelaySettings{values: map[string]string{}}"
    ]
   },
+  "internal/playback/keyframes/cache.go": {
+   "kind": "lines",
+   "lines": [
+    "\tidx, err := readPlanIndex(f, info.Size())"
+   ]
+  },
+  "internal/playback/remux.go": {
+   "kind": "lines",
+   "lines": [
+    "\tidx, err := keyframes.Load(context.Background(), filePath)"
+   ]
+  },
   "internal/playback/session.go": {
    "kind": "lines",
    "lines": [
@@ -1226,6 +1238,18 @@
   },
   "internal/playback/gpudetect.go": {
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
+  },
+  "internal/playback/keyframes/cache.go": {
+   "func Load(ctx context.Context, path string) (Index, error) {": "031c6774686c0abf"
+  },
+  "internal/playback/keyframes/coverage.go": {
+   "func readBlockGroup(r io.ReaderAt, off, size int64) (track uint64, rel int64, ke": "3b37399ae162e913"
+  },
+  "internal/playback/keyframes/hevc.go": {
+   "func cueBlockData(r io.ReaderAt, at int64) (int64, int64, error) {": "b3b51e074b2aefb1"
+  },
+  "internal/playback/keyframes/matroska.go": {
+   "func readMatroska(r io.ReaderAt, size int64) (matroskaIndex, error) {": "8eb8d6b6dd946e88"
   },
   "internal/playback/prepare_file.go": {
    "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "689aed57d99204e2"

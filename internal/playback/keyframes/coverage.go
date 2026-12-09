@@ -36,6 +36,9 @@ const (
 	// maxTailElements bounds the top-level elements, mostly clusters, read
 	// after the last cue's cluster (tailVideoEnd).
 	maxTailElements = 64
+	// maxBlockGroupChildren bounds the elements read from one BlockGroup,
+	// which holds a block and a few properties.
+	maxBlockGroupChildren = 64
 )
 
 // checkCueCoverage reads the video keyframes of a few clusters spread
@@ -199,7 +202,11 @@ func readBlockGroup(r io.ReaderAt, off, size int64) (track uint64, rel int64, ke
 	end := off + size
 	key = true
 	haveBlock := false
+	children := 0
 	for at := off; at < end; {
+		if children++; children > maxBlockGroupChildren {
+			return 0, 0, false, 0, fmt.Errorf("block group at %d has more than %d elements", off, maxBlockGroupChildren)
+		}
 		id, childSize, headerLen, err := matroska.ReadElementHeader(r, at)
 		if err != nil {
 			return 0, 0, false, 0, err

@@ -88,6 +88,9 @@ const (
 const (
 	maxCuesSize     = 16 << 20
 	maxMetadataSize = 16 << 20
+	// maxSegmentElements bounds the top-level elements read before the
+	// first cluster, so a file padded with tiny elements fails fast.
+	maxSegmentElements = 4096
 )
 
 // ReadMatroska returns the keyframe index of a Matroska or WebM file from its
@@ -177,7 +180,13 @@ func readMatroska(r io.ReaderAt, size int64) (matroskaIndex, error) {
 		haveTrack bool
 		videoData []byte
 	)
+	segElements := 0
 	for at := segStart; at < segEnd; {
+		if segElements++; segElements > maxSegmentElements {
+			// Real files have a handful of elements before the first
+			// cluster; padding them out only makes every read cost more.
+			return matroskaIndex{}, ErrNoIndex
+		}
 		id, dataSize, headerLen, err := matroska.ReadElementHeader(r, at)
 		if err != nil {
 			if isShortRead(err) {
