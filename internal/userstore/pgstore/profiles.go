@@ -112,7 +112,7 @@ func createProfile(
 }
 
 func (s *PostgresUserStore) GetProfile(ctx context.Context, id string) (*userstore.Profile, error) {
-	return getProfile(ctx, s.pool, s.userID, id)
+	return getProfile(ctx, s.db, s.userID, id)
 }
 
 // ProfileInTransaction reuses the owning profile and library membership read.
@@ -314,7 +314,7 @@ func (s *PostgresUserStore) ListProfiles(ctx context.Context) ([]userstore.Profi
 }
 
 func (s *PostgresUserStore) UpdateProfile(ctx context.Context, id string, u userstore.UpdateProfileInput) error {
-	return updateProfile(ctx, s.pool, s.userID, id, u)
+	return updateProfile(ctx, s.db, s.userID, id, u)
 }
 
 func updateProfile(
@@ -533,7 +533,7 @@ var _ userstore.AuditedProfileDeleter = (*PostgresUserStore)(nil)
 // transaction before it commits; a nil audit records nothing. The profile row
 // is locked before it is read, so audit sees the image that was deleted.
 func (s *PostgresUserStore) DeleteProfileAudited(ctx context.Context, id string, audit func(tx pgx.Tx, deleted *userstore.Profile) error) ([]string, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("beginning transaction for profile delete: %w", err)
 	}
