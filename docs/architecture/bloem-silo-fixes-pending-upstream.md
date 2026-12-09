@@ -66,7 +66,8 @@ enough to offer back to Silo as its own pull request.
 
 On 9 December 2026 the project owner decided that Bloem does not patch a security problem in
 Silo's code when stock Silo has the same problem. Bloem takes Silo's fix in an ordinary merge
-if Silo makes one, and does not report the problem to Silo. Every change to Silo's code makes
+if Silo makes one. When the project owner asks, the problem is reported to Silo privately
+through GitHub's private vulnerability reporting; it is never raised in public. Every change to Silo's code makes
 later merges harder, and a fix only Bloem carries drifts away from the one Silo ships.
 
 Bloem still fixes a problem itself when Bloem's own features expose it: one organization
