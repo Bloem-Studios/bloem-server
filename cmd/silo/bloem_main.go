@@ -45,6 +45,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/proxy"
 	"github.com/Silo-Server/silo-server/internal/resourcetenancy"
 	"github.com/Silo-Server/silo-server/internal/scanner"
+	"github.com/Silo-Server/silo-server/internal/sections"
 	"github.com/Silo-Server/silo-server/internal/sections/recipes"
 	"github.com/Silo-Server/silo-server/internal/serveridentity"
 	"github.com/Silo-Server/silo-server/internal/serversettings"
@@ -260,6 +261,8 @@ func bloemWireCoreDependencies(ctx context.Context, deps *api.Dependencies, pool
 	// One NativeNodeSources serves the router and the download preparer, so
 	// both grant native files to core-access transcode nodes.
 	deps.NativeNodeSources = &handlers.NativeNodeSources{}
+	// Home watch-activity rails count only the viewer's organization's history.
+	sections.RequireWatchHistoryTenant(true)
 	adminPeopleService := adminpeople.NewService(pool, cfg.Auth.JWTSecret)
 	adminPeopleWorker := adminpeople.NewWorker(adminPeopleService, adminpeople.WorkerOptions{})
 	startAdminPeopleBackgroundWorker(ctx, adminPeopleWorker)

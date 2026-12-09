@@ -195,6 +195,8 @@ type ResolvedSection struct {
 	// ExtensionData carries host-owned data from layout to resolver and projection.
 	// It never enters section configuration or wire responses directly.
 	ExtensionData any `json:"-"`
+
+	bloemWatchHistory watchHistoryTenant // Bloem: watch-activity rails count only the request organization's history (bloem_watch_activity_tenant.go)
 }
 
 // FilterConfig represents the rule-group filter structure.

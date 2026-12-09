@@ -373,6 +373,7 @@ func (f *Fetcher) FetchOne(ctx context.Context, resolved ResolvedSection, librar
 }
 
 func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, libraryID *int, libraryIDs []int, userID int, profileID string, filter catalog.AccessFilter) (SectionWithItems, error) {
+	resolved = withWatchHistoryTenant(ctx, resolved) // Bloem: watch-activity rails carry the request organization (bloem_watch_activity_tenant.go)
 	start := time.Now()
 	var result SectionWithItems
 	var err error
@@ -450,6 +451,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar
 		if err != nil {
 			return SectionWithItems{}, err
 		}
+		key += resolved.bloemWatchHistory.cacheKey() // Bloem: one shared row per organization (bloem_watch_activity_tenant.go)
 		items, total, err = getOrRefresh(ctx, key, f.now(), resolvedListEmptyTTL(resolved.SectionType), func(loadCtx context.Context) ([]*models.MediaItem, int, error) {
 			return f.fetchSection(loadCtx, resolved, libraryID, libraryIDs, userID, profileID, filter)
 		})
@@ -3728,6 +3730,7 @@ func watchActivityQuery(s ResolvedSection, libraryID *int, libraryIDs []int, fil
 		args = append(args, scope.profileID)
 		argIdx++
 	}
+	conditions, args, argIdx = s.bloemWatchHistory.appendCondition(conditions, args, argIdx) // Bloem: only the organization's members' history (bloem_watch_activity_tenant.go)
 
 	aggregate, orderBy := scope.rank.sql()
 
