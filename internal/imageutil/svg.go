@@ -109,7 +109,8 @@ func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {
 	// allows instead; the margin covers libvips rounding up.
 	budget := decodes()
 	limit := min(int64(maxSourcePixels), budget.pixels)
-	if limit, err = svgCanvasLimit(limit, embedded); err != nil {
+	limit, err = svgCanvasLimit(limit, embedded)
+	if err != nil {
 		return nil, err
 	}
 	if pixels := int64(rendered.Width) * int64(rendered.Height); pixels > limit {

@@ -2,13 +2,14 @@ package livetv
 
 import (
 	"errors"
-	"io/fs"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -38,19 +39,30 @@ func TestHLSBridgePipesTunerStreamToFFmpeg(t *testing.T) {
 	}
 }
 
-const fakeFFmpegRecordArgsToOutput = `#!/bin/sh
+// fakeFFmpegRecordArgsToFIFO writes its command line to the FIFO named by %q,
+// so the test blocks on the read instead of polling for a file.
+const fakeFFmpegRecordArgsToFIFO = `#!/bin/sh
 out=""
 for arg in "$@"; do out="$arg"; done
 mkdir -p "$(dirname "$out")"
-echo "$@" > "$out.args"
 printf 'tsdata' > "$out"
+echo "$@" > %q
 while true; do sleep 1; done
 `
 
 func TestRecorderPipesTunerStreamToFFmpeg(t *testing.T) {
 	allowLoopbackMediaFetch(t)
 	root := t.TempDir()
-	ffmpeg := writeFakeFFmpeg(t, root, fakeFFmpegRecordArgsToOutput)
+	fifo := filepath.Join(root, "ffmpeg-args")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatalf("mkfifo: %v", err)
+	}
+	ffmpeg := writeFakeFFmpeg(t, root, fmt.Sprintf(fakeFFmpegRecordArgsToFIFO, fifo))
+	argsRead := make(chan string, 1)
+	go func() {
+		data, _ := os.ReadFile(fifo)
+		argsRead <- string(data)
+	}()
 	source := fakeTunerURL("/auto/v5.1")
 
 	store := newMemoryStore()
@@ -59,8 +71,7 @@ func TestRecorderPipesTunerStreamToFFmpeg(t *testing.T) {
 	svc := NewServiceWithStore(store)
 	now := time.Now().UTC().Truncate(time.Second)
 	svc.now = func() time.Time { return now }
-	dvr := filepath.Join(root, "dvr")
-	rec := NewRecorder(svc, dvr, ffmpeg)
+	rec := NewRecorder(svc, filepath.Join(root, "dvr"), ffmpeg)
 	svc.SetRecorder(rec)
 	t.Cleanup(func() { _ = rec.Close(t.Context()) })
 	if _, err := store.CreateRecording(t.Context(), &Recording{
@@ -74,20 +85,10 @@ func TestRecorderPipesTunerStreamToFFmpeg(t *testing.T) {
 	}
 
 	var args string
-	deadline := time.Now().Add(5 * time.Second)
-	for args == "" {
-		_ = filepath.WalkDir(dvr, func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".args") {
-				if data, readErr := os.ReadFile(path); readErr == nil {
-					args = string(data)
-				}
-			}
-			return nil
-		})
-		if args == "" && time.Now().After(deadline) {
-			t.Fatal("recorder ffmpeg never ran")
-		}
-		time.Sleep(20 * time.Millisecond)
+	select {
+	case args = <-argsRead:
+	case <-time.After(10 * time.Second):
+		t.Fatal("recorder ffmpeg never ran")
 	}
 	if strings.Contains(args, source) || !strings.Contains(args, "-protocol_whitelist pipe -f mpegts -i pipe:0") {
 		t.Fatalf("recorder ffmpeg input is not the guarded pipe: %s", args)
