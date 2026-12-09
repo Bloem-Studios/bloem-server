@@ -55,6 +55,9 @@ internal/api/handlers/auth_registration.go  # upstream candidate (2026-11-29 pro
 internal/api/handlers/branding.go
 internal/api/handlers/catalog_transfer_service.go
 internal/api/handlers/downloads_test.go
+internal/api/handlers/events_publish.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: the metadata-update publisher sets the catalog envelope's LibraryID audience
+internal/api/handlers/events_socket_v2_test.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: the fixture validator puts a viewer scope on the context, as the real validators do, so catalog fences still reach it
+internal/api/handlers/events_ws.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: the events loop delivers a catalog event to a non-admin connection only when its LibraryID is in the validated access scope (catalogEventInScope)
 internal/api/handlers/home_views_service.go
 internal/api/handlers/items.go  # one hook line in buildEpisodeResponses: the quality-ceiling playability check reads the served files after HideFallbackVersionsFor (catalog/bloem_fallback_versions.go), so a hidden fallback copy never makes an episode card playable with no files shown (2026-12-02 storage fallback)
 internal/api/handlers/libraries.go  # native selected-target authorization boundary
@@ -156,7 +159,9 @@ internal/ebooks/enrichment_test.go
 internal/embeddedsub/file.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: fileReader.work bounds a ReadPackets call's total bytes (work_limit.go)
 internal/embeddedsub/matroska_read.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: scanSteps bounds the cluster elements one ReadPackets call walks (work_limit.go)
 internal/embeddedsub/read.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: readPackets sets the byte limit, twice the file size plus 64 MiB (work_limit.go)
+internal/events/hub.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: PublishJSON copies PublishOptions.LibraryID onto the envelope
 internal/events/socket_ticket.go
+internal/events/types.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: Envelope.LibraryID and PublishOptions.LibraryID, the library audience of a catalog event (relayed as JSON)
 internal/historyimport/service.go  # wrap the provider so bulk-marked records are marked (counted as each page arrives, since Silo reads the source once) and record their history with their source; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026; runApplier.apply scopes each batch's matches to the profile (scopeMatches, bloem_profile_access.go; security fix, 2026-12-09 audit, upstream candidate)
 internal/historyimport/types.go  # Record.Marked; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026
 internal/imageutil/svg.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix. rasterizeSVG counts the rasters an SVG embeds (svg_embedded.go): uncountable embedded resources are refused, and embedded PNG/JPEG pixels are charged to the decode budget beside the canvas
@@ -182,6 +187,7 @@ internal/models/user.go
 internal/notifications/delivery_repo.go
 internal/notifications/dispatcher.go
 internal/notifications/display.go
+internal/notifications/hub.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: the catalog publishers set the envelope's LibraryID audience
 internal/notifications/interest_repo.go
 internal/notifications/relay_credentials.go  # one hook line: the relay rotation Idempotency-Key comes from a server secret (bloem_relay_rotation_key.go), so a leaked old capability cannot replay it
 internal/notifications/relay_credentials_test.go  # the rotation test stores the signing secret the key is derived from

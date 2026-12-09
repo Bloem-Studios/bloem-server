@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/oklog/ulid/v2"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/adminjob"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	evt "github.com/Silo-Server/silo-server/internal/events"
@@ -154,6 +155,7 @@ func (h *EventsHandler) serveWebSocket(w http.ResponseWriter, r *http.Request, c
 	})
 
 	allowedChannels := allowedChannelsForClaims(claims)
+	scope, hasScope := access.GetScope(r.Context())
 
 	// A connection may declare its channels on the URL instead of sending a
 	// subscribe frame. That is all an observer needs — subscribe is the only
@@ -293,6 +295,9 @@ func (h *EventsHandler) serveWebSocket(w http.ResponseWriter, r *http.Request, c
 				continue
 			}
 			if !allowsEventForClaims(claims, boundProfileID, env) {
+				continue
+			}
+			if !catalogEventInScope(claims, scope, hasScope, env) {
 				continue
 			}
 			if err := h.writeEventFrame(conn, r, claims, boundProfileID, env); err != nil {
@@ -583,6 +588,25 @@ func allowsEventForClaims(claims *auth.Claims, boundProfileID string, env evt.En
 		return false
 	}
 	return true
+}
+
+// catalogEventInScope reports whether a catalog event may reach the
+// connection: an administrator sees every library, anyone else only events
+// for a library the connection's validated access scope includes. An event
+// that names no library reaches only a scope that is not limited to a list
+// of libraries, and nothing reaches a non-admin connection without a scope.
+func catalogEventInScope(claims *auth.Claims, scope access.Scope, hasScope bool, env evt.Envelope) bool {
+	if env.Channel != evt.ChannelCatalog || claims.Role == "admin" {
+		return true
+	}
+	if !hasScope || slices.Contains(scope.DisabledLibraryIDs, env.LibraryID) {
+		return false
+	}
+	restricted := scope.LibrariesRestricted || scope.AllowedLibraryIDs != nil
+	if env.LibraryID <= 0 {
+		return !restricted
+	}
+	return !restricted || slices.Contains(scope.AllowedLibraryIDs, env.LibraryID)
 }
 
 func marshalJSON(value any) json.RawMessage {

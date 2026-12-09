@@ -108,7 +108,7 @@ func (h *Hub) PublishLibraryChanged(ctx context.Context, event LibraryChangeEven
 	}
 
 	payload := libraryChangePayload(event)
-	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeLibraryChanged), payload, evt.PublishOptions{AdminOnly: event.AdminOnly}); err != nil {
+	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeLibraryChanged), payload, evt.PublishOptions{AdminOnly: event.AdminOnly, LibraryID: event.LibraryID}); err != nil {
 		return err
 	}
 	if event.New <= 0 {
@@ -116,14 +116,14 @@ func (h *Hub) PublishLibraryChanged(ctx context.Context, event LibraryChangeEven
 	}
 	return h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeLibraryItemAdded), withLibraryID(map[string]any{
 		"new": event.New,
-	}, event.LibraryID), evt.PublishOptions{})
+	}, event.LibraryID), evt.PublishOptions{LibraryID: event.LibraryID})
 }
 
 func (h *Hub) PublishCatalogLibraryChanged(ctx context.Context, event LibraryChangeEvent) error {
 	if h == nil || h.inner == nil {
 		return nil
 	}
-	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogLibraryChanged), libraryChangePayload(event), evt.PublishOptions{AdminOnly: event.AdminOnly}); err != nil {
+	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogLibraryChanged), libraryChangePayload(event), evt.PublishOptions{AdminOnly: event.AdminOnly, LibraryID: event.LibraryID}); err != nil {
 		return err
 	}
 	return h.PublishLibraryChanged(ctx, event)
@@ -135,7 +135,7 @@ func (h *Hub) PublishMetadataUpdated(ctx context.Context, event MetadataUpdateEv
 	}
 	return h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeMetadataUpdated), withLibraryID(map[string]any{
 		"content_id": event.ContentID,
-	}, event.LibraryID), evt.PublishOptions{})
+	}, event.LibraryID), evt.PublishOptions{LibraryID: event.LibraryID})
 }
 
 func (h *Hub) PublishCatalogItemChanged(ctx context.Context, event MetadataUpdateEvent) error {
@@ -146,7 +146,7 @@ func (h *Hub) PublishCatalogItemChanged(ctx context.Context, event MetadataUpdat
 	if change == "" {
 		change = "metadata_updated"
 	}
-	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogItemChanged), NewCatalogItemChange(event.LibraryID, event.ContentID, change), evt.PublishOptions{}); err != nil {
+	if err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogItemChanged), NewCatalogItemChange(event.LibraryID, event.ContentID, change), evt.PublishOptions{LibraryID: event.LibraryID}); err != nil {
 		return err
 	}
 	return h.PublishMetadataUpdated(ctx, event)

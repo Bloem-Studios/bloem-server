@@ -110,6 +110,10 @@ type Envelope struct {
 	// EpisodeFileItem supplies the local plugin dispatcher with the file's
 	// catalog item. The socket and the cross-node relay use Data.
 	EpisodeFileItem *PlaybackFileItem `json:"-"`
+	// LibraryID is the library a catalog event concerns, or 0 when it names
+	// none. The events socket delivers a catalog event to a non-admin
+	// connection only when the connection's access scope includes it.
+	LibraryID int `json:"library_id,omitempty"`
 }
 
 type PublishOptions struct {
@@ -122,6 +126,8 @@ type PublishOptions struct {
 	V2Only          bool
 	// Origin is Envelope.Origin.
 	Origin string
+	// LibraryID is Envelope.LibraryID.
+	LibraryID int
 }
 
 // OriginAudiobookshelf marks an event a request on the

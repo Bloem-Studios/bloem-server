@@ -102,6 +102,12 @@
     "\tgroup, err := h.AccessGroups.Get(ctx, *user.AccessGroupID)"
    ]
   },
+  "internal/api/handlers/events_publish.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif err := hub.PublishJSON(ctx, evt.ChannelCatalog, \"catalog.item.changed\", notifications.NewCatalogItemChange(libraryID, contentID, \"metadata_updated\"), evt.PublishOptions{}); err != nil {"
+   ]
+  },
   "internal/api/handlers/notifications.go": {
    "kind": "lines",
    "lines": [
@@ -601,6 +607,16 @@
     "\t}"
    ]
   },
+  "internal/notifications/hub.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogItemChanged), NewCatalogItemChange(event.LibraryID, event.ContentID, change), evt.PublishOptions{}); err != nil {",
+    "\tif err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeCatalogLibraryChanged), libraryChangePayload(event), evt.PublishOptions{AdminOnly: event.AdminOnly}); err != nil {",
+    "\tif err := h.inner.PublishJSON(ctx, evt.ChannelCatalog, string(TypeLibraryChanged), payload, evt.PublishOptions{AdminOnly: event.AdminOnly}); err != nil {",
+    "\t}, event.LibraryID), evt.PublishOptions{})",
+    "\t}, event.LibraryID), evt.PublishOptions{})"
+   ]
+  },
   "internal/notifications/push_test_send_db_test.go": {
    "kind": "lines",
    "lines": [
@@ -1050,6 +1066,9 @@
   },
   "internal/api/handlers/catalog_transfer_service.go": {
    "func (h *CatalogSeedHandler) CreateCatalogImportJob(ctx context.Context, userID": "2b349dbe9f4647c1"
+  },
+  "internal/api/handlers/events_ws.go": {
+   "func (h *EventsHandler) serveWebSocket(w http.ResponseWriter, r *http.Request, c": "5b736cf2f71ac50a"
   },
   "internal/api/handlers/libraries_service.go": {
    "func (h *LibraryHandler) CreateLibrary(ctx context.Context, req LibraryCreateReq": "07a6e8fcc49cd4de",

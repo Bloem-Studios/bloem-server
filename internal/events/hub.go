@@ -148,6 +148,7 @@ func (h *Hub) PublishJSON(
 		V2Only:          opts.V2Only,
 		Origin:          opts.Origin,
 		EpisodeFileItem: opts.EpisodeFileItem,
+		LibraryID:       opts.LibraryID,
 	})
 }
 

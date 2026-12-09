@@ -34,6 +34,9 @@ func socketTestHandler() (*EventsSocketV2, *socketValidity) {
 		if err := validity.err.Load(); err != nil {
 			return ctx, nil, *err
 		}
+		// The real validators put the viewer's scope on the context; the
+		// events loop holds catalog events to it.
+		ctx = access.SetScope(ctx, access.Scope{UserID: proof.UserID, ProfileID: proof.ProfileID})
 		return ctx, &auth.Claims{UserID: proof.UserID, Role: proof.Role, SessionID: proof.SessionID}, nil
 	}
 	return h, validity
