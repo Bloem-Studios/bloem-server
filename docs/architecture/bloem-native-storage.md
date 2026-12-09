@@ -131,7 +131,7 @@ source is still switched on.
 | Who | What they manage |
 | --- | --- |
 | Platform administrator | Storage plugins (including S3 and Infinidysk catalog installs/upgrades and local symlink-tree settings), platform sources, fallback roots and every library location. |
-| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. S3 and Infinidysk catalog upgrades (and Infinidysk catalog installs and local path settings) stay with the platform. |
+| Organization administrator | Sources and library locations owned by their own organization, at public internet addresses only. S3 and Infinidysk catalog upgrades (and Infinidysk catalog installs and local path settings) stay with the platform. Host filesystem paths do too: an organization-scope library-locations create that names `library.paths`, or a replace whose `paths` differ from the library's current set, is refused with 403 `platform_setting_required`; an organization keeps paths a platform administrator set. |
 | Viewers | Nothing here. They see the titles like any others. |
 
 ## Words used in the code

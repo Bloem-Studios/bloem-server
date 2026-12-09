@@ -26,7 +26,10 @@ export function LibraryLocationsEditor({ form }: { form: LibraryFormController }
   const retainedKeys = locations.original?.locations.map((l) => l.source_key) ?? [];
   const keys = new Set([...retainedKeys, ...locations.selections.map((s) => s.source_key)]);
   const mixing = locations.caps?.library_location_mixing === true;
-  const canFilesystem = mixing || keys.size === 0;
+  // Host filesystem paths are platform-admin only: an organization keeps the
+  // paths a platform administrator set but cannot add, change or remove one.
+  const organization = locations.scope === "organization";
+  const canFilesystem = !organization && (mixing || keys.size === 0);
   const usable = locations.sources.filter(
     (s) =>
       locations.caps &&
@@ -68,34 +71,38 @@ export function LibraryLocationsEditor({ form }: { form: LibraryFormController }
           </Button>
         )}
       <fieldset disabled={!locations.ready || locations.pending} className="min-w-0 space-y-3">
-        {form.paths.map((path, i) => (
-          <div key={i} className="flex items-center gap-1.5">
-            <FolderOpen className="text-muted-foreground/60 size-4 shrink-0" />
-            <PathAutocompleteInput
-              id={`${pathIdBase}-${i}`}
-              value={path}
-              onValueChange={(value) => form.updatePath(i, value)}
-              placeholder={bt("bloem.admin.libraries.locations.filesystemFolder")}
-              aria-invalid={form.errors.paths ? true : undefined}
-              className="h-11 sm:h-9"
-              disabled={!canFilesystem}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-destructive size-11 shrink-0 sm:size-9"
-              onClick={() => form.removePath(i)}
-              title={bt("bloem.admin.libraries.locations.remove")}
-              aria-label={bt("bloem.admin.libraries.locations.removeFilesystemFolder", {
-                number: i + 1,
-              })}
-              aria-describedby={`${pathIdBase}-${i}`}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        ))}
+        {form.paths.map((path, i) =>
+          organization && !path.trim() ? null : (
+            <div key={i} className="flex items-center gap-1.5">
+              <FolderOpen className="text-muted-foreground/60 size-4 shrink-0" />
+              <PathAutocompleteInput
+                id={`${pathIdBase}-${i}`}
+                value={path}
+                onValueChange={(value) => form.updatePath(i, value)}
+                placeholder={bt("bloem.admin.libraries.locations.filesystemFolder")}
+                aria-invalid={form.errors.paths ? true : undefined}
+                className="h-11 sm:h-9"
+                disabled={!canFilesystem}
+              />
+              {!organization && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-destructive size-11 shrink-0 sm:size-9"
+                  onClick={() => form.removePath(i)}
+                  title={bt("bloem.admin.libraries.locations.remove")}
+                  aria-label={bt("bloem.admin.libraries.locations.removeFilesystemFolder", {
+                    number: i + 1,
+                  })}
+                  aria-describedby={`${pathIdBase}-${i}`}
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          ),
+        )}
         {locations.selections.map((root, i) => {
           const savedSource = locations.sources.find((s) => s.source_key === root.source_key);
           return (

@@ -65,6 +65,19 @@ func TestLibraryLocationsCreateRequiresDocumentedArrays(t *testing.T) {
 	}
 }
 
+// Host filesystem paths are platform-admin only: an organization create that
+// names one is refused before native storage is consulted.
+func TestLibraryLocationsOrganizationCreateRefusesPaths(t *testing.T) {
+	h := (&BloemLibraryLocationsHandler{}).ForAdminScope(auth.AdminScopeOrganization)
+	r, _ := catalogDiscoverOrgRequest(t, `{"library":{"name":"x","type":"movies","paths":["/srv/media"]},"selections":[]}`)
+	w := httptest.NewRecorder()
+	h.HandleCreate(w, r)
+	assertNativeError(t, w, http.StatusForbidden, "platform_setting_required")
+	if !strings.Contains(w.Body.String(), "library.paths") || strings.Contains(w.Body.String(), "/srv/media") {
+		t.Fatalf("refusal must name the field, not the path: %s", w.Body.String())
+	}
+}
+
 // The web's storage-source library create sends the body in this file
 // (web/src/bloem/library-locations/LibraryFormIntegration.test.tsx asserts it).
 // The create accepts it, and refuses each library option the web used to add

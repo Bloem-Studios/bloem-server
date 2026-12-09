@@ -18225,7 +18225,7 @@
                 }
               }
             },
-            "description": "insufficient_platform_authority or insufficient_organization_authority: the administrative context's scope does not match the route, or the account lost that authority; organization_suspended: the organization context's organization is suspended.",
+            "description": "insufficient_platform_authority or insufficient_organization_authority: the administrative context's scope does not match the route, or the account lost that authority; organization_suspended: the organization context's organization is suspended. platform_setting_required: library.paths is not empty; host filesystem paths are platform-admin only.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -18630,7 +18630,7 @@
                 }
               }
             },
-            "description": "insufficient_platform_authority or insufficient_organization_authority: the administrative context's scope does not match the route, or the account lost that authority; organization_suspended: the organization context's organization is suspended.",
+            "description": "insufficient_platform_authority or insufficient_organization_authority: the administrative context's scope does not match the route, or the account lost that authority; organization_suspended: the organization context's organization is suspended. platform_setting_required: paths differs from the library's current filesystem paths; host filesystem paths are platform-admin only.",
             "headers": {
               "Cache-Control": {
                 "schema": {

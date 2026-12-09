@@ -281,6 +281,7 @@ export function useLibraryLocations(
     original,
     createdLibrary,
     api,
+    scope,
     context,
     isCurrent,
     contextCurrent,

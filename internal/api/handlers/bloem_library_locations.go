@@ -89,6 +89,13 @@ func (h *BloemLibraryLocationsHandler) HandleCreate(w http.ResponseWriter, r *ht
 		writeNativeStorageError(w, nativeStorageInvalid(), false)
 		return
 	}
+	// Host filesystem paths stay platform-admin only; refuse before provider I/O.
+	if len(req.Library.Paths) > 0 {
+		if err := nativestorage.RequirePlatformFilesystemPaths(a, "library.paths"); err != nil {
+			writeNativeStorageError(w, err, false)
+			return
+		}
+	}
 	if !h.available(w, r) {
 		return
 	}

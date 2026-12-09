@@ -3,6 +3,7 @@ package apiv2
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	"github.com/Silo-Server/silo-server/internal/nativestorage"
@@ -59,7 +60,16 @@ func libraryLocationErrors(reg *Registry, op *huma.Operation, kind string) {
 		mutation    = " mutation_outcome_unknown returns operation_id, operation and library_id: reconcile using the library_id, never assume rollback or retry."
 		authChanged = " authorization_state_changed: the storage owner, source or library changed while the request waited for its locks; reload and retry."
 	)
-	bloemDocumentErrors[BloemNativeError](reg, op, map[int]string{403: bloemNativeStorageForbidden})
+	forbidden := bloemNativeStorageForbidden
+	if strings.Contains(op.Path, "/admin/organization/") {
+		switch kind {
+		case "POST":
+			forbidden += " platform_setting_required: library.paths is not empty; host filesystem paths are platform-admin only."
+		case "PUT":
+			forbidden += " platform_setting_required: paths differs from the library's current filesystem paths; host filesystem paths are platform-admin only."
+		}
+	}
+	bloemDocumentErrors[BloemNativeError](reg, op, map[int]string{403: forbidden})
 	responses := map[int]string{404: "not_found: an absent or hidden library or source, or an invalid library_id; hidden resources retain not_found precedence."}
 	switch kind {
 	case "POST":

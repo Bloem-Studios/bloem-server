@@ -80,6 +80,11 @@ func (l *LibraryLocations) PrepareCreation(ctx context.Context, a auth.AdminCont
 	if l == nil || l.browser == nil {
 		return nil, nativeDomainError("native_storage_unavailable")
 	}
+	if filesystem {
+		if err := RequirePlatformFilesystemPaths(a, "library.paths"); err != nil {
+			return nil, err
+		}
+	}
 	tx, err := nativeDomainBegin(ctx, l.pool)
 	if err != nil {
 		return nil, err
@@ -225,6 +230,42 @@ func libraryPathsTx(ctx context.Context, tx pgx.Tx, id int) ([]libraryPathEviden
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[libraryPathEvidence])
 }
+
+// RequirePlatformFilesystemPaths refuses host filesystem paths from anyone but
+// a platform administrator. A filesystem path names server storage outside any
+// organization's resources, like Infinidysk's library_root, so organization
+// administrators choose only storage sources their organization may use.
+// field is the request field the refusal names, from a fixed set.
+func RequirePlatformFilesystemPaths(a auth.AdminContextClaims, field string) error {
+	if a.Scope == auth.AdminScopePlatform {
+		return nil
+	}
+	return &catalog.NativeOnboardingError{Code: "platform_setting_required", Field: field}
+}
+
+// requireUnchangedPathsOutsidePlatform lets an organization administrator keep
+// a library's filesystem paths, which a platform administrator set, while
+// editing its storage locations, but not add, remove or change one.
+func requireUnchangedPathsOutsidePlatform(a auth.AdminContextClaims, requested, current []string) error {
+	if a.Scope == auth.AdminScopePlatform {
+		return nil
+	}
+	want := slices.Clone(requested)
+	have := slices.Clone(current)
+	slices.Sort(want)
+	slices.Sort(have)
+	if slices.Equal(slices.Compact(want), slices.Compact(have)) && len(requested) == len(current) {
+		return nil
+	}
+	return RequirePlatformFilesystemPaths(a, "paths")
+}
+func (l *LibraryLocations) currentLibraryPaths(ctx context.Context, id int) ([]string, error) {
+	rows, err := l.pool.Query(ctx, `SELECT path FROM media_folder_paths WHERE media_folder_id=$1`, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 func libraryRevisionTx(ctx context.Context, tx pgx.Tx, id int) (int64, error) {
 	var revision int64
 	err := tx.QueryRow(ctx, `SELECT COALESCE(s.revision,1) FROM media_folders f LEFT JOIN bloem_library_location_state s ON s.folder_id=f.id WHERE f.id=$1`, id).Scan(&revision)
@@ -349,6 +390,17 @@ func (l *LibraryLocations) ReplaceSelections(ctx context.Context, a auth.AdminCo
 	if _, err := l.retainedRevision(ctx, a, id); err != nil {
 		return LocationReplacement{}, err
 	}
+	// Refuse a filesystem path change before opening any provider; the
+	// transaction repeats the check against the locked path rows.
+	if a.Scope != auth.AdminScopePlatform {
+		current, err := l.currentLibraryPaths(ctx, id)
+		if err != nil {
+			return LocationReplacement{}, nativeDomainMap(err)
+		}
+		if err := requireUnchangedPathsOutsidePlatform(a, req.Paths, current); err != nil {
+			return LocationReplacement{}, err
+		}
+	}
 	// The transaction repeats this with retained locations and current paths.
 	if err := l.requireScannableShape(len(req.Paths) > 0, nil, rootSourceKeys(req.Selections)); err != nil {
 		return LocationReplacement{}, err
@@ -391,15 +443,18 @@ func (l *LibraryLocations) ReplaceSelections(ctx context.Context, a auth.AdminCo
 	if l.browser.openBrowse(req.ExpectedEditToken, libraryEditPurpose, &token) != nil || token.LibraryID != id || token.Revision != revision || req.ExpectedRevision != revision || token.PathsDigest == "" || token.ActorDigest == "" || token.PathsDigest != digestBrowse(paths) || token.ActorDigest != digestBrowse(a) || token.ExpiresAt <= l.browser.now().Unix() || token.ExpiresAt > a.ExpiresAt.Unix() {
 		return LocationReplacement{}, locationRevisionConflict(revision)
 	}
+	previous := make([]string, 0, len(paths))
+	for _, path := range paths {
+		previous = append(previous, path.Path)
+	}
+	if err := requireUnchangedPathsOutsidePlatform(a, req.Paths, previous); err != nil {
+		return LocationReplacement{}, err
+	}
 	if err := l.requireSelectionKind(retained.LibraryKind, p); err != nil {
 		return LocationReplacement{}, err
 	}
 	if err := l.requireScannableShape(len(paths) > 0 || len(req.Paths) > 0, retained.Locations, p.sourceKeys()); err != nil {
 		return LocationReplacement{}, err
-	}
-	previous := make([]string, 0, len(paths))
-	for _, path := range paths {
-		previous = append(previous, path.Path)
 	}
 	if err := catalog.NewFolderRepository(l.pool).UpdateTx(ctx, tx, id, catalog.UpdateFolderInput{Paths: &req.Paths}); err != nil {
 		return LocationReplacement{}, nativeDomainMap(err)

@@ -23,10 +23,10 @@ const source = {
   configured: true,
 } as StorageSource;
 
-function form(pathError?: string) {
+function form(pathError?: string, scope = "platform", paths = ["/media/movies", "/media/more"]) {
   return {
     type: "movies",
-    paths: ["/media/movies", "/media/more"],
+    paths,
     errors: { paths: pathError },
     updatePath: vi.fn(),
     removePath: vi.fn(),
@@ -49,6 +49,7 @@ function form(pathError?: string) {
       ready: true,
       pending: false,
       api: null,
+      scope,
       shapeError: () => "",
       reload: vi.fn(),
       removeSelection: vi.fn(),
@@ -96,4 +97,22 @@ it("gives the folder controls Silo's phone touch targets", () => {
   expect(classes(screen.getByRole("combobox", { name: "Choose a storage source" }))).toEqual(
     expect.arrayContaining(["data-[size=default]:h-11", "sm:data-[size=default]:h-9"]),
   );
+});
+
+// Host filesystem paths are platform-admin only: in organization scope the
+// editor offers no way to add, change or remove one, and shows a platform-set
+// path read-only.
+it("offers no filesystem folder controls in organization scope", () => {
+  const { unmount } = render(
+    <LibraryLocationsEditor form={form(undefined, "organization", [""])} />,
+  );
+  expect(screen.queryByRole("textbox")).toBeNull();
+  for (const name of ["Browse folders", "Add Path", "Remove filesystem folder 1"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.getByRole("combobox", { name: "Choose a storage source" })).toBeInTheDocument();
+  unmount();
+  render(<LibraryLocationsEditor form={form(undefined, "organization", ["/media/movies"])} />);
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Remove filesystem folder 1" })).toBeNull();
 });

@@ -148,6 +148,7 @@
 ./internal/nativestorage TestLibraryLocationsEmptyPathEvidenceScopeDB
 ./internal/nativestorage TestLibraryLocationsReplaceAtomicAndRetainsRootsDB
 ./internal/nativestorage TestLibraryLocationsCrossedLegacyPathLockDB
+./internal/nativestorage TestLibraryLocationsOrganizationFilesystemPathsDB
 ./internal/nativestorage TestLibraryLocationsSharedSourceAndHiddenLibraryDB
 ./internal/nativestorage TestLibraryLocationsUnavailableRemovalDB
 ./internal/nativestorage TestLibraryLocationsEditRollbackDB

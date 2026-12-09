@@ -346,8 +346,12 @@ func TestLibraryLocationsCrossedLegacyPathLockDB(t *testing.T) {
 	}
 
 }
-func TestLibraryLocationsSharedSourceAndHiddenLibraryDB(t *testing.T) {
-	l, a, roots := mutationFixture(t)
+
+// organizationMutationActor turns the fixture's platform actor into an
+// administrator of a new organization entitled to the fixture's sources, with
+// selection references bound to that actor.
+func organizationMutationActor(t *testing.T, l *LibraryLocations, a auth.AdminContextClaims, roots []RootSelection) (auth.AdminContextClaims, uuid.UUID) {
+	t.Helper()
 	org, membership, policy, security := discoveryOrganization(t, l.pool, a.AccountID)
 	a.Scope = auth.AdminScopeOrganization
 	a.OrganizationID = org
@@ -358,7 +362,6 @@ func TestLibraryLocationsSharedSourceAndHiddenLibraryDB(t *testing.T) {
 	if _, err := l.pool.Exec(t.Context(), `INSERT INTO organization_entitlements(organization_id,entitlement_kind,root_kind,root_owner_id,storage_installation_id,status,granted_by_service) SELECT $1,'plugin_availability','storage_installation',owner_id,installation_id,'active','mutation-test' FROM bloem_storage_sources`, org); err != nil {
 		t.Fatal(err)
 	}
-	// References are actor-bound; obtain organization references.
 	for i := range roots {
 		page, err := l.browser.Browse(t.Context(), a, roots[i].SourceKey, BrowseRequest{})
 		if err != nil {
@@ -366,7 +369,59 @@ func TestLibraryLocationsSharedSourceAndHiddenLibraryDB(t *testing.T) {
 		}
 		roots[i].SelectionRef = page.Current.SelectionRef
 	}
-	id := createMutationLibrary(t, l, a, roots, []string{"/media/org"})
+	return a, org
+}
+
+// Host filesystem paths are platform-admin only: an organization
+// administrator can neither create an organization library on a path nor
+// repoint one, but keeps paths a platform administrator set while editing
+// storage selections.
+func TestLibraryLocationsOrganizationFilesystemPathsDB(t *testing.T) {
+	l, platform, roots := mutationFixture(t)
+	org, _ := organizationMutationActor(t, l, platform, roots)
+	_, err := l.PrepareCreation(t.Context(), org, nil, true, roots[:1])
+	var typed *catalog.NativeOnboardingError
+	if !errors.As(err, &typed) || typed.Code != "platform_setting_required" || typed.Field != "library.paths" {
+		t.Fatalf("organization create with paths: %v (%+v)", err, typed)
+	}
+	id := createMutationLibrary(t, l, org, roots[:1], []string{})
+	// A platform administrator adds a filesystem path to the organization library.
+	view, err := l.ReadSelections(t.Context(), platform, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selections := []RootSelection{view.Selections[0].RootSelection}
+	if _, err := l.ReplaceSelections(t.Context(), platform, id, ReplaceLocationsRequest{Paths: []string{"/media/org"}, Selections: selections, ExpectedRevision: view.Revision, ExpectedEditToken: view.EditToken}); err != nil {
+		t.Fatal("platform path edit:", err)
+	}
+	view, err = l.ReadSelections(t.Context(), org, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selections = []RootSelection{view.Selections[0].RootSelection}
+	for _, paths := range [][]string{{"/"}, {}, {"/media/org", "/media"}, {"/media/org", "/media/org"}} {
+		_, err = l.ReplaceSelections(t.Context(), org, id, ReplaceLocationsRequest{Paths: paths, Selections: selections, ExpectedRevision: view.Revision, ExpectedEditToken: view.EditToken})
+		if !errors.As(err, &typed) || typed.Code != "platform_setting_required" || typed.Field != "paths" {
+			t.Fatalf("organization replace paths %q: %v", paths, err)
+		}
+	}
+	after, err := l.ReadSelections(t.Context(), org, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Revision != view.Revision || !reflect.DeepEqual(after.Paths, []string{"/media/org"}) {
+		t.Fatalf("refused replace changed the library: %+v", after)
+	}
+	// Keeping the platform-set path while changing selections is allowed.
+	if _, err := l.ReplaceSelections(t.Context(), org, id, ReplaceLocationsRequest{Paths: []string{"/media/org"}, Selections: roots, ExpectedRevision: view.Revision, ExpectedEditToken: view.EditToken}); err != nil {
+		t.Fatal("organization selection edit keeping paths:", err)
+	}
+}
+
+func TestLibraryLocationsSharedSourceAndHiddenLibraryDB(t *testing.T) {
+	l, a, roots := mutationFixture(t)
+	a, org := organizationMutationActor(t, l, a, roots)
+	id := createMutationLibrary(t, l, a, roots, []string{})
 	var ownerOrg uuid.UUID
 	if err := l.pool.QueryRow(t.Context(), `SELECT o.organization_id FROM media_folders f JOIN resource_owners o ON o.id=f.owner_id WHERE f.id=$1`, id).Scan(&ownerOrg); err != nil || ownerOrg != org {
 		t.Fatalf("wrong creation owner %s %v", ownerOrg, err)
