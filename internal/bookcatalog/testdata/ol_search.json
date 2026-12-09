@@ -1,0 +1,77 @@
+{
+ "numFound": 23,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 23,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "brandon sanderson mistborn",
+ "offset": null,
+ "docs": [
+  {
+   "author_name": [
+    "Brandon Sanderson"
+   ],
+   "cover_i": 14658160,
+   "edition_key": [
+    "OL62594701M",
+    "OL61173763M",
+    "OL60671300M"
+   ],
+   "first_publish_year": 2001,
+   "isbn": [
+    "9783453523364",
+    "9788419260444",
+    "1938570138",
+    "3492704794",
+    "1484428625",
+    "8417347291"
+   ],
+   "key": "/works/OL5738148W",
+   "title": "The Final Empire"
+  },
+  {
+   "author_name": [
+    "Brandon Sanderson"
+   ],
+   "cover_i": 14658341,
+   "edition_key": [
+    "OL60442512M",
+    "OL57502491M",
+    "OL57501387M"
+   ],
+   "first_publish_year": 2007,
+   "isbn": [
+    "1628510951",
+    "8490707820",
+    "1429961813",
+    "9782253023616",
+    "1628510706",
+    "0792772598"
+   ],
+   "key": "/works/OL5738150W",
+   "title": "The Well of Ascension"
+  },
+  {
+   "author_name": [
+    "Brandon Sanderson"
+   ],
+   "cover_i": 14658081,
+   "edition_key": [
+    "OL63203101M",
+    "OL57501409M",
+    "OL52231509M"
+   ],
+   "first_publish_year": 2001,
+   "isbn": [
+    "9788498728767",
+    "6055069431",
+    "8498728762",
+    "0575105836",
+    "9789024564781",
+    "0575105828"
+   ],
+   "key": "/works/OL16597059W",
+   "title": "The Alloy of Law"
+  }
+ ]
+}

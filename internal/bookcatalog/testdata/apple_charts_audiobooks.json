@@ -1,0 +1,105 @@
+{
+ "feed": {
+  "title": "Top Audiobooks",
+  "id": "https://rss.marketingtools.apple.com/api/v2/us/audio-books/top/5/audio-books.json",
+  "author": {
+   "name": "Apple",
+   "url": "https://www.apple.com/"
+  },
+  "links": [
+   {
+    "self": "https://rss.marketingtools.apple.com/api/v2/us/audio-books/top/5/audio-books.json"
+   }
+  ],
+  "copyright": "Copyright © 2026 Apple Inc. All rights reserved.",
+  "country": "us",
+  "icon": "https://www.apple.com/favicon.ico",
+  "updated": "Wed, 9 Dec 2026 21:45:21 +0000",
+  "results": [
+   {
+    "artistName": "Kathryn Stockett",
+    "id": "1808184252",
+    "name": "The Calamity Club: A Novel",
+    "releaseDate": "2026-05-05",
+    "kind": "audio-books",
+    "artistId": "304011616",
+    "artistUrl": "https://books.apple.com/us/author/kathryn-stockett/id304011616",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b0/87/a3/b087a3c3-d89a-0d05-9030-18854e071ad3/9798347810307.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "50000040",
+      "name": "Fiction",
+      "url": "https://itunes.apple.com/us/genre/id50000040"
+     },
+     {
+      "genreId": "50000024",
+      "name": "Audiobooks",
+      "url": "https://itunes.apple.com/us/genre/id50000024"
+     }
+    ],
+    "url": "https://books.apple.com/us/audiobook/the-calamity-club-a-novel/id1808184252"
+   },
+   {
+    "artistName": "Esther Hicks & Jerry Hicks",
+    "id": "6807246545",
+    "name": "The Art of Allowing: You Get What You Think About Whether You Want It or Not (Unabridged)",
+    "releaseDate": "2026-12-08",
+    "kind": "audio-books",
+    "artistId": "386791629",
+    "artistUrl": "https://books.apple.com/us/author/esther-hicks/id386791629",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/77/72/6c7772a8-62f9-b14d-512e-b0875f641f6a/9781401966614.d.jpg/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "50000052",
+      "name": "Nonfiction",
+      "url": "https://itunes.apple.com/us/genre/id50000052"
+     },
+     {
+      "genreId": "50000024",
+      "name": "Audiobooks",
+      "url": "https://itunes.apple.com/us/genre/id50000024"
+     },
+     {
+      "genreId": "50000056",
+      "name": "Self-Development",
+      "url": "https://itunes.apple.com/us/genre/id50000056"
+     }
+    ],
+    "url": "https://books.apple.com/us/audiobook/the-art-of-allowing-you-get-what-you-think-about/id6807246545"
+   },
+   {
+    "artistName": "Matt Dinniman",
+    "id": "1553350212",
+    "name": "Dungeon Crawler Carl: Dungeon Crawler Carl, Book 1 (Unabridged)",
+    "releaseDate": "2026-12-04",
+    "kind": "audio-books",
+    "artistId": "713342715",
+    "artistUrl": "https://books.apple.com/us/author/matt-dinniman/id713342715",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/56/9a/39/569a391d-feeb-ae32-dcf0-768543628d5a/rm_image.jpg/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "50000040",
+      "name": "Fiction",
+      "url": "https://itunes.apple.com/us/genre/id50000040"
+     },
+     {
+      "genreId": "50000024",
+      "name": "Audiobooks",
+      "url": "https://itunes.apple.com/us/genre/id50000024"
+     },
+     {
+      "genreId": "50000051",
+      "name": "Mysteries & Thrillers",
+      "url": "https://itunes.apple.com/us/genre/id50000051"
+     },
+     {
+      "genreId": "50000055",
+      "name": "Sci-Fi & Fantasy",
+      "url": "https://itunes.apple.com/us/genre/id50000055"
+     }
+    ],
+    "url": "https://books.apple.com/us/audiobook/dungeon-crawler-carl-dungeon-crawler-carl-book-1-unabridged/id1553350212"
+   }
+  ]
+ }
+}

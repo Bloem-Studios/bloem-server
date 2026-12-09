@@ -1,0 +1,81 @@
+{
+ "links": {
+  "self": "/works/OL5738148W/editions.json?limit=50",
+  "work": "/works/OL5738148W"
+ },
+ "size": 7,
+ "entries": [
+  {
+   "title": "The Final Empire",
+   "publish_date": "2025",
+   "key": "/books/OL62594701M",
+   "isbn_13": [
+    "9781938570599"
+   ],
+   "physical_format": "Paperback"
+  },
+  {
+   "title": "The Final Empire",
+   "publish_date": "2007",
+   "key": "/books/OL61173763M",
+   "isbn_10": [
+    "0765350386"
+   ],
+   "physical_format": "Paperback"
+  },
+  {
+   "title": "Mistborn: The Final Empire",
+   "publish_date": "2008-12-28",
+   "key": "/books/OL57498437M",
+   "physical_format": "Audible eAudiobook"
+  },
+  {
+   "physical_format": "paperback",
+   "key": "/books/OL27959083M",
+   "title": "Mistborn",
+   "publish_date": "2006",
+   "isbn_10": [
+    "0765377136"
+   ],
+   "isbn_13": [
+    "9780765377135"
+   ]
+  },
+  {
+   "title": "El Imperio Final",
+   "publish_date": "Jul 08, 2021",
+   "isbn_10": [
+    "8418037210"
+   ],
+   "isbn_13": [
+    "9788418037214"
+   ],
+   "physical_format": "hardcover",
+   "key": "/books/OL47142113M"
+  },
+  {
+   "physical_format": "audio cd",
+   "key": "/books/OL27513437M",
+   "title": "Mistborn",
+   "isbn_13": [
+    "9781427275103"
+   ],
+   "isbn_10": [
+    "1427275106"
+   ],
+   "publish_date": "Sep 29, 2015"
+  },
+  {
+   "physical_format": "Hardcover",
+   "key": "/books/OL8053528M",
+   "title": "The Final Empire (Mistborn, Book 1)",
+   "publish_date": "July 25, 2006",
+   "isbn_10": [
+    "076531178X"
+   ],
+   "isbn_13": [
+    "9780765311788"
+   ]
+  }
+ ]
+}

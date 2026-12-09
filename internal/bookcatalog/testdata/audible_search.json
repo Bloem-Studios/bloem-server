@@ -1,0 +1,97 @@
+{
+ "product_filters": [],
+ "products": [
+  {
+   "asin": "B002V5GLQ4",
+   "asset_details": [
+    {
+     "name": "audio-discovery"
+    }
+   ],
+   "authors": [
+    {
+     "asin": "B001IGFHW6",
+     "name": "Brandon Sanderson"
+    }
+   ],
+   "content_delivery_type": "MultiPartBook",
+   "content_type": "Product",
+   "format_type": "unabridged",
+   "has_children": true,
+   "is_adult_product": false,
+   "is_listenable": true,
+   "is_purchasability_suppressed": false,
+   "is_vvab": false,
+   "issue_date": "2009-03-09",
+   "language": "english",
+   "merchandising_summary": "From #1 New York Times bestselling author Brandon Sanderson, the Mistborn series is a heist story of political intrigue and magical, martial-arts action. The impossible has been accomplished. The Lord Ruler -- the man who claimed to be god incarnate and brutally ruled the world for a thousand...",
+   "narrators": [
+    {
+     "name": "Michael Kramer"
+    }
+   ],
+   "product_images": {
+    "500": "https://m.media-amazon.com/images/I/51dIuQBEZLL._SL500_.jpg"
+   },
+   "publication_datetime": "2009-03-09T01:18:28Z",
+   "publication_name": "The Mistborn Saga",
+   "publisher_name": "Macmillan Audio",
+   "release_date": "2009-03-09",
+   "runtime_length_min": 1736,
+   "sku": "BK_AREN_000919",
+   "sku_lite": "BK_AREN_000919",
+   "subtitle": "Book Two of Mistborn",
+   "title": "The Well of Ascension"
+  },
+  {
+   "asin": "B002VA9IKK",
+   "asset_details": [
+    {
+     "name": "audio-discovery"
+    }
+   ],
+   "authors": [
+    {
+     "asin": "B001IGFHW6",
+     "name": "Brandon Sanderson"
+    }
+   ],
+   "content_delivery_type": "MultiPartBook",
+   "content_type": "Product",
+   "format_type": "unabridged",
+   "has_children": true,
+   "is_adult_product": false,
+   "is_listenable": true,
+   "is_purchasability_suppressed": false,
+   "is_vvab": false,
+   "issue_date": "2008-10-14",
+   "language": "english",
+   "merchandising_summary": "From #1 New York Times bestselling author Brandon Sanderson, the Mistborn series is a heist story of political intrigue and magical, martial-arts action. Who is the Hero of Ages? To end the Final Empire and restore freedom, Vin killed the Lord Ruler. But as a result, the Deepness--the lethal...",
+   "narrators": [
+    {
+     "name": "Michael Kramer"
+    }
+   ],
+   "product_images": {
+    "500": "https://m.media-amazon.com/images/I/51-nnxwOinL._SL500_.jpg"
+   },
+   "publication_datetime": "2008-10-14T01:18:51Z",
+   "publication_name": "The Mistborn Saga",
+   "publisher_name": "Macmillan Audio",
+   "release_date": "2008-10-14",
+   "runtime_length_min": 1645,
+   "sku": "BK_AREN_000858",
+   "sku_lite": "BK_AREN_000858",
+   "subtitle": "Book Three of Mistborn",
+   "title": "The Hero of Ages"
+  }
+ ],
+ "response_groups": [
+  "product_desc",
+  "always-returned",
+  "contributors",
+  "media",
+  "product_attrs"
+ ],
+ "total_results": 57
+}

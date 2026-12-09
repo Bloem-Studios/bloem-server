@@ -1,0 +1,100 @@
+{
+ "feed": {
+  "title": "Top Paid",
+  "id": "https://rss.marketingtools.apple.com/api/v2/us/books/top-paid/5/books.json",
+  "author": {
+   "name": "Apple",
+   "url": "https://www.apple.com/"
+  },
+  "links": [
+   {
+    "self": "https://rss.marketingtools.apple.com/api/v2/us/books/top-paid/5/books.json"
+   }
+  ],
+  "copyright": "Copyright © 2026 Apple Inc. All rights reserved.",
+  "country": "us",
+  "icon": "https://www.apple.com/favicon.ico",
+  "updated": "Wed, 9 Dec 2026 21:45:52 +0000",
+  "results": [
+   {
+    "artistName": "Vince Flynn & Don Bentley",
+    "id": "6758857069",
+    "name": "Double Tap",
+    "releaseDate": "2026-09-22",
+    "kind": "books",
+    "artistId": "2801924",
+    "artistUrl": "https://books.apple.com/us/author/vince-flynn/id2801924",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/52/87/2a/52872a55-dda9-6707-d419-6438117d4907/9781668045947.jpg/100x152bb.png",
+    "genres": [
+     {
+      "genreId": "9032",
+      "name": "Mysteries & Thrillers",
+      "url": "https://itunes.apple.com/us/genre/id9032"
+     },
+     {
+      "genreId": "38",
+      "name": "Books",
+      "url": "https://itunes.apple.com/us/genre/id38"
+     }
+    ],
+    "url": "https://books.apple.com/us/book/double-tap/id6758857069"
+   },
+   {
+    "artistName": "Kathryn Stockett",
+    "id": "6742906151",
+    "name": "The Calamity Club",
+    "releaseDate": "2026-05-05",
+    "kind": "books",
+    "artistId": "304011616",
+    "artistUrl": "https://books.apple.com/us/author/kathryn-stockett/id304011616",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/93/82/b8/9382b86f-3263-9087-0b63-6f1aaf51935a/9781954118829.jpg/100x152bb.png",
+    "genres": [
+     {
+      "genreId": "9031",
+      "name": "Fiction & Literature",
+      "url": "https://itunes.apple.com/us/genre/id9031"
+     },
+     {
+      "genreId": "38",
+      "name": "Books",
+      "url": "https://itunes.apple.com/us/genre/id38"
+     },
+     {
+      "genreId": "10047",
+      "name": "Historical Fiction",
+      "url": "https://itunes.apple.com/us/genre/id10047"
+     },
+     {
+      "genreId": "10049",
+      "name": "Literary Fiction",
+      "url": "https://itunes.apple.com/us/genre/id10049"
+     }
+    ],
+    "url": "https://books.apple.com/us/book/the-calamity-club/id6742906151"
+   },
+   {
+    "artistName": "Steve Berry & William Nikkel",
+    "id": "6809561923",
+    "name": "The Judas Kiss",
+    "releaseDate": "2026-12-08",
+    "kind": "books",
+    "artistId": "1397282480",
+    "artistUrl": "https://books.apple.com/us/author/steve-berry/id1397282480",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/f1/e5/8a/f1e58ad1-b4ad-5ad6-6a14-ae55a4e01390/The_Judas_Kiss_300dpi_090326.jpg/100x150bb.png",
+    "genres": [
+     {
+      "genreId": "9032",
+      "name": "Mysteries & Thrillers",
+      "url": "https://itunes.apple.com/us/genre/id9032"
+     },
+     {
+      "genreId": "38",
+      "name": "Books",
+      "url": "https://itunes.apple.com/us/genre/id38"
+     }
+    ],
+    "url": "https://books.apple.com/us/book/the-judas-kiss/id6809561923"
+   }
+  ]
+ }
+}
