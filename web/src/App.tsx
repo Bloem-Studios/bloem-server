@@ -107,7 +107,7 @@ const AdminDownloadPreparationsRefresh = lazy(
 );
 const SettingsLayout = lazyWithExtraMessages(() => import("@/pages/SettingsLayout"));
 const SignedInSessions = lazyWithExtraMessages(() => import("@/pages/settings/SignedInSessions"));
-const PreviewStart = lazyWithExtraMessages(() => import("@/bloem/preview/PreviewStart"));
+const PreviewStart = lazy(() => import("@/bloem/preview/PreviewStart"));
 const Login = lazy(() => import("@/pages/Login"));
 const OAuthComplete = lazy(() => import("@/pages/OAuthComplete"));
 const ActivateDevice = lazy(() => import("@/pages/ActivateDevice"));

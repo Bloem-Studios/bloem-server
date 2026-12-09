@@ -295,7 +295,7 @@ web/src/pages/Home.tsx
 web/src/pages/ItemDetail/AudiobookContent.tsx  # upstream candidate (2026-12-06): Download button and DownloadVersionPicker on the audiobook detail page; owner approved seam increase
 web/src/pages/ItemDetail/DetailHero.tsx  # phone detail hero puts the actions in the first screen; temporary, mobile web fixes being proposed to Silo, drop when Silo's version merges
 web/src/pages/Login.tsx  # upstream candidate (2026-11-29 production audit): provider buttons wrap long names and the card slims at phone width (bloem/auth-card.css)
-web/src/pages/admin-settings/AdminSettingsLayout.tsx
+web/src/pages/admin-settings/adminSettingsRoutes.ts  # hook: Bloem's announcements and .strm settings pages join Silo's page imports (bloemAdminSettingsRoutes.ts)
 web/src/pages/admin-settings/SearchSettings.tsx  # the search mirror status card (SearchMirrorStatus) below Silo's search settings
 web/src/pages/admin-users/detail/access/LibraryAccessCard.tsx  # relocated permission-list hook after upstream split the user detail page
 web/src/playback/WatchPlaybackChrome.tsx
