@@ -144,6 +144,9 @@ internal/downloads/subscription_sync_page.go  # added line only: the sync page n
 internal/ebooks/enrichment.go
 internal/ebooks/enrichment_queue.go
 internal/ebooks/enrichment_test.go
+internal/embeddedsub/file.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: fileReader.work bounds a ReadPackets call's total bytes (work_limit.go)
+internal/embeddedsub/matroska_read.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: scanSteps bounds the cluster elements one ReadPackets call walks (work_limit.go)
+internal/embeddedsub/read.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: readPackets sets the byte limit, twice the file size plus 64 MiB (work_limit.go)
 internal/events/socket_ticket.go
 internal/historyimport/service.go  # wrap the provider so bulk-marked records are marked (counted as each page arrives, since Silo reads the source once) and record their history with their source; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026; runApplier.apply scopes each batch's matches to the profile (scopeMatches, bloem_profile_access.go; security fix, 2026-12-09 audit, upstream candidate)
 internal/historyimport/types.go  # Record.Marked; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026

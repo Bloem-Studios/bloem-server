@@ -1201,6 +1201,12 @@
    "func (s *Service) resolveFile(ctx context.Context, userID int, req CreateRequest": "54e8168cadbcfcb3",
    "func (s *Service) serveFileTarget(ctx context.Context, w http.ResponseWriter, r": "f94d1c183b48ce7a"
   },
+  "internal/embeddedsub/file.go": {
+   "func (fr *fileReader) ReadAt(p []byte, off int64) (int, error) {": "5d15ca61bb6729f9"
+  },
+  "internal/embeddedsub/matroska_read.go": {
+   "func (m *matroskaRead) scanCluster(cues []int) ([]Packet, []error, error) {": "3f43436fe5653fb6"
+  },
   "internal/invitations/repository_atomic_test.go": {
    "func atomicInvitationDB(t *testing.T) atomicInvitationFixture {": "0ee4234450ed5ab9"
   },

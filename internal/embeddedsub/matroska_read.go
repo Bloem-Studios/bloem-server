@@ -59,6 +59,8 @@ type matroskaRead struct {
 	// scanned counts the clusters walked for cues without a relative
 	// position.
 	scanned int
+	// scanSteps bounds the cluster elements walked (countScanStep).
+	scanSteps *workLimit
 }
 
 // job is one block read for a cue with a relative position, or one cluster
@@ -89,6 +91,7 @@ func readMatroskaPackets(ctx context.Context, r *fileReader, b *budget, idx *Ind
 		return nil, err
 	}
 	m := &matroskaRead{r: r, budget: b, idx: idx, t: t, heads: map[int64]*clusterHead{}}
+	m.scanSteps = &workLimit{limit: scanStepLimit(idx.Size)}
 	done := make([]bool, len(t.Cues))
 	res := &Result{}
 	var damage []error
@@ -516,6 +519,9 @@ func (m *matroskaRead) scanCluster(cues []int) ([]Packet, []error, error) {
 	}
 	at := h.dataStart
 	for n := 0; at < h.dataEnd && n < maxClusterChildren && s.remaining > 0; n++ {
+		if err := m.countScanStep(); err != nil {
+			return nil, nil, err
+		}
 		next, more, err := s.step(at)
 		if err != nil {
 			return nil, nil, err

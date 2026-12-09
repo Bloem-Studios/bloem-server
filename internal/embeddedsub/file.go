@@ -129,6 +129,8 @@ type fileReader struct {
 	bytes atomic.Int64
 	// slow, when set, refuses reads once recent ones were slow.
 	slow *slowReads
+	// work, when set, bounds the bytes read in total (limitBytes).
+	work *workLimit
 }
 
 // background bounds the reads to n in flight while prio isn't raised.
@@ -191,6 +193,9 @@ func newFileReader(ctx context.Context, r io.ReaderAt, concurrency int) *fileRea
 func (fr *fileReader) ReadAt(p []byte, off int64) (int, error) {
 	if err := fr.ctxErr(); err != nil {
 		return 0, err
+	}
+	if !fr.work.take(int64(len(p))) {
+		return 0, errReadWork("bytes", fr.work.limit)
 	}
 	if fr.prio.background() {
 		select {
