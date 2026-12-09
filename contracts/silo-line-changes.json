@@ -342,6 +342,12 @@
     "// taking the live path for it would only change a beta surface for nothing."
    ]
   },
+  "internal/auth/account_resolution.go": {
+   "kind": "lines",
+   "lines": [
+    "\treturn alias + `.role = 'user' AND NOT ` + alias + `.is_owner AND NOT ` + alias + `.break_glass`"
+   ]
+  },
   "internal/auth/admin_users_test.go": {
    "kind": "lines",
    "lines": [
@@ -1208,6 +1214,9 @@
   },
   "internal/audiobooks/abs/play_response.go": {
    "func (h *Handler) handlePlayStart(w http.ResponseWriter, r *http.Request) {": "4fb561fa516de951"
+  },
+  "internal/auth/account_resolution.go": {
+   "func emailMatchCandidateSQL(alias string) string {": "94b8e43551776624"
   },
   "internal/auth/admin_users_test.go": {
    "func adminAccountsDB(t *testing.T) *UserRepository {": "2a5c19ecc33fbedf"

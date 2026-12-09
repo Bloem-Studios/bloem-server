@@ -186,6 +186,11 @@ An account with the `admin` role is a platform administrator. An organization
 administrator's authority comes from their membership in that organization. The admin
 console asks which of the two you are acting as, and never mixes them.
 
+Because an organization administrator or owner keeps the `user` role, Bloem adds them to
+Silo's list of accounts that sign-in email matching (`auth.email_auto_match`) never links
+to a provider identity: an account with an `admin` membership in any organization, or
+named as an organization's owner, is linked only explicitly.
+
 Apps built for Silo, and Jellyfin or Audiobookshelf apps, know nothing about
 organizations. They sign in to an account, and Bloem works out the organization from
 it.

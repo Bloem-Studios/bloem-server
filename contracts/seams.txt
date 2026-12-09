@@ -107,6 +107,7 @@ internal/audiobooks/abs/play_response.go  # temporary: security fix (2026-12-09 
 internal/audiobooks/abs/rss_feeds_handler.go  # upstream candidate (2026-12-05 deep audit): validate feed serverAddress is http/https without credentials, fragments, or control characters (bloem_audit_regression_test.go); owner approved seam increase
 internal/audiobooks/access_resolver.go  # temporary: security fix (2026-12-09 audit), Bloem playback policy on the ABS listener: one added field line in ResolveABSAccess carries the scope's playback/download denials into the filter (bloem_abs_transport.go)
 internal/audiobooks/media_store.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: ListLibraryAuthors takes the live, access-aware path for any active maturity limit (an advisory-age limit with RequireAdvisoryAge hides every audiobook, the author view did not), comment corrected (bloem_audit_author_advisory_db_test.go)
+internal/auth/account_resolution.go  # temporary: security fix (2026-12-09 audit), one appended call on emailMatchCandidateSQL's return line: email auto-match never links an organization administrator or owner (bloem_email_match.go, bloem_email_match_db_test.go)
 internal/auth/admin_users_test.go  # complete isolated tenant schema for account paging, revision and session-revocation regressions
 internal/auth/api_key_scopes.go
 internal/auth/jwt.go

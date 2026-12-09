@@ -423,7 +423,7 @@ func (r *AccountResolver) syncAccessGroup(ctx context.Context, tx pgx.Tx, in Res
 // is an account email auto-match may link: an ordinary account, never the
 // Owner, an admin or a break-glass account.
 func emailMatchCandidateSQL(alias string) string {
-	return alias + `.role = 'user' AND NOT ` + alias + `.is_owner AND NOT ` + alias + `.break_glass`
+	return alias + `.role = 'user' AND NOT ` + alias + `.is_owner AND NOT ` + alias + `.break_glass` + bloemEmailMatchCandidateSQL(alias) // Bloem: organization administrators and owners never match (bloem_email_match.go)
 }
 
 func lockUser(ctx context.Context, tx rowQuerier, id int) (*models.User, error) {
