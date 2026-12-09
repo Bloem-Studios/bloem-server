@@ -993,7 +993,7 @@
    "func (h *SectionHandler) UpdateAdminSection(ctx context.Context, id string, req": "b503156f53f51e1d"
   },
   "internal/api/handlers/admin_users_service.go": {
-   "func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,": "2d4dff7a099e1ae5",
+   "func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,": "73d7ad18e9de9edb",
    "func (h *AdminHandler) validateAdminGroup(ctx context.Context, tx pgx.Tx, id *in": "297ad7c99b2416f1"
   },
   "internal/api/handlers/auth.go": {
@@ -1044,7 +1044,7 @@
   },
   "internal/api/handlers/profiles.go": {
    "func (h *ProfileHandler) CreateProfile(ctx context.Context, cmd ProfileCreateCom": "a444ccc7f9906095",
-   "func (h *ProfileHandler) UpdateProfile(ctx context.Context, cmd ProfileUpdateCom": "70608179e41060a0",
+   "func (h *ProfileHandler) UpdateProfile(ctx context.Context, cmd ProfileUpdateCom": "82aed9c930bb3e95",
    "func (h *ProfileHandler) householdProfileLimit(ctx context.Context, userID int)": "5bb2983194d204cf"
   },
   "internal/api/handlers/stream.go": {
@@ -1418,5 +1418,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "76be4b251dd1aefd8ab53bdf354ab7e761d0e96b"
+ "silo": "82d2a3b4265292df4242058ffd04a97eb7f43ed6"
 }
