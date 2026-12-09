@@ -84,6 +84,9 @@ func EnableSiloSwitching(ctx context.Context, pool *pgxpool.Pool) (SiloSwitching
 		return report, fmt.Errorf("tenancy: reconcile membership roles from users: %w", err)
 	}
 	report.RolesReconciled = int(tag.RowsAffected())
+	if err := carrySuspendedMembershipsInTransaction(ctx, tx); err != nil {
+		return report, err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE public.bloem_silo_switching SET enabled = true, updated_at = now() WHERE singleton`); err != nil {
 		return report, fmt.Errorf("tenancy: enable silo switching: %w", err)
 	}

@@ -1534,6 +1534,9 @@ func (s *Service) executeBulkRecord(ctx context.Context, tx pgx.Tx, organization
 		if _, err := tx.Exec(ctx, `UPDATE users SET access_policy_revision=access_policy_revision+1,updated_at=now() WHERE id=(SELECT account_id FROM organization_memberships WHERE id=$1)`, membershipID); err != nil {
 			return "", "", err
 		}
+		if err := tenancy.CarryMembershipSuspensionInTransaction(ctx, tx, snapshot.AccountID, target == tenancy.MembershipSuspended); err != nil {
+			return "", "", err
+		}
 		if err := recordPeopleAudit(ctx, tx, actorID, actionName, "membership", membershipID.String(), organizationID, snapshot.AccountID, revision, revision+1, "success", map[string]any{auditStatusField: status}, map[string]any{auditStatusField: target}); err != nil {
 			return "", "", err
 		}
@@ -1855,6 +1858,9 @@ func (s *Service) UpdateMembershipInTransaction(ctx context.Context, tx pgx.Tx, 
 			return PersonSummary{}, err
 		}
 		if _, err = tx.Exec(ctx, `UPDATE users SET access_policy_revision=access_policy_revision+1,updated_at=now() WHERE id=(SELECT account_id FROM organization_memberships WHERE id=$1)`, id); err != nil {
+			return PersonSummary{}, err
+		}
+		if err = tenancy.CarryMembershipSuspensionInTransaction(ctx, tx, accountID, status == tenancy.MembershipSuspended); err != nil {
 			return PersonSummary{}, err
 		}
 		if err = recordPeopleAudit(ctx, tx, actorID, "people.membership_updated", "membership", id.String(), organizationID, accountID, revision, revision+1, "success", map[string]any{auditStatusField: current}, map[string]any{auditStatusField: status}); err != nil {

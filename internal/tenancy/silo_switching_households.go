@@ -100,6 +100,9 @@ func PrepareForSilo(ctx context.Context, pool *pgxpool.Pool, handovers ...SiloHa
 	if !enabled {
 		return 0, errSiloSwitchingOff
 	}
+	if err := checkSuspensionsForSilo(ctx, pool); err != nil {
+		return 0, err
+	}
 	var refused []error
 	for _, h := range handovers {
 		if check, ok := h.(SiloHandoverPreflight); ok {

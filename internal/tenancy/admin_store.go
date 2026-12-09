@@ -678,6 +678,11 @@ func (s *Store) UpdateMembershipInTransaction(ctx context.Context, tx pgx.Tx, or
 	if err != nil {
 		return Membership{}, Organization{}, mapAdminWriteError("update membership", err)
 	}
+	if before.Status != membership.Status && (membership.Status == MembershipSuspended || (before.Status == MembershipSuspended && membership.Status == MembershipActive)) {
+		if err = CarryMembershipSuspensionInTransaction(ctx, tx, membership.AccountID, membership.Status == MembershipSuspended); err != nil {
+			return Membership{}, Organization{}, err
+		}
+	}
 	organization, err = scanOrganization(tx.QueryRow(ctx, `
 		UPDATE organizations SET policy_revision = policy_revision + 1, updated_at = now()
 		WHERE id = $1 RETURNING `+organizationColumns, organizationID))

@@ -54,6 +54,16 @@ on, rules inside the database fit those writes into Bloem's model:
 - An account moved to another group takes its profiles on the old group with it.
 - A second organization is refused.
 
+## Suspended members and organizations
+
+Bloem enforces a suspended membership or organization in its tenant resolver. Silo has
+none and reads only `users.enabled` and its own sessions. So while switching is on,
+suspending a membership from the People page, a bulk job or the platform membership
+route also switches the account off and signs it out everywhere Silo checks, as the
+member lifecycle does (`tenancy.CarryMembershipSuspensionInTransaction`); resuming it
+switches the account back on. `prepare` refuses while the organization is suspended or
+retired, since Silo would serve every member.
+
 ## Households
 
 A [household](bloem-household-logins.md) is a main account and its logins: accounts of
@@ -154,8 +164,8 @@ the same columns. What remains is what Silo cannot honor, and one flag,
 | Command | Effect |
 |---|---|
 | `silo silo-switching status` | Reports whether the database is switchable, and its households: main accounts with logins, logins, households with a shared pool and their logins, and logins held for Silo. Then the fallback roots (`fallbackroots.ReadSiloStatus`): those Sync added that are library paths, those withdrawn for Silo, those that are an administrator's own library paths, the fallback files `prepare` would remove (`FilesToWithdraw`: under a fallback root of their library and outside every path of that library that stays once the roots are withdrawn), the movies and episodes with only a fallback copy (`FallbackOnlyItems`), and the nodes with a heartbeat in the last 2 minutes. While switching is on and a pooled household's logins are not all held, or a fallback root or its files would reach Silo, it reminds to run `prepare` before Silo serves. |
-| `silo silo-switching enable` | Refuses unless there is exactly one organization and no profile has its own login. Then gives every account its default-organization membership, reconciles membership roles from `users.role`, and sets the flag. Idempotent. |
-| `silo silo-switching prepare [-accept-fallback-only-items] [-allow-running-nodes]` | Run with Bloem stopped, just before Silo serves. Refuses unless switching is on. Holds the logins of every household whose shared pool limits streams or transcodes: each enabled login is switched off and signed out (`bloem_household_revoke_sign_ins`), and each such login, or one the household had already switched off, is listed in `bloem_household_silo_holds`. A login an administrator disabled is left alone. Then it runs each Bloem feature's handover (`tenancy.SiloHandover`); the fallback roots' (`internal/fallbackroots/silohandover`) withdraws them, below. Idempotent. |
+| `silo silo-switching enable` | Refuses unless there is exactly one organization and no profile has its own login. Then gives every account its default-organization membership, reconciles membership roles from `users.role`, switches off and signs out every account whose membership is suspended, and sets the flag. Idempotent. |
+| `silo silo-switching prepare [-accept-fallback-only-items] [-allow-running-nodes]` | Run with Bloem stopped, just before Silo serves. Refuses unless switching is on, and while the organization is suspended or retired or a suspended member's account is still enabled (Silo reads neither state). Holds the logins of every household whose shared pool limits streams or transcodes: each enabled login is switched off and signed out (`bloem_household_revoke_sign_ins`), and each such login, or one the household had already switched off, is listed in `bloem_household_silo_holds`. A login an administrator disabled is left alone. Then it runs each Bloem feature's handover (`tenancy.SiloHandover`); the fallback roots' (`internal/fallbackroots/silohandover`) withdraws them, below. Idempotent. |
 | `silo silo-switching resume` | Releases the held logins: each comes back enabled under an enabled main account, or switched off by the household (`household_disabled`) under a suspended one. Then it runs each handover's resume, which restores the withdrawn fallback roots, below. Bloem runs it when it starts (`bloemWireCoreDependencies`). Idempotent. |
 | `silo silo-switching disable` | Clears the flag, lifting the guards below. Silo must not serve the database afterwards. |
 
