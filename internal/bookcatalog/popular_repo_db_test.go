@@ -1,6 +1,8 @@
 package bookcatalog
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,19 +167,36 @@ func TestPopularHonorsMaturityAndFiles(t *testing.T) {
 	}
 }
 
+// TestPopularReadPlans seeds a table large enough that the planner has a real
+// choice, ANALYZEs it, and checks that the audiobook read query reaches
+// user_watch_progress through bloem_user_watch_progress_item_idx at default
+// planner settings.
 func TestPopularReadPlans(t *testing.T) {
 	f := newDBFixture(t)
-	for _, kind := range []Kind{KindEbook, KindAudiobook} {
-		progress := `SELECT p.user_id, p.content_id, p.updated_at FROM members m JOIN ebook_reader_progress p ON p.user_id = m.account_id`
-		if kind == KindAudiobook {
-			progress = `SELECT p.user_id, p.media_item_id AS content_id, p.updated_at FROM members m JOIN user_watch_progress p ON p.user_id = m.account_id`
-		}
-		guards, args := itemGuards(access.Scope{}, append(baseArgs(Viewer{OrganizationID: f.org}), time.Now().AddDate(0, 0, -30), string(kind)))
-		plan := f.explain(t, `WITH`+visibleLibrariesSQL+`,
-		 members AS (SELECT account_id FROM organization_memberships WHERE organization_id = $1 AND status = 'active'),
-		 reads AS (`+progress+` WHERE p.updated_at > $5)
-		 SELECT i.content_id FROM reads rd JOIN media_items i ON i.content_id = rd.content_id AND i.type = $6
-		 WHERE true`+guards, args...)
-		t.Logf("%s plan:\n%s", kind, plan)
+	f.addLibrary(t, 930060, f.org, "audiobooks")
+	for i := 0; i < 20; i++ {
+		f.addItem(t, fmt.Sprintf("seed-%02d", i), "audiobook", fmt.Sprintf("Seed %d", i), "A", 930060, nil)
+	}
+	f.exec(t, `INSERT INTO users(username,email,password_hash,role)
+	 SELECT 'bulk'||g, 'bulk'||g||'@example.test', 'x', 'user' FROM generate_series(1,2000) g`)
+	f.exec(t, `INSERT INTO organization_memberships(organization_id,account_id,status,legacy_role)
+	 SELECT $1, id, 'active', 'user' FROM users WHERE username LIKE 'bulk%'`, f.org)
+	// 80,000 rows on other titles, 3,000 on the 20 visible ones.
+	f.exec(t, `INSERT INTO user_watch_progress(user_id,profile_id,media_item_id,updated_at)
+	 SELECT u.id, 'p', 'other-'||n, now() FROM users u CROSS JOIN generate_series(1,40) n WHERE u.username LIKE 'bulk%'`)
+	f.exec(t, `INSERT INTO user_watch_progress(user_id,profile_id,media_item_id,updated_at)
+	 SELECT u.id, 'p', 'seed-'||lpad((u.id % 20)::text,2,'0'), now() FROM users u WHERE u.username LIKE 'bulk%' AND u.id % 3 = 0`)
+	f.exec(t, `ANALYZE user_watch_progress`)
+	f.exec(t, `ANALYZE media_items`)
+	f.exec(t, `ANALYZE organization_memberships`)
+	query, args := popularReadSQL(f.org, KindAudiobook, access.Scope{}, time.Now(), 10)
+	plan := f.explainAnalyze(t, query, args...)
+	t.Logf("audiobook read plan:\n%s", plan)
+	if !strings.Contains(plan, "bloem_user_watch_progress_item_idx") || strings.Contains(plan, "Seq Scan on user_watch_progress") {
+		t.Errorf("audiobook read does not use the item index:\n%s", plan)
+	}
+	got, err := NewPopularRepo(f.pool).Popular(t.Context(), f.org, KindAudiobook, access.Scope{}, 50)
+	if err != nil || len(got) == 0 {
+		t.Errorf("popular on seeded data: %d books, %v", len(got), err)
 	}
 }

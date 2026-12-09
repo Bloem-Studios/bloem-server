@@ -100,30 +100,8 @@ func (r *PopularRepo) requested(ctx context.Context, org uuid.UUID, kind Kind, n
 
 func (r *PopularRepo) read(ctx context.Context, org uuid.UUID, kind Kind, scope access.Scope, now time.Time, limit int) ([]popularBook, error) {
 	var found []popularBook
-	// The reads are found from the organization's members: both progress
-	// tables are keyed by user first, none by item or time, so this reads only
-	// those accounts' rows rather than the whole table.
-	progress := `SELECT p.user_id, p.content_id, p.updated_at FROM members m JOIN ebook_reader_progress p ON p.user_id = m.account_id`
-	if kind == KindAudiobook {
-		progress = `SELECT p.user_id, p.media_item_id AS content_id, p.updated_at FROM members m JOIN user_watch_progress p ON p.user_id = m.account_id`
-	}
-	guards, args := itemGuards(scope, append(baseArgs(Viewer{OrganizationID: org, Scope: scope}), now.AddDate(0, 0, -popularReadDays), string(kind), popularMinAccounts, limit))
-	readRows, err := r.pool.Query(ctx, `WITH`+visibleLibrariesSQL+`,
-	 members AS (SELECT account_id FROM organization_memberships WHERE organization_id = $1 AND status = 'active'),
-	 reads AS (`+progress+` WHERE p.updated_at > $5)
-	 SELECT i.content_id, i.title,
-	        COALESCE((SELECT array_agg(p.name ORDER BY ip.sort_order)
-	                  FROM item_people ip JOIN people p ON p.id = ip.person_id
-	                  WHERE ip.content_id = i.content_id AND ip.kind = 7), '{}'),
-	        COALESCE((SELECT provider_id FROM media_item_provider_ids WHERE content_id = i.content_id AND lower(provider) = 'isbn' LIMIT 1), ''),
-	        COALESCE((SELECT provider_id FROM media_item_provider_ids WHERE content_id = i.content_id AND lower(provider) = 'asin' LIMIT 1), ''),
-	        count(DISTINCT rd.user_id), max(rd.updated_at)
-	 FROM reads rd
-	 JOIN media_items i ON i.content_id = rd.content_id AND i.type = $6
-	 WHERE true`+guards+`
-	 GROUP BY i.content_id, i.title
-	 HAVING count(DISTINCT rd.user_id) >= $7
-	 ORDER BY 6 DESC, 7 DESC LIMIT $8`, args...)
+	query, args := popularReadSQL(org, kind, scope, now, limit)
+	readRows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("bookcatalog: popular reads: %w", err)
 	}
@@ -169,4 +147,31 @@ func rank(found []popularBook, limit int) []Book {
 		}
 	}
 	return out
+}
+
+// popularReadSQL starts from the organization's visible, live, maturity-allowed
+// items of the kind and reaches their progress rows through an index on the
+// item (ebook_reader_progress_content_id, bloem_user_watch_progress_item_idx),
+// then keeps the last 30 days and the organization's active members.
+func popularReadSQL(org uuid.UUID, kind Kind, scope access.Scope, now time.Time, limit int) (string, []any) {
+	progress, itemColumn := "ebook_reader_progress", "content_id"
+	if kind == KindAudiobook {
+		progress, itemColumn = "user_watch_progress", "media_item_id"
+	}
+	guards, args := itemGuards(scope, append(baseArgs(Viewer{OrganizationID: org, Scope: scope}), now.AddDate(0, 0, -popularReadDays), string(kind), popularMinAccounts, limit))
+	return `WITH` + visibleLibrariesSQL + `
+	 SELECT i.content_id, i.title,
+	        COALESCE((SELECT array_agg(p.name ORDER BY ip.sort_order)
+	                  FROM item_people ip JOIN people p ON p.id = ip.person_id
+	                  WHERE ip.content_id = i.content_id AND ip.kind = 7), '{}'),
+	        COALESCE((SELECT provider_id FROM media_item_provider_ids WHERE content_id = i.content_id AND lower(provider) = 'isbn' LIMIT 1), ''),
+	        COALESCE((SELECT provider_id FROM media_item_provider_ids WHERE content_id = i.content_id AND lower(provider) = 'asin' LIMIT 1), ''),
+	        count(DISTINCT rd.user_id), max(rd.updated_at)
+	 FROM media_items i
+	 JOIN ` + progress + ` rd ON rd.` + itemColumn + ` = i.content_id AND rd.updated_at > $5
+	 WHERE i.type = $6
+	   AND EXISTS (SELECT 1 FROM organization_memberships m WHERE m.account_id = rd.user_id AND m.organization_id = $1 AND m.status = 'active')` + guards + `
+	 GROUP BY i.content_id, i.title
+	 HAVING count(DISTINCT rd.user_id) >= $7
+	 ORDER BY 6 DESC, 7 DESC LIMIT $8`, args
 }

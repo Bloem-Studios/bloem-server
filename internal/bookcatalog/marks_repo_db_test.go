@@ -361,15 +361,28 @@ func TestMarksCommonWordDoesNotStarveBatch(t *testing.T) {
 // lookup that cannot use its index shows a scan anyway.
 func (f *dbFixture) explain(t *testing.T, q string, args ...any) string {
 	t.Helper()
+	return f.runExplain(t, "SET enable_seqscan = off", "EXPLAIN "+q, args...)
+}
+
+// explainAnalyze runs the query for real at default planner settings.
+func (f *dbFixture) explainAnalyze(t *testing.T, q string, args ...any) string {
+	t.Helper()
+	return f.runExplain(t, "", "EXPLAIN (ANALYZE, BUFFERS OFF) "+q, args...)
+}
+
+func (f *dbFixture) runExplain(t *testing.T, setup, q string, args ...any) string {
+	t.Helper()
 	conn, err := f.pool.Acquire(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Release()
-	if _, err = conn.Exec(t.Context(), `SET enable_seqscan = off`); err != nil {
-		t.Fatal(err)
+	if setup != "" {
+		if _, err = conn.Exec(t.Context(), setup); err != nil {
+			t.Fatal(err)
+		}
 	}
-	rows, err := conn.Query(t.Context(), "EXPLAIN "+q, args...)
+	rows, err := conn.Query(t.Context(), q, args...)
 	if err != nil {
 		t.Fatal(err)
 	}

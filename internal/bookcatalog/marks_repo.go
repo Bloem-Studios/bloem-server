@@ -3,6 +3,7 @@ package bookcatalog
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -123,7 +124,7 @@ func titlePattern(title string) string {
 	}
 	best := ""
 	for _, w := range strings.Fields(NormalizeTitle(title)) {
-		if len(w) >= minPatternLen && len(w) > len(best) && whole[w] && !numberWords[w] {
+		if len(w) >= minPatternLen && len(w) > len(best) && whole[w] && !rewrittenByNormalize(w) {
 			best = w
 		}
 	}
@@ -133,15 +134,23 @@ func titlePattern(title string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(best) + "%"
 }
 
-// numberWords are the words normalize_search_text rewrites to digits.
-var numberWords = map[string]bool{
-	"zero": true, "one": true, "two": true, "three": true, "four": true, "five": true, "six": true,
-	"seven": true, "eight": true, "nine": true, "ten": true, "eleven": true, "twelve": true,
-	"thirteen": true, "fourteen": true, "fifteen": true, "sixteen": true, "seventeen": true,
-	"eighteen": true, "nineteen": true, "twenty": true, "and": true,
-	"first": true, "second": true, "third": true, "fourth": true, "fifth": true, "sixth": true,
-	"seventh": true, "eighth": true, "ninth": true, "tenth": true,
-}
+// numberWords mirror normalize_search_number_token (migration 138), which
+// title_normalized applies to each word, plus the "and" it drops.
+var numberWords = func() map[string]bool {
+	m := map[string]bool{"and": true}
+	for _, w := range strings.Fields(`zero zeroth one first two second three third four fourth five fifth
+	 six sixth seven seventh eight eighth nine ninth ten tenth eleven eleventh twelve twelfth
+	 thirteen thirteenth fourteen fourteenth fifteen fifteenth sixteen sixteenth seventeen seventeenth
+	 eighteen eighteenth nineteen nineteenth twenty twentieth`) {
+		m[w] = true
+	}
+	return m
+}()
+
+// ordinalToken matches the digit ordinals ("1st", "21st") the function rewrites.
+var ordinalToken = regexp.MustCompile(`^[0-9]+(st|nd|rd|th)$`)
+
+func rewrittenByNormalize(w string) bool { return numberWords[w] || ordinalToken.MatchString(w) }
 
 // bookIdentifiers lists the normalized ISBN forms and ASIN of a book.
 func bookIdentifiers(b Book) []string {
