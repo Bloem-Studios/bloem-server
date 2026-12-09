@@ -36,6 +36,11 @@ notification is refused.
    files on disk.
 4. **Notifications.** When Bloem chooses who gets one, and again when it sends one
    that was waiting in the queue.
+5. **The Jellyfin listener.** Progressive streams, HLS playlists and segments, and
+   subtitles of a Jellyfin play session ask again on every request, so a play
+   negotiated before the organization lost the library stops at the next request
+   (`internal/jellycompat/bloem_delivery_guard.go`). Trickplay and font
+   attachments read the item under the current scope each time.
 
 A player that replays a stream address cannot add a sign-in header, so the
 address carries a short-lived **stream token**. Bloem works out the account and

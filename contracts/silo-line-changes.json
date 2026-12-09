@@ -1228,6 +1228,13 @@
   "internal/jellycompat/handlers_trickplay.go": {
    "func (h *PlaybackHandler) trickplayVersion(w http.ResponseWriter, r *http.Reques": "3d132cbcd74c806b"
   },
+  "internal/jellycompat/streams.go": {
+   "func (h *PlaybackHandler) HandleHLSManifest(w http.ResponseWriter, r *http.Reque": "5feb643a81a9f73b",
+   "func (h *PlaybackHandler) HandleHLSSegment(w http.ResponseWriter, r *http.Reques": "2ae7d5290cc73bdd",
+   "func (h *PlaybackHandler) HandleMasterManifest(w http.ResponseWriter, r *http.Re": "96428afbe1839b90",
+   "func (h *PlaybackHandler) HandleSubtitleStream(w http.ResponseWriter, r *http.Re": "99b503ee5e2511ef",
+   "func (h *PlaybackHandler) HandleVideoStream(w http.ResponseWriter, r *http.Reque": "f39d8e2af2441bbd"
+  },
   "internal/jellycompat/theme_songs.go": {
    "func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request)": "d2eddad6eed8ca79"
   },

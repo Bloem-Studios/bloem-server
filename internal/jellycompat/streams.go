@@ -620,6 +620,9 @@ func (h *PlaybackHandler) HandleVideoStream(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, "BadRequest", "Media source is required")
 		return
 	}
+	if !h.bloemSourceAllowedNow(w, r, session, source.FileID) { // Bloem: current library scope on every request (bloem_delivery_guard.go)
+		return
+	}
 	if staticRequest && source.ServerBitrateCapKbps > 0 && !source.SupportsDirectPlay {
 		writeError(w, http.StatusBadRequest, "PlaybackUnavailable", "This stream exceeds the server bitrate limit; this direct-play request cannot transcode it")
 		return
@@ -837,6 +840,9 @@ func (h *PlaybackHandler) HandleMasterManifest(w http.ResponseWriter, r *http.Re
 	}
 	if source == nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Media source is required")
+		return
+	}
+	if !h.bloemSourceAllowedNow(w, r, session, source.FileID) { // Bloem: current library scope on every request (bloem_delivery_guard.go)
 		return
 	}
 	if !validateCompatAudioV2RouteIdentity(w, r, playSession, source, routeID, mediaSourceID) {
@@ -1135,6 +1141,9 @@ func (h *PlaybackHandler) HandleHLSManifest(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, "BadRequest", "Media source is required")
 		return
 	}
+	if !h.bloemSourceAllowedNow(w, r, session, source.FileID) { // Bloem: current library scope on every request (bloem_delivery_guard.go)
+		return
+	}
 	if !validateCompatAudioV2RouteIdentity(w, r, playSession, source, chiURLParam(r, "id"), firstNonEmpty(r.URL.Query().Get("MediaSourceId"), r.URL.Query().Get("mediaSourceId"))) {
 		return
 	}
@@ -1208,6 +1217,9 @@ func (h *PlaybackHandler) HandleHLSSegment(w http.ResponseWriter, r *http.Reques
 	source := compatChildHLSSource(playSession, firstNonEmpty(r.URL.Query().Get("MediaSourceId"), r.URL.Query().Get("mediaSourceId")))
 	if source == nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "Media source is required")
+		return
+	}
+	if !h.bloemSourceAllowedNow(w, r, session, source.FileID) { // Bloem: current library scope on every request (bloem_delivery_guard.go)
 		return
 	}
 	if !validateCompatAudioV2RouteIdentity(w, r, playSession, source, chiURLParam(r, "id"), firstNonEmpty(r.URL.Query().Get("MediaSourceId"), r.URL.Query().Get("mediaSourceId"))) {
@@ -1619,6 +1631,9 @@ func (h *PlaybackHandler) HandleSubtitleStream(w http.ResponseWriter, r *http.Re
 	}
 	if err != nil || source == nil {
 		writeError(w, http.StatusNotFound, "NotFound", "Playback session not found")
+		return
+	}
+	if !h.bloemSourceAllowedNow(w, r, session, source.FileID) { // Bloem: current library scope on every request (bloem_delivery_guard.go)
 		return
 	}
 
