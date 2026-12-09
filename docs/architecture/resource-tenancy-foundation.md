@@ -6,10 +6,12 @@ rules, the checking queries and the rollback boundary are in the [For developers
 section.
 
 Every library and plugin in Bloem has an owner, and an organization may only use
-what it owns or what the platform has granted it. This page walks through who owns
+the libraries it owns or the platform has granted it. Plugins are different for now:
+every enabled plugin serves the whole server, whatever grants say (see
+[Plugins are server-wide](#plugins-are-server-wide)). This page walks through who owns
 what, how grants work, the starting set a new organization receives, what happens
-to a library added later, and why rolling back is limited once an organization owns
-something.
+to a library added later, what a member may change on a platform library, and why
+rolling back is limited once an organization owns something.
 
 ## Who owns a library
 
@@ -74,6 +76,29 @@ set. Nobody can use Silo's API to make an organization own something, and an
 organization's own library, made through native storage, never joins the starting
 set.
 
+## Plugins are server-wide
+
+Plugins have owners and grants in the database, but nothing checks the grants yet.
+Every member of every organization can reach an enabled plugin's pages, settings and
+events, whether or not their organization holds a grant for it. The grants are a
+record kept for later, not a boundary: don't rely on withholding a plugin from an
+organization. A plugin that must not serve some organizations has to check the
+viewer itself, or stay disabled.
+
+## What a member may change on a platform library
+
+Some things belong to a file itself, not to whoever watches it: the manual skip
+markers (intro, credits, recap, preview), the subtitle tracks stored for the file,
+and subtitle timing corrections. A platform library is one set of files shared by
+every organization granted it, so a change there reaches all of them.
+
+On a platform library only a platform administrator may set or clear manual skip
+markers, upload or delete a stored subtitle track, correct a subtitle's timing, or
+align a subtitle to the audio. Everyone else gets "permission denied". Members keep
+all of these on their own organization's libraries, as on a plain Silo server.
+Asking for an AI subtitle stays open to members on any library they can watch;
+a daily limit per account bounds AI translation.
+
 ## Checking and rolling back
 
 Read-only database queries confirm the rules: one platform owner, an owner for every
@@ -89,7 +114,7 @@ together with the database snapshot taken before the deployment.
 
 | Who | What they manage |
 | --- | --- |
-| Platform administrator | Platform libraries and plugins, and granting or revoking platform libraries for any organization. |
+| Platform administrator | Platform libraries and plugins, and granting or revoking platform libraries for any organization. Manual skip markers, stored subtitle tracks and subtitle timing on platform libraries. |
 | Organization administrator | Their organization's own libraries, through native storage. Suspending, restoring or withdrawing grants already made to their organization. |
 | Bloem itself | Granting the starting set to a new organization. Granting a new platform library to the default organization and adding it to the active version of the starting set. Taking a deleted library out of every version. |
 | Whoever runs the database | A new version of the starting set, and making it active. Taking a library out of the starting set without deleting it. There is no console screen for either. |
@@ -144,8 +169,27 @@ security.
 - Only one active or suspended entitlement may exist for an organization/root.
   Revoked rows remain as history.
 
-Repository checks enforce these invariants before OPA. OPA may narrow access, but it
-cannot manufacture an owner or entitlement.
+Repository checks enforce these invariants for libraries (`media_folder` roots)
+before OPA. OPA may narrow access, but it cannot manufacture an owner or entitlement.
+Plugin roots are the exception: nothing calls `RequireAccess` with
+`RootPluginInstallation`, and plugin settings, plugin-content pages and assets, event
+dispatch and notification channels select installations without an organization
+predicate. `plugin_availability` rows are bookkeeping, not an enforced boundary.
+
+### Shared per-file writes on platform libraries
+
+The v2 services that write per-file state are wrapped in `wireBloemV2`
+(`internal/api/bloem_shared_file_writes.go`): `Markers` (`SetMarkers`, `ClearMarker`),
+`SubtitleUploads`, `ViewerSubtitleDelete` and `SubtitleSync`
+(`RequestStoredSubtitleSync`, `SetStoredSubtitleTiming`, `StartSubtitleSync`,
+`SetSubtitleSyncTiming`). When the request has an organization and the target file's
+`media_folders.owner_id` is the platform owner
+(`resourcetenancy.Store.MediaFilePlatformOwned` / `StoredSubtitlePlatformOwned`), the
+write proceeds only for an acting admin whose account is a platform admin
+(`auth.PlatformAdminAuthorizer`); anyone else gets `403 permission_denied`. An item
+target is resolved to its file through the service's own read. Requests without an
+organization, and files of organization-owned libraries, are not checked. Provider
+subtitle downloads, AI subtitle jobs and cancelling an AI job are not wrapped.
 
 ### Default platform catalog
 
