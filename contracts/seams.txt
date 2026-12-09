@@ -230,6 +230,8 @@ internal/scanner/scanner.go  # also two Bloem hooks: the video walk takes .strm 
 internal/sections/fetcher.go
 internal/sections/types.go
 internal/server/frontend.go  # upstream candidate (2026-11-29 production audit): CSP frame-ancestors 'self' (clickjacking)
+internal/subtitles/ai/pgrepo.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: InsertJob counts a translate job's quota with translateQuotaCountSQL (quotaCountSQL, translate_budget.go) under the same per-user lock
+internal/subtitles/ai/service.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix: Enqueue refuses unregistered/private-use target languages and gives billable translate jobs a per-requester budget (translate_budget.go)
 internal/subtitles/ai/transcriber.go  # Chinese and Japanese cues: words joined without spaces, width counted in columns, 16-character lines, splits at clause marks; cues held 0.6 s after speech (holdCueEnds); candidate for a Silo upstream PR
 internal/taskmanager/tasks/cache_metadata_images.go  # upstream candidate (2026-11-29 production audit): the artwork ladder sweep rests 6 h after a pass with nothing to enqueue (bloem_ladder_idle.go)
 internal/taskmanager/tasks/cleanup_autoscan_events.go  # upstream candidate (2026-11-29 production audit): old finished scan runs are pruned with old autoscan events (bloem_scan_run_cleanup.go)

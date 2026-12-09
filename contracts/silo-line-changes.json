@@ -796,6 +796,12 @@
     "\t\"form-action 'self'\""
    ]
   },
+  "internal/subtitles/ai/pgrepo.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif err := tx.QueryRow(ctx, transcribeQuotaCountSQL, quota.UserID, quota.Since).Scan(&used); err != nil {"
+   ]
+  },
   "internal/trickplay/repository.go": {
    "kind": "lines",
    "lines": [
@@ -1362,6 +1368,9 @@
   },
   "internal/sections/fetcher.go": {
    "func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar": "80ed9dfd3536182d"
+  },
+  "internal/subtitles/ai/service.go": {
+   "func (s *Service) Enqueue(ctx context.Context, req JobRequest) (*Job, error) {": "c16afebb0a423954"
   },
   "internal/subtitles/ai/transcriber.go": {
    "func cuesFromWords(words []llm.TranscriptionWord, offsetSeconds float64) []Subti": "3411e19c50f343f8",

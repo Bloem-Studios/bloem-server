@@ -80,7 +80,7 @@ func (r *PgJobRepository) InsertJob(ctx context.Context, job *Job, quota *JobQuo
 		return fmt.Errorf("acquire transcription quota lock: %w", err)
 	}
 	var used int
-	if err := tx.QueryRow(ctx, transcribeQuotaCountSQL, quota.UserID, quota.Since).Scan(&used); err != nil {
+	if err := tx.QueryRow(ctx, quotaCountSQL(job.Kind), quota.UserID, quota.Since).Scan(&used); err != nil {
 		return fmt.Errorf("count transcribe jobs for quota: %w", err)
 	}
 	if used >= quota.Limit {
