@@ -2547,6 +2547,21 @@
         ],
         "type": "object"
       },
+      "BloemBookCatalogResolveInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "result_id": {
+            "description": "The result_id of a search or top-books result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id"
+        ],
+        "type": "object"
+      },
       "BloemCapabilities": {
         "additionalProperties": false,
         "properties": {
@@ -2647,6 +2662,10 @@
         "properties": {
           "author": {
             "description": "At most 500 bytes.",
+            "type": "string"
+          },
+          "catalog_result_id": {
+            "description": "A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an ebook result. An idempotent retry returns the original request even after the result expired.",
             "type": "string"
           },
           "isbn": {
@@ -9558,6 +9577,10 @@
             "description": "At most 500 bytes. Required when neither isbn nor asin is supplied.",
             "type": "string"
           },
+          "catalog_result_id": {
+            "description": "A result_id from the book catalog. When present, the server fills title, author, ISBN, ASIN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an audiobook result. An idempotent retry returns the original request even after the result expired.",
+            "type": "string"
+          },
           "isbn": {
             "description": "Valid ISBN-10 or ISBN-13; normalized to ISBN-13.",
             "type": "string"
@@ -10923,6 +10946,29 @@
         },
         "required": [
           "requests"
+        ],
+        "type": "object"
+      },
+      "Marks": {
+        "additionalProperties": false,
+        "properties": {
+          "in_library": {
+            "type": "boolean"
+          },
+          "library_item_id": {
+            "type": "string"
+          },
+          "requested_by_you": {
+            "type": "boolean"
+          },
+          "requested_here": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in_library",
+          "requested_here",
+          "requested_by_you"
         ],
         "type": "object"
       },
@@ -12697,6 +12743,9 @@
           "fulfilment": {
             "type": "string"
           },
+          "has_cover": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -12756,7 +12805,8 @@
           "fulfilment",
           "revision",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "has_cover"
         ],
         "type": "object"
       },
@@ -12773,6 +12823,63 @@
         "required": [
           "ok",
           "message"
+        ],
+        "type": "object"
+      },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "asin": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cover_url": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "duration_minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "marks": {
+            "$ref": "#/components/schemas/Marks"
+          },
+          "narrators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "result_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "result_id",
+          "kind",
+          "title",
+          "authors",
+          "marks"
         ],
         "type": "object"
       },
@@ -13053,6 +13160,25 @@
           "role_swaps",
           "state_exists",
           "warnings"
+        ],
+        "type": "object"
+      },
+      "SearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            },
+            "type": "array"
+          },
+          "sources_failed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "results",
+          "sources_failed"
         ],
         "type": "object"
       },
@@ -13856,6 +13982,40 @@
           "username",
           "watched_seconds",
           "plays"
+        ],
+        "type": "object"
+      },
+      "TopResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/TopSection"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "type": "object"
+      },
+      "TopSection": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "results"
         ],
         "type": "object"
       },
@@ -15507,6 +15667,104 @@
         ]
       }
     },
+    "/api/bloem/v2/admin/organization/book-requests/{id}/cover": {
+      "get": {
+        "description": "Requires an organization administrative-context token; platform-scoped contexts are refused. Same authority as the request queue; a request of another organization answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "operationId": "getBloemAdminBookRequestCover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, max-age=86400",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer matches its login session, membership, role or revisions."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "insufficient_organization_authority: the context is not organization-scoped (a platform context whose platform authority lapsed receives insufficient_platform_authority); organization_suspended: the organization is suspended."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the request is absent, its ID is not a UUID, or it is not an audiobook request in this organization. It is also returned when the request kept no cover or the cover could not be fetched."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. unavailable: cover downloads are busy (with Retry-After) or not configured."
+          }
+        },
+        "security": [
+          {
+            "bloemOrganizationContext": []
+          }
+        ],
+        "summary": "Serve the cover of an audiobook request in the organization.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/bloem/v2/admin/organization/book-requests/{id}/decline": {
       "post": {
         "description": "Requires an organization administrative-context token; platform-scoped contexts are refused. A matching expected_revision is required. Other organizations' requests return 404. Unknown JSON fields and extra bodies are rejected. Responses are private and no-store.",
@@ -16598,6 +16856,104 @@
           }
         ],
         "summary": "Approve a pending ebook request.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/bloem/v2/admin/organization/ebook-requests/{id}/cover": {
+      "get": {
+        "description": "Requires an organization administrative-context token; platform-scoped contexts are refused. Same authority as the request queue; a request of another organization answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "operationId": "getBloemAdminEbookRequestCover",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, max-age=86400",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer matches its login session, membership, role or revisions."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "insufficient_organization_authority: the context is not organization-scoped (a platform context whose platform authority lapsed receives insufficient_platform_authority); organization_suspended: the organization is suspended. request_forbidden: the organization is not the durable default organization, or the account or membership no longer qualifies."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the request is absent, its ID is not a UUID, or it is not an ebook request in this organization. It is also returned when the request kept no cover or the cover could not be fetched."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. unavailable: cover downloads are busy (with Retry-After) or not configured."
+          }
+        },
+        "security": [
+          {
+            "bloemOrganizationContext": []
+          }
+        ],
+        "summary": "Serve the cover of an ebook request in the organization.",
         "tags": [
           "requests"
         ]
@@ -48186,6 +48542,679 @@
         ]
       }
     },
+    "/api/bloem/v2/book-catalog/covers/{key}": {
+      "get": {
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "operationId": "getBloemBookCatalogCover",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The opaque key from a result's cover_url.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The opaque key from a result's cover_url.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, max-age=86400",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the key is unknown or expired, the catalog is turned off, or the cover could not be fetched."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Serve a search result's cover.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/bloem/v2/book-catalog/resolve": {
+      "post": {
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. To file the request, send the same result_id as catalog_result_id on the create route.",
+        "operationId": "resolveBloemBookCatalogResult",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BloemBookCatalogResolveInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value, or result_id is missing or over 128 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "catalog_result_expired: the result id is unknown or older than its cache entry; search again."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Resolve a picked result into the identifiers to request it with.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/bloem/v2/book-catalog/search": {
+      "get": {
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Results are merged across sources and capped at 20. A source that fails or answers too slowly is skipped; sources_failed is true only when every source failed and nothing was found.",
+        "operationId": "searchBloemBookCatalog",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Which request lane the viewer is searching for.",
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "description": "Which request lane the viewer is searching for.",
+              "enum": [
+                "ebook",
+                "audiobook"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Title, author or identifier to look for. Under 3 characters (after trimming) answers an empty list without searching and without counting toward the rate limit.",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Title, author or identifier to look for. Under 3 characters (after trimming) answers an empty list without searching and without counting toward the rate limit.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: kind is not ebook or audiobook, or q is longer than 200 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BloemNativeError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "the account made more than 30 searches in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Search outside catalogs for a book to request.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/bloem/v2/book-catalog/top": {
+      "get": {
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Sections are charts (the store's current top list), trending (Open Library) and popular_here (books at least 3 different accounts in the viewer's organization asked for in the last 90 days or read or listened to in the last 30 days; it never crosses organizations). A section that is empty or failed is left out.",
+        "operationId": "getBloemBookCatalogTop",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Which request lane the viewer is browsing for.",
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "description": "Which request lane the viewer is browsing for.",
+              "enum": [
+                "ebook",
+                "audiobook"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopResponse"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: kind is not ebook or audiobook."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List top books to request, by section.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/bloem/v2/book-requests": {
       "post": {
         "description": "Bloem-owned audiobook requests use a separate table and independent quota counters. Approval and quota values inherit current profile-group, membership/account and global request policy. A verified profile and current organization membership are required; hosted organizations may file requests. Ordinary callers can see or cancel only their own profile's requests in this organization. Approved requests stay approved/awaiting_fulfilment while no acquisition backend is configured. Library completion requires every supplied ISBN/ASIN to match one audiobook with a media-file row in an organization-accessible audiobook library; title-only matches and ebooks never fulfill an audiobook request. Catalog presence does not preflight filesystem or storage-provider liveness. Ebook request routes are not enabled by this capability. Responses are private and no-store. ISBN-10 is normalized to ISBN-13; ASIN is uppercased. A title plus author can be filed without identifiers and can be fulfilled manually. An identical Idempotency-Key replay returns HTTP 200 with the existing request, including after completion or withdrawal; changed normalized input returns 409. A different key for an active identity returns 409 without revealing another profile's request. Unknown JSON fields and extra bodies are rejected.",
@@ -48275,7 +49304,7 @@
                 }
               }
             },
-            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, or an Idempotency-Key that is not 16 to 128 characters without whitespace."
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an audiobook result."
           },
           "401": {
             "content": {
@@ -48315,7 +49344,7 @@
                 }
               }
             },
-            "description": "already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input."
+            "description": "already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again."
           },
           "429": {
             "content": {
@@ -49043,6 +50072,166 @@
         ]
       }
     },
+    "/api/bloem/v2/book-requests/{id}/cover": {
+      "get": {
+        "description": "The cover chosen from catalog search when this profile filed the request. Only the profile that filed it can read it; any other id answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "operationId": "getBloemBookRequestCover",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, max-age=86400",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the request is absent, its ID is not a UUID, or it is not this profile's audiobook request in this organization. It is also returned when the request kept no cover (has_cover is false) or the cover could not be fetched."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Serve the cover a audiobook request kept.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/bloem/v2/capabilities": {
       "get": {
         "description": "Public and always answers 200; no authentication, rate limit or tenant gate runs in front of it.",
@@ -49315,7 +50504,7 @@
                 }
               }
             },
-            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, or an Idempotency-Key that is not 16 to 128 characters without whitespace."
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result."
           },
           "401": {
             "content": {
@@ -49355,7 +50544,7 @@
                 }
               }
             },
-            "description": "already_requested: an active request for the same ISBN exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input."
+            "description": "already_requested: an active request for the same ISBN exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again."
           },
           "429": {
             "content": {
@@ -50078,6 +51267,166 @@
           }
         ],
         "summary": "Withdraw a pending or approved ebook request locally.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/bloem/v2/ebook-requests/{id}/cover": {
+      "get": {
+        "description": "The cover chosen from catalog search when this profile filed the request. Only the profile that filed it can read it; any other id answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "operationId": "getBloemEbookRequestCover",
+        "parameters": [
+          {
+            "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "description": "The acting profile, which must be verified in the authenticated account's current organization. Required.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PIN verification when required.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "description": "PIN verification when required.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, max-age=86400",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "bad_request: X-Profile-Id is required for this session."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: the current organization is not the durable default organization. Other 403 codes are as for the other ebook request routes."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "not_found: the selected profile does not exist for this account. not_found: the request is absent, its ID is not a UUID, or it is not this profile's ebook request in this organization. It is also returned when the request kept no cover (has_cover is false) or the cover could not be fetched."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                }
+              }
+            },
+            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Reset time as Unix seconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "internal_error: viewer access or the request store failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BloemNativeError"
+                }
+              }
+            },
+            "description": "service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Serve the cover a ebook request kept.",
         "tags": [
           "requests"
         ]

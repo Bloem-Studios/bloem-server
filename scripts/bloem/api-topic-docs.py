@@ -42,7 +42,7 @@ TOPICS = [
     ("requests", "Requests", "bloem-requests.md",
      [("Bloem request policy", "bloem-request-policy.md"), ("Audiobook requests", "bloem-audiobook-requests.md"),
       ("Ebook requests", "bloem-ebook-request-foundation.md")],
-     [r"^/(book|ebook)-requests(/|$)",
+     [r"^/(book|ebook)-requests(/|$)", r"^/book-catalog(/|$)",
       r"^/admin/organization/(audiobook-request-integrations|book-requests|ebook-request-integrations|"
       r"ebook-request-policy|ebook-requests)(/|$)"],
      "Bloem's audiobook and ebook request lanes: filing and reading requests, the organization queues, and "

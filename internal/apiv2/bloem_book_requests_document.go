@@ -177,9 +177,9 @@ func registerBloemBookRequestsDocument(reg *Registry) {
 	create := bloemChiDocumentOp(reg, "POST", "/book-requests", "createBloemBookRequest", "requests", "File an audiobook request.", "bearerAuth", 201)
 	create.Description = description + " ISBN-10 is normalized to ISBN-13; ASIN is uppercased. A title plus author can be filed without identifiers and can be fulfilled manually. An identical Idempotency-Key replay returns HTTP 200 with the existing request, including after completion or withdrawal; changed normalized input returns 409. A different key for an active identity returns 409 without revealing another profile's request. Unknown JSON fields and extra bodies are rejected."
 	bloemRequestDocViewer(reg, &create, map[int]string{
-		400: "invalid_request: " + bloemRequestBodyRule + "; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, or an Idempotency-Key that is not 16 to 128 characters without whitespace.",
+		400: "invalid_request: " + bloemRequestBodyRule + "; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an audiobook result.",
 		403: "request_forbidden: request policy (profile group, account limits or approval mode) does not let this profile file requests; requests_disabled: requests are disabled.",
-		409: "already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input.",
+		409: "already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again.",
 	}, "request_quota_exceeded: the independent audiobook quota is exhausted (plain native error);")
 	registerBloemChiDocument[BloemBookRequestCreateInput, BloemBookRequestOutput](reg, create)
 	bloemRequestDocReplay(reg, create.Path)
@@ -229,4 +229,5 @@ func bloemRequestDocCreateBody(reg *Registry) {
 	schema.Properties["isbn"].Description = "Valid ISBN-10 or ISBN-13; normalized to ISBN-13."
 	schema.Properties["asin"].Description = "Ten letters or digits; uppercased."
 	schema.Properties["note"].Description = "At most 2000 bytes."
+	schema.Properties["catalog_result_id"].Description = "A result_id from the book catalog. When present, the server fills title, author, ISBN, ASIN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an audiobook result. An idempotent retry returns the original request even after the result expired."
 }

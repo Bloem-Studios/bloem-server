@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -12,12 +13,16 @@ import (
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
+	"github.com/Silo-Server/silo-server/internal/bookcatalog"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
+	"github.com/Silo-Server/silo-server/internal/config"
 	evt "github.com/Silo-Server/silo-server/internal/events"
+	"github.com/Silo-Server/silo-server/internal/imagecache"
 	"github.com/Silo-Server/silo-server/internal/nativestorage"
 	"github.com/Silo-Server/silo-server/internal/notifications"
 	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/requests"
+	"github.com/Silo-Server/silo-server/internal/serversettings"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
 )
@@ -136,13 +141,74 @@ func newBloemBookRequests(deps Dependencies) *handlers.BloemBookRequestsHandler 
 	h.SetAudiobookAcquisition(service)
 	h.SetAudiobookRequestSetup(audiobookSetup)
 	h.SetEbookRequestSetup(setup)
+	h.SetBookCatalogBrowser(newBloemBookCatalog(deps))
+	// One fetcher bounds the cover downloads of every book route. The
+	// catalog poster fetcher the v2 router builds is not reachable from here.
+	h.SetCoverFetcher(imagecache.NewRemoteFetcher())
 	return h
+}
+
+// bloemBookCatalogSettings reads the catalog's platform settings on every
+// call, so an administrator's change takes effect at once. A missing or
+// unreadable setting falls back to its default.
+type bloemBookCatalogSettings struct {
+	repo *serversettings.ServerSettingsRepo
+}
+
+func (s bloemBookCatalogSettings) BookCatalogEnabled(ctx context.Context) bool {
+	value, err := s.repo.Get(ctx, config.BookCatalogEnabledSettingKey)
+	if err != nil || value == "" {
+		return true
+	}
+	return value == "true"
+}
+
+func (s bloemBookCatalogSettings) BookCatalogCountry(ctx context.Context) string {
+	value, err := s.repo.Get(ctx, config.BookCatalogCountrySettingKey)
+	if err != nil || value == "" {
+		return "us"
+	}
+	return value
+}
+
+// newBloemBookCatalogHTTPClient is dedicated to the outside book catalogs: its
+// own transport (nothing shared is mutated), a few idle connections per host
+// for the four hosts it talks to, and an overall cap above the 4 s per-source
+// budget the service enforces.
+func newBloemBookCatalogHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 10 * time.Second,
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          16,
+			MaxIdleConnsPerHost:   4,
+			MaxConnsPerHost:       8,
+			IdleConnTimeout:       60 * time.Second,
+			TLSHandshakeTimeout:   3 * time.Second,
+			ResponseHeaderTimeout: 4 * time.Second,
+		},
+	}
+}
+
+func newBloemBookCatalog(deps Dependencies) *bookcatalog.Service {
+	return bookcatalog.NewService(bookcatalog.Config{
+		HTTP:     newBloemBookCatalogHTTPClient(),
+		Redis:    deps.RedisClient,
+		Settings: bloemBookCatalogSettings{repo: serversettings.NewServerSettingsRepo(deps.DB)},
+		Marks:    bookcatalog.NewMarkRepo(deps.DB),
+		Popular:  bookcatalog.NewPopularRepo(deps.DB),
+	})
 }
 func mountBloemBookRequests(r chi.Router, h *handlers.BloemBookRequestsHandler, client bloemClientSurface, system *handlers.BloemSystemHandler) {
 	available := h != nil && client.auth != nil && client.tenant != nil && client.viewer != nil
 	if system != nil {
 		system.SetBookRequestsAvailable(available)
 		system.SetEbookRequestsAvailable(available && h.EbookRequests() != nil)
+		if available && h.HasBookCatalog() {
+			system.SetBookCatalogReadiness(h.BookCatalogEnabled)
+		}
 	}
 	if !available {
 		return
@@ -159,12 +225,20 @@ func mountBloemBookRequests(r chi.Router, h *handlers.BloemBookRequestsHandler, 
 		r.Get("/book-requests/mine", h.HandleMine)
 		r.Post("/book-requests", h.HandleCreate)
 		r.Get("/book-requests/{id}", h.HandleGet)
+		r.Get("/book-requests/{id}/cover", h.HandleCover)
+		if h.HasBookCatalog() {
+			r.Get("/book-catalog/search", h.HandleSearch)
+			r.Get("/book-catalog/top", h.HandleTop)
+			r.Post("/book-catalog/resolve", h.HandleResolve)
+			r.Get("/book-catalog/covers/{key}", h.HandleCatalogCover)
+		}
 		r.Post("/book-requests/{id}/cancel", h.HandleCancel)
 		if ebooks := h.EbookRequests(); ebooks != nil {
 			r.Get("/ebook-requests/capability", ebooks.HandleCapability)
 			r.Get("/ebook-requests/mine", ebooks.HandleMine)
 			r.Post("/ebook-requests", ebooks.HandleCreate)
 			r.Get("/ebook-requests/{id}", ebooks.HandleGet)
+			r.Get("/ebook-requests/{id}/cover", ebooks.HandleCover)
 			r.Post("/ebook-requests/{id}/cancel", ebooks.HandleCancel)
 		}
 	})
@@ -177,6 +251,7 @@ func mountBloemAdminBookRequests(r chi.Router, h *handlers.BloemBookRequestsHand
 		system.SetBookRequestConnectionAdminAvailable(h.ConnectionAdminAvailable())
 	}
 	r.Get("/organization/book-requests", h.HandleAdminList)
+	r.Get("/organization/book-requests/{id}/cover", h.HandleAdminCover)
 	r.Get("/organization/book-requests/acquisitions", h.HandleAudiobookAcquisitionList)
 	r.Get("/organization/book-requests/{id}/acquisition", h.HandleAudiobookAcquisition)
 	r.Post("/organization/book-requests/{id}/approve-candidate", h.HandleAudiobookCandidateApproval)
@@ -206,6 +281,7 @@ func mountBloemAdminBookRequests(r chi.Router, h *handlers.BloemBookRequestsHand
 	})
 	if ebooks := h.EbookRequests(); ebooks != nil {
 		r.Get("/organization/ebook-requests", ebooks.HandleAdminList)
+		r.Get("/organization/ebook-requests/{id}/cover", ebooks.HandleAdminCover)
 		r.Get("/organization/ebook-request-integrations", ebooks.HandleEbookIntegrationList)
 		r.Post("/organization/ebook-request-integrations", ebooks.HandleEbookIntegrationCreate)
 		r.Put("/organization/ebook-request-integrations/{id}/library", ebooks.HandleEbookIntegrationLibrary)

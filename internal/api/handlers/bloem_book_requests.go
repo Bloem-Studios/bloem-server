@@ -35,6 +35,7 @@ type BloemBookRequestsHandler struct {
 	acquisition    BloemAudiobookAcquisitionService
 	audiobookSetup BloemAudiobookRequestSetup
 	catalog        BookCatalog
+	browser        BookCatalogBrowser
 	covers         BookCoverFetcher
 }
 

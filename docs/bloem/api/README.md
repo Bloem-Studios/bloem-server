@@ -12,7 +12,7 @@ Every typed operation under `/api/bloem/v2`, grouped by the topics of Bloem's ex
 | --- | ---: | --- |
 | [Live TV](live-tv.md) | 34 | [bloem-live-tv.md](../../architecture/bloem-live-tv.md) |
 | [Storage sources](storage.md) | 44 | [bloem-storage-sources.md](../../architecture/bloem-storage-sources.md) |
-| [Requests](requests.md) | 33 | [bloem-requests.md](../../architecture/bloem-requests.md) |
+| [Requests](requests.md) | 41 | [bloem-requests.md](../../architecture/bloem-requests.md) |
 | [Plans and preview](plans.md) | 34 | [bloem-plans.md](../../architecture/bloem-plans.md) |
 | [Messages and promotions](messages.md) | 39 | [bloem-messages-and-promotions.md](../../architecture/bloem-messages-and-promotions.md) |
 | [Apps and clients](apps.md) | 17 | [bloem-apps.md](../../architecture/bloem-apps.md) |

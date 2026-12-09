@@ -191,6 +191,9 @@ func NewService(cfg Config) *Service {
 	return s
 }
 
+// Enabled reports whether the platform setting has the catalog on.
+func (s *Service) Enabled(ctx context.Context) bool { return s.enabled(ctx) }
+
 func (s *Service) enabled(ctx context.Context) bool {
 	return s.cfg.Settings == nil || s.cfg.Settings.BookCatalogEnabled(ctx)
 }

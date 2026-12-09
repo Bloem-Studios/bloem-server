@@ -643,6 +643,7 @@ public enum Bookrequests {
         public let isbn: String
         public let asin: String
         public let note: String
+        public let catalogResultId: String
 
         public enum CodingKeys: String, CodingKey {
             case title = "title"
@@ -650,6 +651,7 @@ public enum Bookrequests {
             case isbn = "isbn"
             case asin = "asin"
             case note = "note"
+            case catalogResultId = "catalog_result_id"
         }
 
         public init(
@@ -657,13 +659,15 @@ public enum Bookrequests {
             author: String,
             isbn: String = "",
             asin: String = "",
-            note: String = ""
+            note: String = "",
+            catalogResultId: String = ""
         ) {
             self.title = title
             self.author = author
             self.isbn = isbn
             self.asin = asin
             self.note = note
+            self.catalogResultId = catalogResultId
         }
 
         public init(from decoder: any Decoder) throws {
@@ -673,6 +677,7 @@ public enum Bookrequests {
             self.isbn = try container.decodeIfPresent(String.self, forKey: .isbn) ?? ""
             self.asin = try container.decodeIfPresent(String.self, forKey: .asin) ?? ""
             self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+            self.catalogResultId = try container.decodeIfPresent(String.self, forKey: .catalogResultId) ?? ""
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -682,6 +687,7 @@ public enum Bookrequests {
             try container.encode(self.isbn, forKey: .isbn)
             try container.encode(self.asin, forKey: .asin)
             try container.encode(self.note, forKey: .note)
+            try container.encode(self.catalogResultId, forKey: .catalogResultId)
         }
     }
 
@@ -983,6 +989,7 @@ public enum Bookrequests {
         public let createdAt: String
         public let updatedAt: String
         public let completedAt: String?
+        public let hasCover: Bool
 
         public enum CodingKeys: String, CodingKey {
             case id = "id"
@@ -1004,6 +1011,7 @@ public enum Bookrequests {
             case createdAt = "created_at"
             case updatedAt = "updated_at"
             case completedAt = "completed_at"
+            case hasCover = "has_cover"
         }
 
         public init(
@@ -1025,7 +1033,8 @@ public enum Bookrequests {
             revision: Int64 = 0,
             createdAt: String = "",
             updatedAt: String = "",
-            completedAt: String? = nil
+            completedAt: String? = nil,
+            hasCover: Bool = false
         ) {
             self.id = id
             self.organizationId = organizationId
@@ -1046,6 +1055,7 @@ public enum Bookrequests {
             self.createdAt = createdAt
             self.updatedAt = updatedAt
             self.completedAt = completedAt
+            self.hasCover = hasCover
         }
 
         public init(from decoder: any Decoder) throws {
@@ -1069,6 +1079,7 @@ public enum Bookrequests {
             self.createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
             self.updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
             self.completedAt = try container.decodeIfPresent(String.self, forKey: .completedAt)
+            self.hasCover = try container.decodeIfPresent(Bool.self, forKey: .hasCover) ?? false
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -1092,6 +1103,7 @@ public enum Bookrequests {
             try container.encode(self.createdAt, forKey: .createdAt)
             try container.encode(self.updatedAt, forKey: .updatedAt)
             try container.encodeIfPresent(self.completedAt, forKey: .completedAt)
+            try container.encode(self.hasCover, forKey: .hasCover)
         }
     }
 }

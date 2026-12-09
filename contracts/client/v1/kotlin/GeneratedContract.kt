@@ -12,7 +12,7 @@ public object GeneratedContract {
     public const val SERVER_REVISION: String = "43be4c9e0cb06499e69925c51305da0f1d307609"
     public const val GENERATOR_VERSION: Int = 1
     /** Digest of the normalised type graph; changes only when a wire shape changes. */
-    public const val CONTRACT_DIGEST: String = "sha256:1c50e562eef28dcc3002cc4d08cc6c64e06bc40f4e858a177364552f9f518dc5"
+    public const val CONTRACT_DIGEST: String = "sha256:915f42d63c863598d9e34b9823bda7f51d3f8c0e85b346c9b1ee7738801f2f92"
     /** Fully qualified class name → direction (request, response or both). */
     public val DIRECTION: Map<String, String> = mapOf(
         "org.bloemserver.bloem.contract.ambience.Assets" to "response",

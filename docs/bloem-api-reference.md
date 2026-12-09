@@ -365,7 +365,7 @@ Field notes:
   identify the embedded-web adapters below. `organization_invitation_links_v1` says the organization invitation create accepts Silo's `delivery: "link"`
   for an invitation without an address. Conditional tokens are appended only when the
   matching service is wired: `native_audiobook_presentations_v1` (native audio ready),
-  `audiobook_requests_v1`, `ebook_requests_v1`, `book_request_connection_admin_v1`,
+  `audiobook_requests_v1`, `ebook_requests_v1`, `book_request_connection_admin_v1`, `book_catalog_search_v1` (the book catalog routes are mounted and `bloem.book_catalog.enabled` is on),
   `seasonal_viewer_v1` (the fully wired authenticated native `/ambience` route),
   `playback_overlays_v1` (a campaign registry is wired), `promotions_viewer_v1` (the
   [campaign viewer routes](#campaign-viewer-routes) and their resolvers are wired) and

@@ -130,6 +130,7 @@ func registerBloemAll(reg *Registry) {
 	registerBloemStorefrontDocument(reg)
 	registerBloemNewArrivalsDocument(reg)
 	registerBloemBookRequestsDocument(reg)
+	registerBloemBookCatalogDocument(reg)
 	registerBloemAdminPushDocument(reg)
 	registerBloemStreamInsightsDocument(reg)
 	registerBloemAdminLiveActivitiesDocument(reg)

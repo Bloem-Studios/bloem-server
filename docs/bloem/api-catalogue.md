@@ -9,7 +9,7 @@ artifacts; it is not a complete router inventory or evidence of live deployment.
 | Surface | Typed operations | Contract and usage |
 | --- | ---: | --- |
 | Silo native `/api/v2` | 1099 | [OpenAPI](../../contracts/api/v2/openapi.json); [interactive viewer](overlays/api-docs.md) |
-| Bloem extensions `/api/bloem/v2` | 355 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
+| Bloem extensions `/api/bloem/v2` | 363 | [OpenAPI](../../contracts/api/bloem/v2/openapi.json); [wire reference](../bloem-api-reference.md) |
 
 OpenAPI documents typed operations, including separately described raw transports.
 The inventory also observes mount adapters and all-method chi handlers. A dispatcher
@@ -37,6 +37,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/admin/organization/book-requests/{id}/acquisition` | `getBloemAudiobookAcquisition` | Read an audiobook acquisition and its recent decisions. |
 | `POST /api/bloem/v2/admin/organization/book-requests/{id}/approve` | `approveBloemBookRequest` | Approve an audiobook request; keep it awaiting fulfillment. |
 | `POST /api/bloem/v2/admin/organization/book-requests/{id}/approve-candidate` | `approveBloemAudiobookCandidate` | Approve a held audiobook candidate for a new acquisition attempt. |
+| `GET /api/bloem/v2/admin/organization/book-requests/{id}/cover` | `getBloemAdminBookRequestCover` | Serve the cover of an audiobook request in the organization. |
 | `POST /api/bloem/v2/admin/organization/book-requests/{id}/decline` | `declineBloemBookRequest` | Decline a pending audiobook request and refund its quota slot. |
 | `POST /api/bloem/v2/admin/organization/book-requests/{id}/fulfil` | `fulfilBloemBookRequest` | Manually mark an audiobook request fulfilled. |
 | `POST /api/bloem/v2/admin/organization/book-requests/{id}/retry` | `retryBloemAudiobookAcquisition` | Retry or recover an audiobook acquisition. |
@@ -47,6 +48,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `PUT /api/bloem/v2/admin/organization/ebook-request-policy` | `setBloemEbookRequestPolicy` | Explicitly enable or disable ebook request admission and dispatch. |
 | `GET /api/bloem/v2/admin/organization/ebook-requests` | `listBloemAdminEbookRequests` | List ebook requests in the selected default organization. |
 | `POST /api/bloem/v2/admin/organization/ebook-requests/{id}/approve` | `approveBloemEbookRequest` | Approve a pending ebook request. |
+| `GET /api/bloem/v2/admin/organization/ebook-requests/{id}/cover` | `getBloemAdminEbookRequestCover` | Serve the cover of an ebook request in the organization. |
 | `POST /api/bloem/v2/admin/organization/ebook-requests/{id}/decline` | `declineBloemEbookRequest` | Decline a pending ebook request and refund its quota slot. |
 | `POST /api/bloem/v2/admin/organization/ebook-requests/{id}/retry` | `retryBloemEbookRequest` | Recover uncertain provider state or retry a safely failed ebook dispatch. |
 | `GET /api/bloem/v2/admin/organization/entitlement-cohorts` | `listBloemOrganizationEntitlementCohorts` | List safe entitlement cohort projections. |
@@ -311,11 +313,16 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/ambience` | `getBloemSeasonalViewer` | Read seasonal presentation for the current verified tenant viewer. |
 | `GET /api/bloem/v2/ambience/assets/{ref}` | `getBloemAmbienceAsset` | Serve uploaded seasonal and campaign artwork. |
 | `GET /api/bloem/v2/ambience/public` | `getBloemPublicAmbience` | List the active deployment-wide seasonal packs. |
+| `GET /api/bloem/v2/book-catalog/covers/{key}` | `getBloemBookCatalogCover` | Serve a search result's cover. |
+| `POST /api/bloem/v2/book-catalog/resolve` | `resolveBloemBookCatalogResult` | Resolve a picked result into the identifiers to request it with. |
+| `GET /api/bloem/v2/book-catalog/search` | `searchBloemBookCatalog` | Search outside catalogs for a book to request. |
+| `GET /api/bloem/v2/book-catalog/top` | `getBloemBookCatalogTop` | List top books to request, by section. |
 | `POST /api/bloem/v2/book-requests` | `createBloemBookRequest` | File an audiobook request. |
 | `GET /api/bloem/v2/book-requests/capability` | `getBloemBookRequestCapability` | Read audiobook request capability and current viewer policy. |
 | `GET /api/bloem/v2/book-requests/mine` | `listBloemBookRequests` | List this profile's audiobook requests in the current organization. |
 | `GET /api/bloem/v2/book-requests/{id}` | `getBloemBookRequest` | Read this profile's audiobook request. |
 | `POST /api/bloem/v2/book-requests/{id}/cancel` | `cancelBloemBookRequest` | Withdraw a pending or approved audiobook request. |
+| `GET /api/bloem/v2/book-requests/{id}/cover` | `getBloemBookRequestCover` | Serve the cover a audiobook request kept. |
 | `GET /api/bloem/v2/capabilities` | `getBloemCapabilities` | What this build supports, for a client deciding which surfaces to use. |
 | `GET /api/bloem/v2/catalog/items/{content_id}/collections` | `listBloemItemCollections` | The visible server collections that contain one item. Visibility matches the server collection list; smart collections are evaluated lazily and are not included. An item the viewer may not see answers 404. |
 | `POST /api/bloem/v2/ebook-requests` | `createBloemEbookRequest` | File an ISBN ebook request. |
@@ -323,6 +330,7 @@ security declaration and the wire reference before sending credentials or mutati
 | `GET /api/bloem/v2/ebook-requests/mine` | `listBloemEbookRequests` | List this profile's ebook request history. |
 | `GET /api/bloem/v2/ebook-requests/{id}` | `getBloemEbookRequest` | Read an ebook request owned by this profile. |
 | `POST /api/bloem/v2/ebook-requests/{id}/cancel` | `cancelBloemEbookRequest` | Withdraw a pending or approved ebook request locally. |
+| `GET /api/bloem/v2/ebook-requests/{id}/cover` | `getBloemEbookRequestCover` | Serve the cover a ebook request kept. |
 | `GET /api/bloem/v2/ebooks/{content_id}/export` | `exportBloemEbook` | Download an accessible ebook with a clean title-based attachment filename. Supports local and native-storage ebooks with Range/HEAD semantics. |
 | `GET /api/bloem/v2/livetv/admin/channels/health` | `listBloemLiveTVChannelHealth` | Read in-memory tune and probe health status for Live TV channels. |
 | `POST /api/bloem/v2/livetv/admin/channels/{id}/test` | `probeBloemLiveTVChannel` | Run a bounded upstream connectivity probe for a Live TV channel. |

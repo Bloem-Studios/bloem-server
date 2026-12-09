@@ -12,6 +12,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/apiv2"
+	"github.com/Silo-Server/silo-server/internal/bookcatalog"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
 	evt "github.com/Silo-Server/silo-server/internal/events"
 	"github.com/Silo-Server/silo-server/internal/orglive"
@@ -91,6 +92,7 @@ func mountedBookRequestOperations(t *testing.T) map[string]struct{} {
 	service := bookrequests.NewService(nil, nil)
 	h := handlers.NewBloemBookRequestsHandler(service, seasonalMountProfiles{})
 	h.SetEbookRequests(service)
+	h.SetBookCatalogBrowser(bookcatalog.NewService(bookcatalog.Config{}))
 	client := bloemClientSurface{
 		auth:   apimw.NewAuthMiddleware(seasonalMountTokens{}, seasonalMountSessions{}, nil, nil),
 		tenant: apimw.NewTenantMiddleware(seasonalMountTenant{}),
@@ -113,8 +115,8 @@ func mountedBookRequestOperations(t *testing.T) map[string]struct{} {
 
 func TestBookRequestDocumentMatchesMountedOperations(t *testing.T) {
 	mounted := mountedBookRequestOperations(t)
-	if len(mounted) != 33 {
-		t.Fatalf("book request operations=%d, want 33", len(mounted))
+	if len(mounted) != 41 {
+		t.Fatalf("book request operations=%d, want 41", len(mounted))
 	}
 	raw, err := apiv2.GenerateBloemOpenAPI()
 	if err != nil {
@@ -128,7 +130,7 @@ func TestBookRequestDocumentMatchesMountedOperations(t *testing.T) {
 	}
 	documented := map[string]struct{}{}
 	for path, item := range doc.Paths {
-		if !strings.Contains(path, "/book-requests") && !strings.Contains(path, "/ebook-request") && !strings.Contains(path, "/audiobook-request") {
+		if !strings.Contains(path, "/book-requests") && !strings.Contains(path, "/book-catalog") && !strings.Contains(path, "/ebook-request") && !strings.Contains(path, "/audiobook-request") {
 			continue
 		}
 		for method := range item {

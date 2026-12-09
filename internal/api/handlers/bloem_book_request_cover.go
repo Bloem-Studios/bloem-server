@@ -76,7 +76,13 @@ func (h *BloemBookRequestsHandler) serveCover(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusNotFound, "not_found", "Cover not found")
 		return
 	}
-	image, err := h.covers.Fetch(r.Context(), "book-request-cover:"+id, target)
+	h.writeCover(w, r, "book-request-cover:"+id, target)
+}
+
+// writeCover downloads an allowlisted cover and writes it with the headers
+// every cover route shares.
+func (h *BloemBookRequestsHandler) writeCover(w http.ResponseWriter, r *http.Request, fetchKey, target string) {
+	image, err := h.covers.Fetch(r.Context(), fetchKey, target)
 	switch {
 	case errors.Is(err, imagecache.ErrRemoteBusy):
 		w.Header().Set("Retry-After", "5")
@@ -86,7 +92,7 @@ func (h *BloemBookRequestsHandler) serveCover(w http.ResponseWriter, r *http.Req
 		// A refused address, an upstream failure and a body that is not an
 		// image all read the same, so the answer cannot map the network.
 		if r.Context().Err() == nil {
-			slog.InfoContext(r.Context(), "book request cover fetch failed", slog.String("request_id", id))
+			slog.InfoContext(r.Context(), "book cover fetch failed", slog.String("cover", fetchKey))
 		}
 		writeError(w, http.StatusNotFound, "not_found", "Cover not found")
 		return

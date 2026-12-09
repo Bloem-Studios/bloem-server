@@ -34,6 +34,9 @@ type BloemSystemHandler struct {
 	ebookRequests              bool
 	bookRequestConnectionAdmin bool
 	nativeAudioReadiness       func(context.Context) bool
+	// bookCatalogReady reports whether the book catalog routes are mounted and
+	// the platform setting has the catalog on. Nil means not mounted.
+	bookCatalogReady func(context.Context) bool
 	// adminPushReady reports whether the admin push routes are mounted and the
 	// operator has push delivery on. Nil means the routes are not mounted.
 	adminPushReady func(context.Context) bool
@@ -245,6 +248,9 @@ func (h *BloemSystemHandler) HandleCapabilities(w http.ResponseWriter, request *
 	if h.ebookRequests {
 		featureTokens = append(featureTokens, "ebook_requests_v1")
 	}
+	if h.bookCatalogReady != nil && h.bookCatalogReady(request.Context()) {
+		featureTokens = append(featureTokens, "book_catalog_search_v1")
+	}
 	if h.bookRequestConnectionAdmin {
 		featureTokens = append(featureTokens, "book_request_connection_admin_v1")
 	}
@@ -372,6 +378,12 @@ func (h *BloemSystemHandler) SetAdminPushReadiness(ready func(context.Context) b
 // the operator's switch takes effect at once.
 func (h *BloemSystemHandler) SetAdminLiveActivitiesReadiness(ready func(context.Context) bool) {
 	h.adminLiveReady = ready
+}
+
+// SetBookCatalogReadiness advertises book_catalog_search_v1 while ready reports
+// true. It is asked on every probe, so the platform setting takes effect at once.
+func (h *BloemSystemHandler) SetBookCatalogReadiness(ready func(context.Context) bool) {
+	h.bookCatalogReady = ready
 }
 
 // SetNativeAudioReadiness advertises only the composed native audio service.

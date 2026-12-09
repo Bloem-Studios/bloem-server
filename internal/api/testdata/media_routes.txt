@@ -1230,6 +1230,7 @@ POST /api/bloem/v2/admin/organization/book-requests/{id}/accept-download	non-med
 GET /api/bloem/v2/admin/organization/book-requests/{id}/acquisition	non-media
 POST /api/bloem/v2/admin/organization/book-requests/{id}/approve	non-media
 POST /api/bloem/v2/admin/organization/book-requests/{id}/approve-candidate	non-media
+GET /api/bloem/v2/admin/organization/book-requests/{id}/cover	non-media
 POST /api/bloem/v2/admin/organization/book-requests/{id}/decline	non-media
 POST /api/bloem/v2/admin/organization/book-requests/{id}/fulfil	non-media
 POST /api/bloem/v2/admin/organization/book-requests/{id}/retry	non-media
@@ -1240,6 +1241,7 @@ POST /api/bloem/v2/admin/organization/ebook-request-integrations/{id}/test	non-m
 PUT /api/bloem/v2/admin/organization/ebook-request-policy	non-media
 GET /api/bloem/v2/admin/organization/ebook-requests	non-media
 POST /api/bloem/v2/admin/organization/ebook-requests/{id}/approve	non-media
+GET /api/bloem/v2/admin/organization/ebook-requests/{id}/cover	non-media
 POST /api/bloem/v2/admin/organization/ebook-requests/{id}/decline	non-media
 POST /api/bloem/v2/admin/organization/ebook-requests/{id}/retry	non-media
 GET /api/bloem/v2/admin/organization/entitlement-cohorts	non-media

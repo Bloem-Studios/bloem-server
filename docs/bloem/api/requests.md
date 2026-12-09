@@ -13,7 +13,7 @@ For the plain-language picture, read the [Requests explainer](../../architecture
 - [Audiobook requests](../../architecture/bloem-audiobook-requests.md)
 - [Ebook requests](../../architecture/bloem-ebook-request-foundation.md)
 
-## Operations (33)
+## Operations (41)
 
 | Method and path | Summary |
 | --- | --- |
@@ -28,6 +28,7 @@ For the plain-language picture, read the [Requests explainer](../../architecture
 | [`GET /api/bloem/v2/admin/organization/book-requests/{id}/acquisition`](#get-apibloemv2adminorganizationbook-requestsidacquisition) | Read an audiobook acquisition and its recent decisions. |
 | [`POST /api/bloem/v2/admin/organization/book-requests/{id}/approve`](#post-apibloemv2adminorganizationbook-requestsidapprove) | Approve an audiobook request; keep it awaiting fulfillment. |
 | [`POST /api/bloem/v2/admin/organization/book-requests/{id}/approve-candidate`](#post-apibloemv2adminorganizationbook-requestsidapprove-candidate) | Approve a held audiobook candidate for a new acquisition attempt. |
+| [`GET /api/bloem/v2/admin/organization/book-requests/{id}/cover`](#get-apibloemv2adminorganizationbook-requestsidcover) | Serve the cover of an audiobook request in the organization. |
 | [`POST /api/bloem/v2/admin/organization/book-requests/{id}/decline`](#post-apibloemv2adminorganizationbook-requestsiddecline) | Decline a pending audiobook request and refund its quota slot. |
 | [`POST /api/bloem/v2/admin/organization/book-requests/{id}/fulfil`](#post-apibloemv2adminorganizationbook-requestsidfulfil) | Manually mark an audiobook request fulfilled. |
 | [`POST /api/bloem/v2/admin/organization/book-requests/{id}/retry`](#post-apibloemv2adminorganizationbook-requestsidretry) | Retry or recover an audiobook acquisition. |
@@ -38,18 +39,25 @@ For the plain-language picture, read the [Requests explainer](../../architecture
 | [`PUT /api/bloem/v2/admin/organization/ebook-request-policy`](#put-apibloemv2adminorganizationebook-request-policy) | Explicitly enable or disable ebook request admission and dispatch. |
 | [`GET /api/bloem/v2/admin/organization/ebook-requests`](#get-apibloemv2adminorganizationebook-requests) | List ebook requests in the selected default organization. |
 | [`POST /api/bloem/v2/admin/organization/ebook-requests/{id}/approve`](#post-apibloemv2adminorganizationebook-requestsidapprove) | Approve a pending ebook request. |
+| [`GET /api/bloem/v2/admin/organization/ebook-requests/{id}/cover`](#get-apibloemv2adminorganizationebook-requestsidcover) | Serve the cover of an ebook request in the organization. |
 | [`POST /api/bloem/v2/admin/organization/ebook-requests/{id}/decline`](#post-apibloemv2adminorganizationebook-requestsiddecline) | Decline a pending ebook request and refund its quota slot. |
 | [`POST /api/bloem/v2/admin/organization/ebook-requests/{id}/retry`](#post-apibloemv2adminorganizationebook-requestsidretry) | Recover uncertain provider state or retry a safely failed ebook dispatch. |
+| [`GET /api/bloem/v2/book-catalog/covers/{key}`](#get-apibloemv2book-catalogcoverskey) | Serve a search result's cover. |
+| [`POST /api/bloem/v2/book-catalog/resolve`](#post-apibloemv2book-catalogresolve) | Resolve a picked result into the identifiers to request it with. |
+| [`GET /api/bloem/v2/book-catalog/search`](#get-apibloemv2book-catalogsearch) | Search outside catalogs for a book to request. |
+| [`GET /api/bloem/v2/book-catalog/top`](#get-apibloemv2book-catalogtop) | List top books to request, by section. |
 | [`POST /api/bloem/v2/book-requests`](#post-apibloemv2book-requests) | File an audiobook request. |
 | [`GET /api/bloem/v2/book-requests/capability`](#get-apibloemv2book-requestscapability) | Read audiobook request capability and current viewer policy. |
 | [`GET /api/bloem/v2/book-requests/mine`](#get-apibloemv2book-requestsmine) | List this profile's audiobook requests in the current organization. |
 | [`GET /api/bloem/v2/book-requests/{id}`](#get-apibloemv2book-requestsid) | Read this profile's audiobook request. |
 | [`POST /api/bloem/v2/book-requests/{id}/cancel`](#post-apibloemv2book-requestsidcancel) | Withdraw a pending or approved audiobook request. |
+| [`GET /api/bloem/v2/book-requests/{id}/cover`](#get-apibloemv2book-requestsidcover) | Serve the cover a audiobook request kept. |
 | [`POST /api/bloem/v2/ebook-requests`](#post-apibloemv2ebook-requests) | File an ISBN ebook request. |
 | [`GET /api/bloem/v2/ebook-requests/capability`](#get-apibloemv2ebook-requestscapability) | Read ebook request capability and current viewer policy. |
 | [`GET /api/bloem/v2/ebook-requests/mine`](#get-apibloemv2ebook-requestsmine) | List this profile's ebook request history. |
 | [`GET /api/bloem/v2/ebook-requests/{id}`](#get-apibloemv2ebook-requestsid) | Read an ebook request owned by this profile. |
 | [`POST /api/bloem/v2/ebook-requests/{id}/cancel`](#post-apibloemv2ebook-requestsidcancel) | Withdraw a pending or approved ebook request locally. |
+| [`GET /api/bloem/v2/ebook-requests/{id}/cover`](#get-apibloemv2ebook-requestsidcover) | Serve the cover a ebook request kept. |
 
 ## Reference
 
@@ -310,6 +318,28 @@ Request body (required, `application/json`): [`AudiobookCandidateApproval`](#aud
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. |
 
+### `GET /api/bloem/v2/admin/organization/book-requests/{id}/cover`
+
+Serve the cover of an audiobook request in the organization.
+
+Operation ID: `getBloemAdminBookRequestCover`.
+Credentials: `bloemOrganizationContext`.
+
+Requires an organization administrative-context token; platform-scoped contexts are refused. Same authority as the request queue; a request of another organization answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `image/*` string (binary) | The image bytes. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer matches its login session, membership, role or revisions. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_organization_authority: the context is not organization-scoped (a platform context whose platform authority lapsed receives insufficient_platform_authority); organization_suspended: the organization is suspended. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the request is absent, its ID is not a UUID, or it is not an audiobook request in this organization. It is also returned when the request kept no cover or the cover could not be fetched. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. unavailable: cover downloads are busy (with Retry-After) or not configured. |
+
 ### `POST /api/bloem/v2/admin/organization/book-requests/{id}/decline`
 
 Decline a pending audiobook request and refund its quota slot.
@@ -541,6 +571,28 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. |
 
+### `GET /api/bloem/v2/admin/organization/ebook-requests/{id}/cover`
+
+Serve the cover of an ebook request in the organization.
+
+Operation ID: `getBloemAdminEbookRequestCover`.
+Credentials: `bloemOrganizationContext`.
+
+Requires an organization administrative-context token; platform-scoped contexts are refused. Same authority as the request queue; a request of another organization answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `image/*` string (binary) | The image bytes. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_session_required or authorization_state_stale: the administrative context is missing, invalid or no longer matches its login session, membership, role or revisions. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_organization_authority: the context is not organization-scoped (a platform context whose platform authority lapsed receives insufficient_platform_authority); organization_suspended: the organization is suspended. request_forbidden: the organization is not the durable default organization, or the account or membership no longer qualifies. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the request is absent, its ID is not a UUID, or it is not an ebook request in this organization. It is also returned when the request kept no cover or the cover could not be fetched. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. unavailable: cover downloads are busy (with Retry-After) or not configured. |
+
 ### `POST /api/bloem/v2/admin/organization/ebook-requests/{id}/decline`
 
 Decline a pending ebook request and refund its quota slot.
@@ -593,6 +645,113 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | tenant_unavailable: administrative authority could not be checked; unavailable: the request service is not configured. |
 
+### `GET /api/bloem/v2/book-catalog/covers/{key}`
+
+Serve a search result's cover.
+
+Operation ID: `getBloemBookCatalogCover`.
+Credentials: `bearerAuth`.
+
+The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+| `key` | path | string | yes | The opaque key from a result's cover_url. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `image/*` string (binary) | The image bytes. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the key is unknown or expired, the catalog is turned off, or the cover could not be fetched. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured. |
+
+### `POST /api/bloem/v2/book-catalog/resolve`
+
+Resolve a picked result into the identifiers to request it with.
+
+Operation ID: `resolveBloemBookCatalogResult`.
+Credentials: `bearerAuth`.
+
+The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. To file the request, send the same result_id as catalog_result_id on the create route.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+
+Request body (required, `application/json`): [`BloemBookCatalogResolveInputBody`](#bloembookcatalogresolveinputbody).
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`Result`](#result) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value, or result_id is missing or over 128 characters. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted. |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | catalog_result_expired: the result id is unknown or older than its cache entry; search again. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
+
+### `GET /api/bloem/v2/book-catalog/search`
+
+Search outside catalogs for a book to request.
+
+Operation ID: `searchBloemBookCatalog`.
+Credentials: `bearerAuth`.
+
+The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Results are merged across sources and capped at 20. A source that fails or answers too slowly is skipped; sources_failed is true only when every source failed and nothing was found.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+| `kind` | query | string: `ebook`, `audiobook` | yes | Which request lane the viewer is searching for. |
+| `q` | query | string |  | Title, author or identifier to look for. Under 3 characters (after trimming) answers an empty list without searching and without counting toward the rate limit. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`SearchResponse`](#searchresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: kind is not ebook or audiobook, or q is longer than 200 characters. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted. |
+| 429 | [`BloemNativeError`](README.md#bloemnativeerror) or [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | the account made more than 30 searches in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
+
+### `GET /api/bloem/v2/book-catalog/top`
+
+List top books to request, by section.
+
+Operation ID: `getBloemBookCatalogTop`.
+Credentials: `bearerAuth`.
+
+The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid for about ten minutes. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Sections are charts (the store's current top list), trending (Open Library) and popular_here (books at least 3 different accounts in the viewer's organization asked for in the last 90 days or read or listened to in the last 30 days; it never crosses organizations). A section that is empty or failed is left out.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+| `kind` | query | string: `ebook`, `audiobook` | yes | Which request lane the viewer is browsing for. |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | [`TopResponse`](#topresponse) | OK |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: kind is not ebook or audiobook. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: kind=ebook for a profile whose organization cannot use the ebook lane (ebook requests are limited to the default organization), the same answer as the ebook request routes. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the catalog is turned off, or kind=ebook was asked where the ebook lane is not mounted. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
+
 ### `POST /api/bloem/v2/book-requests`
 
 File an audiobook request.
@@ -614,11 +773,11 @@ Request body (required, `application/json`): [`CreateInput`](#createinput).
 | --- | --- | --- |
 | 200 | [`Request`](#request) | The Idempotency-Key was already used for the same normalized input; the existing request is returned unchanged. |
 | 201 | [`Request`](#request) | A new request was filed. |
-| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, or an Idempotency-Key that is not 16 to 128 characters without whitespace. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value; a missing title, a title or author over 500 bytes, a note over 2000 bytes, an invalid ISBN or ASIN, no author when neither identifier is given, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an audiobook result. |
 | 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: request policy (profile group, account limits or approval mode) does not let this profile file requests; requests_disabled: requests are disabled. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. |
-| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input. |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | already_requested: an active request for the same ISBN, ASIN or title and author exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again. |
 | 429 | [`BloemNativeError`](README.md#bloemnativeerror) or [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | request_quota_exceeded: the independent audiobook quota is exhausted (plain native error); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
@@ -730,6 +889,32 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
 
+### `GET /api/bloem/v2/book-requests/{id}/cover`
+
+Serve the cover a audiobook request kept.
+
+Operation ID: `getBloemBookRequestCover`.
+Credentials: `bearerAuth`.
+
+The cover chosen from catalog search when this profile filed the request. Only the profile that filed it can read it; any other id answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `image/*` string (binary) | The image bytes. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the request is absent, its ID is not a UUID, or it is not this profile's audiobook request in this organization. It is also returned when the request kept no cover (has_cover is false) or the cover could not be fetched. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured. |
+
 ### `POST /api/bloem/v2/ebook-requests`
 
 File an ISBN ebook request.
@@ -751,11 +936,11 @@ Request body (required, `application/json`): [`BloemEbookRequestCreateInputBody`
 | --- | --- | --- |
 | 200 | [`Request`](#request) | The Idempotency-Key was already used for the same normalized input; the existing request is returned unchanged. |
 | 201 | [`Request`](#request) | A new request was filed. |
-| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, or an Idempotency-Key that is not 16 to 128 characters without whitespace. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result. |
 | 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
 | 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: the current organization is not the durable default organization, or the account, membership or profile no longer qualifies. It is also returned when request policy (profile group, account limits or approval mode) does not let this profile file requests; requests_disabled: ebook requests are opted out or requests are disabled. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. |
-| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | already_requested: an active request for the same ISBN exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input. |
+| 409 | [`BloemNativeError`](README.md#bloemnativeerror) | already_requested: an active request for the same ISBN exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again. |
 | 429 | [`BloemNativeError`](README.md#bloemnativeerror) or [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | request_quota_exceeded: the independent ebook quota is exhausted (plain native error); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
@@ -866,6 +1051,32 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
 | 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. |
+
+### `GET /api/bloem/v2/ebook-requests/{id}/cover`
+
+Serve the cover a ebook request kept.
+
+Operation ID: `getBloemEbookRequestCover`.
+Credentials: `bearerAuth`.
+
+The cover chosen from catalog search when this profile filed the request. Only the profile that filed it can read it; any other id answers 404. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The acting profile, which must be verified in the authenticated account's current organization. Required. |
+| `X-Profile-Token` | header | string |  | PIN verification when required. |
+| `id` | path | string (uuid) | yes |  |
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `image/*` string (binary) | The image bytes. |
+| 400 | [`BloemNativeError`](README.md#bloemnativeerror) | bad_request: X-Profile-Id is required for this session. |
+| 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized, tenant_session_required or authorization_state_stale: the bearer credential is missing, invalid, revoked or no longer current. On the preview host, account and API-key credentials are refused with code preview_host. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | viewer_required: no verified profile in an active organization membership, or the profile belongs to another organization; profile_unverified: PIN proof is missing or invalid. The credential and tenant gates may also return forbidden (with code preview_only for a preview principal), password_change_required or organization_suspended. request_forbidden: the current organization is not the durable default organization. Other 403 codes are as for the other ebook request routes. |
+| 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected profile does not exist for this account. not_found: the request is absent, its ID is not a UUID, or it is not this profile's ebook request in this organization. It is also returned when the request kept no cover (has_cover is false) or the cover could not be fetched. |
+| 429 | [`BloemNativeRateLimitError`](#bloemnativeratelimiterror) | rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only. |
+| 500 | [`BloemNativeError`](README.md#bloemnativeerror) | internal_error: viewer access or the request store failed. |
+| 503 | [`BloemNativeError`](README.md#bloemnativeerror) | service_unavailable, tenant_unavailable or unavailable: the credential, tenant, viewer policy or request service could not be checked; retry later. unavailable: cover downloads are busy (with Retry-After) or not configured. |
 
 ## Schemas
 
@@ -1007,11 +1218,18 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `download_roots` | array of string | yes | Local download directories within the selected library's filesystem paths. |
 | `library_id` | integer (int64) | yes | Eligible audiobook library; zero clears the binding. |
 
+### BloemBookCatalogResolveInputBody
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `result_id` | string | yes | The result_id of a search or top-books result. |
+
 ### BloemEbookRequestCreateInputBody
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `author` | string |  | At most 500 bytes. |
+| `catalog_result_id` | string |  | A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an ebook result. An idempotent retry returns the original request even after the result expired. |
 | `isbn` | string | yes | Valid ISBN-10 or ISBN-13; normalized to canonical ISBN-13. |
 | `note` | string |  | At most 2000 bytes. |
 | `title` | string | yes | Trimmed; at most 500 bytes. |
@@ -1053,6 +1271,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | --- | --- | --- | --- |
 | `asin` | string |  | Ten letters or digits; uppercased. |
 | `author` | string |  | At most 500 bytes. Required when neither isbn nor asin is supplied. |
+| `catalog_result_id` | string |  | A result_id from the book catalog. When present, the server fills title, author, ISBN, ASIN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an audiobook result. An idempotent retry returns the original request even after the result expired. |
 | `isbn` | string |  | Valid ISBN-10 or ISBN-13; normalized to ISBN-13. |
 | `note` | string |  | At most 2000 bytes. |
 | `title` | string | yes | Trimmed; 1 to 500 bytes. |
@@ -1153,6 +1372,15 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | --- | --- | --- | --- |
 | `requests` | array of [`Request`](#request) | yes |  |
 
+### Marks
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `in_library` | boolean | yes |  |
+| `library_item_id` | string |  |  |
+| `requested_by_you` | boolean | yes |  |
+| `requested_here` | boolean | yes |  |
+
 ### Request
 
 | Field | Type | Required | Description |
@@ -1162,6 +1390,7 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | `completed_at` | string (date-time) |  |  |
 | `created_at` | string (date-time) | yes |  |
 | `fulfilment` | string | yes |  |
+| `has_cover` | boolean | yes |  |
 | `id` | string | yes |  |
 | `isbn` | string |  |  |
 | `library_content_id` | string |  |  |
@@ -1183,3 +1412,40 @@ Request body (required, `application/json`): [`ActionInput`](#actioninput).
 | --- | --- | --- | --- |
 | `message` | string | yes |  |
 | `ok` | boolean | yes |  |
+
+### Result
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asin` | string |  |  |
+| `authors` | array of string | yes |  |
+| `cover_url` | string |  |  |
+| `description` | string |  |  |
+| `duration_minutes` | integer (int64) |  |  |
+| `isbn` | string |  |  |
+| `kind` | string | yes |  |
+| `marks` | [`Marks`](#marks) | yes |  |
+| `narrators` | array of string |  |  |
+| `result_id` | string | yes |  |
+| `title` | string | yes |  |
+| `year` | integer (int64) |  |  |
+
+### SearchResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `results` | array of [`Result`](#result) | yes |  |
+| `sources_failed` | boolean | yes |  |
+
+### TopResponse
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sections` | array of [`TopSection`](#topsection) | yes |  |
+
+### TopSection
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `results` | array of [`Result`](#result) | yes |  |

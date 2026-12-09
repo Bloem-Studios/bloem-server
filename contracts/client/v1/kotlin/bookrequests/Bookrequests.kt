@@ -221,6 +221,8 @@ public data class CreateInput(
     public val asin: String = "",
     @SerialName("note")
     public val note: String = "",
+    @SerialName("catalog_result_id")
+    public val catalogResultId: String = "",
 )
 
 /** Wire type `internal/bookrequests.DecisionAI`. Direction: response. Dialect: bloem. Gate: audiobook_requests_v1. */
@@ -347,4 +349,6 @@ public data class Request(
     public val updatedAt: String = "",
     @SerialName("completed_at")
     public val completedAt: String? = null,
+    @SerialName("has_cover")
+    public val hasCover: Boolean = false,
 )
