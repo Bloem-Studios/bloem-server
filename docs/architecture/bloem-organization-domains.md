@@ -47,7 +47,9 @@ Invitations and password-reset emails carry the organization's own name, and the
 links point at its primary domain. An organization without a domain gets links to
 the server's public address. An invitation follows the organization of the
 administrator who sends it; a password reset that someone asks for themselves
-follows the address they asked on.
+follows the organization of the account it is for, whichever address they asked on.
+Asking on another organization's address still sends the email, with a link on the
+account's own organization's address, and the answer is the same either way.
 
 ## Signing in at the wrong address
 

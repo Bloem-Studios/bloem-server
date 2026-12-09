@@ -1379,6 +1379,9 @@
   "internal/opslog/cleanup.go": {
    "func CleanupOnce(ctx context.Context, pool *pgxpool.Pool, store SettingsStore, p": "6a145f9ca577ac32"
   },
+  "internal/passwordreset/service.go": {
+   "func (s *Service) sendRequested(ctx context.Context, login string) error {": "bc3cc9527f5ea5f9"
+  },
   "internal/playback/copy_seek_anchor.go": {
    "func ResolveCopySeekAnchor(": "c20a7fe8abee14ef"
   },

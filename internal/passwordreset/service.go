@@ -303,6 +303,9 @@ func (s *Service) sendRequested(ctx context.Context, login string) error {
 	if _, err := auth.ValidateEmail(user.Email); errors.Is(err, auth.ErrInvalidEmail) {
 		return nil
 	}
+	if ctx, err = s.bloemAccountLinkContext(ctx, user.ID); err != nil { // Bloem: link host and branding follow the account's organization (bloem_account_link.go)
+		return err
+	}
 	linkBase := s.linkBase(ctx)
 	if linkBase == "" {
 		return ErrNoLinkBase

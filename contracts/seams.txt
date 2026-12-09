@@ -204,6 +204,7 @@ internal/notifications/webhook_payload_discord.go
 internal/notifications/webhook_payload_generic.go
 internal/notifications/webpush_sender.go
 internal/opslog/cleanup.go
+internal/passwordreset/service.go  # temporary: security fix (2026-12-09 audit), one added line in sendRequested: a self-requested reset link and its branding follow the account's own organization, not the domain the request arrived on (bloem_account_link.go, bloem_account_link_test.go)
 internal/playback/copy_seek_anchor.go  # three hook lines (S4): a copy seek anchor for a context-scoped input comes from its host's pinned source (bloem_context_media.go); Jellyfin HLS copy seeks of native-storage files, approved 2026-11-12, generic enough to offer Silo with S2/S3
 internal/playback/directplay.go  # three hook lines (S2): direct play hands a context-scoped input to its host (bloem_context_media.go); Jellyfin direct play of native-storage files, approved 2026-11-12, generic enough to offer Silo with S3/S4
 internal/playback/gpudetect.go
