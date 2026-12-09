@@ -107,7 +107,7 @@ the link are the administrator's.
 | Who | What they manage |
 | --- | --- |
 | Platform administrator | Plans and their revisions, applying them to direct accounts and organizations, bulk moves, the preview's settings and libraries, the upgrade prompt. |
-| Organization administrator | Moving their own organization's people between plans and cohorts, with the same preview and confirmation. |
+| Organization administrator | Moving their own organization's people between plans and cohorts, with the same preview and confirmation. The move keeps the account's own limits (streams, transcodes, downloads, libraries, profiles) that the platform or the storefront set, such as a household login's share; only a platform administrator's move clears them. |
 | The storefront | Creating accounts and reseller organizations on a plan, moving an account to another plan, reading a plan's revisions, preview launch links and free-play allowances, using a platform administrator's API key. |
 
 ## Words used in the code

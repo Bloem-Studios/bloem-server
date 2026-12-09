@@ -1552,8 +1552,18 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 	var currentCohortID uuid.UUID
 	var sourceKey string
 	var sourceRevision int64
-	var hasManagedOverrides bool
-	err := tx.QueryRow(ctx, `
+	var hasManagedOverrides, maxProfilesHeld bool
+	actor, err := mutationActor(ctx, actorID)
+	if err != nil {
+		return "", "", err
+	}
+	// The account's own limit columns are written only by the platform's
+	// account routes and the storefront (household logins hold a login below
+	// the plan with them). An organization administrator's job moves the
+	// account between groups but keeps those limits; only a platform job
+	// clears them so the account matches its cohort exactly.
+	keepAccountLimits := actor.Authority != AuthorityPlatformAdmin
+	err = tx.QueryRow(ctx, `
 		SELECT m.id,m.status,m.security_revision,u.access_policy_revision,COALESCE(u.access_group_id,0),
 		       COALESCE(g.managed_cohort_id,'00000000-0000-0000-0000-000000000000'::uuid),COALESCE(r.revision,0),
 		       COALESCE(r.source_template_key,g.managed_template_key,''),COALESCE(r.source_template_revision,g.managed_template_revision,0),
@@ -1566,14 +1576,19 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 		       END OR
 		       u.transcode_allowed IS NOT NULL OR u.audio_transcode_allowed IS NOT NULL OR
 		       u.download_allowed IS NOT NULL OR u.download_transcode_allowed IS NOT NULL OR
-		       u.requests_allowed IS NOT NULL
+		       u.requests_allowed IS NOT NULL,
+		       u.household_main_user_id IS NOT NULL OR u.max_profiles IS DISTINCT FROM CASE
+		           WHEN g.max_profiles > 0 THEN g.max_profiles
+		           WHEN g.managed_template_key IS NOT NULL OR g.managed_cohort_id IS NOT NULL THEN 1
+		           ELSE u.max_profiles
+		       END
 		FROM organization_memberships m
 		JOIN users u ON u.id=m.account_id
 		LEFT JOIN access_groups g ON g.organization_id=m.organization_id AND g.id=u.access_group_id
 		LEFT JOIN entitlement_policy_cohort_revisions r ON r.organization_id=g.organization_id AND r.id=g.managed_cohort_id AND r.access_group_id=g.id
 		WHERE m.organization_id=$1 AND m.account_id=$2 FOR UPDATE OF m, u`, organizationID, snapshot.AccountID).Scan(
 		&membershipID, &status, &membershipRevision, &accountRevision, &currentGroupID,
-		&currentCohortID, &currentCohortRevision, &sourceKey, &sourceRevision, &hasManagedOverrides,
+		&currentCohortID, &currentCohortRevision, &sourceKey, &sourceRevision, &hasManagedOverrides, &maxProfilesHeld,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "failed", ReasonNotFound, nil
@@ -1614,7 +1629,8 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 			profilesMoved++
 		}
 	}
-	if currentGroupID == targetGroupID && profilesMoved == 0 && !hasManagedOverrides {
+	clearsOverrides := hasManagedOverrides && !keepAccountLimits
+	if currentGroupID == targetGroupID && profilesMoved == 0 && !clearsOverrides {
 		return "skipped", ReasonAlreadyApplied, nil
 	}
 	if command.IncludeCustomProfiles {
@@ -1627,18 +1643,24 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 	if _, err := tx.Exec(ctx, `
 		UPDATE users AS accounts SET
 			access_group_id=$2,
-			max_profiles=(SELECT CASE
+			max_profiles=CASE WHEN $4 AND $5 THEN accounts.max_profiles ELSE (SELECT CASE
 				WHEN groups.max_profiles > 0 THEN groups.max_profiles
 				WHEN groups.managed_template_key IS NOT NULL OR groups.managed_cohort_id IS NOT NULL THEN 1
 				ELSE accounts.max_profiles
-			END FROM access_groups AS groups WHERE groups.organization_id=$3 AND groups.id=$2),
-			library_ids=NULL,max_playback_quality=NULL,max_streams=NULL,max_transcodes=NULL,
-			transcode_allowed=NULL,audio_transcode_allowed=NULL,download_allowed=NULL,
-			download_transcode_allowed=NULL,requests_allowed=NULL,
+			END FROM access_groups AS groups WHERE groups.organization_id=$3 AND groups.id=$2) END,
+			library_ids=CASE WHEN $4 THEN accounts.library_ids END,
+			max_playback_quality=CASE WHEN $4 THEN accounts.max_playback_quality END,
+			max_streams=CASE WHEN $4 THEN accounts.max_streams END,
+			max_transcodes=CASE WHEN $4 THEN accounts.max_transcodes END,
+			transcode_allowed=CASE WHEN $4 THEN accounts.transcode_allowed END,
+			audio_transcode_allowed=CASE WHEN $4 THEN accounts.audio_transcode_allowed END,
+			download_allowed=CASE WHEN $4 THEN accounts.download_allowed END,
+			download_transcode_allowed=CASE WHEN $4 THEN accounts.download_transcode_allowed END,
+			requests_allowed=CASE WHEN $4 THEN accounts.requests_allowed END,
 			access_policy_revision=access_policy_revision+1,updated_at=now()
 		WHERE accounts.id=$1 AND EXISTS (
 			SELECT 1 FROM organization_memberships m WHERE m.account_id=accounts.id AND m.organization_id=$3)`,
-		snapshot.AccountID, targetGroupID, organizationID); err != nil {
+		snapshot.AccountID, targetGroupID, organizationID, keepAccountLimits, maxProfilesHeld); err != nil {
 		return "", "", err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE organization_memberships SET security_revision=security_revision+1,updated_at=now() WHERE id=$1`, membershipID); err != nil {
@@ -1679,12 +1701,21 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 		return "", "", err
 	}
 	var accountPermissions []string
-	var accountMaxProfiles *int
-	if err := tx.QueryRow(ctx, `SELECT permissions,max_profiles FROM users WHERE id=$2 AND EXISTS (SELECT 1 FROM organization_memberships m WHERE m.account_id=users.id AND m.organization_id=$1)`, organizationID, snapshot.AccountID).Scan(&accountPermissions, &accountMaxProfiles); err != nil {
+	// The account's limit columns as the update left them: cleared by a
+	// platform job, kept by an organization job.
+	var account models.User
+	if err := tx.QueryRow(ctx, `
+		SELECT permissions,max_profiles,library_ids,max_playback_quality,max_streams,max_transcodes,
+		       transcode_allowed,audio_transcode_allowed,download_allowed,download_transcode_allowed,requests_allowed
+		FROM users WHERE id=$2 AND EXISTS (SELECT 1 FROM organization_memberships m WHERE m.account_id=users.id AND m.organization_id=$1)`, organizationID, snapshot.AccountID).Scan(
+		&accountPermissions, &account.MaxProfiles, &account.LibraryIDs, &account.MaxPlaybackQuality, &account.MaxStreams, &account.MaxTranscodes,
+		&account.TranscodeAllowed, &account.AudioTranscodeAllowed, &account.DownloadAllowed, &account.DownloadTranscodeAllowed, &account.RequestsAllowed,
+	); err != nil {
 		return "", "", err
 	}
+	account.Permissions = entitlements.AccountPermissionOverride(accountPermissions)
 	targetEffectivePolicy := access.ApplyGroupPolicy(
-		&models.User{Permissions: entitlements.AccountPermissionOverride(accountPermissions), MaxProfiles: accountMaxProfiles},
+		&account,
 		&access.GroupPolicy{
 			ManagedProfileLimit: true,
 			LibraryIDs:          targetPolicy.LibraryIDs, PlaybackAllowed: targetPolicy.PlaybackAllowed,
@@ -1707,7 +1738,7 @@ func (s *Service) executePolicyBulkRecord(ctx context.Context, tx pgx.Tx, organi
 	after := map[string]any{
 		"job_id": jobID, "group_id": targetGroupID, "cohort_id": cohortID, "cohort_revision": cohortRevision,
 		"profiles_moved": profilesMoved, "include_custom_profiles": command.IncludeCustomProfiles,
-		"managed_account_overrides_cleared": hasManagedOverrides,
+		"managed_account_overrides_cleared": clearsOverrides,
 		"effective_policy":                  effectivePolicy, "effective_policy_digest": effectivePolicyDigest,
 	}
 	if err := recordPeopleAudit(ctx, tx, actorID, "people.bulk_policy_assigned", "membership", membershipID.String(), organizationID, snapshot.AccountID, membershipRevision, membershipRevision+1, "success", before, after); err != nil {

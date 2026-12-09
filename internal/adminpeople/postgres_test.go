@@ -933,7 +933,8 @@ func TestPolicyBulkJobClearsManagedAccountOverridesAndAuditsEffectivePolicy(t *t
 		t.Fatal(err)
 	}
 	command := PolicyCommand{Kind: PolicyAssignEntitlementCohort, CohortID: premium.ID}
-	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityOrganizationAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-overrides"})
+	fixture.promotePlatformAdmin(t)
+	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityPlatformAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-overrides"})
 	preview, err := fixture.service.PreviewPolicy(ctx, fixture.orgA, fixture.ownerID, selection.Token, command)
 	if err != nil {
 		t.Fatal(err)
@@ -1013,7 +1014,8 @@ func TestPolicyBulkJobReconcilesOverridesOnAlreadyAssignedCohort(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := PolicyCommand{Kind: PolicyAssignEntitlementCohort, CohortID: premium.ID}
-	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityOrganizationAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-reconcile-overrides"})
+	fixture.promotePlatformAdmin(t)
+	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityPlatformAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-reconcile-overrides"})
 	preview, err := fixture.service.PreviewPolicy(ctx, fixture.orgA, fixture.ownerID, selection.Token, command)
 	if err != nil {
 		t.Fatal(err)
@@ -1053,7 +1055,8 @@ func TestPolicyBulkJobReconcilesNonNullableMaxProfilesOnAlreadyAssignedCohort(t 
 		t.Fatal(err)
 	}
 	command := PolicyCommand{Kind: PolicyAssignEntitlementCohort, CohortID: premium.ID}
-	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityOrganizationAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-reconcile-max-profiles"})
+	fixture.promotePlatformAdmin(t)
+	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityPlatformAdmin, MembershipID: fixture.ownerMembershipID, SecurityRevision: 1, PolicyRevision: 1, RequestID: "policy-reconcile-max-profiles"})
 	preview, err := fixture.service.PreviewPolicy(ctx, fixture.orgA, fixture.ownerID, selection.Token, command)
 	if err != nil {
 		t.Fatal(err)
