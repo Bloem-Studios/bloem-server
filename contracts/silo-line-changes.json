@@ -967,6 +967,10 @@
    "kind": "deleted",
    "silo_blob": "5fff57e5287ea2af50b0ff4adc870c9972179781"
   },
+  "web/public/silo-icon-128.webp": {
+   "kind": "deleted",
+   "silo_blob": "00571d08ea1c9240dbb0ea2a123785ac9a44d675"
+  },
   "web/public/silo-wordmark-sidebar.png": {
    "kind": "deleted",
    "silo_blob": "2eabc199914edce8d08f299e2dea07a340cf600f"
@@ -1281,11 +1285,11 @@
    "func (r *LibraryItemRepository) reconcileMembershipsOnce(ctx context.Context, fo": "1ca28aaf96304b04"
   },
   "internal/catalog/query_cursor.go": {
-   "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "29dd2952a3c99eed"
+   "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "6bcce3742b7bebde"
   },
   "internal/catalog/search_indexer.go": {
    "func countCatalogSearchVectorDocuments(ctx context.Context, q coverageQuerier, i": "fae5242fb08a6e93",
-   "func loadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, contentID": "caec6a5af54d9b72"
+   "func loadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, contentID": "ea8836c85ba3920b"
   },
   "internal/catalog/semantic_coverage.go": {
    "func catalogSemanticCoverageByType(ctx context.Context, q coverageQuerier, itemT": "26ad538e45dad6fc"
@@ -1601,5 +1605,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "82d2a3b4265292df4242058ffd04a97eb7f43ed6"
+ "silo": "034f9f33cb515b927c7c4ae32d6b4a4b9d511e5d"
 }

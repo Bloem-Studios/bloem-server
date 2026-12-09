@@ -14,11 +14,12 @@ const WEB_ROOT = path.dirname(new URL(import.meta.url).pathname);
 const PUBLIC_FILES = ["site.webmanifest", "sw.js"] as const;
 const COMPONENT = `export const wordmark = "/silo-wordmark-sidebar.png";
 export const mark = '/silo-icon-1024.png';
+export const markWebp = "/silo-icon-128.webp";
 export const custom = "https://cdn.example/silo-icon-1024.png";
 export const customQuery = "/silo-wordmark-sidebar.png?custom=true";
 export const header = "X-Silo-Client-Version";
 export const copy = "Welcome to Silo";
-console.log(wordmark, mark, custom, customQuery, header, copy);`;
+console.log(wordmark, mark, markWebp, custom, customQuery, header, copy);`;
 
 /** Execute the served worker at its browser boundary rather than checking script text. */
 function loadWorker(source: string) {
@@ -349,6 +350,7 @@ describe("Bloem brand adapter through Vite", () => {
     expect(logged).toEqual([
       [
         "/bloem-wordmark-sidebar.png",
+        "/bloem-icon-1024.png",
         "/bloem-icon-1024.png",
         "https://cdn.example/silo-icon-1024.png",
         "/silo-wordmark-sidebar.png?custom=true",

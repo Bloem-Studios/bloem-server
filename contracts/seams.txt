@@ -284,6 +284,7 @@ web/public/apple-touch-icon.png
 web/public/favicon.ico
 web/public/maskable-icon-512.png
 web/public/silo-icon-1024.png  # deleted
+web/public/silo-icon-128.webp  # deleted
 web/public/silo-wordmark-sidebar.png  # deleted
 web/public/web-app-icon-192.png
 web/public/web-app-icon-512.png

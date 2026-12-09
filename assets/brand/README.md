@@ -149,10 +149,11 @@ Several keep the file names of the Silo images they replace, so they are declare
 in [`contracts/seams.txt`](../../contracts/seams.txt): `assets/icon.png`,
 `web/public/apple-touch-icon.png`, `web/public/favicon.ico`,
 `web/public/maskable-icon-512.png`, `web/public/web-app-icon-192.png` and
-`web/public/web-app-icon-512.png`. Silo's `silo-icon-1024.png` and
-`silo-wordmark-sidebar.png` are deleted seams; `web/bloem-brand-plugin.ts` rewrites
-`SiloBrand.tsx`'s `/silo-icon-1024.png` and `/silo-wordmark-sidebar.png` to the
-`/bloem-` files at build time.
+`web/public/web-app-icon-512.png`. Silo's `silo-icon-1024.png`,
+`silo-icon-128.webp`, and `silo-wordmark-sidebar.png` are deleted seams;
+`web/bloem-brand-plugin.ts` rewrites `SiloBrand.tsx`'s `/silo-icon-1024.png`,
+`/silo-icon-128.webp`, and `/silo-wordmark-sidebar.png` to the `/bloem-` files at
+build time.
 
 App icons sit on an opaque `#101827` rounded plate (transparent outside the rounded
 corners; the maskable icon fills the square) rather than shipping transparent.

@@ -93,6 +93,10 @@ export function bloemBrand(): Plugin {
           /(["'])\/silo-(wordmark-sidebar|icon-1024)\.png\1/g,
           (_match, quote: string, asset: string) => quote + "/bloem-" + asset + ".png" + quote,
         );
+        branded = branded.replace(
+          /(["'])\/silo-icon-128\.webp\1/g,
+          (_match, quote: string) => quote + "/bloem-icon-1024.png" + quote,
+        );
       }
       const catalog = SILO_CATALOG.test(sourceId) ? brandCatalogModule(branded) : undefined;
       branded =

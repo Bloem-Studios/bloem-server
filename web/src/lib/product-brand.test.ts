@@ -65,7 +65,11 @@ describe("applyBrand", () => {
   // adapter's dev/build tests; upstream source intentionally keeps its identity.
   it("ships owned public images without restricted upstream artwork", () => {
     const publicPath = (name: string) => resolve(process.cwd(), "public", name);
-    for (const restricted of ["silo-icon-1024.png", "silo-wordmark-sidebar.png"]) {
+    for (const restricted of [
+      "silo-icon-1024.png",
+      "silo-icon-128.webp",
+      "silo-wordmark-sidebar.png",
+    ]) {
       expect(existsSync(publicPath(restricted))).toBe(false);
     }
     for (const owned of ["bloem-icon-1024.png", "bloem-wordmark-sidebar.png"]) {

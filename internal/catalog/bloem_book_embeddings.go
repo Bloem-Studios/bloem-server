@@ -157,7 +157,7 @@ func bloemLoadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, cont
 		return nil, true, nil
 	}
 	rows, err := pool.Query(ctx, `
-		SELECT e.media_item_id, e.embedding
+		SELECT e.media_item_id, e.embedding::halfvec
 		FROM media_item_embeddings e
 		JOIN media_items mi ON mi.content_id = e.media_item_id
 		WHERE e.media_item_id = ANY($1)
@@ -172,7 +172,7 @@ func bloemLoadCatalogSearchVectors(ctx context.Context, pool *pgxpool.Pool, cont
 	vectors := make(map[string][]float32, len(contentIDs))
 	for rows.Next() {
 		var contentID string
-		var vector pgvector.Vector
+		var vector pgvector.HalfVector
 		if err := rows.Scan(&contentID, &vector); err != nil {
 			return nil, true, fmt.Errorf("scan catalog search vector: %w", err)
 		}

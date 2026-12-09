@@ -205,7 +205,7 @@ and runtime checks.
 
 #### Reproduce and verify
 
-Use the Go toolchain declared in the server's `go.mod` (currently `1.27.4`), the patch Bloem CI
+Use the Go toolchain declared in the server's `go.mod` (currently `1.27.5`), the patch Bloem CI
 generates and checks with. Commands assume the repository root is the
 cwd:
 
