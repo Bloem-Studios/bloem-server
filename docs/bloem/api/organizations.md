@@ -3453,7 +3453,12 @@ Exchange a login session for a scoped administrative context.
 Operation ID: `createBloemAdminSession`.
 Credentials: `bloemAdminLoginSession`.
 
-Requires an authenticated account with a current login-session ID and account incarnation. API keys without a login session are refused. scope=platform forbids organization_id and requires current platform authority. scope=organization requires organization_id and current organization administrator or platform authority; membership and organization must be active. The new token is bound to the originating login session. Strict JSON; body limit 16 KiB. Break-glass: for scope=organization, a caller with no membership who is the server Owner may send support.reason (10 to 500 characters) to open the organization. Every opening is recorded, capped at four hours, and shown to the organization's administrators in Activity with its reason. The pass then has authority platform_admin, no membership, access_basis support and the support_access_id; it works on organization routes only. Renew it with support.access_id while the same login session and access are still open. A suspended organization stays 403 organization_suspended.
+Requires an authenticated account with a current login-session ID and account incarnation. API keys without a login session are refused. scope=platform forbids organization_id and requires current platform authority. scope=organization requires organization_id and current organization administrator or platform authority; membership and organization must be active. The new token is bound to the originating login session. Strict JSON; body limit 16 KiB. Break-glass: for scope=organization, a caller with no membership who is the server Owner may send support.reason (10 to 500 characters) to open the organization. Every opening is recorded, capped at four hours, and shown to the organization's administrators in Activity with its reason. The pass then has authority platform_admin, no membership, access_basis support and the support_access_id; it works on organization routes only. Renew it with support.access_id while the same login session and access are still open. A suspended organization stays 403 organization_suspended. The request must act as the account's primary profile: X-Profile-Id names it, with an X-Profile-Token bound to this login session when it has a PIN. A request without X-Profile-Id is accepted only while no profile on the account has a PIN or a limit.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The account's primary profile. Optional only while no profile on the account has a PIN or a limit. |
+| `X-Profile-Token` | header | string |  | The primary profile's PIN verification token for this login session; required when that profile has a PIN. |
 
 Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloemadminsessionrequest).
 
@@ -3462,7 +3467,7 @@ Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloem
 | 200 | [`BloemAdminSessionResponse`](#bloemadminsessionresponse) | OK |
 | 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: invalid scope, JSON, organization selection or body exceeding 16 KiB. |
 | 401 | [`BloemNativeError`](README.md#bloemnativeerror) | unauthorized: authentication is missing or invalid, the account identity is incomplete, or the credential has no login session (API keys cannot exchange); authorization_state_stale: the membership or its revisions changed during the exchange. |
-| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: scope=platform without current platform authority; insufficient_organization_authority: the membership is not an organization administrator; organization_suspended: the organization or membership is suspended; forbidden or password_change_required: this session cannot use the route. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | insufficient_platform_authority: scope=platform without current platform authority; insufficient_organization_authority: the membership is not an organization administrator; organization_suspended: the organization or membership is suspended; forbidden: the request does not act as the account's primary profile, or this session cannot use the route; profile_unverified: the primary profile has a PIN and X-Profile-Token is missing or invalid for this login session; password_change_required: this session cannot use the route. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the selected organization is absent, hidden or still initializing, or this account has no membership in it or only an invitation; also the answer to a support request from any caller who may not open it, or whose access_id is not an open access of this login session. |
 | 422 | [`BloemNativeValidationError`](#bloemnativevalidationerror) | validation_failed (fields support.reason): the server Owner opens an active organization without a reason of 10 to 500 characters without control characters. |
 | 429 | [`BloemNativeError`](README.md#bloemnativeerror) | rate_limited: the operator opened 20 support accesses in the last hour; Retry-After says when to retry. |
@@ -3491,7 +3496,12 @@ Refresh an active scoped administrative context token.
 Operation ID: `refreshBloemAdminSession`.
 Credentials: `bloemAdminLoginSession`.
 
-Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token.
+Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token. The request must act as the account's primary profile: X-Profile-Id names it, with an X-Profile-Token bound to this login session when it has a PIN. A request without X-Profile-Id is accepted only while no profile on the account has a PIN or a limit.
+
+| Parameter | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Profile-Id` | header | string |  | The account's primary profile. Optional only while no profile on the account has a PIN or a limit. |
+| `X-Profile-Token` | header | string |  | The primary profile's PIN verification token for this login session; required when that profile has a PIN. |
 
 Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloemadminsessionrequest).
 
@@ -3500,7 +3510,7 @@ Request body (required, `application/json`): [`BloemAdminSessionRequest`](#bloem
 | 200 | [`BloemAdminSessionResponse`](#bloemadminsessionresponse) | OK |
 | 400 | [`BloemNativeError`](README.md#bloemnativeerror) | invalid_request: scope or organization_id could not be resolved. |
 | 401 | [`BloemNativeError`](README.md#bloemnativeerror) | Authentication or a current session of the required token type is missing; administrative routes require an administrative-context token. |
-| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority. |
+| 403 | [`BloemNativeError`](README.md#bloemnativeerror) | impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority; forbidden: the request does not act as the account's primary profile; profile_unverified: the primary profile has a PIN and X-Profile-Token is missing or invalid for this login session. |
 | 404 | [`BloemNativeError`](README.md#bloemnativeerror) | not_found: the target organization or support access is unavailable. |
 | 503 | [`BloemNativeError`](README.md#bloemnativeerror) | The feature or its authority dependencies are unavailable. |
 

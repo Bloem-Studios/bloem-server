@@ -10,7 +10,7 @@ import {
   onAdminV2ContextFailure,
   setAdminV2Token,
 } from "./adminV2Client";
-import { setAccessToken } from "./client";
+import { setAccessToken, setProfileId, setProfileToken } from "./client";
 
 describe("adminV2 client", () => {
   beforeEach(() => {
@@ -333,6 +333,44 @@ describe("adminV2 client", () => {
       }),
     );
     expect(result.context.organizationId).toBe("org-a");
+  });
+
+  it("sends the active profile and its PIN proof when minting an administrative context", async () => {
+    setAccessToken("account-token");
+    setProfileId("primary-profile");
+    setProfileToken("pin-proof");
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        access_token: "admin-context",
+        expires_at: "2026-12-09T00:00:00Z",
+        context: {
+          key: "platform",
+          scope: "platform",
+          name: "Platform",
+          status: "active",
+          authority: "platform_admin",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await mintAdminContextSession("platform", "account-token");
+    } finally {
+      setProfileToken(null);
+      setProfileId(null);
+      setAccessToken(null);
+    }
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/bloem/v2/admin/session",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          authorization: "Bearer account-token",
+          "x-profile-id": "primary-profile",
+          "x-profile-token": "pin-proof",
+        }),
+      }),
+    );
   });
 });
 

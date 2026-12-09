@@ -101,7 +101,12 @@ func newAdminSessionSecurityFixture() (*AdminContextSessionHandler, *stubAdminSe
 	}
 	platform := &stubAdminSessionPlatform{admin: true}
 	handler := NewAdminContextSessionHandler(tokens, resolver, store, platform)
+	handler.SetProfileStepUp(allowAdminContextStepUp)
 	return handler, tokens, resolver, store, platform, orgID
+}
+
+func allowAdminContextStepUp(context.Context, *auth.Claims, string, string) (bool, error) {
+	return true, nil
 }
 
 func serveAdminSessionRequest(handler *AdminContextSessionHandler, claims *auth.Claims, body string) *httptest.ResponseRecorder {
@@ -264,6 +269,7 @@ func TestAdminContextSessionRefreshMintsFreshTokenFromBodyHeaderAndCookie(t *tes
 	}
 	platform := &stubAdminSessionPlatform{admin: true}
 	handler := NewAdminContextSessionHandler(realTokens, resolver, store, platform)
+	handler.SetProfileStepUp(allowAdminContextStepUp)
 
 	// 1. Refresh platform scope via JSON body.
 	req := httptest.NewRequest(http.MethodPost, "/api/bloem/v2/admin/session/refresh", strings.NewReader(`{"scope":"platform"}`))

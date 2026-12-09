@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/tenancy"
@@ -75,6 +76,16 @@ type AdminContextSessionResolver interface {
 	Resolve(context.Context, int, *uuid.UUID, bool) (tenancy.Context, error)
 }
 
+// AdminContextProfileStepUp decides whether the household profile a request
+// declares (profileID, with its X-Profile-Token) may open an administrative
+// context for the claims' account. It applies Silo's acting-admin rule
+// without the admin-role check: the declared profile must be the account's
+// primary profile, proven with its PIN token when it has a PIN, or the
+// request declares no profile and no household profile is PIN-protected or
+// limited. It returns access.ErrProfileUnverified when the primary profile's
+// PIN proof is missing or invalid.
+type AdminContextProfileStepUp func(ctx context.Context, claims *auth.Claims, profileID, profileToken string) (bool, error)
+
 // AdminContextSessionHandler exchanges an authenticated account session for a
 // separate short-lived administrative context token.
 type AdminContextSessionHandler struct {
@@ -83,6 +94,36 @@ type AdminContextSessionHandler struct {
 	memberships AdminContextSessionStore
 	platform    auth.PlatformAdminAuthorizer
 	support     SupportAccessStore
+	stepUp      AdminContextProfileStepUp
+}
+
+// SetProfileStepUp installs the acting-as-primary-profile decision every
+// exchange and refresh must pass. Without one both refuse.
+func (h *AdminContextSessionHandler) SetProfileStepUp(stepUp AdminContextProfileStepUp) {
+	if h != nil {
+		h.stepUp = stepUp
+	}
+}
+
+// requireActingPrimary applies the profile step-up and writes the refusal.
+func (h *AdminContextSessionHandler) requireActingPrimary(w http.ResponseWriter, r *http.Request, claims *auth.Claims) bool {
+	if h.stepUp == nil {
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return false
+	}
+	allowed, err := h.stepUp(r.Context(), claims, strings.TrimSpace(r.Header.Get("X-Profile-Id")), r.Header.Get("X-Profile-Token"))
+	switch {
+	case errors.Is(err, access.ErrProfileUnverified):
+		writeError(w, http.StatusForbidden, "profile_unverified", "Profile verification required")
+		return false
+	case err != nil:
+		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return false
+	case !allowed:
+		writeError(w, http.StatusForbidden, "forbidden", "Admin access requires the account's primary profile")
+		return false
+	}
+	return true
 }
 
 func NewAdminContextSessionHandler(tokens auth.AdminContextTokenService, resolver AdminContextSessionResolver, memberships AdminContextSessionStore, platform auth.PlatformAdminAuthorizer) *AdminContextSessionHandler {
@@ -96,6 +137,9 @@ func (h *AdminContextSessionHandler) HandleSession(w http.ResponseWriter, r *htt
 	}
 	if h == nil || h.tokens == nil || h.resolver == nil || h.memberships == nil {
 		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return
+	}
+	if !h.requireActingPrimary(w, r, claims) {
 		return
 	}
 
@@ -132,6 +176,9 @@ func (h *AdminContextSessionHandler) HandleRefresh(w http.ResponseWriter, r *htt
 	}
 	if h == nil || h.tokens == nil || h.resolver == nil || h.memberships == nil {
 		writeError(w, http.StatusServiceUnavailable, "tenant_unavailable", "Tenant authorization is unavailable")
+		return
+	}
+	if !h.requireActingPrimary(w, r, claims) {
 		return
 	}
 	request, ok := h.resolveRefreshRequest(w, r, claims, actorIncarnation)
@@ -257,8 +304,8 @@ func clearAdminContextCookie(w http.ResponseWriter, r *http.Request) {
 // session before exchanging it for an administrative context token.
 // Impersonated and remote-playback sessions are refused so neither view-as nor
 // device handoffs can escalate into admin contexts or bypass break-glass
-// support access. Primary-profile / PIN verification on this exchange is
-// deferred to Phase 2 when clients send profile verification headers here.
+// support access. The acting-as-primary-profile step-up runs after this
+// (requireActingPrimary), on the exchange and on every refresh.
 func validateAdminSessionClaims(w http.ResponseWriter, r *http.Request) (*auth.Claims, uuid.UUID, bool) {
 	claims := middleware.GetClaims(r.Context())
 	if claims == nil || claims.UserID <= 0 {

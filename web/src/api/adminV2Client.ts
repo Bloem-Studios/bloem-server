@@ -1,4 +1,4 @@
-import { getAccessToken } from "./client";
+import { captureProfileRequestContext, getAccessToken } from "./client";
 import { type RequestPolicy } from "./bloemClient";
 import { randomUUID } from "../lib/uuid";
 import type { ApiError } from "./types";
@@ -327,8 +327,18 @@ export async function mintAdminContextSession(
   const body = organizationId
     ? { scope: "organization", organization_id: organizationId }
     : { scope: "platform" };
+  // The server opens an administrative context only for the account's
+  // primary profile, proven with its PIN token when it has a PIN, so the
+  // exchange carries the active profile like any profile-scoped request.
+  const headers: Record<string, string> = {};
+  const profile = captureProfileRequestContext();
+  if (profile && profile.accessToken === accountToken) {
+    headers["X-Profile-Id"] = profile.profileId;
+    headers["X-Profile-Token"] = profile.profileToken ?? "";
+  }
   const response = await accountV2Api<WireSessionResponse>("/admin/session", accountToken, {
     method: "POST",
+    headers,
     body: JSON.stringify(body),
     signal,
   });

@@ -20,14 +20,28 @@ func registerBloemPhase2Document(reg *Registry) {
 	registerBloemAdultBridgeDocument(reg)
 }
 
+// bloemAdminSessionStepUpDescription is the acting-as-primary-profile rule the
+// exchange and its refresh apply (handlers.AdminContextProfileStepUp).
+const bloemAdminSessionStepUpDescription = "The request must act as the account's primary profile: X-Profile-Id names it, with an X-Profile-Token bound to this login session when it has a PIN. A request without X-Profile-Id is accepted only while no profile on the account has a PIN or a limit."
+
+// bloemDocumentAdminSessionProfile declares the profile headers the exchange
+// and its refresh read.
+func bloemDocumentAdminSessionProfile(op *huma.Operation) {
+	op.Parameters = append(op.Parameters,
+		&huma.Param{Name: "X-Profile-Id", In: "header", Description: "The account's primary profile. Optional only while no profile on the account has a PIN or a limit.", Schema: &huma.Schema{Type: "string"}},
+		&huma.Param{Name: "X-Profile-Token", In: "header", Description: "The primary profile's PIN verification token for this login session; required when that profile has a PIN.", Schema: &huma.Schema{Type: "string"}},
+	)
+}
+
 func registerBloemAdminSessionLifecycleDocument(reg *Registry) {
 	{
 		op := bloemAdminDocumentOp(reg, http.MethodPost, "/admin/session/refresh", "refreshBloemAdminSession",
 			"Refresh an active scoped administrative context token.", "bloemAdminLoginSession", http.StatusOK)
-		op.Description = "Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token."
+		op.Description = "Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token. " + bloemAdminSessionStepUpDescription
+		bloemDocumentAdminSessionProfile(&op)
 		bloemDocumentErrors[BloemNativeError](reg, &op, map[int]string{
 			400: "invalid_request: scope or organization_id could not be resolved.",
-			403: "impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority.",
+			403: "impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority; forbidden: the request does not act as the account's primary profile; profile_unverified: the primary profile has a PIN and X-Profile-Token is missing or invalid for this login session.",
 			404: "not_found: the target organization or support access is unavailable.",
 		})
 		registerBloemChiDocument[bloemJSONInput[BloemAdminSessionRequest], bloemJSONOutput[BloemAdminSessionResponse]](reg, op)

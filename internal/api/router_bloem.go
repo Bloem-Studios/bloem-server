@@ -69,6 +69,7 @@ func mountBloem(r chi.Router, deps Dependencies, authMW *apimw.AuthMiddleware, t
 	var entitlementHandler *handlers.EntitlementTemplatesHandler
 	if tokens != nil && resolver != nil && membershipStore != nil && platform != nil {
 		session = handlers.NewAdminContextSessionHandler(tokens, resolver, membershipStore, platform)
+		session.SetProfileStepUp(bloemAdminContextStepUp(deps))
 		adminMW = apimw.NewAdminContextMiddleware(tokens, resolver, membershipStore, platform, authMW.LoginSessions())
 		if deps.DB != nil {
 			// Break-glass support access for the server Owner.

@@ -46968,8 +46968,26 @@
         ]
       },
       "post": {
-        "description": "Requires an authenticated account with a current login-session ID and account incarnation. API keys without a login session are refused. scope=platform forbids organization_id and requires current platform authority. scope=organization requires organization_id and current organization administrator or platform authority; membership and organization must be active. The new token is bound to the originating login session. Strict JSON; body limit 16 KiB. Break-glass: for scope=organization, a caller with no membership who is the server Owner may send support.reason (10 to 500 characters) to open the organization. Every opening is recorded, capped at four hours, and shown to the organization's administrators in Activity with its reason. The pass then has authority platform_admin, no membership, access_basis support and the support_access_id; it works on organization routes only. Renew it with support.access_id while the same login session and access are still open. A suspended organization stays 403 organization_suspended.",
+        "description": "Requires an authenticated account with a current login-session ID and account incarnation. API keys without a login session are refused. scope=platform forbids organization_id and requires current platform authority. scope=organization requires organization_id and current organization administrator or platform authority; membership and organization must be active. The new token is bound to the originating login session. Strict JSON; body limit 16 KiB. Break-glass: for scope=organization, a caller with no membership who is the server Owner may send support.reason (10 to 500 characters) to open the organization. Every opening is recorded, capped at four hours, and shown to the organization's administrators in Activity with its reason. The pass then has authority platform_admin, no membership, access_basis support and the support_access_id; it works on organization routes only. Renew it with support.access_id while the same login session and access are still open. A suspended organization stays 403 organization_suspended. The request must act as the account's primary profile: X-Profile-Id names it, with an X-Profile-Token bound to this login session when it has a PIN. A request without X-Profile-Id is accepted only while no profile on the account has a PIN or a limit.",
         "operationId": "createBloemAdminSession",
+        "parameters": [
+          {
+            "description": "The account's primary profile. Optional only while no profile on the account has a PIN or a limit.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The primary profile's PIN verification token for this login session; required when that profile has a PIN.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -47019,7 +47037,7 @@
                 }
               }
             },
-            "description": "insufficient_platform_authority: scope=platform without current platform authority; insufficient_organization_authority: the membership is not an organization administrator; organization_suspended: the organization or membership is suspended; forbidden or password_change_required: this session cannot use the route."
+            "description": "insufficient_platform_authority: scope=platform without current platform authority; insufficient_organization_authority: the membership is not an organization administrator; organization_suspended: the organization or membership is suspended; forbidden: the request does not act as the account's primary profile, or this session cannot use the route; profile_unverified: the primary profile has a PIN and X-Profile-Token is missing or invalid for this login session; password_change_required: this session cannot use the route."
           },
           "404": {
             "content": {
@@ -47075,8 +47093,26 @@
     },
     "/api/bloem/v2/admin/session/refresh": {
       "post": {
-        "description": "Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token.",
+        "description": "Revalidates the active login session, membership, organization status, and live authority, then issues a fresh domain-separated administrative context token. The request must act as the account's primary profile: X-Profile-Id names it, with an X-Profile-Token bound to this login session when it has a PIN. A request without X-Profile-Id is accepted only while no profile on the account has a PIN or a limit.",
         "operationId": "refreshBloemAdminSession",
+        "parameters": [
+          {
+            "description": "The account's primary profile. Optional only while no profile on the account has a PIN or a limit.",
+            "in": "header",
+            "name": "X-Profile-Id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The primary profile's PIN verification token for this login session; required when that profile has a PIN.",
+            "in": "header",
+            "name": "X-Profile-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -47126,7 +47162,7 @@
                 }
               }
             },
-            "description": "impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority."
+            "description": "impersonation_forbidden, session_purpose_forbidden, organization_suspended, or insufficient authority; forbidden: the request does not act as the account's primary profile; profile_unverified: the primary profile has a PIN and X-Profile-Token is missing or invalid for this login session."
           },
           "404": {
             "content": {

@@ -253,7 +253,14 @@ it.
   `DELETE /api/bloem/v2/admin/session` (`internal/api/handlers/bloem_admin_session.go`)
   all require the caller's own live login session and reject API keys (`401`),
   impersonated sessions (`403 impersonation_forbidden`), and remote-playback
-  sessions (`403 session_purpose_forbidden`). On each admin request,
+  sessions (`403 session_purpose_forbidden`). The exchange and its refresh also
+  apply Silo's acting-admin rule for both scopes, without its admin-role check: the
+  request must name the account's primary profile in `X-Profile-Id`, with an
+  `X-Profile-Token` bound to this login session when that profile has a PIN, or name
+  no profile while no profile on the account has a PIN or a limit (`403 forbidden`,
+  or `403 profile_unverified` for a missing PIN proof). Household members share the
+  login session, so this keeps a member who cannot unlock the primary profile out of
+  the account's administrative contexts. On each admin request,
   `AdminContextMiddleware.Authorize` (`internal/api/middleware/admin_context.go`)
   uses a single joined SQL query (`Store.AuthorizeAdminContext` in
   `internal/tenancy/admin_auth.go`) to verify the live login session, account
