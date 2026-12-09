@@ -310,6 +310,17 @@
     "\tif !okAddr || !okSlug || !validFeedSlug(slug) {"
    ]
   },
+  "internal/audiobooks/media_store.go": {
+   "kind": "lines",
+   "lines": [
+    "\tif access.MaxContentRating != \"\" || len(access.ExcludedMediaTypes) > 0 {",
+    "// The advisory-age limit is deliberately not such a predicate here. Advisory",
+    "// access filter carries an item-level predicate (a content-rating cap or",
+    "// ages exist for movies and series only (the host drops one reported for any",
+    "// other type), so no audiobook carries one and the limit cannot hide a book;",
+    "// taking the live path for it would only change a beta surface for nothing."
+   ]
+  },
   "internal/auth/admin_users_test.go": {
    "kind": "lines",
    "lines": [
