@@ -727,9 +727,12 @@ gate from `bloemAuthChain`, so on its own the swap drops it and every stream-tok
 request answers 401. A line after Silo's swap in `classGate` calls
 `bloemStreamReferenceChain`, which rebuilds Bloem's prefix with Silo's
 `RequireStreamReferenceAuth` in the place of authentication and keeps the gates after it.
-Both read the same `st` parameter. The stream-token gate accepts a token only while the
-login session that started its playback attempt is active (`streamTokenLoginSessionLive`,
-Silo's rule; a session with no attempt, such as Live TV, keeps its token). On these routes
+Both read the same `st` parameter. The stream-token gate applies Silo's whole reference
+rule itself (`streamTokenAttempt`): a live attempt owned by the token's account and profile,
+started by a login session that is still active. It answers a stopped, expired or missing
+attempt with 410 `playback_session_ended`, because Silo's gate skips its own check once any
+bearer, even an invalid one, rides beside the URL. Live TV, which has no attempt, keeps its
+token. On these routes
 Silo's reference checks (a live playback attempt, the attempt's user and profile, an active
 login session) then run on every request with `st`, so Silo's apps get Silo's 410
 `playback_session_ended` and 401 answers. A token the stream-token gate accepted and the

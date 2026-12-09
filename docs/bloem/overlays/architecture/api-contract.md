@@ -69,8 +69,11 @@ delivery routes (`getPlaybackMedia`, …) accept the plan's signed stream refere
 (Silo #4060). **Bloem adds:**
 
 On Bloem, the stream-token gate reads the same `st` first. It accepts a token with a valid
-signature, not expired, naming the session in the path, while the login session that
-started that session's playback attempt is still active, as the reference check requires.
+signature, not expired, naming the session in the path, only while that session's playback
+attempt is live, owned by the token's account and profile, and started by a login session that
+is still active: the full reference rule. It answers a stopped, expired or missing attempt with
+410 `playback_session_ended` itself, because the reference check below hands any request
+carrying a bearer, valid or not, to account authentication instead.
 On the playback delivery routes the reference check above then runs on every request with
 `st`, those the stream-token gate accepted included, so a Silo app gets Silo's answers:
 `playback_session_ended` for a stopped attempt, 401 once the login session that started it

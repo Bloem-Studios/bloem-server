@@ -27,15 +27,19 @@ func TestStreamTokenAuthEndsWithTheLoginSession(t *testing.T) {
 		signedOutSession = "77777777-7777-4777-8777-777777777777"
 		unboundSession   = "66666666-6666-4666-8666-666666666666"
 		noAttempt        = "88888888-8888-4888-8888-888888888888"
+		stoppedSession   = "55555555-5555-4555-8555-555555555555"
+		otherProfile     = "44444444-4444-4444-8444-444444444444"
 	)
 	attempts := map[string]StreamReferenceAttempt{
 		liveSession:      {UserID: 7, ProfileID: "p-kid", LoginSessionID: "sess-live", Live: true},
 		signedOutSession: {UserID: 7, ProfileID: "p-kid", LoginSessionID: "sess-revoked", Live: true},
 		unboundSession:   {UserID: 7, ProfileID: "p-kid", Live: true},
+		stoppedSession:   {UserID: 7, ProfileID: "p-kid", LoginSessionID: "sess-live", Live: false},
+		otherProfile:     {UserID: 7, ProfileID: "p-adult", LoginSessionID: "sess-live", Live: true},
 	}
 	var attemptErr error
 	sessions := &fakeSessionValidator{roles: map[string]string{"sess-live": "user"}}
-	am := NewAuthMiddleware(nil, sessions, nil, nil)
+	am := NewAuthMiddleware(auth.NewJWTService("bearer-secret", 15*time.Minute, time.Hour), sessions, nil, nil)
 	am.SetStreamReferenceVerifier(func(reference string) (*streamtoken.Claims, error) {
 		return streamtoken.Verify(reference, testStreamSecret)
 	}, func(_ context.Context, id string) (StreamReferenceAttempt, error) {
@@ -48,39 +52,39 @@ func TestStreamTokenAuthEndsWithTheLoginSession(t *testing.T) {
 		}
 		return token
 	}
-	// The v2 delivery chain (apiv2 bloemStreamReferenceChain): Silo's
-	// reference gate runs only for a request the stream-token gate left
-	// unmarked.
-	siloReference := func(next http.Handler) http.Handler {
-		reference := am.RequireStreamReferenceAuth(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if IsStreamTokenAuthorized(r.Context()) {
-				next.ServeHTTP(w, r)
-				return
-			}
-			reference.ServeHTTP(w, r)
-		})
-	}
-	serve := func(session string) (int, bool) {
+	// The v2 delivery chain in production order (apiv2
+	// bloemStreamReferenceChain): the stream-token gate, then Silo's
+	// reference gate, which runs RequireAuth for any request with a bearer.
+	serveWith := func(session, query, bearer string) (int, bool) {
 		var marked bool
 		router := chi.NewRouter()
-		router.With(am.StreamTokenAuth(testStreamSecret), siloReference).Get("/api/v2/stream/{session_id}",
-			func(w http.ResponseWriter, r *http.Request) {
-				marked = IsStreamTokenAuthorized(r.Context())
-				w.WriteHeader(http.StatusOK)
-			})
+		deliver := func(w http.ResponseWriter, r *http.Request) {
+			marked = IsStreamTokenAuthorized(r.Context())
+			w.WriteHeader(http.StatusOK)
+		}
+		router.With(am.StreamTokenAuth(testStreamSecret), am.RequireStreamReferenceAuth).Get("/api/v2/stream/{session_id}", deliver)
+		router.With(am.StreamTokenAuth(testStreamSecret)).Get("/api/bloem/v2/livetv/live-hls/{session_id}/{name}", deliver)
+		path := "/api/v2/stream/" + session
+		if query == "live" {
+			path, query = "/api/bloem/v2/livetv/live-hls/"+session+"/index.m3u8", ""
+		}
+		req := httptest.NewRequest(http.MethodGet, path+"?st="+reference(session)+query, nil)
+		if bearer != "" {
+			req.Header.Set("Authorization", "Bearer "+bearer)
+		}
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/stream/"+session+"?st="+reference(session), nil))
+		router.ServeHTTP(rec, req)
 		return rec.Code, marked
 	}
+	serve := func(session string) (int, bool) { return serveWith(session, "", "") }
 
 	if code, marked := serve(liveSession); code != http.StatusOK || !marked {
 		t.Fatalf("live login session: status %d marked %v, want 200 marked", code, marked)
 	}
-	// Bloem deliveries without a v3 playback attempt (Live TV) keep the
+	// Live TV deliveries have no v3 playback attempt and keep the
 	// stream-token gate as before.
-	if code, marked := serve(noAttempt); code != http.StatusOK || !marked {
-		t.Fatalf("no playback attempt: status %d marked %v, want 200 marked", code, marked)
+	if code, marked := serveWith(noAttempt, "live", ""); code != http.StatusOK || !marked {
+		t.Fatalf("Live TV without a playback attempt: status %d marked %v, want 200 marked", code, marked)
 	}
 	for name, session := range map[string]string{
 		"login session signed out":        signedOutSession,
@@ -89,6 +93,25 @@ func TestStreamTokenAuthEndsWithTheLoginSession(t *testing.T) {
 		if code, marked := serve(session); code != http.StatusUnauthorized || marked {
 			t.Errorf("%s: status %d marked %v, want Silo's 401 unmarked", name, code, marked)
 		}
+	}
+	// A stopped or missing attempt ends the URL with or without a bearer
+	// beside it: an invalid one used to send the request to RequireAuth,
+	// which passed it on the stream-token mark without Silo's liveness check.
+	for _, session := range []string{stoppedSession, noAttempt} {
+		for name, extra := range map[string][2]string{
+			"st only":            {"", ""},
+			"junk token query":   {"&token=junk", ""},
+			"junk bearer header": {"", "junk"},
+			"both junk carriers": {"&token=junk", "junk"},
+		} {
+			if code, marked := serveWith(session, extra[0], extra[1]); code != http.StatusGone || marked {
+				t.Errorf("%s, %s: status %d marked %v, want 410 unmarked", session, name, code, marked)
+			}
+		}
+	}
+	// An attempt owned by another profile is never the token's to stand in for.
+	if code, marked := serveWith(otherProfile, "&token=junk", ""); code == http.StatusOK || marked {
+		t.Errorf("attempt of another profile: status %d marked %v, want refused unmarked", code, marked)
 	}
 
 	attemptErr = errors.New("dial tcp: connection refused")

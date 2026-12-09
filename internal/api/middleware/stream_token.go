@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -188,8 +189,11 @@ func progressiveDeliverySession(urlPath string) (string, bool) {
 // only requests that would have 401'd can now succeed, and only for the two
 // delivery paths, and only with a signature that names their own session.
 // It adds nothing once the playback's login session has ended
-// (streamTokenLoginSessionLive), so signing out, a revoked session and a
-// disabled account end the media URL as they do on Silo. Nor does it when the
+// (streamTokenAttempt), so signing out, a revoked session and a disabled
+// account end the media URL as they do on Silo, and it answers a stopped,
+// expired or missing playback attempt with Silo's 410 playback_session_ended
+// itself, whatever bearer rides beside the URL: Silo's own check is skipped
+// once any bearer is present. Nor does it when the
 // request carries a valid account credential of its own (credentialAccount):
 // Silo then decides by that credential, its declared profile and the
 // handler's ownership check. An expired or malformed one is ignored, so a
@@ -224,7 +228,8 @@ func (am *AuthMiddleware) StreamTokenAuth(secret string) func(http.Handler) http
 				next.ServeHTTP(w, r)
 				return
 			}
-			if _, liveTV := liveHLSDeliverySession(r.URL.Path); !liveTV {
+			_, liveTV := liveHLSDeliverySession(r.URL.Path)
+			if !liveTV {
 				account, err := am.credentialAccount(r)
 				if err != nil {
 					writeCredentialCheckUnavailable(w, r, err)
@@ -239,12 +244,16 @@ func (am *AuthMiddleware) StreamTokenAuth(secret string) func(http.Handler) http
 					return
 				}
 			}
-			live, err := am.streamTokenLoginSessionLive(r.Context(), claims)
+			verdict, err := am.streamTokenAttempt(r.Context(), claims, liveTV)
 			if err != nil {
 				writeCredentialCheckUnavailable(w, r, err)
 				return
 			}
-			if !live {
+			switch verdict {
+			case streamTokenAttemptEnded:
+				writeStreamTokenPlaybackEnded(w)
+				return
+			case streamTokenAttemptDefer:
 				// Silo's stream reference gate or the account credential decides.
 				next.ServeHTTP(w, r)
 				return
@@ -289,29 +298,69 @@ func (am *AuthMiddleware) credentialAccount(r *http.Request) (int, error) {
 	return 0, nil
 }
 
-// streamTokenLoginSessionLive applies Silo's stream reference rule
-// (RequireStreamReferenceAuth) to a token StreamTokenAuth verified: a playback
-// attempt's token stops standing in for the account once the login session
-// that started the attempt has ended, and an attempt started without one (an
-// API key) needs the account credential. Without the attempt and session
-// sources there is nothing to check. A session with no v3 playback attempt,
-// such as a Live TV stream, keeps the token as before.
-func (am *AuthMiddleware) streamTokenLoginSessionLive(ctx context.Context, claims *streamtoken.Claims) (bool, error) {
+// streamTokenAttemptVerdict is what streamTokenAttempt decided for a
+// verified stream token.
+type streamTokenAttemptVerdict int
+
+const (
+	// streamTokenAttemptLive: the token authorizes the delivery.
+	streamTokenAttemptLive streamTokenAttemptVerdict = iota
+	// streamTokenAttemptDefer: the token does not stand in for the account;
+	// Silo's stream reference gate or the account credential decides.
+	streamTokenAttemptDefer
+	// streamTokenAttemptEnded: the playback attempt is stopped, expired or
+	// missing; the request is refused with 410 playback_session_ended.
+	streamTokenAttemptEnded
+)
+
+// streamTokenAttempt applies Silo's stream reference rule
+// (RequireStreamReferenceAuth) to a token StreamTokenAuth verified, in full,
+// because Silo's own check does not run once the request carries any bearer,
+// valid or not. Outside Live TV, the playback attempt must exist and be live
+// (otherwise 410), be owned by the token's account and profile, and have been
+// started by a login session that is still active; an attempt started without
+// one (an API key) needs the account credential. Live TV delivery has no v3
+// playback attempt and keeps its own rules: only an attempt's login session is
+// checked. Without the attempt and session sources there is nothing to check.
+func (am *AuthMiddleware) streamTokenAttempt(ctx context.Context, claims *streamtoken.Claims, liveTV bool) (streamTokenAttemptVerdict, error) {
 	if am.streamReferenceSession == nil || am.sessionValidator == nil {
-		return true, nil
+		return streamTokenAttemptLive, nil
 	}
 	attempt, err := am.streamReferenceSession(ctx, claims.SessionID)
 	if err != nil {
-		return false, err
+		return streamTokenAttemptDefer, err
 	}
-	if attempt.UserID == 0 {
-		return true, nil
+	if liveTV {
+		if attempt.UserID == 0 {
+			return streamTokenAttemptLive, nil
+		}
+	} else {
+		if attempt.UserID == 0 || !attempt.Live {
+			return streamTokenAttemptEnded, nil
+		}
+		if attempt.UserID != claims.UserID || attempt.ProfileID != claims.ProfileID {
+			return streamTokenAttemptDefer, nil
+		}
 	}
 	if attempt.LoginSessionID == "" {
-		return false, nil
+		return streamTokenAttemptDefer, nil
 	}
 	_, _, active, err := am.sessionAuthority(ctx, attempt.LoginSessionID, attempt.UserID)
-	return active && err == nil, err
+	if err != nil {
+		return streamTokenAttemptDefer, err
+	}
+	if !active {
+		return streamTokenAttemptDefer, nil
+	}
+	return streamTokenAttemptLive, nil
+}
+
+// writeStreamTokenPlaybackEnded answers as RequireStreamReferenceAuth does for
+// a playback attempt that is no longer live.
+func writeStreamTokenPlaybackEnded(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusGone)
+	_ = json.NewEncoder(w).Encode(errorResponse{Error: CodePlaybackSessionEnded, Message: "The playback session has ended"})
 }
 
 // IsStreamTokenAuthorized reports whether a verified, session-bound stream
