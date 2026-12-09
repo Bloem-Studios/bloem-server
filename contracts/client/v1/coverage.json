@@ -1218,6 +1218,18 @@
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
     },
     {
+      "type": "internal/apiv2.AdminNodePairing",
+      "reason": "Administrative /api/v2 surface: an administrator pairs a Mac as a transcode node. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminNodePairingCreate",
+      "reason": "Administrative /api/v2 surface: an administrator pairs a Mac as a transcode node. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminNodePairingCreated",
+      "reason": "Administrative /api/v2 surface: an administrator pairs a Mac as a transcode node. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
       "type": "internal/apiv2.AdminNotificationDiscordTestResult",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
     },
@@ -1708,6 +1720,14 @@
     {
       "type": "internal/apiv2.NodeHWAccel",
       "reason": "Reached only from the administrative transcode-node configuration, which the web admin UI types from the OpenAPI artifact."
+    },
+    {
+      "type": "internal/apiv2.NodePairingRedeem",
+      "reason": "Node pairing redemption: only the transcode node agent on the Mac being paired sends and reads it; no native client pairs a node."
+    },
+    {
+      "type": "internal/apiv2.NodePairingRedeemed",
+      "reason": "Node pairing redemption: only the transcode node agent on the Mac being paired sends and reads it; no native client pairs a node."
     },
     {
       "type": "internal/diagnostics.CleanupResult",
