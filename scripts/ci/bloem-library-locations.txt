@@ -256,3 +256,8 @@
 ./internal/bookcatalog TestMarksIdentifierLookupsUseIndexes
 ./internal/bookcatalog TestPopularHonorsMaturityAndFiles
 ./internal/bookcatalog TestPopularReadPlans
+
+# Requests made from a book catalog search result keep the cover and source, and
+# only the owner's profile or the organization's administrator can read the cover.
+./internal/bookrequests TestRequestCatalogCoverRoundTripDatabase
+./internal/bookrequests TestEbookCatalogCoverRoundTripDatabase

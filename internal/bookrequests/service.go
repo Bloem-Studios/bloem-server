@@ -183,11 +183,11 @@ func (s *Service) Capability(ctx context.Context, v Viewer) (Capability, error) 
 	return p.Capability, e
 }
 
-const selectColumns = `id,organization_id,media_type,title,author,isbn,asin,note,status,outcome,outcome_reason,requested_by_user_id,requested_by_profile_id,library_content_id,fulfilment,revision,created_at,updated_at,completed_at`
+const selectColumns = `id,organization_id,media_type,title,author,isbn,asin,note,status,outcome,outcome_reason,requested_by_user_id,requested_by_profile_id,library_content_id,fulfilment,revision,created_at,updated_at,completed_at,(coalesce(catalog_cover_url,'')<>'')`
 
 func scan(row pgx.Row) (Request, error) {
 	var r Request
-	err := row.Scan(&r.ID, &r.OrganizationID, &r.MediaType, &r.Title, &r.Author, &r.ISBN, &r.ASIN, &r.Note, &r.Status, &r.Outcome, &r.OutcomeReason, &r.RequestedByUserID, &r.RequestedByProfileID, &r.LibraryContentID, &r.Fulfilment, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.CompletedAt)
+	err := row.Scan(&r.ID, &r.OrganizationID, &r.MediaType, &r.Title, &r.Author, &r.ISBN, &r.ASIN, &r.Note, &r.Status, &r.Outcome, &r.OutcomeReason, &r.RequestedByUserID, &r.RequestedByProfileID, &r.LibraryContentID, &r.Fulfilment, &r.Revision, &r.CreatedAt, &r.UpdatedAt, &r.CompletedAt, &r.HasCover)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -248,7 +248,7 @@ func (s *Service) create(ctx context.Context, v Viewer, in CreateInput, key, med
 	if len(key) < 16 || len(key) > 128 || strings.ContainsAny(key, "\r\n\t ") {
 		return Request{}, false, fmt.Errorf("%w: provide an Idempotency-Key of 16 to 128 characters", ErrInvalid)
 	}
-	encoded, _ := json.Marshal(in)
+	encoded, _ := json.Marshal(in.digestInput())
 	digest := fmt.Sprintf("%x", sha256.Sum256(encoded))
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -295,7 +295,7 @@ func (s *Service) create(ctx context.Context, v Viewer, in CreateInput, key, med
 	if p.AutoApprove {
 		status = "approved"
 	}
-	r, err := scan(tx.QueryRow(ctx, `INSERT INTO bloem_book_requests(id,organization_id,identity_key,title,author,isbn,asin,note,status,requested_by_user_id,requested_by_profile_id,client_key,request_digest,media_type) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING `+selectColumns, uuid.New(), v.OrganizationID, in.identity, in.Title, in.Author, in.ISBN, in.ASIN, in.Note, status, v.UserID, v.ProfileID, key, digest, mediaType))
+	r, err := scan(tx.QueryRow(ctx, `INSERT INTO bloem_book_requests(id,organization_id,identity_key,title,author,isbn,asin,note,status,requested_by_user_id,requested_by_profile_id,client_key,request_digest,media_type,catalog_cover_url,catalog_source) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULLIF($15,''),NULLIF($16,'')) RETURNING `+selectColumns, uuid.New(), v.OrganizationID, in.identity, in.Title, in.Author, in.ISBN, in.ASIN, in.Note, status, v.UserID, v.ProfileID, key, digest, mediaType, in.catalogCoverURL, in.catalogSource))
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23505" {
 		return Request{}, false, ErrDuplicate
@@ -419,4 +419,45 @@ func (s *Service) act(ctx context.Context, v Viewer, id, action string, in Actio
 	s.emitEvent(r)
 	// Fulfilled deliveries are retried by the durable reconciliation task.
 	return r, nil
+}
+
+// Replay returns the request an earlier Create with the same Idempotency-Key
+// and the same catalog result already made. It lets a handler answer a retry
+// without resolving a catalog result that has since expired. found is false
+// when the key is new or was used for a different body.
+func (s *Service) Replay(ctx context.Context, v Viewer, in CreateInput, key string) (Request, bool, error) {
+	return s.replay(ctx, v, in, key, "audiobook")
+}
+
+func (s *Service) replay(ctx context.Context, v Viewer, in CreateInput, key, mediaType string) (Request, bool, error) {
+	if v.UserID <= 0 || v.ProfileID == "" || v.OrganizationID == uuid.Nil || in.CatalogResultID == "" || len(key) < 16 || len(key) > 128 {
+		return Request{}, false, nil
+	}
+	encoded, _ := json.Marshal(CreateInput{Note: strings.TrimSpace(in.Note), CatalogResultID: in.CatalogResultID})
+	digest := fmt.Sprintf("%x", sha256.Sum256(encoded))
+	r, err := scan(s.pool.QueryRow(ctx, `SELECT `+selectColumns+` FROM bloem_book_requests WHERE organization_id=$1 AND requested_by_user_id=$2 AND requested_by_profile_id=$3 AND client_key=$4 AND request_digest=$5 AND media_type=$6`, v.OrganizationID, v.UserID, v.ProfileID, key, digest, mediaType))
+	if errors.Is(err, ErrNotFound) {
+		return Request{}, false, nil
+	}
+	return r, err == nil, err
+}
+
+// CoverURL returns the outside cover address a request kept, with the same
+// visibility Get uses: a viewer sees their own profile's requests, an
+// organization administrator sees the organization's. ErrNotFound covers
+// both a request the viewer may not read and one without a cover.
+func (s *Service) CoverURL(ctx context.Context, v Viewer, id string) (string, error) {
+	return s.coverURL(ctx, v, id, "audiobook")
+}
+
+func (s *Service) coverURL(ctx context.Context, v Viewer, id, mediaType string) (string, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return "", ErrNotFound
+	}
+	var cover string
+	err := s.pool.QueryRow(ctx, `SELECT coalesce(catalog_cover_url,'') FROM bloem_book_requests WHERE id=$1 AND organization_id=$2 AND ($3 OR (requested_by_user_id=$4 AND requested_by_profile_id=$5 AND $5<>'')) AND media_type=$6`, id, v.OrganizationID, v.Admin, v.UserID, v.ProfileID, mediaType).Scan(&cover)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && cover == "" {
+		return "", ErrNotFound
+	}
+	return cover, err
 }

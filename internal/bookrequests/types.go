@@ -32,12 +32,40 @@ type Viewer struct {
 }
 
 type CreateInput struct {
-	Title    string `json:"title"`
-	Author   string `json:"author"`
-	ISBN     string `json:"isbn,omitempty"`
-	ASIN     string `json:"asin,omitempty"`
-	Note     string `json:"note,omitempty"`
-	identity string
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	ISBN   string `json:"isbn,omitempty"`
+	ASIN   string `json:"asin,omitempty"`
+	Note   string `json:"note,omitempty"`
+	// CatalogResultID names a book-catalog search result the handler resolved
+	// into the fields above. It is part of the idempotency digest in place of
+	// the resolved fields, so a retry matches even when the source answers
+	// differently the second time.
+	CatalogResultID string `json:"catalog_result_id,omitempty"`
+	identity        string
+	catalogCoverURL string
+	catalogSource   string
+}
+
+// WithCatalog records the outside cover address and source of the catalog
+// result this request was made from. The caller has already checked the cover
+// address against the allowlist.
+func (in CreateInput) WithCatalog(coverURL, source string) CreateInput {
+	in.catalogCoverURL, in.catalogSource = coverURL, source
+	return in
+}
+
+// Catalog returns what WithCatalog recorded.
+func (in CreateInput) Catalog() (coverURL, source string) {
+	return in.catalogCoverURL, in.catalogSource
+}
+
+// digestInput is what the idempotency digest covers.
+func (in CreateInput) digestInput() CreateInput {
+	if in.CatalogResultID == "" {
+		return CreateInput{Title: in.Title, Author: in.Author, ISBN: in.ISBN, ASIN: in.ASIN, Note: in.Note, identity: in.identity}
+	}
+	return CreateInput{Note: in.Note, CatalogResultID: in.CatalogResultID}
 }
 
 // EbookCreateInput admits ebooks separately from the existing HTTP audiobook
@@ -48,6 +76,11 @@ type EbookCreateInput struct {
 	Author string
 	ISBN   string
 	Note   string
+	// CatalogResultID, CatalogCoverURL and CatalogSource are set when the
+	// request was made from a catalog search result; see CreateInput.
+	CatalogResultID string
+	CatalogCoverURL string
+	CatalogSource   string
 }
 
 type Request struct {
@@ -70,6 +103,9 @@ type Request struct {
 	CreatedAt            time.Time  `json:"created_at"`
 	UpdatedAt            time.Time  `json:"updated_at"`
 	CompletedAt          *time.Time `json:"completed_at,omitempty"`
+	// HasCover is true when the request kept a catalog cover. The outside
+	// address is never sent; the cover route serves the image.
+	HasCover bool `json:"has_cover"`
 }
 
 type Capability struct {

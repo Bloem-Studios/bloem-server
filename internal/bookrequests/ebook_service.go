@@ -76,14 +76,30 @@ func (s *Service) ListEbooks(ctx context.Context, v Viewer, limit, offset int) (
 // CreateEbook admits the separate ISBN ebook lane. Create and CreateInput
 // retain their audiobook behavior and payload-digest semantics.
 func (s *Service) CreateEbook(ctx context.Context, v Viewer, in EbookCreateInput, key string) (Request, bool, error) {
-	normalized, err := normalizeInput(CreateInput{Title: in.Title, Author: in.Author, ISBN: in.ISBN, Note: in.Note})
+	normalized, err := normalizeInput(CreateInput{Title: in.Title, Author: in.Author, ISBN: in.ISBN, Note: in.Note, CatalogResultID: in.CatalogResultID})
 	if err != nil {
 		return Request{}, false, err
 	}
 	if normalized.ISBN == "" {
 		return Request{}, false, fmt.Errorf("%w: ebooks require an ISBN", ErrInvalid)
 	}
-	return s.create(ctx, v, normalized, key, "book")
+	return s.create(ctx, v, normalized.WithCatalog(in.CatalogCoverURL, in.CatalogSource), key, "book")
+}
+
+// ReplayEbook is Replay for the ebook lane.
+func (s *Service) ReplayEbook(ctx context.Context, v Viewer, in EbookCreateInput, key string) (Request, bool, error) {
+	if err := checkEbookAuthority(ctx, s.pool, v, false); err != nil {
+		return Request{}, false, err
+	}
+	return s.replay(ctx, v, CreateInput{Note: in.Note, CatalogResultID: in.CatalogResultID}, key, "book")
+}
+
+// CoverURLEbook is CoverURL for the ebook lane.
+func (s *Service) CoverURLEbook(ctx context.Context, v Viewer, id string) (string, error) {
+	if err := checkEbookAuthority(ctx, s.pool, v, false); err != nil {
+		return "", err
+	}
+	return s.coverURL(ctx, v, id, "book")
 }
 
 // GetEbook preserves access to an existing request after acquisition opt-out,

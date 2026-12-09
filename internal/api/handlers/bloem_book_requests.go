@@ -34,6 +34,8 @@ type BloemBookRequestsHandler struct {
 	ebookSetup     BloemEbookRequestSetup
 	acquisition    BloemAudiobookAcquisitionService
 	audiobookSetup BloemAudiobookRequestSetup
+	catalog        BookCatalog
+	covers         BookCoverFetcher
 }
 
 func NewBloemBookRequestsHandler(s BloemBookRequestsService, p BloemSeasonalViewerProfiles) *BloemBookRequestsHandler {
@@ -157,21 +159,29 @@ func (h *BloemBookRequestsHandler) HandleCreate(w http.ResponseWriter, r *http.R
 	var in bookrequests.CreateInput
 	if h.requestKind() == "Ebook" {
 		var body struct {
-			Title  string `json:"title"`
-			Author string `json:"author"`
-			ISBN   string `json:"isbn"`
-			Note   string `json:"note,omitempty"`
+			Title           string `json:"title"`
+			Author          string `json:"author"`
+			ISBN            string `json:"isbn"`
+			Note            string `json:"note,omitempty"`
+			CatalogResultID string `json:"catalog_result_id,omitempty"`
 		}
 		if !readBookRequestBody(w, r, &body) {
 			return
 		}
-		in = bookrequests.CreateInput{Title: body.Title, Author: body.Author, ISBN: body.ISBN, Note: body.Note}
+		in = bookrequests.CreateInput{Title: body.Title, Author: body.Author, ISBN: body.ISBN, Note: body.Note, CatalogResultID: body.CatalogResultID}
 	} else {
 		if !readBookRequestBody(w, r, &in) {
 			return
 		}
 	}
-	out, created, err := h.service.Create(r.Context(), v, in, r.Header.Get("Idempotency-Key"))
+	key := r.Header.Get("Idempotency-Key")
+	if in.CatalogResultID != "" {
+		var done bool
+		if in, done = h.applyCatalogResult(w, r, v, in, key); done {
+			return
+		}
+	}
+	out, created, err := h.service.Create(r.Context(), v, in, key)
 	if err != nil {
 		h.writeRequestError(w, err)
 		return
