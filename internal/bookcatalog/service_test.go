@@ -433,3 +433,37 @@ func TestDisabled(t *testing.T) {
 		t.Fatalf("resolve: %v", err)
 	}
 }
+
+func TestResolveSourceErrorsDegrade(t *testing.T) {
+	s := NewService(Config{ISBN: fakeISBN{err: errors.New("down")}, Searchers: []Searcher{}})
+	got, err := s.Resolve(ctx, Viewer{UserID: 9}, resolveID(t, s, KindEbook, mistborn()))
+	if err != nil || got.Result.ISBN != "" || got.Result.Title != "Mistborn" {
+		t.Fatalf("ebook: got=%+v err=%v", got, err)
+	}
+	s = NewService(Config{ASIN: &fakeSearcher{err: errors.New("down")}, Searchers: []Searcher{}})
+	got, err = s.Resolve(ctx, Viewer{UserID: 9}, resolveID(t, s, KindAudiobook, mistborn()))
+	if err != nil || got.Result.ASIN != "" || got.Result.Title != "Mistborn" {
+		t.Fatalf("audiobook: got=%+v err=%v", got, err)
+	}
+}
+
+func TestCachedResultIDsOutliveTheCacheEntry(t *testing.T) {
+	clk := newClock()
+	s := NewService(Config{ISBN: fakeISBN{isbn: "9780765311788"}, Searchers: []Searcher{&fakeSearcher{books: []Book{mistborn()}}}, Now: clk.now})
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil {
+		t.Fatal(err)
+	}
+	clk.t = clk.t.Add(9 * time.Minute)
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn") // cache hit
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk.t = clk.t.Add(2 * time.Minute)
+	if _, err := s.Resolve(ctx, Viewer{UserID: 1}, resp.Results[0].ID); err != nil {
+		t.Fatalf("resolve after cache hit: %v", err)
+	}
+	key := strings.TrimPrefix(resp.Results[0].CoverURL, "/api/bloem/v2/book-catalog/covers/")
+	if _, err := s.CoverSourceURL(ctx, key); err != nil {
+		t.Fatalf("cover after cache hit: %v", err)
+	}
+}

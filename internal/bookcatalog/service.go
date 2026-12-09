@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -352,21 +353,21 @@ func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string) (Se
 	sum := sha256.Sum256([]byte(fold(q)))
 	key := fmt.Sprintf("search:%s:%s:%s", kind, country, hex.EncodeToString(sum[:16]))
 
-	var entries []entry
+	var books []Book
 	failed := false
-	if !s.get(ctx, key, &entries) {
+	if !s.get(ctx, key, &books) {
 		var lists [][]Book
 		lists, failedN := s.fanOut(len(s.cfg.Searchers), func(i int) ([]Book, error) {
 			return s.cfg.Searchers[i].Search(ctx, kind, q, country)
 		})
-		books := Merge(lists...)
+		books = Merge(lists...)
 		failed = failedN > 0 && len(books) == 0
-		entries = s.register(ctx, books, kind, country, searchTTL)
 		if failedN == 0 {
-			s.put(ctx, key, entries, searchTTL)
+			s.put(ctx, key, books, searchTTL)
 		}
 	}
-	res, err := s.withMarks(ctx, v, kind, entries)
+	// Ids and cover keys are minted per response so they outlive the response.
+	res, err := s.withMarks(ctx, v, kind, s.register(ctx, books, kind, country, searchTTL))
 	if err != nil {
 		return SearchResponse{}, err
 	}
@@ -436,18 +437,17 @@ func (s *Service) chartSection(ctx context.Context, name string, kind Kind, coun
 		return nil
 	}
 	key := fmt.Sprintf("top:%s:%s:%s", name, kind, country)
-	var entries []entry
-	if s.get(ctx, key, &entries) {
-		return entries
+	var books []Book
+	if !s.get(ctx, key, &books) {
+		lists, failed := s.fanOut(len(sources), func(i int) ([]Book, error) {
+			return sources[i].Top(ctx, kind, country, topLimit)
+		})
+		books = capBooks(Merge(lists...))
+		if failed == 0 {
+			s.put(ctx, key, books, chartsTTL)
+		}
 	}
-	lists, failed := s.fanOut(len(sources), func(i int) ([]Book, error) {
-		return sources[i].Top(ctx, kind, country, topLimit)
-	})
-	entries = s.register(ctx, capBooks(Merge(lists...)), kind, country, chartsTTL)
-	if failed == 0 {
-		s.put(ctx, key, entries, chartsTTL)
-	}
-	return entries
+	return s.register(ctx, books, kind, country, chartsTTL)
 }
 
 func capBooks(b []Book) []Book {
@@ -464,17 +464,16 @@ func (s *Service) popularSection(ctx context.Context, v Viewer, kind Kind, count
 		return nil
 	}
 	key := fmt.Sprintf("top:popular:%s:%s:%d:%s:%d", v.OrganizationID, kind, v.UserID, v.ProfileID, v.Scope.PolicyRevision)
-	var entries []entry
-	if s.get(ctx, key, &entries) {
-		return entries
+	var books []Book
+	if !s.get(ctx, key, &books) {
+		var err error
+		if books, err = s.cfg.Popular.Popular(ctx, v.OrganizationID, kind, v.Scope, topLimit); err != nil {
+			return nil
+		}
+		books = capBooks(books)
+		s.put(ctx, key, books, popularTTL)
 	}
-	books, err := s.cfg.Popular.Popular(ctx, v.OrganizationID, kind, v.Scope, topLimit)
-	if err != nil {
-		return nil
-	}
-	entries = s.register(ctx, capBooks(books), kind, country, popularTTL)
-	s.put(ctx, key, entries, popularTTL)
-	return entries
+	return s.register(ctx, books, kind, country, popularTTL)
 }
 
 // Resolve finds the identifiers to request a picked result with.
@@ -552,7 +551,11 @@ func (s *Service) resolveISBN(ctx context.Context, b *Book) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("bookcatalog: choosing ISBN: %w", err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.WarnContext(ctx, "book catalog: choosing an ISBN failed", "error", err)
+		return nil
 	}
 	b.ISBNs = []string{i}
 	return nil
@@ -566,7 +569,11 @@ func (s *Service) resolveASIN(ctx context.Context, b *Book, country string) erro
 	}
 	found, err := s.cfg.ASIN.Search(ctx, KindAudiobook, strings.TrimSpace(b.Title+" "+firstAuthor(*b)), country)
 	if err != nil {
-		return fmt.Errorf("bookcatalog: finding ASIN: %w", err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.WarnContext(ctx, "book catalog: finding an ASIN failed", "error", err)
+		return nil
 	}
 	want := BookKey(*b)
 	for _, f := range found {
