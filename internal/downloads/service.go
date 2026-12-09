@@ -1663,6 +1663,9 @@ func (s *Service) resolveFile(ctx context.Context, userID int, req CreateRequest
 		if file == nil || file.MissingSince != nil {
 			return nil, catalog.ErrItemNotFound
 		}
+		if !bloemFileInViewerLibraries(file, filter) { // security: a named file must sit in a library the viewer can open (bloem_policy.go)
+			return nil, catalog.ErrItemNotFound
+		}
 		return file, nil
 	}
 

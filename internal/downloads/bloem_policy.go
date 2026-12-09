@@ -95,24 +95,25 @@ func bloemWithDownloadProfile(ctx context.Context, userID int, profileID string)
 	return context.WithValue(ctx, bloemDownloadProfileKey{}, bloemDownloadProfile{userID: userID, profileID: profileID})
 }
 
-// bloemSubtitleSourceAllowed rechecks a subtitle's source file against the
-// viewer's library scope. EnsureAccessible checked the item; a multi-folder
-// show's episode-file library membership can still diverge from its series'
-// (see catalog.FileAllowedByLibraryScope). Library membership only, never
-// quality: a viewer's transcode quality cap must never make a subtitle for a
-// higher-resolution source 404.
-func bloemSubtitleSourceAllowed(file *models.MediaFile, filter catalog.AccessFilter) bool {
+// bloemFileInViewerLibraries rechecks a download's file against the viewer's
+// library scope. EnsureAccessible checks the item, which opens when any of its
+// library links is allowed, so a multi-library title can name a file in a
+// library the viewer may not open (see catalog.FileAllowedByLibraryScope).
+// Library membership only, never quality: a viewer's transcode quality cap
+// must never refuse a download or subtitle of a higher-resolution source.
+func bloemFileInViewerLibraries(file *models.MediaFile, filter catalog.AccessFilter) bool {
 	return catalog.FileAllowedByLibraryScope(file, filter.AllowedLibraryIDs, filter.DisabledLibraryIDs)
 }
 
-// bloemCheckSubtitleSourceFile loads a downloaded subtitle's source file and
-// applies bloemSubtitleSourceAllowed.
+// bloemCheckSubtitleSourceFile loads a download's file and applies
+// bloemFileInViewerLibraries. ServeSubtitle calls it before any subtitle ref
+// (external, embedded or downloaded), since each is derived from that file.
 func (s *Service) bloemCheckSubtitleSourceFile(ctx context.Context, mediaFileID int, filter catalog.AccessFilter) error {
 	file, err := s.fileRepo.GetByID(ctx, mediaFileID)
 	if err != nil {
 		return fmt.Errorf("loading media file: %w", err)
 	}
-	if !bloemSubtitleSourceAllowed(file, filter) {
+	if !bloemFileInViewerLibraries(file, filter) {
 		return ErrAssetNotFound
 	}
 	return nil

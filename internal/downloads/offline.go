@@ -374,6 +374,10 @@ func (s *Service) ServeSubtitle(ctx context.Context, w http.ResponseWriter, r *h
 	if err := s.itemAccess.EnsureAccessible(ctx, dl.ContentID, filter); err != nil {
 		return err
 	}
+	// Every subtitle ref comes from the download's file, so its library is rechecked once for all of them (bloem_policy.go).
+	if err := s.bloemCheckSubtitleSourceFile(ctx, dl.MediaFileID, filter); err != nil {
+		return err
+	}
 	notifyServeAuthorized(ctx, FileTarget{DownloadID: dl.ID, MediaFileID: dl.MediaFileID})
 
 	kind, value, err := parseSubtitleRef(ref)
@@ -388,9 +392,6 @@ func (s *Service) ServeSubtitle(ctx context.Context, w http.ResponseWriter, r *h
 			return fmt.Errorf("loading media file: %w", err)
 		}
 		if file == nil || idx < 0 || idx >= len(file.ExternalSubtitles) {
-			return ErrAssetNotFound
-		}
-		if !bloemSubtitleSourceAllowed(file, filter) {
 			return ErrAssetNotFound
 		}
 		ext := file.ExternalSubtitles[idx]
@@ -413,9 +414,6 @@ func (s *Service) ServeSubtitle(ctx context.Context, w http.ResponseWriter, r *h
 		// never grants access to an arbitrary subtitle id.
 		if sub == nil || sub.MediaFileID != dl.MediaFileID {
 			return ErrAssetNotFound
-		}
-		if err := s.bloemCheckSubtitleSourceFile(ctx, sub.MediaFileID, filter); err != nil {
-			return err
 		}
 		return serveDownloadedSubtitle(w, r, sub, data)
 	default:
