@@ -204,7 +204,7 @@ internal/playback/testdata/protocol_v3/native-decision_response.json
 internal/playback/transcode.go  # Bloem lines for native inputs (bloem_native_input.go): TranscodeOpts.InputSource/InputFormat and the session's executionInput; StartTranscode and restart bind and validate the source input, run FFmpeg on its private argument with the fixed demuxer and protocol whitelist (buildFFmpegArgs), keep that argument out of the command log, send FFmpeg stderr only to a private tail that classifies the failure, and finish the input after Wait (monitorFFmpeg); a typed tone-map Validate, no libass alias, source-input error gates on manifest and segment reads, and the copy seek anchor read from the source. Live TV: SourceAudioCodec and EffectiveAudioChannels for AAC, EncoderPreset for the x264 and NVENC presets (bloem_transcode.go).
 internal/playback/transcode_manager.go
 internal/plugins/content.go
-internal/plugins/http_proxy.go  # upstream candidate (2026-12-05 deep audit): reject plugin HTTP status codes outside 200..599 with 502 and omit body on 204/304 (bloem_http_proxy_status_test.go); owner approved seam increase
+internal/plugins/http_proxy.go  # upstream candidate (2026-12-05 deep audit): reject plugin HTTP status codes outside 200..599 with 502 and omit body on 204/304 (bloem_http_proxy_status_test.go); owner approved seam increase; temporary: security fix (2026-12-09 audit), upstream candidate: serveRoute and ServeAsset refuse a route path with dot or empty segments, backslashes or non-default percent-encoding with 404 (canonicalRoutePath, route_path.go), so access is decided on the path the plugin sees
 internal/policy/decisionlog.go
 internal/policy/decisionlog_repo.go
 internal/policy/input.go

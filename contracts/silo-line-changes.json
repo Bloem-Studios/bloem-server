@@ -1305,6 +1305,8 @@
    "func (h *ContentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {": "7b7bea2f675ac393"
   },
   "internal/plugins/http_proxy.go": {
+   "func (p *HTTPProxy) ServeAsset(w http.ResponseWriter, r *http.Request, installat": "2287bdd9773ab503",
+   "func (p *HTTPProxy) serveRoute(w http.ResponseWriter, r *http.Request, installat": "c900c3935b9625e9",
    "func writePluginRouteResponse(w http.ResponseWriter, r *http.Request, installati": "1328441565e6f880"
   },
   "internal/policy/viewer_resolver.go": {

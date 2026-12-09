@@ -115,6 +115,10 @@ func (p *HTTPProxy) serveRoute(w http.ResponseWriter, r *http.Request, installat
 	}
 
 	routePath := requestPluginSubpath(r.URL.Path)
+	if !canonicalRoutePath(r, routePath) {
+		http.NotFound(w, r)
+		return
+	}
 	descriptor := matchRouteDescriptor(descriptors, r.Method, routePath)
 	if descriptor == nil {
 		http.NotFound(w, r)
@@ -269,6 +273,10 @@ func (p *HTTPProxy) ServeAsset(w http.ResponseWriter, r *http.Request, installat
 		return
 	}
 	routePath := "/" + strings.TrimPrefix(assetPath, "/")
+	if !canonicalRoutePath(r, routePath) {
+		http.NotFound(w, r)
+		return
+	}
 	descriptor := matchRouteDescriptor(descriptors, http.MethodGet, routePath)
 	if descriptor == nil || !descriptor.GetStaticAsset() {
 		http.NotFound(w, r)
