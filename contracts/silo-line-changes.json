@@ -995,7 +995,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "04b604a8090b68d5"
+   "func main() {": "3bade4277cde64b7"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1482,5 +1482,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "3bfa9ec66e5904ce351eff9d65b479841390a3d2"
+ "silo": "47b4bfa681f4b698661f5b87c81a7ad4b7a26a00"
 }
