@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -251,7 +250,9 @@ func (am *AuthMiddleware) StreamTokenAuth(secret string) func(http.Handler) http
 			}
 			switch verdict {
 			case streamTokenAttemptEnded:
-				writeStreamTokenPlaybackEnded(w)
+				// RequireStreamReferenceAuth's answer for an attempt that is
+				// no longer live.
+				writePermissionError(w, http.StatusGone, CodePlaybackSessionEnded, "The playback session has ended")
 				return
 			case streamTokenAttemptDefer:
 				// Silo's stream reference gate or the account credential decides.
@@ -330,17 +331,15 @@ func (am *AuthMiddleware) streamTokenAttempt(ctx context.Context, claims *stream
 	if err != nil {
 		return streamTokenAttemptDefer, err
 	}
-	if liveTV {
-		if attempt.UserID == 0 {
-			return streamTokenAttemptLive, nil
-		}
-	} else {
-		if attempt.UserID == 0 || !attempt.Live {
-			return streamTokenAttemptEnded, nil
-		}
-		if attempt.UserID != claims.UserID || attempt.ProfileID != claims.ProfileID {
-			return streamTokenAttemptDefer, nil
-		}
+	switch {
+	case liveTV && attempt.UserID == 0:
+		return streamTokenAttemptLive, nil
+	case liveTV:
+		// A Live TV session with an attempt: only its login session counts.
+	case attempt.UserID == 0 || !attempt.Live:
+		return streamTokenAttemptEnded, nil
+	case attempt.UserID != claims.UserID || attempt.ProfileID != claims.ProfileID:
+		return streamTokenAttemptDefer, nil
 	}
 	if attempt.LoginSessionID == "" {
 		return streamTokenAttemptDefer, nil
@@ -353,14 +352,6 @@ func (am *AuthMiddleware) streamTokenAttempt(ctx context.Context, claims *stream
 		return streamTokenAttemptDefer, nil
 	}
 	return streamTokenAttemptLive, nil
-}
-
-// writeStreamTokenPlaybackEnded answers as RequireStreamReferenceAuth does for
-// a playback attempt that is no longer live.
-func writeStreamTokenPlaybackEnded(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusGone)
-	_ = json.NewEncoder(w).Encode(errorResponse{Error: CodePlaybackSessionEnded, Message: "The playback session has ended"})
 }
 
 // IsStreamTokenAuthorized reports whether a verified, session-bound stream
