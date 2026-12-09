@@ -546,6 +546,12 @@
     "\tif counts, err := h.personRepo.CountItemsByType(r.Context(), personID); err != nil {"
    ]
   },
+  "internal/jellycompat/web_component.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\tcmd.Env = append(os.Environ(), \"npm_config_cache=\"+cacheDir, \"NODE_OPTIONS=\"+nodeOptions)"
+   ]
+  },
   "internal/landiscovery/responder.go": {
    "kind": "lines",
    "lines": [

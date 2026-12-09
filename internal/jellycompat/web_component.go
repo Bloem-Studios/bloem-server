@@ -1511,6 +1511,7 @@ func appendStatusError(existing, next string) string {
 func commandOutput(ctx context.Context, dir, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	cmd.Env = webInstallEnv()
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -1569,7 +1570,7 @@ func webInstallCommandRunner(cacheDir, preloadPath string) func(context.Context,
 		name := strings.Join(argv, " ")
 		cmd := procgroup.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "npm_config_cache="+cacheDir, "NODE_OPTIONS="+nodeOptions)
+		cmd.Env = webInstallEnv("npm_config_cache="+cacheDir, "NODE_OPTIONS="+nodeOptions)
 		if stdin != "" {
 			cmd.Stdin = strings.NewReader(stdin)
 		}
