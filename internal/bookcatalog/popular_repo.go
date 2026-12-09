@@ -48,9 +48,14 @@ func (r *PopularRepo) Popular(ctx context.Context, org uuid.UUID, kind Kind, sco
 		return []Book{}, nil
 	}
 	now := r.now()
-	found, err := r.requested(ctx, org, kind, now, limit)
-	if err != nil {
-		return nil, err
+	// A request title has no rating to test, so a profile under a maturity
+	// limit sees only library items.
+	var found []popularBook
+	if !access.HasCeiling(scope.MaxContentRating) && scope.MaxAdvisoryAge == 0 {
+		var err error
+		if found, err = r.requested(ctx, org, kind, now, limit); err != nil {
+			return nil, err
+		}
 	}
 	read, err := r.read(ctx, org, kind, scope, now, limit)
 	if err != nil {
@@ -65,7 +70,7 @@ func (r *PopularRepo) requested(ctx context.Context, org uuid.UUID, kind Kind, n
 	reqRows, err := r.pool.Query(ctx, `
 	 SELECT min(title), min(author), min(isbn), min(asin), count(DISTINCT requested_by_user_id), max(created_at)
 	 FROM bloem_book_requests
-	 WHERE organization_id = $1 AND media_type = $2 AND created_at > $3
+	 WHERE organization_id = $1 AND media_type = $2 AND outcome = 'active' AND created_at > $3
 	 GROUP BY identity_key
 	 HAVING count(DISTINCT requested_by_user_id) >= $4
 	 ORDER BY 5 DESC, 6 DESC LIMIT $5`,
@@ -95,12 +100,17 @@ func (r *PopularRepo) requested(ctx context.Context, org uuid.UUID, kind Kind, n
 
 func (r *PopularRepo) read(ctx context.Context, org uuid.UUID, kind Kind, scope access.Scope, now time.Time, limit int) ([]popularBook, error) {
 	var found []popularBook
-	progress := `SELECT user_id, content_id, updated_at FROM ebook_reader_progress`
+	// The reads are found from the organization's members: both progress
+	// tables are keyed by user first, none by item or time, so this reads only
+	// those accounts' rows rather than the whole table.
+	progress := `SELECT p.user_id, p.content_id, p.updated_at FROM members m JOIN ebook_reader_progress p ON p.user_id = m.account_id`
 	if kind == KindAudiobook {
-		progress = `SELECT user_id, media_item_id AS content_id, updated_at FROM user_watch_progress`
+		progress = `SELECT p.user_id, p.media_item_id AS content_id, p.updated_at FROM members m JOIN user_watch_progress p ON p.user_id = m.account_id`
 	}
+	guards, args := itemGuards(scope, append(baseArgs(Viewer{OrganizationID: org, Scope: scope}), now.AddDate(0, 0, -popularReadDays), string(kind), popularMinAccounts, limit))
 	readRows, err := r.pool.Query(ctx, `WITH`+visibleLibrariesSQL+`,
-	 reads AS (`+progress+` WHERE updated_at > $5)
+	 members AS (SELECT account_id FROM organization_memberships WHERE organization_id = $1 AND status = 'active'),
+	 reads AS (`+progress+` WHERE p.updated_at > $5)
 	 SELECT i.content_id, i.title,
 	        COALESCE((SELECT array_agg(p.name ORDER BY ip.sort_order)
 	                  FROM item_people ip JOIN people p ON p.id = ip.person_id
@@ -110,14 +120,10 @@ func (r *PopularRepo) read(ctx context.Context, org uuid.UUID, kind Kind, scope 
 	        count(DISTINCT rd.user_id), max(rd.updated_at)
 	 FROM reads rd
 	 JOIN media_items i ON i.content_id = rd.content_id AND i.type = $6
-	 WHERE EXISTS (SELECT 1 FROM media_item_libraries mil JOIN libs ON libs.id = mil.media_folder_id WHERE mil.content_id = i.content_id)
-	   AND EXISTS (SELECT 1 FROM users u JOIN organization_memberships m ON m.account_id = u.id
-	               WHERE u.id = rd.user_id AND m.organization_id = $1 AND m.status = 'active')
+	 WHERE true`+guards+`
 	 GROUP BY i.content_id, i.title
 	 HAVING count(DISTINCT rd.user_id) >= $7
-	 ORDER BY 6 DESC, 7 DESC LIMIT $8`,
-		org, scope.AllowedLibraryIDs != nil, ints(scope.AllowedLibraryIDs), ints(scope.DisabledLibraryIDs),
-		now.AddDate(0, 0, -popularReadDays), string(kind), popularMinAccounts, limit)
+	 ORDER BY 6 DESC, 7 DESC LIMIT $8`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("bookcatalog: popular reads: %w", err)
 	}

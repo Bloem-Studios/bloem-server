@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -21,6 +22,7 @@ type dbFixture struct {
 	org      uuid.UUID
 	otherOrg uuid.UUID
 	seq      int
+	files    map[string]int
 }
 
 func newDBFixture(t *testing.T) *dbFixture {
@@ -62,7 +64,7 @@ func newDBFixture(t *testing.T) *dbFixture {
 	if err = database.RunMigrations(t.Context(), pool, migrations.BloemFS, "sql"); err != nil {
 		t.Fatal(err)
 	}
-	f := &dbFixture{pool: pool}
+	f := &dbFixture{pool: pool, files: map[string]int{}}
 	if err = pool.QueryRow(t.Context(), `SELECT id FROM organizations WHERE is_default`).Scan(&f.org); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +127,9 @@ func (f *dbFixture) addItem(t *testing.T, contentID, typ, title, author string, 
 	t.Helper()
 	f.exec(t, `INSERT INTO media_items(content_id,type,title) VALUES($1,$2,$3)`, contentID, typ, title)
 	f.exec(t, `INSERT INTO media_item_libraries(content_id,media_folder_id) VALUES($1,$2)`, contentID, folder)
+	f.seq++
+	f.files[contentID] = 940000 + f.seq
+	f.exec(t, `INSERT INTO media_files(id,media_folder_id,file_path,content_id) VALUES($1,$2,$3,$4)`, f.files[contentID], folder, "/"+contentID+".bin", contentID)
 	for provider, value := range ids {
 		f.exec(t, `INSERT INTO media_item_provider_ids(content_id,item_type,provider,provider_id) VALUES($1,$2,$3,$4)`, contentID, typ, provider, value)
 	}
@@ -140,13 +145,18 @@ func (f *dbFixture) addItem(t *testing.T, contentID, typ, title, author string, 
 // addRequest inserts a request row. mediaType is "book" or "audiobook".
 func (f *dbFixture) addRequest(t *testing.T, org uuid.UUID, mediaType, title, author, isbn string, user int, profile, outcome, ageDays string) {
 	t.Helper()
+	status := "pending"
+	if outcome == "completed" {
+		// Fulfilled requests still count as asked; they do not collide on the open-identity index.
+		status, outcome = "completed", "active"
+	}
 	identity := "title:" + title
 	if isbn != "" {
 		identity = "isbn:" + isbn
 	}
 	f.exec(t, `INSERT INTO bloem_book_requests(id,organization_id,media_type,identity_key,title,author,isbn,status,outcome,requested_by_user_id,requested_by_profile_id,client_key,request_digest,created_at)
-	 VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10,$11,'fixture', now() - ($12 || ' days')::interval)`,
-		uuid.New(), org, mediaType, identity, title, author, isbn, outcome, user, profile, uuid.NewString(), ageDays)
+	 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'fixture', now() - ($13 || ' days')::interval)`,
+		uuid.New(), org, mediaType, identity, title, author, isbn, status, outcome, user, profile, uuid.NewString(), ageDays)
 }
 
 func (f *dbFixture) viewer(user int, org uuid.UUID, scope access.Scope) Viewer {
@@ -273,5 +283,122 @@ func TestMarksRequestedByYou(t *testing.T) {
 	sib, err := repo.Marks(t.Context(), v, KindEbook, books[:1])
 	if err != nil || !sib[0].RequestedHere || sib[0].RequestedByYou {
 		t.Errorf("sibling profile: %+v %v", sib, err)
+	}
+}
+
+func TestMarksHideDisabledAndMaturityAndDeadFiles(t *testing.T) {
+	f := newDBFixture(t)
+	f.addLibrary(t, 930041, f.org, "ebooks")
+	f.addLibrary(t, 930042, f.org, "ebooks")
+	user := f.addUser(t, f.org)
+	// In an allowed and a disabled library at once: hidden.
+	f.addItem(t, "two-libs", "ebook", "Shared Shelf", "A", 930041, map[string]string{"isbn": "9780441013593"})
+	f.exec(t, `INSERT INTO media_item_libraries(content_id,media_folder_id) VALUES('two-libs',930042)`)
+	f.addItem(t, "adult", "ebook", "Adult Tale", "B", 930041, map[string]string{"isbn": "9780141439587"})
+	f.exec(t, `UPDATE media_items SET content_rating_age=18 WHERE content_id='adult'`)
+	f.addItem(t, "kid", "ebook", "Kid Tale", "C", 930041, map[string]string{"isbn": "9780306406157"})
+	f.exec(t, `UPDATE media_items SET content_rating_age=7 WHERE content_id='kid'`)
+	f.addItem(t, "unrated", "ebook", "Unrated Tale", "D", 930041, map[string]string{"isbn": "9781234567897"})
+	f.addItem(t, "gone", "ebook", "Gone Tale", "E", 930041, map[string]string{"isbn": "9780596520687"})
+	f.exec(t, `UPDATE media_files SET missing_since=now() WHERE content_id='gone'`)
+	repo := NewMarkRepo(f.pool)
+	books := []Book{
+		{Title: "Shared Shelf", Authors: []string{"A"}, ISBNs: []string{"9780441013593"}},
+		{Title: "Adult Tale", Authors: []string{"B"}, ISBNs: []string{"9780141439587"}},
+		{Title: "Kid Tale", Authors: []string{"C"}, ISBNs: []string{"9780306406157"}},
+		{Title: "Unrated Tale", Authors: []string{"D"}, ISBNs: []string{"9781234567897"}},
+		{Title: "Gone Tale", Authors: []string{"E"}, ISBNs: []string{"9780596520687"}},
+	}
+	titleOnly := make([]Book, len(books))
+	for i, b := range books {
+		titleOnly[i] = Book{Title: b.Title, Authors: b.Authors}
+	}
+	kidScope := access.Scope{DisabledLibraryIDs: []int{930042}}
+	kidScope.MaxContentRating = "PG"
+	for name, in := range map[string][]Book{"identifier": books, "title": titleOnly} {
+		got, err := repo.Marks(t.Context(), f.viewer(user, f.org, kidScope), KindEbook, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []bool{false, false, true, false, false}
+		for i, w := range want {
+			if got[i].InLibrary != w {
+				t.Errorf("%s: %s in=%v want %v", name, in[i].Title, got[i].InLibrary, w)
+			}
+		}
+	}
+	// Without a ceiling or disabled library the first and adult items show; a dead file never does.
+	open, err := repo.Marks(t.Context(), f.viewer(user, f.org, access.Scope{}), KindEbook, books)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, w := range []bool{true, true, true, true, false} {
+		if open[i].InLibrary != w {
+			t.Errorf("open scope: %s in=%v want %v", books[i].Title, open[i].InLibrary, w)
+		}
+	}
+}
+
+func TestMarksCommonWordDoesNotStarveBatch(t *testing.T) {
+	f := newDBFixture(t)
+	f.addLibrary(t, 930051, f.org, "ebooks")
+	user := f.addUser(t, f.org)
+	for i := 0; i < perPatternCandidates+20; i++ {
+		f.addItem(t, fmt.Sprintf("aa-%03d", i), "ebook", fmt.Sprintf("Old Man %d", i), "X", 930051, nil)
+	}
+	f.addItem(t, "zz-target", "ebook", "Zebra Crossing", "Y", 930051, nil)
+	got, err := NewMarkRepo(f.pool).Marks(t.Context(), f.viewer(user, f.org, access.Scope{}), KindEbook,
+		[]Book{{Title: "The Old Man", Authors: []string{"Z"}}, {Title: "Zebra Crossing", Authors: []string{"Y"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got[1].InLibrary || got[1].LibraryItemID != "zz-target" {
+		t.Errorf("second book starved by the first: %+v", got[1])
+	}
+}
+
+// explain returns the plan of a query with sequential scans discouraged, so a
+// lookup that cannot use its index shows a scan anyway.
+func (f *dbFixture) explain(t *testing.T, q string, args ...any) string {
+	t.Helper()
+	conn, err := f.pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(t.Context(), `SET enable_seqscan = off`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := conn.Query(t.Context(), "EXPLAIN "+q, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		plan.WriteString(line + "\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return plan.String()
+}
+
+func TestMarksIdentifierLookupsUseIndexes(t *testing.T) {
+	f := newDBFixture(t)
+	for kind, index := range map[Kind]string{KindEbook: "bloem_ebook_isbn_idx", KindAudiobook: "bloem_audiobook_identifiers_idx"} {
+		v := f.viewer(1, f.org, access.Scope{})
+		guards, args := itemGuards(v.Scope, append(baseArgs(v), []string{"9780441013593", "B000TEST01"}))
+		plan := f.explain(t, `WITH`+visibleLibrariesSQL+`,`+identSQL(kind)+`
+		 SELECT hit.content_id, hit.ident FROM hit JOIN media_items i ON i.content_id = hit.content_id
+		 WHERE true`+guards, args...)
+		t.Logf("%s plan:\n%s", kind, plan)
+		if !strings.Contains(plan, index) || strings.Contains(plan, "Seq Scan on media_item_provider_ids") {
+			t.Errorf("%s lookup does not use %s:\n%s", kind, index, plan)
+		}
 	}
 }

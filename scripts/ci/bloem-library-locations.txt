@@ -251,3 +251,8 @@
 ./internal/bookcatalog TestMarksRequestedByYou
 ./internal/bookcatalog TestPopularThresholdThreeAccounts
 ./internal/bookcatalog TestPopularWindows
+./internal/bookcatalog TestMarksHideDisabledAndMaturityAndDeadFiles
+./internal/bookcatalog TestMarksCommonWordDoesNotStarveBatch
+./internal/bookcatalog TestMarksIdentifierLookupsUseIndexes
+./internal/bookcatalog TestPopularHonorsMaturityAndFiles
+./internal/bookcatalog TestPopularReadPlans

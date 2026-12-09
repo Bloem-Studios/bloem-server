@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Silo-Server/silo-server/internal/access"
+	"github.com/Silo-Server/silo-server/internal/catalog"
 )
 
-// maxMarkCandidates bounds the rows one Marks call reads for its title and
-// author fallback.
+// maxMarkCandidates bounds the open requests one Marks call reads by identifier.
 const maxMarkCandidates = 1000
 
 // visibleLibrariesSQL names the libraries a viewer can see in an organization:
@@ -97,21 +100,47 @@ func markLookups(books []Book) (idents, patterns []string) {
 	return idents, patterns
 }
 
-// titlePattern is a cheap SQL prefilter: the longest word of the normalized
-// title, as a LIKE pattern. The exact comparison happens in Go.
+// minPatternLen is the shortest word used to look up title candidates: a
+// shorter one matches too much to narrow anything down.
+const minPatternLen = 3
+
+// perPatternCandidates bounds the candidates each title pattern may bring, so
+// one common word cannot crowd out the other books of the batch.
+const perPatternCandidates = 50
+
+// titlePattern is a cheap SQL prefilter: the longest whole word of the title
+// (at least minPatternLen letters) as a LIKE pattern over title_normalized,
+// which is the lower-cased title with punctuation turned into spaces. The word
+// must appear unchanged in the lower-cased title, so accent folding and number
+// words (title_normalized turns "three" into "3") cannot make it miss. The
+// exact comparison happens in Go; a book with no such word gets no title
+// fallback.
 func titlePattern(title string) string {
-	best, raw := "", strings.ToLower(title)
+	raw := strings.FieldsFunc(strings.ToLower(title), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	whole := map[string]bool{}
+	for _, w := range raw {
+		whole[w] = true
+	}
+	best := ""
 	for _, w := range strings.Fields(NormalizeTitle(title)) {
-		// Only a word that appears as written can match lower(title) in SQL.
-		if len(w) > len(best) && strings.Contains(raw, w) {
+		if len(w) >= minPatternLen && len(w) > len(best) && whole[w] && !numberWords[w] {
 			best = w
 		}
 	}
 	if best == "" {
 		return ""
 	}
-	best = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(best)
-	return "%" + best + "%"
+	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(best) + "%"
+}
+
+// numberWords are the words normalize_search_text rewrites to digits.
+var numberWords = map[string]bool{
+	"zero": true, "one": true, "two": true, "three": true, "four": true, "five": true, "six": true,
+	"seven": true, "eight": true, "nine": true, "ten": true, "eleven": true, "twelve": true,
+	"thirteen": true, "fourteen": true, "fifteen": true, "sixteen": true, "seventeen": true,
+	"eighteen": true, "nineteen": true, "twenty": true, "and": true,
+	"first": true, "second": true, "third": true, "fourth": true, "fifth": true, "sixth": true,
+	"seventh": true, "eighth": true, "ninth": true, "tenth": true,
 }
 
 // bookIdentifiers lists the normalized ISBN forms and ASIN of a book.
@@ -208,61 +237,115 @@ func titleAuthorMatch(b Book, items []titleAuthors) string {
 	return ""
 }
 
-func (r *MarkRepo) libraryIndex(ctx context.Context, v Viewer, kind Kind, idents, patterns []string) (libraryIndex, error) {
-	x := libraryIndex{byIdent: map[string]string{}}
-	scope := v.Scope
-	args := []any{v.OrganizationID, scope.AllowedLibraryIDs != nil, ints(scope.AllowedLibraryIDs), ints(scope.DisabledLibraryIDs)}
-	const visible = `
-	 AND EXISTS (SELECT 1 FROM media_item_libraries mil JOIN libs ON libs.id = mil.media_folder_id WHERE mil.content_id = i.content_id)`
-	rows, err := r.pool.Query(ctx, `WITH`+visibleLibrariesSQL+`
-	 SELECT ids.content_id,
-	        upper(CASE WHEN lower(ids.provider) = 'isbn'
+// Identifier lookups name item_type as a literal and repeat the expression of
+// the partial index that serves them (bloem_ebook_isbn_idx for ebooks,
+// bloem_audiobook_identifiers_idx for audiobooks); a bound item_type or a
+// different expression falls back to a scan of media_item_provider_ids. $5 is
+// the identifier list, maturity limits bind from $6.
+const (
+	ebookIdentSQL = `
+	 hit AS MATERIALIZED (
+	  SELECT ids.content_id, upper(regexp_replace(ids.provider_id, '[-[:space:]]', '', 'g')) AS ident
+	  FROM media_item_provider_ids ids
+	  WHERE ids.item_type = 'ebook' AND lower(ids.provider) = 'isbn'
+	    AND upper(regexp_replace(ids.provider_id, '[-[:space:]]', '', 'g')) = ANY($5::text[]))`
+	audiobookIdentSQL = `
+	 hit AS MATERIALIZED (
+	  SELECT ids.content_id,
+	         upper(CASE WHEN lower(ids.provider) = 'isbn'
+	                    THEN regexp_replace(ids.provider_id, '[-[:space:]]', '', 'g')
+	                    ELSE btrim(ids.provider_id) END) AS ident
+	  FROM media_item_provider_ids ids
+	  WHERE ids.item_type = 'audiobook' AND lower(ids.provider) IN ('isbn', 'asin')
+	    AND upper(CASE WHEN lower(ids.provider) = 'isbn'
 	                   THEN regexp_replace(ids.provider_id, '[-[:space:]]', '', 'g')
-	                   ELSE btrim(ids.provider_id) END)
-	 FROM media_item_provider_ids ids
-	 JOIN media_items i ON i.content_id = ids.content_id
-	 WHERE ids.item_type = $5 AND i.type = $5 AND lower(ids.provider) IN ('isbn', 'asin')
-	   AND upper(CASE WHEN lower(ids.provider) = 'isbn'
-	                  THEN regexp_replace(ids.provider_id, '[-[:space:]]', '', 'g')
-	                  ELSE btrim(ids.provider_id) END) = ANY($6::text[])`+visible+`
-	 ORDER BY ids.content_id`, append(args, string(kind), idents)...)
-	if err != nil {
-		return x, fmt.Errorf("bookcatalog: library identifiers: %w", err)
+	                   ELSE btrim(ids.provider_id) END) = ANY($5::text[]))`
+)
+
+func identSQL(kind Kind) string {
+	if kind == KindAudiobook {
+		return audiobookIdentSQL
 	}
+	return ebookIdentSQL
+}
+
+// itemGuards is what makes item i visible to the viewer: in a library the
+// scope can see and in none it disabled, with a live file there, within the
+// profile's maturity limits. args are the bound arguments so far ($1-$4 from
+// visibleLibrariesSQL first); the limits bind after them.
+func itemGuards(scope access.Scope, args []any) (string, []any) {
+	sql := `
+	 AND EXISTS (SELECT 1 FROM media_item_libraries mil JOIN libs ON libs.id = mil.media_folder_id WHERE mil.content_id = i.content_id)
+	 AND NOT EXISTS (SELECT 1 FROM media_item_libraries mil WHERE mil.content_id = i.content_id AND mil.media_folder_id = ANY($4::int[]))
+	 AND EXISTS (SELECT 1 FROM media_files mf JOIN libs ON libs.id = mf.media_folder_id WHERE mf.content_id = i.content_id AND mf.missing_since IS NULL)`
+	var conds []string
+	idx := len(args) + 1
+	catalog.ApplyMaturityLimits("i", catalog.AccessFilter{MaturityLimits: scope.MaturityLimits}, &conds, &args, &idx)
+	if len(conds) > 0 {
+		sql += "\n\t AND " + strings.Join(conds, "\n\t AND ")
+	}
+	return sql, args
+}
+
+func baseArgs(v Viewer) []any {
+	s := v.Scope
+	return []any{v.OrganizationID, s.AllowedLibraryIDs != nil, ints(s.AllowedLibraryIDs), ints(s.DisabledLibraryIDs)}
+}
+
+// identifierMatches adds the visible library items carrying one of the
+// identifiers to byIdent, the first item by content id for each identifier.
+func (r *MarkRepo) identifierMatches(ctx context.Context, v Viewer, kind Kind, idents []string, byIdent map[string]string) error {
+	guards, args := itemGuards(v.Scope, append(baseArgs(v), idents))
+	rows, err := r.pool.Query(ctx, `WITH`+visibleLibrariesSQL+`,`+identSQL(kind)+`
+	 SELECT hit.content_id, hit.ident FROM hit JOIN media_items i ON i.content_id = hit.content_id
+	 WHERE true`+guards+`
+	 ORDER BY hit.content_id`, args...)
+	if err != nil {
+		return fmt.Errorf("bookcatalog: library identifiers: %w", err)
+	}
+	defer rows.Close()
 	for rows.Next() {
 		var id, ident string
 		if err := rows.Scan(&id, &ident); err != nil {
-			rows.Close()
-			return x, err
+			return err
 		}
-		if _, ok := x.byIdent[ident]; !ok {
-			x.byIdent[ident] = id
+		if _, ok := byIdent[ident]; !ok {
+			byIdent[ident] = id
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return x, err
+	return rows.Err()
+}
+
+func (r *MarkRepo) libraryIndex(ctx context.Context, v Viewer, kind Kind, idents, patterns []string) (libraryIndex, error) {
+	x := libraryIndex{byIdent: map[string]string{}}
+	if len(idents) > 0 {
+		if err := r.identifierMatches(ctx, v, kind, idents, x.byIdent); err != nil {
+			return x, err
+		}
 	}
 	if len(patterns) == 0 {
 		return x, nil
 	}
-	x.items, err = r.titleCandidates(ctx, args, kind, patterns)
+	var err error
+	x.items, err = r.titleCandidates(ctx, v, kind, patterns)
 	return x, err
 }
 
-// titleCandidates reads the bounded set of visible items whose title shares a
-// word with one of the books, for the exact comparison in Go.
-func (r *MarkRepo) titleCandidates(ctx context.Context, args []any, kind Kind, patterns []string) ([]titleAuthors, error) {
-	const visible = `
-	 AND EXISTS (SELECT 1 FROM media_item_libraries mil JOIN libs ON libs.id = mil.media_folder_id WHERE mil.content_id = i.content_id)`
+// titleCandidates reads, for each title pattern, a bounded set of visible
+// items whose normalized title contains it, for the exact comparison in Go.
+func (r *MarkRepo) titleCandidates(ctx context.Context, v Viewer, kind Kind, patterns []string) ([]titleAuthors, error) {
+	guards, args := itemGuards(v.Scope, append(baseArgs(v), string(kind), patterns, perPatternCandidates))
 	rows, err := r.pool.Query(ctx, `WITH`+visibleLibrariesSQL+`
-	 SELECT i.content_id, i.title,
+	 SELECT DISTINCT c.content_id, c.title,
 	        COALESCE((SELECT array_agg(p.name ORDER BY ip.sort_order)
 	                  FROM item_people ip JOIN people p ON p.id = ip.person_id
-	                  WHERE ip.content_id = i.content_id AND ip.kind = 7), '{}')
-	 FROM media_items i
-	 WHERE i.type = $5 AND lower(i.title) LIKE ANY($6::text[])`+visible+`
-	 ORDER BY i.content_id LIMIT $7`, append(args, string(kind), patterns, maxMarkCandidates)...)
+	                  WHERE ip.content_id = c.content_id AND ip.kind = 7), '{}')
+	 FROM unnest($6::text[]) AS pat(p)
+	 CROSS JOIN LATERAL (
+	  SELECT i.content_id, i.title FROM media_items i
+	  WHERE i.type = $5 AND i.title_normalized LIKE pat.p`+guards+`
+	  ORDER BY i.content_id LIMIT $7) c
+	 ORDER BY c.content_id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("bookcatalog: library candidates: %w", err)
 	}
@@ -311,15 +394,22 @@ func (x requestIndex) find(b Book) (here, mine bool) {
 
 func (r *MarkRepo) requestIndex(ctx context.Context, v Viewer, kind Kind, idents, patterns []string) (requestIndex, error) {
 	var x requestIndex
+	const open = `organization_id = $1 AND media_type = $2 AND outcome = 'active' AND status <> 'completed'`
 	rows, err := r.pool.Query(ctx, `
-	 SELECT title, author, isbn, asin, requested_by_user_id = $3 AND requested_by_profile_id = $4
-	 FROM bloem_book_requests
-	 WHERE organization_id = $1 AND media_type = $2 AND outcome = 'active' AND status <> 'completed'
-	   AND (upper(regexp_replace(isbn, '[-[:space:]]', '', 'g')) = ANY($5::text[])
-	     OR upper(btrim(asin)) = ANY($5::text[])
-	     OR (isbn = '' AND asin = '' AND lower(title) LIKE ANY($6::text[])))
-	 ORDER BY created_at, id LIMIT $7`,
-		v.OrganizationID, requestMediaType(kind), v.UserID, v.ProfileID, idents, patterns, maxMarkCandidates)
+	 (SELECT title, author, isbn, asin, requested_by_user_id = $3 AND requested_by_profile_id = $4
+	  FROM bloem_book_requests
+	  WHERE `+open+`
+	    AND (upper(regexp_replace(isbn, '[-[:space:]]', '', 'g')) = ANY($5::text[]) OR upper(btrim(asin)) = ANY($5::text[]))
+	  ORDER BY created_at, id LIMIT $8)
+	 UNION ALL
+	 SELECT r.title, r.author, r.isbn, r.asin, r.mine
+	 FROM unnest($6::text[]) AS pat(p)
+	 CROSS JOIN LATERAL (
+	  SELECT title, author, isbn, asin, requested_by_user_id = $3 AND requested_by_profile_id = $4 AS mine
+	  FROM bloem_book_requests
+	  WHERE `+open+` AND isbn = '' AND asin = '' AND lower(title) LIKE pat.p
+	  ORDER BY created_at, id LIMIT $7) r`,
+		v.OrganizationID, requestMediaType(kind), v.UserID, v.ProfileID, idents, patterns, perPatternCandidates, maxMarkCandidates)
 	if err != nil {
 		return x, fmt.Errorf("bookcatalog: open requests: %w", err)
 	}
