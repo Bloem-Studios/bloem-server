@@ -382,6 +382,11 @@ func (h *AdminHandler) HandleUpdateUserProfile(w http.ResponseWriter, r *http.Re
 	if err := profileHandler.updateProfileWithLifecycle(
 		r.Context(), resources.store, resources.user.ID, current, input, settingsSync,
 	); err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) {
+			writeAPIError(w, apiErr)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "internal_error", "Failed to update profile")
 		return
 	}
@@ -418,6 +423,11 @@ func (h *AdminHandler) HandleDeleteUserProfile(w http.ResponseWriter, r *http.Re
 	if err := h.adminResourceProfileHandler().deleteProfileWithLifecycle(
 		r.Context(), resources.store, resources.user.ID, profile,
 	); err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) {
+			writeAPIError(w, apiErr)
+			return
+		}
 		writeError(w, http.StatusNotFound, "not_found", "Profile not found")
 		return
 	}

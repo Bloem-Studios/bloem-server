@@ -19,6 +19,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/blobstore"
 	"github.com/Silo-Server/silo-server/internal/models"
+	"github.com/Silo-Server/silo-server/internal/profileavatar"
 	"github.com/Silo-Server/silo-server/internal/userdb"
 	"github.com/Silo-Server/silo-server/internal/userstore"
 )
@@ -124,8 +125,13 @@ func (s *adminUserResourceAvatarStore) Delete(_ context.Context, keys []string) 
 	return len(keys), s.deleteErr
 }
 
-// DeletePrefix is the cleanup path profile avatars use; listErr models the
-// store being unreachable before anything is removed.
+func (s *adminUserResourceAvatarStore) DeleteChecked(ctx context.Context, keys []string, check func(context.Context) error) (int, error) {
+	if err := check(ctx); err != nil {
+		return 0, err
+	}
+	return s.Delete(ctx, keys)
+}
+
 func (s *adminUserResourceAvatarStore) DeletePrefix(_ context.Context, prefix string) (int, error) {
 	if s.listErr != nil {
 		return 0, s.listErr
@@ -140,8 +146,17 @@ func (s *adminUserResourceAvatarStore) DeletePrefix(_ context.Context, prefix st
 	return n, s.deleteErr
 }
 
-func (s *adminUserResourceAvatarStore) List(context.Context, string, string, int) ([]blobstore.ObjectInfo, string, error) {
-	return nil, "", s.listErr
+func (s *adminUserResourceAvatarStore) List(_ context.Context, prefix, _ string, _ int) ([]blobstore.ObjectInfo, string, error) {
+	if s.listErr != nil {
+		return nil, "", s.listErr
+	}
+	var out []blobstore.ObjectInfo
+	for _, key := range s.keys {
+		if strings.HasPrefix(key, prefix) {
+			out = append(out, blobstore.ObjectInfo{Key: key})
+		}
+	}
+	return out, "", nil
 }
 
 func (s *adminUserResourceAvatarStore) Probe(context.Context) error { return nil }
@@ -522,6 +537,7 @@ func TestAdminUserProfiles_PreserveDomainRulesAndResponseSemantics(t *testing.T)
 }
 
 func TestAdminUserProfiles_UpdateRemovesReplacedUploadedAvatar(t *testing.T) {
+	env := newAvdbEnv(t)
 	handler, stores, _ := newAdminUserResourceHandler(t)
 	avatar := "upload:profile-avatars/1/profile-a-secondary/original.webp"
 	if err := stores[1].UpdateProfile(context.Background(), "profile-a-secondary", userstore.UpdateProfileInput{Avatar: &avatar}); err != nil {
@@ -532,7 +548,7 @@ func TestAdminUserProfiles_UpdateRemovesReplacedUploadedAvatar(t *testing.T) {
 		"profile-avatars/1/profile-a-secondary/w256.webp",
 	}}
 	profileHandler := NewProfileHandler(handler.storeProv)
-	profileHandler.AvatarStore = avatarStore
+	profileHandler.Avatars = profileavatar.New(profileavatar.Config{Store: avatarStore, DB: env.pool(2)})
 	handler.SetProfileHandler(profileHandler)
 
 	recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
@@ -546,6 +562,7 @@ func TestAdminUserProfiles_UpdateRemovesReplacedUploadedAvatar(t *testing.T) {
 }
 
 func TestAdminUserProfiles_DeleteRemovesUploadedAvatarAndPurgesProfileDevices(t *testing.T) {
+	env := newAvdbEnv(t)
 	handler, stores, _ := newAdminUserResourceHandler(t)
 	avatar := "upload:profile-avatars/1/profile-a-secondary/original.webp"
 	if err := stores[1].UpdateProfile(context.Background(), "profile-a-secondary", userstore.UpdateProfileInput{Avatar: &avatar}); err != nil {
@@ -557,7 +574,7 @@ func TestAdminUserProfiles_DeleteRemovesUploadedAvatarAndPurgesProfileDevices(t 
 	}}
 	purger := &adminUserResourceProfilePurger{}
 	profileHandler := NewProfileHandler(handler.storeProv)
-	profileHandler.AvatarStore = avatarStore
+	profileHandler.Avatars = profileavatar.New(profileavatar.Config{Store: avatarStore, DB: env.pool(2)})
 	profileHandler.DeviceLibraryPurger = purger
 	handler.SetProfileHandler(profileHandler)
 
@@ -575,6 +592,8 @@ func TestAdminUserProfiles_DeleteRemovesUploadedAvatarAndPurgesProfileDevices(t 
 }
 
 func TestAdminUserProfiles_CleanupFailuresFollowNativeMutationSemantics(t *testing.T) {
+	env := newAvdbEnv(t)
+	pool := env.pool(2)
 	t.Run("update commits even when avatar cleanup fails", func(t *testing.T) {
 		handler, stores, _ := newAdminUserResourceHandler(t)
 		avatar := "upload:profile-avatars/1/profile-a-secondary/original.webp"
@@ -582,7 +601,10 @@ func TestAdminUserProfiles_CleanupFailuresFollowNativeMutationSemantics(t *testi
 			t.Fatalf("seed uploaded avatar: %v", err)
 		}
 		profileHandler := NewProfileHandler(handler.storeProv)
-		profileHandler.AvatarStore = &adminUserResourceAvatarStore{listErr: errors.New("storage unavailable")}
+		profileHandler.Avatars = profileavatar.New(profileavatar.Config{
+			Store: &adminUserResourceAvatarStore{listErr: errors.New("storage unavailable")},
+			DB:    pool,
+		})
 		handler.SetProfileHandler(profileHandler)
 
 		recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
@@ -603,7 +625,10 @@ func TestAdminUserProfiles_CleanupFailuresFollowNativeMutationSemantics(t *testi
 			t.Fatalf("seed uploaded avatar: %v", err)
 		}
 		profileHandler := NewProfileHandler(handler.storeProv)
-		profileHandler.AvatarStore = &adminUserResourceAvatarStore{listErr: errors.New("storage unavailable")}
+		profileHandler.Avatars = profileavatar.New(profileavatar.Config{
+			Store: &adminUserResourceAvatarStore{listErr: errors.New("storage unavailable")},
+			DB:    pool,
+		})
 		profileHandler.DeviceLibraryPurger = &adminUserResourceProfilePurger{err: errors.New("database unavailable")}
 		handler.SetProfileHandler(profileHandler)
 
@@ -615,6 +640,40 @@ func TestAdminUserProfiles_CleanupFailuresFollowNativeMutationSemantics(t *testi
 		profile, err := stores[1].GetProfile(context.Background(), "profile-a-secondary")
 		if err != nil || profile != nil {
 			t.Fatalf("profile after delete = %+v, %v; want deleted", profile, err)
+		}
+	})
+}
+
+func TestAdminUserProfiles_AvatarLockUnavailableReturns503(t *testing.T) {
+	t.Run("update", func(t *testing.T) {
+		handler, _, _ := newAdminUserResourceHandler(t)
+		profileHandler := NewProfileHandler(handler.storeProv)
+		profileHandler.Avatars = profileavatar.New(profileavatar.Config{Store: &adminUserResourceAvatarStore{}})
+		handler.SetProfileHandler(profileHandler)
+
+		recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
+			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"avatar-1"}`)
+		if recorder.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
+		}
+		if recorder.Header().Get("Retry-After") != "30" {
+			t.Fatalf("Retry-After = %q, want 30", recorder.Header().Get("Retry-After"))
+		}
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		handler, _, _ := newAdminUserResourceHandler(t)
+		profileHandler := NewProfileHandler(handler.storeProv)
+		profileHandler.Avatars = profileavatar.New(profileavatar.Config{Store: &adminUserResourceAvatarStore{}})
+		handler.SetProfileHandler(profileHandler)
+
+		recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodDelete,
+			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", "")
+		if recorder.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
+		}
+		if recorder.Header().Get("Retry-After") != "30" {
+			t.Fatalf("Retry-After = %q, want 30", recorder.Header().Get("Retry-After"))
 		}
 	})
 }
