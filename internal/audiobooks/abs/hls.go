@@ -58,8 +58,9 @@ const (
 	hlsPlaylistName       = "output.m3u8"
 	hlsPlaylistMimeType   = "application/vnd.apple.mpegurl"
 	hlsSegmentMimeType    = "video/mp2t"
-	// hlsCacheControl is what Audiobookshelf's sendFile sends.
-	hlsCacheControl = "public, max-age=0"
+	// hlsCacheControl revalidates like Audiobookshelf's sendFile (max-age=0)
+	// but is private: a shared cache must not keep one listener's session.
+	hlsCacheControl = "private, no-cache"
 	// hlsIdleTimeout ends a local transcode no request has used for this
 	// long. The session stays open; its next request starts a transcode at
 	// the segment it asks for.

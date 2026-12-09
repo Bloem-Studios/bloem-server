@@ -292,6 +292,21 @@
     "\t\treturn access.Scope{UserID: in.UserID, ProfileVerified: true}, nil"
    ]
   },
+  "internal/audiobooks/abs/file_handler.go": {
+   "kind": "lines",
+   "lines": [
+    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")",
+    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")",
+    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")"
+   ]
+  },
+  "internal/audiobooks/abs/hls.go": {
+   "kind": "lines",
+   "lines": [
+    "\t// hlsCacheControl is what Audiobookshelf's sendFile sends.",
+    "\thlsCacheControl = \"public, max-age=0\""
+   ]
+  },
   "internal/audiobooks/abs/item_download.go": {
    "kind": "lines",
    "lines": [
