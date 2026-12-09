@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/artworkkey"
+	"github.com/Silo-Server/silo-server/internal/artworkserve"
 	"github.com/Silo-Server/silo-server/internal/artworkurl"
 	"github.com/Silo-Server/silo-server/internal/blobstore"
 	"github.com/Silo-Server/silo-server/internal/nativestorage"
@@ -47,7 +48,12 @@ func NewBloemArtworkHandler(store blobstore.Store, signer *artworkurl.Signer, re
 
 // serveBloemStorageCover serves key when it names a storage cover, after the
 // artwork route has verified its signature. It reports whether it answered.
+// A key the artwork routes may not serve is left to artworkserve.Serve, which
+// refuses it before any read.
 func (reg *Registry) serveBloemStorageCover(w http.ResponseWriter, r *http.Request, key string, exp int64) bool {
+	if !artworkserve.Servable(key) {
+		return false
+	}
 	contentID, revision, ok := artworkkey.ParseStorageCoverKey(key)
 	if !ok {
 		if strings.HasPrefix(key, "storage-covers/") {

@@ -145,3 +145,18 @@ func TestArtworkDoesNotKeepADeniedStorageCover(t *testing.T) {
 		}
 	}
 }
+
+// A signed storage-cover key the artwork routes may not serve never reaches
+// the cover source: the key guard runs before Bloem's storage-cover path.
+func TestArtworkStorageCoverKeyGuardRunsFirst(t *testing.T) {
+	covers := &storageCoverStub{data: jpegCover}
+	h, signer := storageCoverHandler(t, covers)
+	key := "storage-covers/../" + artworkkey.OriginalVariant + "." + strings.Repeat("a", 32) + ".img"
+	if _, _, ok := artworkkey.ParseStorageCoverKey(key); !ok {
+		t.Fatalf("test key %q does not parse as a storage cover", key)
+	}
+	u, _ := signer.Sign(key, time.Now())
+	if got := do(t, h, http.MethodGet, u, "", nil); got.Code != 404 || len(covers.reads) != 0 {
+		t.Fatalf("unservable key: %d, reads = %v", got.Code, covers.reads)
+	}
+}
