@@ -64,6 +64,8 @@ type HLSBridge struct {
 	// httpClient asks the tuner why it refused a channel. It must be a
 	// guarded Live TV client (NewMediaHTTPClient).
 	httpClient *http.Client
+	// openTuner overrides tunerStreamOpener when set (HLSBridgeOptions.OpenTuner).
+	openTuner func(ctx context.Context, sourceURL string) (io.ReadCloser, error)
 
 	// cleanupDelay and leaseCheckInterval are fixed at construction; tests
 	// shorten them on their own bridge.
@@ -103,6 +105,10 @@ type HLSBridgeOptions struct {
 	MaxTranscodes int
 	// Settings supplies operator policy per tune. Optional.
 	Settings SettingsProvider
+	// OpenTuner replaces the guarded tuner fetch (tunerStreamOpener). Tests
+	// that mount the bridge outside this package set it to feed a fixture
+	// stream; production leaves it nil.
+	OpenTuner func(ctx context.Context, sourceURL string) (io.ReadCloser, error)
 }
 
 // NewHLSBridge creates a live HLS playback bridge under Root/livetv-hls.
@@ -124,6 +130,7 @@ func NewHLSBridge(opts HLSBridgeOptions) *HLSBridge {
 		ffmpegPath: opts.FFmpegPath,
 		settings:   settings,
 		httpClient: NewMediaHTTPClient(),
+		openTuner:  opts.OpenTuner,
 		sessions:   map[string]*bridgeSession{},
 
 		cleanupDelay:       defaultBridgeCleanupDelay,
@@ -166,6 +173,10 @@ func (b *HLSBridge) StartLiveStream(
 		// FFmpeg never gets a tuner URL: it would resolve the name, follow
 		// redirects and open playlist entries outside the dial check.
 		open = tunerStreamOpener(req.SourceURL)
+		if b.openTuner != nil {
+			sourceURL := req.SourceURL
+			open = func(ctx context.Context) (io.ReadCloser, error) { return b.openTuner(ctx, sourceURL) }
+		}
 	}
 	settings := b.currentSettings(ctx)
 	codecs := BroadcastSourceCodecs

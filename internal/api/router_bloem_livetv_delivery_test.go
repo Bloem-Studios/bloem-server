@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -87,7 +88,10 @@ while true; do sleep 1; done
 		t.Fatal(err)
 	}
 	service := livetv.NewService(pool)
-	bridge := livetv.NewHLSBridge(livetv.HLSBridgeOptions{Root: root, FFmpegPath: encoder, HWAccel: "none"})
+	// The fixture tuner address answers nothing; feed the encoder an empty
+	// stream instead of the guarded tuner fetch.
+	bridge := livetv.NewHLSBridge(livetv.HLSBridgeOptions{Root: root, FFmpegPath: encoder, HWAccel: "none",
+		OpenTuner: func(context.Context, string) (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("")), nil }})
 	service.SetPlaybackBridge(bridge)
 	instance := uuid.NewString()
 	service.SetClusterOwner("fixture-api", instance)
