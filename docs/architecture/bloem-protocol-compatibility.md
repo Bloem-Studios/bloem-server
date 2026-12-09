@@ -34,7 +34,8 @@ to. Where the Bloem server builds Silo's compatibility servers, it adds four rul
   file on disk for a Jellyfin app to open, so those files are hidden from it.
 - **Sign-outs reach it.** Signing an account out ends its compatibility sessions on
   every server. When an organization removes a profile, that profile's Jellyfin
-  sessions end too.
+  sessions end too, and so do they when the profile gets its first PIN or a new
+  one: a Jellyfin sign-in checks the PIN only once.
 
 ## Words used in the code
 
@@ -48,6 +49,7 @@ to. Where the Bloem server builds Silo's compatibility servers, it adds four rul
 | Downloads by Bloem's rules | `newBloemCompatDownloadServer` (Jellyfin) and `newBloemABSDownloads` (Audiobookshelf), installed by `bloemCompatDownloadsHook` |
 | No files from storage sources | `bloemGuardNativeStorageFiles` |
 | A removed profile's sessions end | `bloemProfileSessionRevoker`, deleting `jellycompat_sessions` rows |
+| A new PIN ends the profile's sessions | the `user_profiles_end_jellycompat_sessions_on_pin_change` trigger, deleting `jellycompat_sessions` rows |
 
 ## For developers
 
