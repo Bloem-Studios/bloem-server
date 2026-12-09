@@ -293,7 +293,12 @@ metadata. Guest credentials are refused on every other host before public or
 optional-auth handlers run. Guest admission (`admitPreviewGuest`) answers a guest
 token on another host, while the preview is off, or for another account with 401
 `preview_session_invalid`. The preview host refuses other sign-ins and plugin
-surfaces, and accepts only guest credentials. A settings-read outage fails
+surfaces, and accepts only guest credentials. It reads the `Authorization`
+bearer as `RequireAuth` does and the `?token=` fallback too, and refuses any
+credential that is not a signature-valid guest token, including one it cannot
+validate (such as an admin-context token) and an `Authorization` value that
+does not parse. Its requests skip request and activity logging, so no other
+principal may reach a route through it. A settings-read outage fails
 closed.
 
 The host and login guards run ahead of routing, so Silo's gate translation never

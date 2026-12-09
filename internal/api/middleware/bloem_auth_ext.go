@@ -45,3 +45,10 @@ func (am *AuthMiddleware) bloemServeAuthenticated(ctx context.Context, next http
 	}
 	return ctx, false
 }
+
+// ParseBearerHeader parses an Authorization header exactly as RequireAuth
+// does, so a gate in front of routing judges the credential RequireAuth would
+// act on.
+func ParseBearerHeader(header string) (string, bool) {
+	return parseBearerHeader(header)
+}

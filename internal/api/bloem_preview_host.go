@@ -80,7 +80,7 @@ func previewHostGuard(settings auth.PreviewGuestSettingsSource, tokens previewTo
 				// An anonymous request elsewhere passes the guard on any host
 				// anyway; refusing it would also fail liveness and readiness
 				// probes whenever the database is unreachable.
-				if previewHostAuthPath(r.URL.Path) || carriesGuest || previewHostCredential(r) != "" {
+				if previewHostAuthPath(r.URL.Path) || carriesGuest || len(previewHostCredentials(r)) > 0 {
 					previewRefusalHostUnavailable.write(w, r)
 					return
 				}
@@ -99,9 +99,12 @@ func previewHostGuard(settings auth.PreviewGuestSettingsSource, tokens previewTo
 				previewRefusalHostPath.write(w, r)
 				return
 			}
-			if token := previewHostCredential(r); token != "" {
-				claims, err := tokens.ValidateToken(token)
-				if strings.HasPrefix(token, "sa_") || (err == nil && claims != nil && claims.AuthMethod != auth.AuthMethodPreviewGuest) {
+			// Fail closed: every request here is kept out of the request
+			// and activity logs, so any credential other than a guest's,
+			// valid or not, is refused before it reaches a route that
+			// might accept it (RequireAuth, an admin-context route).
+			for _, credential := range previewHostCredentials(r) {
+				if !previewGuestToken(tokens, credential) {
 					previewRefusalHostCredential.write(w, r)
 					return
 				}
@@ -111,11 +114,23 @@ func previewHostGuard(settings auth.PreviewGuestSettingsSource, tokens previewTo
 	}
 }
 
-func previewHostCredential(r *http.Request) string {
-	if header := r.Header.Get("Authorization"); len(header) > 7 && strings.EqualFold(header[:7], "bearer ") {
-		return strings.TrimSpace(header[7:])
+// previewHostCredentials returns every credential a request carries that
+// RequireAuth or a route reading Authorization itself could act on: the
+// bearer as RequireAuth parses it, or the whole Authorization value when it
+// does not parse, and the ?token= query credential RequireAuth falls back to.
+func previewHostCredentials(r *http.Request) []string {
+	var credentials []string
+	if header := r.Header.Get("Authorization"); strings.TrimSpace(header) != "" {
+		if token, ok := apimw.ParseBearerHeader(header); ok {
+			credentials = append(credentials, token)
+		} else {
+			credentials = append(credentials, header)
+		}
 	}
-	return r.URL.Query().Get("token")
+	if token := r.URL.Query().Get("token"); token != "" {
+		credentials = append(credentials, token)
+	}
+	return credentials
 }
 
 var (
@@ -161,19 +176,26 @@ func (p previewHostTokens) previewGuestCredential(raw string) bool {
 	return err == nil && token.Valid && claims.AuthMethod == auth.AuthMethodPreviewGuest
 }
 
-func previewRequestCarriesGuest(r *http.Request, tokens previewTokenValidator) bool {
-	isGuest := func(raw string) bool {
-		if raw == "" || tokens == nil {
-			return false
-		}
-		if privacy, ok := tokens.(interface{ previewGuestCredential(string) bool }); ok {
-			return privacy.previewGuestCredential(raw)
-		}
-		claims, err := tokens.ValidateToken(raw)
-		return err == nil && claims != nil && claims.AuthMethod == auth.AuthMethodPreviewGuest
+// previewGuestToken reports whether raw is a preview guest token. With the
+// host's token service the check is signature-only, so an expired guest token
+// still reaches refresh and logout and gets their own answer.
+func previewGuestToken(tokens previewTokenValidator, raw string) bool {
+	if raw == "" || tokens == nil {
+		return false
 	}
-	if isGuest(previewHostCredential(r)) {
-		return true
+	if privacy, ok := tokens.(interface{ previewGuestCredential(string) bool }); ok {
+		return privacy.previewGuestCredential(raw)
+	}
+	claims, err := tokens.ValidateToken(raw)
+	return err == nil && claims != nil && claims.AuthMethod == auth.AuthMethodPreviewGuest
+}
+
+func previewRequestCarriesGuest(r *http.Request, tokens previewTokenValidator) bool {
+	isGuest := func(raw string) bool { return previewGuestToken(tokens, raw) }
+	for _, credential := range previewHostCredentials(r) {
+		if isGuest(credential) {
+			return true
+		}
 	}
 	if r.Method != http.MethodPost || r.URL.Path != "/api/v2/auth/refresh" || r.Body == nil {
 		return false

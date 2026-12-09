@@ -91,6 +91,48 @@ func TestPreviewHostGuard(t *testing.T) {
 	}
 }
 
+// The preview host keeps its requests out of the request and activity logs,
+// so it refuses every credential that is not a guest token, including one its
+// own token check cannot read (an admin-context token) and a ?token= that
+// RequireAuth falls back to behind an Authorization value that parses empty.
+func TestPreviewHostGuardRefusesEveryNonGuestCredential(t *testing.T) {
+	settings := hostSettings{auth.PreviewGuestSettings{Enabled: true, Host: "browse.example.test", AccountID: 7}}
+	tokens := hostTokens{
+		"guest":  {UserID: 7, AuthMethod: auth.AuthMethodPreviewGuest, TokenType: auth.TokenTypeAccess},
+		"member": {UserID: 8, TokenType: auth.TokenTypeAccess},
+	}
+	reached := false
+	guard := previewHostGuard(settings, tokens)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reached = true
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for _, tc := range []struct {
+		name, authorization, path string
+		want                      int
+	}{
+		{"no-break space bearer hides a query token", "Bearer \u00a0", "/api/v2/admin/settings?token=member", http.StatusUnauthorized},
+		{"query token alone", "", "/api/v2/admin/settings?token=member", http.StatusUnauthorized},
+		{"token the guard cannot validate", "Bearer admin-context", "/api/bloem/v2/admin/organization/groups", http.StatusUnauthorized},
+		{"unparseable authorization", "Basic bWVtYmVy", "/api/v2/catalog/items/x", http.StatusUnauthorized},
+		{"guest bearer with a member query token", "Bearer guest", "/api/v2/catalog/items/x?token=member", http.StatusUnauthorized},
+		{"guest bearer", "Bearer guest", "/api/v2/catalog/items/x", http.StatusNoContent},
+		{"guest query token", "", "/api/v2/catalog/items/x?token=guest", http.StatusNoContent},
+		{"anonymous", "", "/api/v2/catalog/items/x", http.StatusNoContent},
+	} {
+		reached = false
+		r := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		r.Host = "browse.example.test"
+		if tc.authorization != "" {
+			r.Header.Set("Authorization", tc.authorization)
+		}
+		w := httptest.NewRecorder()
+		guard.ServeHTTP(w, r)
+		if w.Code != tc.want || reached != (tc.want == http.StatusNoContent) {
+			t.Errorf("%s: status %d (handler reached %v), want %d", tc.name, w.Code, reached, tc.want)
+		}
+	}
+}
+
 type failingHostSettings struct{}
 
 func (failingHostSettings) PreviewGuestSettings(context.Context) (auth.PreviewGuestSettings, error) {
