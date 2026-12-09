@@ -107,15 +107,6 @@ with the adapters in `cmd/silo/bloem_compat.go` and the tenant-aware resolver in
   profile-scoped revocation (an organization removing its profiles) does not reach.
   `bloemProfileSessionRevoker` deletes those profiles' `jellycompat_sessions` rows and
   announces the revocation so replicas drop cached copies.
-- A few one-line hooks in Silo's packages carry Bloem's policy where no wiring point
-  reaches (temporary seams in `contracts/seams.txt`): playback-denied principals get
-  no audio, theme audio or trickplay (`internal/audiobooks/abs/bloem_playback_policy.go`,
-  `internal/jellycompat/bloem_access_filter.go`), and Jellyfin stream, HLS and subtitle
-  requests recheck the current library scope (`internal/jellycompat/bloem_delivery_guard.go`).
-- `jellyfin_compat.address_stream_grant_enabled` (off by default) trusts the client
-  address the trusted-proxy resolver reports. Any host inside
-  `clientip.trusted_proxies` can set that address through `X-Forwarded-For`, so turn
-  the grant on only with that list narrowed to the real proxies.
 
 Silo's health probe answers `server_name` and `server_id` from the Jellyfin
 compatibility configuration, as upstream does.
@@ -127,8 +118,7 @@ Organization domains don't apply on these ports: the Jellyfin address is server-
 
 Silo's Jellyfin and Audiobookshelf tables, the author-count view and their settings
 are part of Bloem's PostgreSQL schema as Silo defines them, and no Bloem migration
-changes them. One Bloem trigger on `user_profiles` deletes a profile's
-`jellycompat_sessions` rows when its PIN is set or changed. Bloem's SQLite repair step recreates the `jellycompat_displayprefs`
+changes them. Bloem's SQLite repair step recreates the `jellycompat_displayprefs`
 table. See [SQLite user-store versions](bloem-upstream-adapters.md#sqlite-user-store-versions).
 
 ### Third-party apps on the native API

@@ -203,8 +203,6 @@ func (h *StreamHandler) HandleStream(w http.ResponseWriter, r *http.Request) {
 				_ = h.sessionMgr.EndTransport(sessionID)
 			}()
 		}
-		// The bytes are one viewer's; a shared cache must not keep them.
-		w.Header().Set("Cache-Control", "private, no-store")
 		if err := playback.ServeDirectPlay(w, r, file.FilePath); err != nil {
 			h.handleTransportStartFailure(r.Context(), session, file, err)
 		}

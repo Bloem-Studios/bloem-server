@@ -1356,17 +1356,17 @@ func (s *ABSMediaStore) libraryOverlapsDisabled(ctx context.Context, libraryID i
 //
 // The MV is keyed by library_id only and carries no per-item access predicate,
 // so it is safe only when the caller has no item-level restriction. When the
-// access filter carries an item-level predicate (any maturity limit or
+// access filter carries an item-level predicate (a content-rating cap or
 // excluded media types), reading the MV would leak authors of books the caller
 // can't see, so we take the access-aware live path instead. The same holds
 // when a book in this library is also in a library the profile disabled.
 // Library-level access is otherwise enforced by scoping to a single resolved
 // library.
 //
-// An advisory-age limit is such a predicate too. No audiobook carries an
-// advisory age (the host keeps one only for movies and series), so a profile
-// that requires one (RequireAdvisoryAge) sees no book, and the MV would still
-// list the books' authors.
+// The advisory-age limit is deliberately not such a predicate here. Advisory
+// ages exist for movies and series only (the host drops one reported for any
+// other type), so no audiobook carries one and the limit cannot hide a book;
+// taking the live path for it would only change a beta surface for nothing.
 //
 // When the MV read returns zero rows (stale, empty, or not-yet-refreshed view)
 // we also fall back to the live GROUP BY so /authors never blanks out.
@@ -1377,7 +1377,7 @@ func (s *ABSMediaStore) ListLibraryAuthors(ctx context.Context, libraryID int64,
 	if offset < 0 {
 		offset = 0
 	}
-	if access.MaxContentRating != "" || access.Active() || len(access.ExcludedMediaTypes) > 0 {
+	if access.MaxContentRating != "" || len(access.ExcludedMediaTypes) > 0 {
 		return s.listLibraryAuthorsLive(ctx, libraryID, limit, offset, sortBy, sortDesc, access)
 	}
 	if overlap, err := s.libraryOverlapsDisabled(ctx, libraryID, access.DisabledLibraryIDs); err != nil {

@@ -292,54 +292,16 @@
     "\t\treturn access.Scope{UserID: in.UserID, ProfileVerified: true}, nil"
    ]
   },
-  "internal/audiobooks/abs/file_handler.go": {
-   "kind": "lines",
-   "lines": [
-    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")",
-    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")",
-    "\tw.Header().Set(\"Cache-Control\", \"public, max-age=0\")"
-   ]
-  },
-  "internal/audiobooks/abs/hls.go": {
-   "kind": "lines",
-   "lines": [
-    "\t// hlsCacheControl is what Audiobookshelf's sendFile sends.",
-    "\thlsCacheControl = \"public, max-age=0\""
-   ]
-  },
   "internal/audiobooks/abs/item_download.go": {
    "kind": "lines",
    "lines": [
     "\tif len(body.LibraryItemIDs) == 0 {"
    ]
   },
-  "internal/audiobooks/abs/login.go": {
-   "kind": "lines",
-   "lines": [
-    "\tif h.deps.LoginLimiter.allow(clientIP(r)) {"
-   ]
-  },
-  "internal/audiobooks/abs/login_ratelimit.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\t\tlimiter: rate.NewLimiter(rate.Every(loginLimitPerToken), loginLimitBurst),"
-   ]
-  },
   "internal/audiobooks/abs/rss_feeds_handler.go": {
    "kind": "lines",
    "lines": [
     "\tif !okAddr || !okSlug || !validFeedSlug(slug) {"
-   ]
-  },
-  "internal/audiobooks/media_store.go": {
-   "kind": "lines",
-   "lines": [
-    "\tif access.MaxContentRating != \"\" || len(access.ExcludedMediaTypes) > 0 {",
-    "// The advisory-age limit is deliberately not such a predicate here. Advisory",
-    "// access filter carries an item-level predicate (a content-rating cap or",
-    "// ages exist for movies and series only (the host drops one reported for any",
-    "// other type), so no audiobook carries one and the limit cannot hide a book;",
-    "// taking the live path for it would only change a beta surface for nothing."
    ]
   },
   "internal/auth/account_resolution.go": {
@@ -552,32 +514,6 @@
     "\tif counts, err := h.personRepo.CountItemsByType(r.Context(), personID); err != nil {"
    ]
   },
-  "internal/jellycompat/web_component.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\tcmd.Env = append(os.Environ(), \"npm_config_cache=\"+cacheDir, \"NODE_OPTIONS=\"+nodeOptions)"
-   ]
-  },
-  "internal/landiscovery/responder.go": {
-   "kind": "lines",
-   "lines": [
-    "\t\t\t\tinst, host := svc.conflicts(msg, isLocalAddress)",
-    "\t\t\treturn true",
-    "\t\tif inst, host := svc.conflicts(&msg, isLocalAddress); active && (inst || host) {",
-    "\t\tif ip2.Equal(ip) {",
-    "\t\treturn true // cannot tell; do not start a rename on a guess",
-    "\taddrs, err := net.InterfaceAddrs()",
-    "\tfor _, ip2 := range ipsOf(addrs) {",
-    "\tif err != nil {",
-    "\treturn false",
-    "\t}",
-    "// address records, looped back or heard on a second interface, are not",
-    "// carries an address record for our host name.",
-    "// isLocalAddress reports whether ip belongs to this machine, so our own",
-    "// mistaken for another host's. It lists addresses only when a response",
-    "func isLocalAddress(ip net.IP) bool {"
-   ]
-  },
   "internal/libraryingest/executor.go": {
    "kind": "lines",
    "lines": [
@@ -680,18 +616,6 @@
    "kind": "lines",
    "lines": [
     "\tstore := &lockedRelaySettings{values: map[string]string{}}"
-   ]
-  },
-  "internal/playback/keyframes/cache.go": {
-   "kind": "lines",
-   "lines": [
-    "\tidx, err := readPlanIndex(f, info.Size())"
-   ]
-  },
-  "internal/playback/remux.go": {
-   "kind": "lines",
-   "lines": [
-    "\tidx, err := keyframes.Load(context.Background(), filePath)"
    ]
   },
   "internal/playback/session.go": {
@@ -855,13 +779,6 @@
     "const overlayFileColumns = `content_id, episode_id, media_folder_id, file_path,"
    ]
   },
-  "internal/scanner/probe.go": {
-   "kind": "lines",
-   "lines": [
-    "\targs := append(slices.Clone(inputOptions), \"-v\", \"error\", \"-print_format\", \"json\", \"-show_entries\", \"format=format_name,probe_score\", filePath)",
-    "\targs := slices.Concat(limits.inputOptions, []string{"
-   ]
-  },
   "internal/scanner/scanner.go": {
    "kind": "lines",
    "lines": [
@@ -894,12 +811,6 @@
    "kind": "lines",
    "lines": [
     "\t\"form-action 'self'\""
-   ]
-  },
-  "internal/subtitles/ai/pgrepo.go": {
-   "kind": "lines",
-   "lines": [
-    "\tif err := tx.QueryRow(ctx, transcribeQuotaCountSQL, quota.UserID, quota.Since).Scan(&used); err != nil {"
    ]
   },
   "internal/trickplay/repository.go": {
@@ -1213,9 +1124,6 @@
   "internal/audiobooks/abs/handler.go": {
    "func (h *Handler) sessionPlaybackOwnerAccess(ctx context.Context, sess ABSPlayba": "63c85ba6f88549fa"
   },
-  "internal/audiobooks/abs/login_ratelimit.go": {
-   "func (l *LoginLimiter) allow(key string) bool {": "2a3d9420c56ee2cb"
-  },
   "internal/audiobooks/abs/play_response.go": {
    "func (h *Handler) handlePlayStart(w http.ResponseWriter, r *http.Request) {": "4fb561fa516de951"
   },
@@ -1323,15 +1231,6 @@
    "func (s *Service) resolveFile(ctx context.Context, userID int, req CreateRequest": "54e8168cadbcfcb3",
    "func (s *Service) serveFileTarget(ctx context.Context, w http.ResponseWriter, r": "f94d1c183b48ce7a"
   },
-  "internal/embeddedsub/file.go": {
-   "func (fr *fileReader) ReadAt(p []byte, off int64) (int, error) {": "5d15ca61bb6729f9"
-  },
-  "internal/embeddedsub/matroska_read.go": {
-   "func (m *matroskaRead) scanCluster(cues []int) ([]Packet, []error, error) {": "3f43436fe5653fb6"
-  },
-  "internal/imageutil/svg.go": {
-   "func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {": "d8b7a53535542da6"
-  },
   "internal/invitations/repository_atomic_test.go": {
    "func atomicInvitationDB(t *testing.T) atomicInvitationFixture {": "0ee4234450ed5ab9"
   },
@@ -1353,9 +1252,6 @@
   },
   "internal/jellycompat/theme_songs.go": {
    "func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request)": "d2eddad6eed8ca79"
-  },
-  "internal/landiscovery/responder.go": {
-   "func isLocalAddress(ip net.IP) bool {": "82c0400e51435616"
   },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
@@ -1395,18 +1291,6 @@
   "internal/playback/gpudetect.go": {
    "func ResolveHWAccelWithFFmpegContext(ctx context.Context, hwAccel, ffmpegPath, h": "2db8fa5b9952f3ee"
   },
-  "internal/playback/keyframes/cache.go": {
-   "func Load(ctx context.Context, path string) (Index, error) {": "031c6774686c0abf"
-  },
-  "internal/playback/keyframes/coverage.go": {
-   "func readBlockGroup(r io.ReaderAt, off, size int64) (track uint64, rel int64, ke": "3b37399ae162e913"
-  },
-  "internal/playback/keyframes/hevc.go": {
-   "func cueBlockData(r io.ReaderAt, at int64) (int64, int64, error) {": "b3b51e074b2aefb1"
-  },
-  "internal/playback/keyframes/matroska.go": {
-   "func readMatroska(r io.ReaderAt, size int64) (matroskaIndex, error) {": "8eb8d6b6dd946e88"
-  },
   "internal/playback/prepare_file.go": {
    "func PrepareFile(ctx context.Context, opts TranscodeOpts, outputPath string) err": "689aed57d99204e2"
   },
@@ -1426,8 +1310,7 @@
    "func extractSubtitleFontBundle(ctx context.Context, inputPath, ffmpegPath string": "675797c1ab1731a5"
   },
   "internal/playback/subtitles.go": {
-   "func ExtractSubtitleWithFormat(ctx context.Context, filePath string, trackIndex": "5193435770fd5563",
-   "func LoadExternalSubtitleAsVTT(ctx context.Context, sub models.ExternalSubtitle,": "346b6cd16f9cd550"
+   "func ExtractSubtitleWithFormat(ctx context.Context, filePath string, trackIndex": "5193435770fd5563"
   },
   "internal/playback/transcode.go": {
    "func (s *TranscodeSession) GetSegment(name string) (string, error) {": "5de236d40a570dd6",
@@ -1450,8 +1333,6 @@
    "func (h *ContentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {": "7b7bea2f675ac393"
   },
   "internal/plugins/http_proxy.go": {
-   "func (p *HTTPProxy) ServeAsset(w http.ResponseWriter, r *http.Request, installat": "2287bdd9773ab503",
-   "func (p *HTTPProxy) serveRoute(w http.ResponseWriter, r *http.Request, installat": "c900c3935b9625e9",
    "func writePluginRouteResponse(w http.ResponseWriter, r *http.Request, installati": "1328441565e6f880"
   },
   "internal/policy/viewer_resolver.go": {
@@ -1521,9 +1402,6 @@
   },
   "internal/sections/fetcher.go": {
    "func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar": "80ed9dfd3536182d"
-  },
-  "internal/subtitles/ai/service.go": {
-   "func (s *Service) Enqueue(ctx context.Context, req JobRequest) (*Job, error) {": "c16afebb0a423954"
   },
   "internal/subtitles/ai/transcriber.go": {
    "func cuesFromWords(words []llm.TranscriptionWord, offsetSeconds float64) []Subti": "3411e19c50f343f8",

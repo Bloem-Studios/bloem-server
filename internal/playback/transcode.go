@@ -26,7 +26,6 @@ import (
 	"github.com/Silo-Server/silo-server/internal/fspath"
 	"github.com/Silo-Server/silo-server/internal/mediaprobe"
 	"github.com/Silo-Server/silo-server/internal/models"
-	"github.com/Silo-Server/silo-server/internal/nodesource"
 	"github.com/Silo-Server/silo-server/internal/playback/dovirpu"
 	"github.com/Silo-Server/silo-server/internal/processmetrics"
 	"github.com/Silo-Server/silo-server/internal/procgroup"
@@ -1305,11 +1304,6 @@ func buildFFmpegArgs(opts TranscodeOpts) []string {
 		if opts.InputFormat == "mov" {
 			args = append(args, "-enable_drefs", "0", "-use_absolute_path", "0")
 		}
-	} else {
-		// A local file is held to the demuxers of the containers the scanner
-		// catalogs: FFmpeg picks the demuxer from the bytes, and a manifest
-		// demuxer such as DASH would open other files its text names.
-		args = append(args, "-format_whitelist", nodesource.AdmittedFormats)
 	}
 	args = append(args, "-i", opts.InputPath)
 	args = append(args, "-map_metadata", "-1")

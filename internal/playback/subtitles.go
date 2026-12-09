@@ -243,12 +243,7 @@ func LoadExternalSubtitleAsVTT(ctx context.Context, sub models.ExternalSubtitle,
 			defer os.Remove(tmp) //nolint:errcheck // a leftover temp file is harmless
 			input = tmp
 		}
-		inputFormat, err := sidecarSubtitleDemuxer(sub.Format, input)
-		if err != nil {
-			return nil, err
-		}
 		args := []string{
-			"-f", inputFormat, "-format_whitelist", inputFormat,
 			"-i", input,
 			"-f", "webvtt",
 			"pipe:1",
@@ -284,34 +279,6 @@ func LoadExternalSubtitleAsVTT(ctx context.Context, sub models.ExternalSubtitle,
 // file and its extension. It returns "" when the file needs no decoding, is
 // too large to be text (a VobSub .sub), or the copy fails; FFmpeg then reads
 // the original as before.
-// sidecarSubtitleDemuxer names the FFmpeg demuxer for a sidecar subtitle by
-// its format, as ConvertToVTTWithFFmpeg does, so the file's bytes cannot pick
-// another demuxer, such as a manifest that opens other files. A .sub sidecar
-// is MicroDVD or SubViewer text, told apart by its first cue.
-func sidecarSubtitleDemuxer(format, path string) (string, error) {
-	switch format = strings.ToLower(format); format {
-	case "ass", "ssa":
-		return "ass", nil
-	case string(subtitles.FormatSUB):
-		info, err := fspath.Stat(path)
-		if err != nil {
-			return "", fmt.Errorf("read external subtitle: %w", err)
-		}
-		if info.Size() > subtitles.MaxUploadSize {
-			return "", fmt.Errorf("external subtitle %s is larger than %d bytes", path, subtitles.MaxUploadSize)
-		}
-		data, err := fspath.ReadFile(path)
-		if err != nil {
-			return "", fmt.Errorf("read external subtitle: %w", err)
-		}
-		if demuxer := subtitles.SUBDemuxer(data); demuxer != "" {
-			return demuxer, nil
-		}
-		return "", errors.New("sub subtitle is neither MicroDVD nor SubViewer text")
-	}
-	return "", fmt.Errorf("unsupported external subtitle format %q", format)
-}
-
 func decodedSubtitleCopy(ctx context.Context, sub models.ExternalSubtitle) string {
 	info, err := fspath.Stat(sub.Path)
 	if err != nil || info.Size() > subtitles.MaxUploadSize {

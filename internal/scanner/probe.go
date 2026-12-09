@@ -21,7 +21,6 @@ import (
 	"github.com/Silo-Server/silo-server/internal/lang"
 	"github.com/Silo-Server/silo-server/internal/mediaprobe"
 	"github.com/Silo-Server/silo-server/internal/models"
-	"github.com/Silo-Server/silo-server/internal/nodesource"
 	"github.com/Silo-Server/silo-server/internal/processmetrics"
 )
 
@@ -170,30 +169,12 @@ func probeFileWithin(ctx context.Context, ffprobePath string, filePath string, l
 	return probeMediaFile(ctx, ffprobePath, filePath, limits, true, false)
 }
 
-// localFormatWhitelist holds ffprobe to the demuxers of the containers the
-// scanner catalogs. Without it FFmpeg picks the demuxer from the bytes, and a
-// manifest demuxer such as DASH in a file named .mkv would open other files
-// its text names and catalog their streams as this file's.
-var localFormatWhitelist = []string{"-format_whitelist", nodesource.AdmittedFormats}
-
-// admittedFormat reports whether formatName, ffprobe's comma-separated
-// format_name, names one of the demuxers in localFormatWhitelist.
-func admittedFormat(formatName string) bool {
-	admitted := strings.Split(nodesource.AdmittedFormats, ",")
-	for _, name := range strings.Split(formatName, ",") {
-		if slices.Contains(admitted, strings.TrimSpace(name)) {
-			return true
-		}
-	}
-	return false
-}
-
 func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, limits probeLimits, readFrameSideData, forceAudioDetails bool) (*ProbeData, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, limits.probe)
 	defer cancel()
 	// Errors go to stderr (kept on the *exec.ExitError) so IsProbeRejection
 	// can tell an unreadable source from damaged content; stdout stays JSON.
-	args := slices.Concat(limits.inputOptions, localFormatWhitelist, []string{
+	args := slices.Concat(limits.inputOptions, []string{
 		"-v", "error",
 		"-print_format", "json",
 		"-show_format",
@@ -216,9 +197,6 @@ func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li
 	var raw ffprobeOutput
 	if err := json.Unmarshal(output, &raw); err != nil {
 		return nil, fmt.Errorf("ffprobe JSON parse failed for %s: %w", filePath, err)
-	}
-	if raw.Format.FormatName != "" && !admittedFormat(raw.Format.FormatName) {
-		return nil, fmt.Errorf("ffprobe read %s as %q, which is not a container the scanner catalogs", filePath, raw.Format.FormatName)
 	}
 	if demuxer := guessedContainerDemuxer(raw.Format, filePath); demuxer != "" {
 		if err := confirmContainer(ctx, ffprobePath, filePath, demuxer, raw.Format, limits); err != nil {
@@ -341,7 +319,7 @@ const probeWideFormatBytes = "5242880"
 func runFormatProbe(ctx context.Context, ffprobePath, filePath string, limits probeLimits, inputOptions ...string) ([]byte, error) {
 	runCtx, cancel := context.WithTimeout(ctx, limits.probe)
 	defer cancel()
-	args := append(slices.Concat(localFormatWhitelist, inputOptions), "-v", "error", "-print_format", "json", "-show_entries", "format=format_name,probe_score", filePath)
+	args := append(slices.Clone(inputOptions), "-v", "error", "-print_format", "json", "-show_entries", "format=format_name,probe_score", filePath)
 	cmd := fspath.CommandContext(runCtx, ffprobePath, args...)
 	cmd.WaitDelay = limits.waitDelay
 	output, err := cmd.Output()
@@ -1270,7 +1248,6 @@ func probeFirstVideoFramePackets(ctx context.Context, ffprobePath, filePath, str
 	probeCtx, cancel := context.WithTimeout(ctx, frameSideDataProbeTimeout)
 	defer cancel()
 	cmd := fspath.CommandContext(probeCtx, ffprobePath,
-		localFormatWhitelist[0], localFormatWhitelist[1],
 		"-v", "error",
 		"-read_intervals", "%+#"+strconv.Itoa(packets),
 		"-select_streams", streamSpecifier,
@@ -1396,7 +1373,6 @@ func probeVideoPacketDuration(
 	packetCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := fspath.CommandContext(packetCtx, ffprobePath,
-		localFormatWhitelist[0], localFormatWhitelist[1],
 		"-v", "error",
 		"-select_streams", "v:0",
 		"-show_entries", "packet=pts_time",

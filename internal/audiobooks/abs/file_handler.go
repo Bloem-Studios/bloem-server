@@ -90,7 +90,7 @@ func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {
 		h.serveItemFolderFile(w, r, a, files, inoStr)
 		return
 	}
-	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=0")
 
 	mediaFile := files[fileIdx]
 	if strings.HasSuffix(r.URL.Path, "/download") {
@@ -178,7 +178,7 @@ func (h *Handler) serveItemFolderFile(w http.ResponseWriter, r *http.Request, a 
 	if isDownload || isActiveWebContentType(ct) {
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{dispositionFilename: fspath.Display(filepath.Base(entry.Path))}))
 	}
-	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=0")
 	http.ServeContent(httpstream.NewRollingDeadlineWriter(w), r, fspath.Display(filepath.Base(entry.Path)), entry.ModTime, f)
 }
 
@@ -350,7 +350,7 @@ func (h *Handler) handlePublicTrack(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", ct)
 	}
 	// As Audiobookshelf serves a session track (res.sendFile).
-	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=0")
 	_ = playback.ServeDirectPlay(w, r, mediaFile.FilePath)
 }
 

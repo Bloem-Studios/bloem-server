@@ -229,9 +229,6 @@ func (s *Service) Enqueue(ctx context.Context, req JobRequest) (*Job, error) {
 		}
 		req.TargetLanguage = target
 	}
-	if req.TargetLanguage != "" && !targetLanguageAllowed(req.TargetLanguage) {
-		return nil, fmt.Errorf("%w: unsupported target language %q", ErrInvalidRequest, req.TargetLanguage)
-	}
 	req.SourceLanguage = normalizeOptionalLanguageCode(req.SourceLanguage)
 
 	source, stable := strconv.Itoa(req.SourceIndex), false
@@ -255,9 +252,6 @@ func (s *Service) Enqueue(ctx context.Context, req JobRequest) (*Job, error) {
 	// Enforcement happens inside InsertJob, atomically with the insert, so
 	// concurrent requests cannot race past the limit.
 	quota := s.transcribeQuotaSpec(req)
-	if quota == nil {
-		quota = translateQuotaSpec(req)
-	}
 
 	job := &Job{
 		MediaFileID:     req.MediaFileID,

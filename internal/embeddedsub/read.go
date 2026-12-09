@@ -265,7 +265,6 @@ func readPackets(ctx context.Context, path string, idx *Index, t *Track, from, t
 		src = idle
 	}
 	r := newFileReader(ctx, src, concurrency)
-	r.limitBytes(readByteLimit(idx.Size))
 	r.giveWayWhenSlow(opts.SlowRead)
 	if opts.Background.background() {
 		r.background(opts.Background, BackgroundConcurrency)
