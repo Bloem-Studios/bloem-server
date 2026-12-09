@@ -183,6 +183,18 @@ The native listener enforces these boundaries:
   Anonymous public descriptors and public sign-in icons keep their existing
   behavior.
 
+The compatibility listeners enforce them too:
+
+- The Audiobookshelf listener carries the scope's playback and download
+  permissions into its access filter. Audio file streams (GET and HEAD, ranges
+  included), book-folder files, the play start and the session-id track and HLS
+  routes answer 403 when playback is off; the `/download` routes keep the
+  download rules (`internal/audiobooks/abs/bloem_playback_policy.go`).
+- The Jellyfin listener's access filter carries the same permissions
+  (`jellycompat.NewBloemScopeAccessFilter`); theme audio and trickplay sheets and
+  playlists answer 403 when playback is off, and when the scope cannot be
+  resolved.
+
 Transport restrictions are carried by the Bloem content adapters. They do not
 become catalogue predicates. Independently authenticated content endpoints
 reconstruct tenant authority from their validated account/profile identity before

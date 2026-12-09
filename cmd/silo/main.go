@@ -4806,6 +4806,7 @@ func main() {
 					compatScopeResolver = withBloemViewerTenancy(compatScopeResolver, deps.DB) // Bloem: organization-scoped (bloem_main.go)
 				}
 				compatDeps.AccessFilterFn = jellycompat.NewScopeAccessFilter(compatScopeResolver)
+				compatDeps.AccessFilterFn = jellycompat.NewBloemScopeAccessFilter(compatScopeResolver) // Bloem: playback/download denials (bloem_access_filter.go)
 				compatDeps.PlaybackScopeResolver = compatScopeResolver
 			}
 		}

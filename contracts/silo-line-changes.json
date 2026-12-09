@@ -1225,6 +1225,12 @@
   "internal/jellycompat/handlers_playback.go": {
    "func (h *PlaybackHandler) startRemoteTranscodeWithToneMapMode(": "ade765e07f3ead5b"
   },
+  "internal/jellycompat/handlers_trickplay.go": {
+   "func (h *PlaybackHandler) trickplayVersion(w http.ResponseWriter, r *http.Reques": "3d132cbcd74c806b"
+  },
+  "internal/jellycompat/theme_songs.go": {
+   "func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request)": "d2eddad6eed8ca79"
+  },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
    "func (e *Executor) scan(ctx context.Context, folder *models.MediaFolder, mode sc": "43e0c6c0b55a09cf"

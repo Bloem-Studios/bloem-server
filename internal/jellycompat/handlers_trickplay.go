@@ -144,6 +144,9 @@ func trickplayPlaylist(grid catalog.TrickplayGrid, query string) string {
 // version. A request a PlaySessionId authorized gets only a version that
 // negotiation offered.
 func (h *PlaybackHandler) trickplayVersion(w http.ResponseWriter, r *http.Request, session *Session) (catalog.FileVersion, bool) {
+	if bloemCompatPlaybackRefused(w, r, h.accessFilter, session) { // Bloem: browse-only gets no trickplay (bloem_access_filter.go)
+		return catalog.FileVersion{}, false
+	}
 	if h.content == nil {
 		writeError(w, http.StatusServiceUnavailable, "Unavailable", "Catalog unavailable")
 		return catalog.FileVersion{}, false

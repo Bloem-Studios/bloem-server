@@ -116,6 +116,9 @@ func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request) 
 		writeError(w, 401, "Unauthorized", "Missing authentication token")
 		return
 	}
+	if bloemCompatPlaybackRefused(w, r, h.accessFilter, session) { // Bloem: browse-only gets no theme audio (bloem_access_filter.go)
+		return
+	}
 	if h.themeSongs == nil {
 		writeError(w, 503, "Unavailable", "Theme audio unavailable")
 		return
