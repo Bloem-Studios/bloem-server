@@ -76,6 +76,8 @@ type PolicyPermissionMiddleware struct {
 	household    HouseholdProfileRequirement
 	pdp          PermissionDecider
 	groups       access.GroupPolicyProvider
+
+	tenantLibraries TenantLibraryCeiling // Bloem: curators stay inside the request tenant's libraries (bloem_policy_gates.go)
 }
 
 // NewPolicyPermissionMiddleware creates a PDP-backed permission middleware.
@@ -238,6 +240,7 @@ func (m *PolicyPermissionMiddleware) authorizeCurator(w http.ResponseWriter, r *
 	silosRequest := r // Bloem: Silo's policy call resolves the declared profile's organization group (bloem_policy_gates.go)
 	r = bloemPolicyRequest(r, facts.declaredProfileID)
 	effective, err := access.EffectivePolicyForUser(r.Context(), user, m.groups)
+	effective, err = bloemTenantCurationLibraries(r.Context(), m.tenantLibraries, user.ID, effective, err) // Bloem: the tenant's libraries bound a curator (bloem_policy_gates.go)
 	r = silosRequest
 	if err != nil {
 		writeForbidden(w, metadataCurationRequiredMsg)

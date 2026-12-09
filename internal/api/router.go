@@ -865,6 +865,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 					permissionPDP,
 					accessGroupStore,
 				)
+				wireBloemCurationTenantCeiling(curation, deps.DB) // Bloem: curators stay inside the request tenant's libraries
 				metadataCurationAccess = curation.RequireMetadataCurationForItem
 				metadataCurationLibraries = curation.RequireMetadataCurationLibraries
 			} else {

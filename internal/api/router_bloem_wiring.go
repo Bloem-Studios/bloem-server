@@ -70,6 +70,13 @@ func withBloemViewerTenancy(resolver apimw.ViewerResolver, pool *pgxpool.Pool) a
 	return viewer.WithBloemTenancy(resourcetenancy.NewStore(pool))
 }
 
+// wireBloemCurationTenantCeiling holds the policy curation gates' delegated
+// curators to the request tenant's libraries, the same ceiling
+// withBloemViewerTenancy applies to viewers.
+func wireBloemCurationTenantCeiling(curation *apimw.PolicyPermissionMiddleware, pool *pgxpool.Pool) {
+	curation.BoundCurationToTenant(resourcetenancy.NewStore(pool))
+}
+
 // wireBloemViewerTokenResolver gives the viewer-access middleware a resolver
 // for stream-token-authorized media-delivery requests. Such a request carries
 // no bearer claims and passed through no tenant middleware, so its scope
