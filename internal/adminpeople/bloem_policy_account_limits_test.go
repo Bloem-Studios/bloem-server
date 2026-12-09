@@ -3,6 +3,7 @@ package adminpeople
 import (
 	"testing"
 
+	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/entitlements"
 )
 
@@ -77,5 +78,45 @@ func TestPolicyBulkJobByOrganizationAdminKeepsPlatformAccountLimits(t *testing.T
 	}
 	if actual.Policy.MaxStreams != 1 || actual.Policy.MaxProfiles != 1 || actual.Policy.DownloadAllowed {
 		t.Fatalf("effective policy=%+v, want the held limits", actual.Policy)
+	}
+}
+
+// After an organization administrator moves every profile of a member to a
+// narrower group, the member's account group stays wide. The household must
+// then name a profile: a request without one would resolve through the wide
+// account group (access.HouseholdProfileGroupsDiffer feeds the v2 household
+// gate).
+func TestBulkAssignGroupLeavesHouseholdRequiringAProfile(t *testing.T) {
+	fixture := newPeopleFixture(t)
+	narrow := fixture.addGroup(t, fixture.orgA, "Narrow", false)
+	if _, err := fixture.pool.Exec(fixture.ctx, `UPDATE users SET access_group_id=$2 WHERE id=$1`, fixture.sharedAccountID, fixture.groupA); err != nil {
+		t.Fatal(err)
+	}
+	if differ, err := access.HouseholdProfileGroupsDiffer(fixture.ctx, fixture.pool, fixture.sharedAccountID); err != nil || differ {
+		t.Fatalf("before the move differ=%v err=%v, want false", differ, err)
+	}
+	selection, err := fixture.service.CreateSelection(fixture.ctx, fixture.orgA, Filter{Query: "shared@example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithMutationActor(fixture.ctx, MutationActor{AccountID: fixture.ownerID, Authority: AuthorityOrganizationAdmin, RequestID: "narrow-profiles"})
+	queued, err := fixture.service.EnqueueBulk(ctx, fixture.orgA, fixture.ownerID, BulkAction{SelectionToken: selection.Token, Kind: BulkAssignGroup, GroupID: &narrow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed, err := fixture.service.ProcessBulkJob(ctx, fixture.orgA, queued.JobID)
+	if err != nil || completed.Succeeded != 1 {
+		t.Fatalf("completed=%+v err=%v", completed, err)
+	}
+	fixture.assertProfileGroup(t, fixture.sharedAccountID, fixture.profileA, narrow)
+	if differ, err := access.HouseholdProfileGroupsDiffer(fixture.ctx, fixture.pool, fixture.sharedAccountID); err != nil || !differ {
+		t.Fatalf("after the move differ=%v err=%v, want true", differ, err)
+	}
+	// An admin account is never capped by a group, so its profiles widen nothing.
+	if _, err := fixture.pool.Exec(fixture.ctx, `UPDATE users SET role='admin' WHERE id=$1`, fixture.sharedAccountID); err != nil {
+		t.Fatal(err)
+	}
+	if differ, err := access.HouseholdProfileGroupsDiffer(fixture.ctx, fixture.pool, fixture.sharedAccountID); err != nil || differ {
+		t.Fatalf("admin account differ=%v err=%v, want false", differ, err)
 	}
 }

@@ -155,6 +155,12 @@ in the same transaction. Resolution qualifies the profile, account, and group by
 server-resolved organization. The account's own `users.access_group_id` (Silo's
 column, which holds the account's group) is used only for
 profile-less legacy resolution in the default organization.
+On the v2 operations that run the household profile gate, a request without
+`X-Profile-Id` is refused (`400`, as for a PIN-protected or limited profile) when any
+of a non-admin account's profiles is in a different group than the account
+(`access.HouseholdProfileGroupsDiffer`, `apimw.BloemHouseholdGroupGate`). Moving
+profiles to a narrower group therefore cannot be undone by leaving out the header.
+API keys keep account scope, as in Silo's gate.
 
 Snapshot-based services use `access.TenantGroupPolicyInTransaction` with the exact
 organization, account, and profile subject (`access.GroupSubject`). Silo's

@@ -342,6 +342,12 @@ func wireBloemV2(v2deps *apiv2.Dependencies, deps Dependencies, tenantMiddleware
 		}
 		wireBloemSharedFileWrites(v2deps, resourcetenancy.NewStore(deps.DB), platform)
 		wireBloemWatchTogetherOrganization(v2deps, deps)
+		if v2deps.HouseholdProfile != nil {
+			db := deps.DB
+			v2deps.HouseholdProfile = apimw.BloemHouseholdGroupGate(func(ctx context.Context, accountID int) (bool, error) {
+				return access.HouseholdProfileGroupsDiffer(ctx, db, accountID)
+			}, v2deps.HouseholdProfile)
+		}
 	}
 	if tenantMiddleware != nil {
 		v2deps.TenantIdentity = tenantMiddleware.ResolveNative
