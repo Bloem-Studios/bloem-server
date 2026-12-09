@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/bookcatalog"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
 )
@@ -66,8 +65,7 @@ func (h *BloemBookRequestsHandler) applyCatalogResult(w http.ResponseWriter, r *
 	if h.catalog == nil {
 		return expired()
 	}
-	scope, _ := access.GetScope(r.Context())
-	resolved, err := h.catalog.Resolve(r.Context(), bookcatalog.Viewer{UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope}, in.CatalogResultID)
+	resolved, err := h.catalog.Resolve(r.Context(), catalogViewerOf(r, v), in.CatalogResultID)
 	switch {
 	case errors.Is(err, bookcatalog.ErrResultExpired), errors.Is(err, bookcatalog.ErrDisabled), errors.Is(err, bookcatalog.ErrNotFound):
 		return expired()

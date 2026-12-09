@@ -14,6 +14,7 @@ import (
 
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/bookcatalog"
+	"github.com/Silo-Server/silo-server/internal/bookrequests"
 )
 
 const maxBookCatalogQueryLength = 200
@@ -65,13 +66,7 @@ func (h *BloemBookRequestsHandler) catalogViewer(w http.ResponseWriter, r *http.
 	switch kind {
 	case string(bookcatalog.KindEbook):
 		k = bookcatalog.KindEbook
-		lane := h.EbookRequests()
-		if lane == nil || lane.service == nil {
-			writeError(w, http.StatusNotFound, "not_found", "Ebook requests are unavailable")
-			return "", bookcatalog.Viewer{}, false
-		}
-		if _, err := lane.service.Capability(r.Context(), v); err != nil {
-			lane.writeRequestError(w, err)
+		if !h.ebookCatalogAllowed(w, r, v) {
 			return "", bookcatalog.Viewer{}, false
 		}
 	case string(bookcatalog.KindAudiobook):
@@ -80,8 +75,29 @@ func (h *BloemBookRequestsHandler) catalogViewer(w http.ResponseWriter, r *http.
 		writeError(w, http.StatusBadRequest, "invalid_request", "kind must be ebook or audiobook")
 		return "", bookcatalog.Viewer{}, false
 	}
+	return k, catalogViewerOf(r, v), true
+}
+
+// ebookCatalogAllowed applies the ebook lane's own authority check, so every
+// catalog route agrees with the ebook request routes about who may use ebooks.
+// It writes the refusal and returns false when the viewer may not.
+func (h *BloemBookRequestsHandler) ebookCatalogAllowed(w http.ResponseWriter, r *http.Request, v bookrequests.Viewer) bool {
+	lane := h.EbookRequests()
+	if lane == nil || lane.service == nil {
+		writeError(w, http.StatusNotFound, "not_found", "Ebook requests are unavailable")
+		return false
+	}
+	if _, err := lane.service.Capability(r.Context(), v); err != nil {
+		lane.writeRequestError(w, err)
+		return false
+	}
+	return true
+}
+
+// catalogViewerOf turns the verified request viewer into the catalog's viewer.
+func catalogViewerOf(r *http.Request, v bookrequests.Viewer) bookcatalog.Viewer {
 	scope, _ := access.GetScope(r.Context())
-	return k, bookcatalog.Viewer{UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope}, true
+	return bookcatalog.Viewer{UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope}
 }
 
 func (h *BloemBookRequestsHandler) writeCatalogError(w http.ResponseWriter, r *http.Request, err error) {
@@ -169,21 +185,14 @@ func (h *BloemBookRequestsHandler) HandleResolve(w http.ResponseWriter, r *http.
 		writeError(w, http.StatusBadRequest, "invalid_request", "result_id is required")
 		return
 	}
-	scope, _ := access.GetScope(r.Context())
-	resolved, err := h.browser.Resolve(r.Context(), bookcatalog.Viewer{UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope}, body.ResultID)
+	resolved, err := h.browser.Resolve(r.Context(), catalogViewerOf(r, v), body.ResultID)
 	if err != nil {
 		h.writeCatalogError(w, r, err)
 		return
 	}
 	// A result for the ebook lane obeys that lane's authority too.
 	if resolved.Result.Kind == bookcatalog.KindEbook {
-		lane := h.EbookRequests()
-		if lane == nil || lane.service == nil {
-			writeError(w, http.StatusNotFound, "not_found", "Ebook requests are unavailable")
-			return
-		}
-		if _, err := lane.service.Capability(r.Context(), v); err != nil {
-			lane.writeRequestError(w, err)
+		if !h.ebookCatalogAllowed(w, r, v) {
 			return
 		}
 	}

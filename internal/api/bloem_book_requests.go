@@ -149,26 +149,40 @@ func newBloemBookRequests(deps Dependencies) *handlers.BloemBookRequestsHandler 
 }
 
 // bloemBookCatalogSettings reads the catalog's platform settings on every
-// call, so an administrator's change takes effect at once. A missing or
-// unreadable setting falls back to its default.
+// call, so an administrator's change takes effect at once. The enabled switch
+// fails closed: a read error turns the catalog off, while a missing row means
+// the default (on). The country falls back to its default.
 type bloemBookCatalogSettings struct {
-	repo *serversettings.ServerSettingsRepo
+	get func(ctx context.Context, key string) (string, error)
 }
 
 func (s bloemBookCatalogSettings) BookCatalogEnabled(ctx context.Context) bool {
-	value, err := s.repo.Get(ctx, config.BookCatalogEnabledSettingKey)
-	if err != nil || value == "" {
-		return true
+	value, err := s.get(ctx, config.BookCatalogEnabledSettingKey)
+	if err != nil {
+		slog.WarnContext(ctx, "book catalog setting unreadable; catalog off", "component", "api", "error", err)
+		return false
 	}
-	return value == "true"
+	return value == "" || value == "true"
 }
 
 func (s bloemBookCatalogSettings) BookCatalogCountry(ctx context.Context) string {
-	value, err := s.repo.Get(ctx, config.BookCatalogCountrySettingKey)
+	value, err := s.get(ctx, config.BookCatalogCountrySettingKey)
 	if err != nil || value == "" {
 		return "us"
 	}
 	return value
+}
+
+// refuseCrossHostRedirect stops a redirect that leaves the original host or
+// leaves https, so an outside source cannot send the server elsewhere.
+func refuseCrossHostRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) == 0 {
+		return nil
+	}
+	if req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 // newBloemBookCatalogHTTPClient is dedicated to the outside book catalogs: its
@@ -177,7 +191,8 @@ func (s bloemBookCatalogSettings) BookCatalogCountry(ctx context.Context) string
 // budget the service enforces.
 func newBloemBookCatalogHTTPClient() *http.Client {
 	return &http.Client{
-		Timeout: 10 * time.Second,
+		Timeout:       10 * time.Second,
+		CheckRedirect: refuseCrossHostRedirect,
 		Transport: &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
@@ -196,7 +211,7 @@ func newBloemBookCatalog(deps Dependencies) *bookcatalog.Service {
 	return bookcatalog.NewService(bookcatalog.Config{
 		HTTP:     newBloemBookCatalogHTTPClient(),
 		Redis:    deps.RedisClient,
-		Settings: bloemBookCatalogSettings{repo: serversettings.NewServerSettingsRepo(deps.DB)},
+		Settings: bloemBookCatalogSettings{get: serversettings.NewServerSettingsRepo(deps.DB).Get},
 		Marks:    bookcatalog.NewMarkRepo(deps.DB),
 		Popular:  bookcatalog.NewPopularRepo(deps.DB),
 	})
