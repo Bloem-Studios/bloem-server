@@ -278,18 +278,19 @@ var bloemServerSpecificSettings = strings.Fields(`livetv.dvr_path livetv.hw_acce
 	bloem.fallback_roots`)
 
 // bloemRestoredSettings are restored as the backup has them: how Live TV
-// plays and transcodes.
-var bloemRestoredSettings = strings.Fields(`livetv.`)
+// plays and transcodes, and the book catalog's store region.
+var bloemRestoredSettings = strings.Fields(`livetv. bloem.book_catalog.country`)
 
 // bloemStricterSettings are switches a restore keeps at the stricter value:
 // announcing the server on the LAN (as server.lan_discovery), whether
 // accounts may request ebooks (as Silo's request switches), whether .strm
 // URLs may reach private addresses, and whether book embeddings are enabled
-// (so restoring an older backup cannot turn bulk book embedding back on).
+// (so restoring an older backup cannot turn bulk book embedding back on), and
+// whether the outside book catalog is searched (its queries leave the server).
 var bloemStricterSettings = []string{
 	"lan.advertisement_enabled", "bloem.requests.ebooks_enabled",
 	"bloem.recommendations.embed_books_enabled",
-	"bloem.strm.allow_private_addresses",
+	"bloem.strm.allow_private_addresses", "bloem.book_catalog.enabled",
 }
 
 // pageLiveTV is Bloem's Live TV settings page.
@@ -302,6 +303,8 @@ var bloemSettingRules = map[string]settingRule{
 	"bloem.requests.ebooks_enabled":             {page: pageRequests, class: SettingPortable},
 	"bloem.recommendations.embed_books_enabled": {page: "search", class: SettingPortable},
 	"bloem.strm.allow_private_addresses":        {page: "general", class: SettingPortable},
+	"bloem.book_catalog.enabled":                {page: "general", class: SettingPortable},
+	"bloem.book_catalog.country":                {page: "general", class: SettingPortable},
 	"livetv.":                                   {page: pageLiveTV, class: SettingPortable},
 	"livetv.dvr_path":                           {page: pageLiveTV, class: SettingServerSpecific},
 	"livetv.hw_accel":                           {page: pageLiveTV, class: SettingServerSpecific},

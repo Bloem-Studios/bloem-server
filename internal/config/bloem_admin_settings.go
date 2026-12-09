@@ -1,6 +1,10 @@
 package config
 
-import "github.com/Silo-Server/silo-server/internal/fallbackroots"
+import (
+	"fmt"
+
+	"github.com/Silo-Server/silo-server/internal/fallbackroots"
+)
 
 const (
 	// EbookRequestsEnabledSettingKey controls internal ebook request admission.
@@ -32,6 +36,14 @@ const (
 	// embeddings to video items without affecting keyword search or non-vector
 	// book recommendations.
 	EmbedBooksEnabledSettingKey = "bloem.recommendations.embed_books_enabled"
+
+	// BookCatalogEnabledSettingKey turns the outside book catalog search on
+	// the request pages on or off. On by default; internal/bookcatalog reads it.
+	BookCatalogEnabledSettingKey = "bloem.book_catalog.enabled"
+
+	// BookCatalogCountrySettingKey is the two-letter store region that picks
+	// Apple's storefront, the Audible marketplace and the chart country.
+	BookCatalogCountrySettingKey = "bloem.book_catalog.country"
 )
 
 // bloemAdminSettingDefaults extends Silo's adminSettingDefaults.
@@ -41,6 +53,8 @@ var bloemAdminSettingDefaults = map[string]string{
 	AdminLiveActivitiesSettingKey:       "false",
 	FallbackRootsSettingKey:             "[]",
 	EmbedBooksEnabledSettingKey:         "true",
+	BookCatalogEnabledSettingKey:        "true",
+	BookCatalogCountrySettingKey:        "us",
 	"livetv.dvr_path":                   DefaultLiveTVDVRPath,
 	"livetv.max_transcodes":             "3",
 	"livetv.hw_accel":                   DefaultLiveTVHWAccel,
@@ -71,8 +85,10 @@ func normalizeBloemAdminSetting(key, value string) (string, bool, error) {
 		err        error
 	)
 	switch key {
-	case EbookRequestsEnabledSettingKey, StrmAllowPrivateAddressesSettingKey, AdminLiveActivitiesSettingKey, EmbedBooksEnabledSettingKey, "lan.advertisement_enabled":
+	case EbookRequestsEnabledSettingKey, StrmAllowPrivateAddressesSettingKey, AdminLiveActivitiesSettingKey, EmbedBooksEnabledSettingKey, BookCatalogEnabledSettingKey, "lan.advertisement_enabled":
 		normalized, err = normalizeAdminBool(key, value)
+	case BookCatalogCountrySettingKey:
+		normalized, err = normalizeBookCatalogCountry(value)
 	case FallbackRootsSettingKey:
 		normalized, err = fallbackroots.Normalize(value)
 	case "livetv.max_transcodes":
@@ -93,4 +109,12 @@ func normalizeBloemAdminSetting(key, value string) (string, bool, error) {
 		return "", false, nil
 	}
 	return normalized, true, err
+}
+
+// normalizeBookCatalogCountry accepts two lowercase ASCII letters.
+func normalizeBookCatalogCountry(value string) (string, error) {
+	if len(value) == 2 && value[0] >= 'a' && value[0] <= 'z' && value[1] >= 'a' && value[1] <= 'z' {
+		return value, nil
+	}
+	return "", fmt.Errorf("%s must be two lowercase letters", BookCatalogCountrySettingKey)
 }
