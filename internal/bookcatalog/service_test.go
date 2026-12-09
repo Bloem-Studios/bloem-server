@@ -467,3 +467,42 @@ func TestCachedResultIDsOutliveTheCacheEntry(t *testing.T) {
 		t.Fatalf("cover after cache hit: %v", err)
 	}
 }
+
+type blockingSource struct{}
+
+func (blockingSource) Name() string { return "block" }
+func (blockingSource) Search(c context.Context, _ Kind, _, _ string) ([]Book, error) {
+	<-c.Done()
+	return nil, c.Err()
+}
+func (blockingSource) ChooseISBN(c context.Context, _ Book) (string, error) {
+	<-c.Done()
+	return "", c.Err()
+}
+
+func TestResolveBudgetExpiryDegrades(t *testing.T) {
+	old := resolveLimit
+	resolveLimit = 20 * time.Millisecond
+	defer func() { resolveLimit = old }()
+
+	s := NewService(Config{ISBN: blockingSource{}, Searchers: []Searcher{}})
+	got, err := s.Resolve(ctx, Viewer{UserID: 9}, resolveID(t, s, KindEbook, mistborn()))
+	if err != nil || got.Result.ISBN != "" || got.Result.Title != "Mistborn" {
+		t.Fatalf("ebook: got=%+v err=%v", got, err)
+	}
+	s = NewService(Config{ASIN: blockingSource{}, Searchers: []Searcher{}})
+	got, err = s.Resolve(ctx, Viewer{UserID: 9}, resolveID(t, s, KindAudiobook, mistborn()))
+	if err != nil || got.Result.ASIN != "" || got.CoverSourceURL == "" {
+		t.Fatalf("audiobook: got=%+v err=%v", got, err)
+	}
+}
+
+func TestResolveCallerCancelStillFails(t *testing.T) {
+	s := NewService(Config{ISBN: blockingSource{}, Searchers: []Searcher{}})
+	id := resolveID(t, s, KindEbook, mistborn())
+	c, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.Resolve(c, Viewer{UserID: 9}, id); err == nil {
+		t.Fatal("cancelled caller got no error")
+	}
+}

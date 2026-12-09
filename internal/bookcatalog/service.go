@@ -24,14 +24,16 @@ import (
 )
 
 const (
-	searchTTL    = 10 * time.Minute
-	chartsTTL    = 6 * time.Hour
-	popularTTL   = 15 * time.Minute
-	minQueryLen  = 3
-	topLimit     = 20
-	resolveLimit = 8 * time.Second
-	coverRoute   = "/api/bloem/v2/book-catalog/covers/"
+	searchTTL   = 10 * time.Minute
+	chartsTTL   = 6 * time.Hour
+	popularTTL  = 15 * time.Minute
+	minQueryLen = 3
+	topLimit    = 20
+	coverRoute  = "/api/bloem/v2/book-catalog/covers/"
 )
+
+// resolveLimit is the time budget of one Resolve (a variable so tests can shorten it).
+var resolveLimit = 8 * time.Second
 
 var (
 	// ErrDisabled means the platform setting turned the catalog off.
@@ -485,16 +487,16 @@ func (s *Service) Resolve(ctx context.Context, v Viewer, resultID string) (Resol
 	if !s.get(ctx, "result:"+resultID, &rec) {
 		return Resolved{}, ErrResultExpired
 	}
-	ctx, cancel := context.WithTimeout(ctx, resolveLimit)
+	lookup, cancel := context.WithTimeout(ctx, resolveLimit)
 	defer cancel()
 
 	b := rec.Book
 	var err error
 	switch rec.Kind {
 	case KindEbook:
-		err = s.resolveISBN(ctx, &b)
+		err = s.resolveISBN(ctx, lookup, &b)
 	case KindAudiobook:
-		err = s.resolveASIN(ctx, &b, rec.Country)
+		err = s.resolveASIN(ctx, lookup, &b, rec.Country)
 	}
 	if err != nil {
 		return Resolved{}, err
@@ -538,7 +540,7 @@ func (s *Service) CoverSourceURL(ctx context.Context, key string) (string, error
 
 // resolveISBN keeps an ISBN the book has (ISBN-13 first) or asks for one. A
 // book with no ISBN anywhere stays without.
-func (s *Service) resolveISBN(ctx context.Context, b *Book) error {
+func (s *Service) resolveISBN(ctx, lookup context.Context, b *Book) error {
 	if i := preferredISBN(b.ISBNs); i != "" {
 		b.ISBNs = []string{i}
 		return nil
@@ -546,7 +548,7 @@ func (s *Service) resolveISBN(ctx context.Context, b *Book) error {
 	if s.cfg.ISBN == nil {
 		return nil
 	}
-	i, err := s.cfg.ISBN.ChooseISBN(ctx, *b)
+	i, err := s.cfg.ISBN.ChooseISBN(lookup, *b)
 	if errors.Is(err, ErrNoISBN) {
 		return nil
 	}
@@ -563,11 +565,11 @@ func (s *Service) resolveISBN(ctx context.Context, b *Book) error {
 
 // resolveASIN searches Audible for a book that has no ASIN and takes the first
 // result with the same title and first author. No match leaves it without.
-func (s *Service) resolveASIN(ctx context.Context, b *Book, country string) error {
+func (s *Service) resolveASIN(ctx, lookup context.Context, b *Book, country string) error {
 	if b.ASIN != "" || s.cfg.ASIN == nil {
 		return nil
 	}
-	found, err := s.cfg.ASIN.Search(ctx, KindAudiobook, strings.TrimSpace(b.Title+" "+firstAuthor(*b)), country)
+	found, err := s.cfg.ASIN.Search(lookup, KindAudiobook, strings.TrimSpace(b.Title+" "+firstAuthor(*b)), country)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
