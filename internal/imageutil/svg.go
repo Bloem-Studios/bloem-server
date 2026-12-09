@@ -75,6 +75,10 @@ import (
 // scales to a raster of a different size than the rounded one, and the
 // budget has to be charged for the raster libvips actually draws.
 func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {
+	embedded, err := svgEmbeddedRasters(data)
+	if err != nil {
+		return nil, err
+	}
 	source := C.CBytes(data)
 	defer C.free(source)
 	length := C.size_t(len(data))
@@ -105,6 +109,9 @@ func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {
 	// allows instead; the margin covers libvips rounding up.
 	budget := decodes()
 	limit := min(int64(maxSourcePixels), budget.pixels)
+	if limit, err = svgCanvasLimit(limit, embedded); err != nil {
+		return nil, err
+	}
 	if pixels := int64(rendered.Width) * int64(rendered.Height); pixels > limit {
 		scale *= math.Sqrt(float64(limit)/float64(pixels)) * 0.99
 		if rendered, err = sizeAt(scale); err != nil {
@@ -116,6 +123,11 @@ func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {
 		return nil, err
 	}
 	defer release()
+	releaseEmbedded, err := reserveSVGEmbedded(budget, rendered, embedded)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseEmbedded()
 
 	out := C.silo_vips_svg_to_png(source, length, C.double(scale))
 	if out.data == nil {

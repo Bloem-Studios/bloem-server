@@ -159,6 +159,7 @@ internal/embeddedsub/read.go  # temporary: security fix (2026-12-09 audit), upst
 internal/events/socket_ticket.go
 internal/historyimport/service.go  # wrap the provider so bulk-marked records are marked (counted as each page arrives, since Silo reads the source once) and record their history with their source; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026; runApplier.apply scopes each batch's matches to the profile (scopeMatches, bloem_profile_access.go; security fix, 2026-12-09 audit, upstream candidate)
 internal/historyimport/types.go  # Record.Marked; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026
+internal/imageutil/svg.go  # temporary: security fix (2026-12-09 audit), upstream candidate; drop when Silo merges its fix. rasterizeSVG counts the rasters an SVG embeds (svg_embedded.go): uncountable embedded resources are refused, and embedded PNG/JPEG pixels are charged to the decode budget beside the canvas
 internal/invitations/repository.go
 internal/invitations/repository_atomic_test.go  # fully migrated isolated databases preserve tenant FKs/triggers and strengthen rollback checks
 internal/invitations/service.go  # added lines only: Accept names the invitation's organization before Silo's account creation (bloemInvitationAccountContext, bloem_service.go)

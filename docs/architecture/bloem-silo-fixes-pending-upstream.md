@@ -52,6 +52,13 @@ enough to offer back to Silo as its own pull request.
    it exists. An offline download that names a file in a library the profile may not open is
    refused, and every subtitle of a download, embedded ones included, is served only while its
    file sits in a library the profile may open.
+9. **An SVG cannot hide a huge image.** librsvg decodes an image embedded in an SVG at the
+   image's own size, so a tiny SVG logo could carry a picture of gigabytes past the decode
+   budget. Before drawing an SVG, the server now reads each embedded PNG or JPEG's header
+   and charges its pixels to the budget beside the canvas; one too large to fit is refused.
+   An SVG embedding anything it cannot count that way (another SVG, a data URL outside an
+   image element, CSS escapes, entities that add markup, compressed SVG) is refused as an
+   invalid image. Added from the 2026-12-09 security audit.
 
 ## Example
 
@@ -117,3 +124,9 @@ access group says, so the download button shows at once instead of after the nex
   (`internal/downloads/bloem_policy.go`). Tests: `bloem_profile_access_test.go` in
   `internal/historyimport`, `bloem_profile_access_db_test.go` in `internal/webhooksync`,
   `bloem_file_library_scope_test.go` in `internal/downloads`.
+- **SVG embedded rasters:** `svgEmbeddedRasters` (`internal/imageutil/svg_embedded.go`) parses the
+  SVG with `encoding/xml` before libvips sees it, expanding internal entities as librsvg does,
+  and is called first in `rasterizeSVG` (`svg.go`). `svgCanvasLimit` lowers the canvas limit by
+  the embedded pixels and `reserveSVGEmbedded` reserves each raster in the decode budget.
+  Without a base URL librsvg loads only `data:` URLs, so other hrefs are ignored. Tests:
+  `svg_embedded_test.go`. HEIF/AVIF grids are not covered yet.

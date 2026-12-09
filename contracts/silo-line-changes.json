@@ -1249,6 +1249,9 @@
   "internal/embeddedsub/matroska_read.go": {
    "func (m *matroskaRead) scanCluster(cues []int) ([]Packet, []error, error) {": "3f43436fe5653fb6"
   },
+  "internal/imageutil/svg.go": {
+   "func rasterizeSVG(data []byte, maxDim int) ([]byte, error) {": "d8b7a53535542da6"
+  },
   "internal/invitations/repository_atomic_test.go": {
    "func atomicInvitationDB(t *testing.T) atomicInvitationFixture {": "0ee4234450ed5ab9"
   },
