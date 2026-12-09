@@ -143,7 +143,6 @@ func buildLiveHLSArgs(
 		FFmpegPath:          opts.FFmpegPath,
 		HWAccel:             opts.HWAccel,
 		HWDevice:            opts.HWDevice,
-		EncoderPreset:       liveEncoderPreset(opts.EncoderPreset),
 		// Live has no pre-roll to spend on encoder lookahead.
 		FastStart: true,
 	}
@@ -161,7 +160,7 @@ func buildLiveHLSArgs(
 		AudioCodec: shared.TargetCodecAudio,
 	}
 	if encodeVideo {
-		pipeline.Preset = shared.EncoderPreset
+		pipeline.Preset = liveEncoderPreset(opts.EncoderPreset)
 		pipeline.Decoder = resolveLiveVideoDecoder(
 			opts.HWDecode, shared.HWAccel, opts.SourceVideoCodec, opts.FFmpegPath)
 		pipeline.FrameRate = liveFrameRateArg(opts.FrameRateCap)
@@ -196,7 +195,7 @@ func buildLiveHLSArgs(
 	}
 
 	if encodeVideo {
-		args = appendVideoArgs(args, shared)
+		args = bloemApplyLiveEncoderPreset(appendVideoArgs(args, shared), pipeline.Preset)
 		if pipeline.FrameRate != "" {
 			args = append(args, "-r", pipeline.FrameRate)
 		}

@@ -210,8 +210,9 @@ func TestBuildLiveHLSArgsQualityPresetKeepsVODBehavior(t *testing.T) {
 	if strings.Contains(joined, "-tune ll") || strings.Contains(joined, "-preset p2") {
 		t.Fatalf("quality preset must not add latency tuning: %s", joined)
 	}
-	if !hasFlagValue(args, "-cq:v", "23") {
-		t.Fatalf("expected the quality rate control: %s", joined)
+	// Silo's default SDR NVENC arguments (balanced tier) stay as they are.
+	if !hasFlagValue(args, "-preset", "p3") || !hasFlagValue(args, "-cq:v", "24") {
+		t.Fatalf("expected Silo's VOD NVENC arguments: %s", joined)
 	}
 }
 

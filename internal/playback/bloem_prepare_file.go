@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/fspath"
@@ -93,6 +94,13 @@ func prepareSourceFile(ctx context.Context, opts TranscodeOpts, outputPath strin
 	if opts, err = resolveHardwareDeinterlace(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)
 	}
+	// As PrepareFile: probe the SDR encoder capabilities for the prepared encode.
+	capOpts := opts
+	capOpts.preparedFileEncode = !strings.EqualFold(opts.TargetCodecVideo, codecCopyV3)
+	if capOpts, err = resolveSDRCapabilitiesContext(ctx, capOpts); err != nil {
+		return fmt.Errorf("prepare-file: %w", err)
+	}
+	opts.sdrCaps = capOpts.sdrCaps
 	// A typed source validates its tone-map revision through its own Validate.
 	if err := validateToneMapSource(ctx, opts); err != nil {
 		return fmt.Errorf("prepare-file: %w", err)

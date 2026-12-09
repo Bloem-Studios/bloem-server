@@ -188,7 +188,8 @@ func TestNativeNodeSourceThroughSilosOpenerAndRelay(t *testing.T) {
 	f := newNativeNodeFixture(t)
 	client := f.client(t, 7)
 	opener := nodesource.NewOpener(client.OpenSource, slog.New(slog.DiscardHandler))
-	opener.EnableCoreAccess(nodesource.CoreAccess{Fetch: client.ReadSource, Mode: func() string { return nodesource.ModeCore }})
+	opener.EnableCoreAccess(nodesource.CoreAccess{Fetch: client.ReadSource})
+	opener.SetAccess(func() nodesource.Access { return nodesource.Access{Mode: nodesource.ModeCore} })
 	t.Cleanup(func() { _ = opener.Close() })
 	source, err := opener.Open(t.Context(), f.grant(t, 7))
 	if err != nil {
