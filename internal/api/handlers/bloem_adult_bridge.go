@@ -67,6 +67,14 @@ type BloemAdultBridgeOrgChecker interface {
 	OrganizationExists(ctx context.Context, orgID uuid.UUID) (bool, error)
 }
 
+// BloemAdultBridgeTenantStanding re-validates the subject's organization and
+// membership standing (tenancy.Resolver.ResolveProfile): an error means Bloem
+// refuses the account in that organization, for example because the
+// organization or the membership is suspended.
+type BloemAdultBridgeTenantStanding interface {
+	ResolveProfile(ctx context.Context, accountID int, organizationID uuid.UUID) (tenancy.Context, error)
+}
+
 // BloemAdultBridgeTicketStore issues and consumes single-use SSO launch tickets.
 type BloemAdultBridgeTicketStore interface {
 	Issue(ticket adultbridge.LaunchTicket) (string, error)
@@ -85,6 +93,7 @@ type BloemAdultBridgeDeps struct {
 	PINVerifier   BloemAdultBridgePINVerifier
 	PINAttempts   *ratelimit.AttemptLimiter
 	Organizations BloemAdultBridgeOrgChecker
+	Tenants       BloemAdultBridgeTenantStanding
 }
 
 // BloemAdultBridgeHandler serves Bloem's federated adult bridge HTTP endpoints.
@@ -99,6 +108,7 @@ type BloemAdultBridgeHandler struct {
 	pinVerifier   BloemAdultBridgePINVerifier
 	pinAttempts   *ratelimit.AttemptLimiter
 	organizations BloemAdultBridgeOrgChecker
+	tenants       BloemAdultBridgeTenantStanding
 }
 
 // NewBloemAdultBridgeHandler constructs a BloemAdultBridgeHandler with fail-closed defaults.
@@ -122,6 +132,7 @@ func NewBloemAdultBridgeHandler(deps BloemAdultBridgeDeps) *BloemAdultBridgeHand
 		pinVerifier:   pinVerifier,
 		pinAttempts:   deps.PINAttempts,
 		organizations: deps.Organizations,
+		tenants:       deps.Tenants,
 	}
 }
 
@@ -727,7 +738,7 @@ func (h *BloemAdultBridgeHandler) evaluateLiveSubject(
 	if !h.cfg.Enabled() {
 		return false, adultbridge.DenyPlatformDisabled
 	}
-	if h == nil || h.store == nil || h.users == nil || h.profiles == nil || h.policy == nil {
+	if h == nil || h.store == nil || h.users == nil || h.profiles == nil || h.policy == nil || h.tenants == nil {
 		return false, adultReasonEvaluationError
 	}
 	user, err := h.users.GetByID(ctx, userID)
@@ -736,6 +747,12 @@ func (h *BloemAdultBridgeHandler) evaluateLiveSubject(
 	}
 	if !user.Enabled {
 		return false, adultReasonAccountDisabled
+	}
+	// The launch path and every ordinary request refuse a suspended
+	// organization or an inactive membership; a live sidecar session ends
+	// on the same rule at its next check.
+	if _, err := h.tenants.ResolveProfile(ctx, userID, orgID); err != nil {
+		return false, adultReasonOrgMismatch
 	}
 	profile, err := h.profiles.GetProfile(ctx, userID, profileID)
 	if err != nil {

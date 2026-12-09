@@ -166,6 +166,7 @@ type fakeAdultFixture struct {
 	profile       *userstore.Profile
 	policy        access.EffectiveUserPolicy
 	policyErr     error
+	tenantErr     error
 	expectedPIN   string
 	store         *fakeAdultBridgeStore
 	profileTokens *access.ProfileTokenService
@@ -221,7 +222,15 @@ func (f *fakeAdultFixture) rebuildHandler(cfg adultbridge.Config) {
 		ProfileTokens: f.profileTokens,
 		PINVerifier:   f,
 		Organizations: f.store,
+		Tenants:       f,
 	})
+}
+
+func (f *fakeAdultFixture) ResolveProfile(_ context.Context, accountID int, organizationID uuid.UUID) (tenancy.Context, error) {
+	if f.tenantErr != nil {
+		return tenancy.Context{}, f.tenantErr
+	}
+	return tenancy.Context{AccountID: accountID, OrganizationID: organizationID, OrganizationStatus: tenancy.OrganizationActive, MembershipStatus: tenancy.MembershipActive}, nil
 }
 
 func (f *fakeAdultFixture) GetByID(_ context.Context, id int) (*models.User, error) {
@@ -502,6 +511,32 @@ func TestBloemAdultBridgeLaunchAndSingleUseExchange(t *testing.T) {
 	}
 }
 
+// A ticket minted before the organization was suspended must not exchange
+// after it.
+func TestBloemAdultBridgeExchangeRefusesSuspendedOrganization(t *testing.T) {
+	f := newFakeAdultFixture(t)
+	_, _ = f.store.UpsertProfileAccess(context.Background(), f.user.ID, f.profile.ID, true, true)
+	rec := httptest.NewRecorder()
+	f.handler.HandleLaunch(rec, f.interactiveRequest(http.MethodPost, "/api/bloem/v2/adult/launch", `{"pin":"4242"}`, false))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("launch status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var launchResp BloemAdultLaunchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &launchResp); err != nil {
+		t.Fatal(err)
+	}
+	ticket := strings.TrimPrefix(launchResp.LaunchURL, "https://adult.example.test/sso#ticket=")
+
+	f.tenantErr = tenancy.ErrTenantSuspended
+	exReq := httptest.NewRequest(http.MethodPost, "/api/bloem/v2/adult/internal/exchange", strings.NewReader(`{"ticket":"`+ticket+`"}`))
+	exReq.Header.Set(headerAdultBridgeSecret, testAdultBridgeSecret)
+	exRec := httptest.NewRecorder()
+	f.handler.HandleInternalExchange(exRec, exReq)
+	if exRec.Code != http.StatusForbidden {
+		t.Fatalf("exchange for suspended organization status = %d body=%s, want 403", exRec.Code, exRec.Body.String())
+	}
+}
+
 func TestBloemAdultBridgeInternalIntrospectAndRevoke(t *testing.T) {
 	f := newFakeAdultFixture(t)
 	_, _ = f.store.UpsertProfileAccess(context.Background(), f.user.ID, f.profile.ID, true, true)
@@ -549,6 +584,23 @@ func TestBloemAdultBridgeInternalIntrospectAndRevoke(t *testing.T) {
 	if got := introspect(2); !got.Active {
 		t.Fatalf("new rev introspect = %+v, want active=true", got)
 	}
+
+	// A suspended organization or membership ends the live session, as it
+	// ends every other request.
+	for _, standing := range []error{tenancy.ErrTenantSuspended, tenancy.ErrTenantNotFoundOrHidden, tenancy.ErrTenantUnavailable} {
+		f.tenantErr = standing
+		if got := introspect(2); got.Active || got.Reason != adultReasonOrgMismatch {
+			t.Fatalf("introspect with standing %v = %+v, want active=false reason=%s", standing, got, adultReasonOrgMismatch)
+		}
+	}
+	f.tenantErr = nil
+
+	// Without the standing check wired the bridge fails closed.
+	f.handler.tenants = nil
+	if got := introspect(2); got.Active || got.Reason != adultReasonEvaluationError {
+		t.Fatalf("unwired standing introspect = %+v, want active=false reason=%s", got, adultReasonEvaluationError)
+	}
+	f.rebuildHandler(f.handler.cfg)
 
 	// Store failure must fail closed.
 	f.store.failGetOrg = errors.New("db down")

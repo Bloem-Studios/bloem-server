@@ -33,6 +33,16 @@ func (c adultBridgeOrgChecker) OrganizationExists(ctx context.Context, orgID uui
 	return true, nil
 }
 
+// adultBridgeTenantStanding is the tenant resolver the bridge re-checks a live
+// subject's organization and membership with. Without a tenant store it is
+// nil, and the bridge fails closed.
+func adultBridgeTenantStanding(tenants *tenancy.Store) handlers.BloemAdultBridgeTenantStanding {
+	if tenants == nil {
+		return nil
+	}
+	return tenancy.NewResolver(tenants)
+}
+
 func newBloemAdultBridgeHandler(deps Dependencies, tenants *tenancy.Store) *handlers.BloemAdultBridgeHandler {
 	if deps.DB == nil {
 		return nil
@@ -54,6 +64,7 @@ func newBloemAdultBridgeHandler(deps Dependencies, tenants *tenancy.Store) *hand
 		Policy:        handlers.NewGroupPolicyAdultResolver(access.NewTenantGroupStore(deps.DB)),
 		ProfileTokens: profileTokens,
 		Organizations: adultBridgeOrgChecker{tenants: tenants},
+		Tenants:       adultBridgeTenantStanding(tenants),
 	})
 }
 

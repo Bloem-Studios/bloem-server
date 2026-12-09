@@ -80,8 +80,10 @@ Access does not end at launch:
   session fails its next check immediately.
 - **Any upstream change cuts access.** Turning off the platform bridge, removing the
   organization's entitlement, removing `access_adult` from the plan or account, disabling the
-  account, enabling a child flag or maturity limit, or removing the profile's PIN also fails
-  the next check immediately.
+  account, suspending the organization or the account's membership, enabling a child flag or
+  maturity limit, or removing the profile's PIN also fails the next check immediately. The
+  exchange and introspection routes apply the same organization and membership rule as the
+  launch path, and refuse when Bloem cannot check it.
 
 ## Backups and moving a profile
 
