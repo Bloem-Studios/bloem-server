@@ -17,6 +17,14 @@ In an upstream merge, take Silo's side of every conflict that Bloem can adapt
 around. Bloem's native clients are unreleased, so keeping them on an older wire
 shape is not a reason to keep a Bloem difference.
 
+A security problem in Silo's code that stock Silo has too is not fixed in Bloem's copy;
+Bloem takes Silo's fix in a merge if Silo makes one. Never report such a problem to Silo, in
+public or in private, and never open an issue, advisory or pull request about it. Bloem fixes a problem itself only when Bloem's own features expose it: one
+organization reaching another's data, Bloem's playback policy, `.strm`, native storage.
+That fix goes in Bloem-owned files with at most a hook line in Silo's file, never a
+rewritten Silo line. Project owner decision, 2026-12-09; see
+[Problems Bloem leaves for Silo to fix](docs/architecture/bloem-silo-fixes-pending-upstream.md#problems-bloem-leaves-for-silo-to-fix).
+
 ## Jellyfin and Audiobookshelf compatibility
 
 Bloem runs Silo's Jellyfin and Audiobookshelf compatibility servers as Silo ships them.

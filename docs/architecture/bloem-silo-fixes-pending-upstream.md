@@ -4,6 +4,8 @@
 > problems in code Bloem shares with Silo. The project owner chose to fix them in Bloem first
 > and send them to Silo later. Each one is a declared seam in `contracts/seams.txt` marked
 > "upstream candidate (2026-11-29 production audit)". Remove a fix here when Silo takes it.
+> Since 2026-12-09 Bloem no longer adds fixes of this kind for problems stock Silo has too:
+> see [Problems Bloem leaves for Silo to fix](#problems-bloem-leaves-for-silo-to-fix).
 
 Bloem normally leaves Silo's code alone, so upstream merges stay easy. These fixes are the
 exception: they touch Silo's files because the problem is in Silo's code, and each is small
@@ -52,20 +54,26 @@ enough to offer back to Silo as its own pull request.
    it exists. An offline download that names a file in a library the profile may not open is
    refused, and every subtitle of a download, embedded ones included, is served only while its
    file sits in a library the profile may open.
-9. **An SVG cannot hide a huge image.** librsvg decodes an image embedded in an SVG at the
-   image's own size, so a tiny SVG logo could carry a picture of gigabytes past the decode
-   budget. Before drawing an SVG, the server now reads each embedded PNG or JPEG's header
-   and charges its pixels to the budget beside the canvas; one too large to fit is refused.
-   An SVG embedding anything it cannot count that way (another SVG, a data URL outside an
-   image element, CSS escapes, entities that add markup, compressed SVG) is refused as an
-   invalid image. Added from the 2026-12-09 security audit.
-10. **Catalog events reach only viewers of their library.** The realtime events socket sent
-    every catalog change (titles matched, libraries scanned) to every signed-in viewer, even
-    for libraries the viewer's profile, or on Bloem the viewer's organization, cannot open.
-    Catalog events now name their library, and a viewer who is not an administrator gets one
-    only when that library is in the access scope the connection was opened with. An event
-    that names no library reaches only a viewer whose libraries are not limited. Added
-    2026-12-09 from a security audit; its seams say "security fix (2026-12-09 audit)".
+9. **Catalog events reach only viewers of their library.** The realtime events socket sent
+   every catalog change (titles matched, libraries scanned) to every signed-in viewer, even
+   for libraries the viewer's profile, or on Bloem the viewer's organization, cannot open.
+   Catalog events now name their library, and a viewer who is not an administrator gets one
+   only when that library is in the access scope the connection was opened with. An event
+   that names no library reaches only a viewer whose libraries are not limited. Added
+   2026-12-09 from a security audit; its seams say "security fix (2026-12-09 audit)".
+
+## Problems Bloem leaves for Silo to fix
+
+On 9 December 2026 the project owner decided that Bloem does not patch a security problem in
+Silo's code when stock Silo has the same problem. Bloem takes Silo's fix in an ordinary merge
+if Silo makes one, and does not report the problem to Silo. Every change to Silo's code makes
+later merges harder, and a fix only Bloem carries drifts away from the one Silo ships.
+
+Bloem still fixes a problem itself when Bloem's own features expose it: one organization
+reaching another's data, Bloem's playback policy, `.strm` files, native storage. Silo has no
+organizations, so it will never fix those. Such a fix lives in a Bloem-owned file, with at
+most one added hook line in Silo's file. Fixes 8 and 9 above stay for that reason: on Bloem
+the leak they close crosses organizations.
 
 ## Example
 
@@ -79,6 +87,7 @@ access group says, so the download button shows at once instead of after the nex
 |---|---|
 | A server administrator | The autoscan history window (Admin → Settings, `autoscan.events_retention_days`), which also decides how long scan history is kept. |
 | Nobody, per server | The other fixes. They follow the rules above. |
+| The project owner | Whether a problem in Silo's code is fixed in Bloem or left to Silo. |
 
 ## Words used in the code
 
@@ -131,12 +140,6 @@ access group says, so the download button shows at once instead of after the nex
   (`internal/downloads/bloem_policy.go`). Tests: `bloem_profile_access_test.go` in
   `internal/historyimport`, `bloem_profile_access_db_test.go` in `internal/webhooksync`,
   `bloem_file_library_scope_test.go` in `internal/downloads`.
-- **SVG embedded rasters:** `svgEmbeddedRasters` (`internal/imageutil/svg_embedded.go`) parses the
-  SVG with `encoding/xml` before libvips sees it, expanding internal entities as librsvg does,
-  and is called first in `rasterizeSVG` (`svg.go`). `svgCanvasLimit` lowers the canvas limit by
-  the embedded pixels and `reserveSVGEmbedded` reserves each raster in the decode budget.
-  Without a base URL librsvg loads only `data:` URLs, so other hrefs are ignored. Tests:
-  `svg_embedded_test.go`. HEIF/AVIF grids are not covered yet.
 - **Catalog event audience:** `events.Envelope.LibraryID` and `PublishOptions.LibraryID`
   (`internal/events/types.go`), copied by `Hub.PublishJSON` and relayed with the envelope's
   JSON; the `notifications.Hub` catalog publishers and `publishEventMetadataUpdate` set it.
