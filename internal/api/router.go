@@ -2766,6 +2766,8 @@ func newChiRouter(deps Dependencies) chi.Router {
 		historyIdentity := watchstate.NewStableIdentityResolver(itemRepo, episodeRepo, providerIDRepo)
 		historyImportSvc.SetStableIdentityResolver(historyIdentity)
 		historyImportSvc.SetRatingsWriter(ratingsRepo)
+		importProfileAccess := bloemImportProfileAccess(viewerResolver, deps.DB) // security: imports match only what the profile may open (bloem_import_profile_access.go)
+		historyImportSvc.SetProfileAccess(importProfileAccess)
 		// Shows hidden from the source's Continue Watching are dropped through
 		// the same tracker as Home dismissals, so interest recomputes.
 		historyImportSvc.SetContinueWatchingStores(
@@ -2784,6 +2786,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			webhookSyncSvc := webhooksync.NewService(webhooksync.NewRepository(deps.DB, deps.SecretCipher), historyRepo, deps.UserStoreProvider)
 			webhookSyncSvc.SetLocalNetworkAccess(localNetworkAccess)
 			webhookSyncSvc.SetStableIdentityResolver(historyIdentity)
+			webhookSyncSvc.SetProfileAccess(importProfileAccess) // security: deliveries match only what the profile may open
 			if deps.RecWorker != nil {
 				webhookSyncSvc.SetSignalsChangedNotifier(deps.RecWorker)
 			}

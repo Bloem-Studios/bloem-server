@@ -47,6 +47,10 @@ type Service struct {
 	stores     userstore.UserStoreProvider
 	bgContext  context.Context
 
+	// profileAccess limits a run's matches to what its profile may open
+	// (bloem_profile_access.go). Nil allows all.
+	profileAccess ProfileAccessFunc
+
 	// localNetwork decides whether a server address a user supplied may be on
 	// this server's own network. Nil limits those addresses to the internet.
 	localNetwork *LocalNetworkAccess
@@ -558,6 +562,9 @@ func (a *runApplier) apply(ctx context.Context, batch RecordBatch) error {
 		// way on every resume. Match its records one at a time instead, and keep
 		// each record's failure as a warning.
 		matches, reasons, err = a.matchEach(ctx, batch.Records)
+	}
+	if err == nil {
+		err = a.scopeMatches(ctx, batch.Records, matches, reasons) // security: only what the profile may open (bloem_profile_access.go)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: %w", errRunInterrupted, err)

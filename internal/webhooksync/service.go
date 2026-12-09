@@ -41,6 +41,10 @@ type Service struct {
 	// signals hears about applied events that change a profile's
 	// recommendation signals. Nil reports nothing.
 	signals SignalsChangedNotifier
+
+	// profileAccess limits a delivery's match to what the mapped profile may
+	// open (bloem_profile_access.go). Nil allows all.
+	profileAccess historyimport.ProfileAccessFunc
 }
 
 func NewService(repo *Repository, importRepo *historyimport.Repository, storeProvider userstore.UserStoreProvider) *Service {
@@ -362,6 +366,9 @@ func (s *Service) ProcessWebhookBounded(ctx context.Context, secret string, r *h
 
 	record := event.Record.toHistoryImportRecord()
 	match, _, err := s.matcher.Match(ctx, record)
+	if err == nil && match != nil {
+		match, err = s.scopeMatch(ctx, conn.UserID, profileID, record, match) // security: only what the profile may open (bloem_profile_access.go)
+	}
 	if err != nil {
 		return s.failWebhook(ctx, conn.ID, result, err, "Failed to match webhook item against the catalog")
 	}
