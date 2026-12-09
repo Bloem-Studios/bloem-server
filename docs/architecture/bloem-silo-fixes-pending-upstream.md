@@ -59,6 +59,13 @@ enough to offer back to Silo as its own pull request.
    An SVG embedding anything it cannot count that way (another SVG, a data URL outside an
    image element, CSS escapes, entities that add markup, compressed SVG) is refused as an
    invalid image. Added from the 2026-12-09 security audit.
+10. **Catalog events reach only viewers of their library.** The realtime events socket sent
+    every catalog change (titles matched, libraries scanned) to every signed-in viewer, even
+    for libraries the viewer's profile, or on Bloem the viewer's organization, cannot open.
+    Catalog events now name their library, and a viewer who is not an administrator gets one
+    only when that library is in the access scope the connection was opened with. An event
+    that names no library reaches only a viewer whose libraries are not limited. Added
+    2026-12-09 from a security audit; its seams say "security fix (2026-12-09 audit)".
 
 ## Example
 
@@ -130,3 +137,9 @@ access group says, so the download button shows at once instead of after the nex
   the embedded pixels and `reserveSVGEmbedded` reserves each raster in the decode budget.
   Without a base URL librsvg loads only `data:` URLs, so other hrefs are ignored. Tests:
   `svg_embedded_test.go`. HEIF/AVIF grids are not covered yet.
+- **Catalog event audience:** `events.Envelope.LibraryID` and `PublishOptions.LibraryID`
+  (`internal/events/types.go`), copied by `Hub.PublishJSON` and relayed with the envelope's
+  JSON; the `notifications.Hub` catalog publishers and `publishEventMetadataUpdate` set it.
+  `catalogEventInScope` (`internal/api/handlers/events_ws.go`) filters each non-admin
+  connection against `access.GetScope` of the validated socket context. Tests:
+  `bloem_events_catalog_scope_test.go`.

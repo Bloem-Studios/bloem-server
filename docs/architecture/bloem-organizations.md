@@ -281,6 +281,20 @@ it.
   replica. `Store.UpdateOrganizationLimits` works for every organization
   (including UI-created organizations without `external_service_id`).
 
+- **The library ceiling outside the viewer scope (2026-12-09 audit):** a delegated
+  metadata curator is held to the request organization's libraries: the policy
+  curation gate intersects the curator's group or account list with
+  `resourcetenancy.Store.AvailableMediaFolderIDs`, an unset list becomes that
+  ceiling, and a missing tenant refuses (`bloemTenantCurationLibraries`,
+  `internal/api/middleware/bloem_policy_gates.go`). Platform administrators acting
+  as administrators keep their full reach. The home watch-activity rails (What
+  Others Just Watched, Trending, Most Watched) count only the history of accounts
+  with an active membership in the viewer's organization, are empty without a
+  tenant, and keep one shared cache row per organization
+  (`internal/sections/bloem_watch_activity_tenant.go`). The events socket holds
+  catalog events to the connection's validated scope, which already carries the
+  ceiling (see [Silo fixes pending upstream](bloem-silo-fixes-pending-upstream.md)).
+
 - **Canonical organization administration routes, additive schema and blast-radius counts:**
   Domains, branding and limits are mounted under both the canonical
   `/api/bloem/v2/admin/platform/organizations/{id}/{domains,branding,limits}` paths
