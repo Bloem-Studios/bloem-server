@@ -43,6 +43,15 @@ enough to offer back to Silo as its own pull request.
    found". After such an answer the server checks the folder once in the background, and only
    marks it when the folder is unreachable or empty, which is how a lost mount looks. A
    request that the viewer cancelled marks nothing.
+8. **Imports and downloads stay inside the profile's libraries.** Added after the 2026-12-09
+   security audit. A history import or a webhook-sync delivery matches provider IDs that its
+   source chose against the whole catalog. An item the target profile may not open (a library
+   outside its allowlist or its organization's, a disabled library, a title above its maturity
+   limits) now gets no watch state, favorite, rating or watchlist entry, and is reported
+   exactly as an ID the catalog lacks, so a run summary or webhook event log cannot reveal that
+   it exists. An offline download that names a file in a library the profile may not open is
+   refused, and every subtitle of a download, embedded ones included, is served only while its
+   file sits in a library the profile may open.
 
 ## Example
 
@@ -97,3 +106,14 @@ access group says, so the download button shows at once instead of after the nex
   `writePlaybackSourceUnavailable`. Folder lookup for a failing file runs off the request path
   (`StorageFolderResolver`, set in `cmd/silo/bloem_storage_trouble.go`). Tests:
   `bloem_storage_preflight_test.go`.
+- **Import and download scope:** `historyimport.ProfileAccessFunc` is installed on the history
+  import and webhook-sync services in `internal/api/router.go`
+  (`bloemImportProfileAccess`, `internal/api/bloem_import_profile_access.go`). It resolves the
+  profile through `policy.TenantViewerResolver` (`SkipPINVerification`, `ContentAccessOnly`) and
+  checks items with `FilterAccessibleContentIDs`. A match it refuses is matched again through
+  `Matcher.ScopedTo`, which hides those items, so the reason is the one an absent ID gets; a
+  scope that cannot be resolved interrupts the run or fails the delivery. Downloads:
+  `resolveFile` and `ServeSubtitle` call `bloemFileInViewerLibraries`
+  (`internal/downloads/bloem_policy.go`). Tests: `bloem_profile_access_test.go` in
+  `internal/historyimport`, `bloem_profile_access_db_test.go` in `internal/webhooksync`,
+  `bloem_file_library_scope_test.go` in `internal/downloads`.

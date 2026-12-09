@@ -80,7 +80,7 @@ internal/api/handlers/watch_together.go
 internal/api/middleware/auth.go
 internal/api/middleware/policy_gates.go  # added lines only: policy decisions carry the request tenant's facts, and the two EffectivePolicyForUser calls see a context naming the declared profile and requiring the tenant (bloem_policy_gates.go), with the original request restored after
 internal/api/middleware/viewer_access.go
-internal/api/router.go  # Bloem route/service integration; fallback Live TV services receive the same at-rest cipher; four lines put native inputs on core-access transcode nodes: the playback handler's granter, the node control grant issuer and catalog check, Bloem's sources/open in the /self node routes and its source bytes middleware (bloem_native_node_sources.go, 2026-11-16); one line wraps the request lifecycle notifier for admin push (bloemAdminPushLifecycle)
+internal/api/router.go  # Bloem route/service integration; fallback Live TV services receive the same at-rest cipher; four lines put native inputs on core-access transcode nodes: the playback handler's granter, the node control grant issuer and catalog check, Bloem's sources/open in the /self node routes and its source bytes middleware (bloem_native_node_sources.go, 2026-11-16); one line wraps the request lifecycle notifier for admin push (bloemAdminPushLifecycle); history import and webhook sync get the profile-access hook (bloemImportProfileAccess, 2026-12-09 audit)
 internal/api/router_v2_plugin_settings_test.go  # both tests drop Bloem's tenant identity gate, which reads the test's dead pool, as they fake Silo's own gates
 internal/api/testdata/media_routes.txt
 internal/apiv2/artwork.go  # three-line hook to serve storage covers (bloem_artwork_storage_cover.go) after signature verification
@@ -134,10 +134,10 @@ internal/config/config.go
 internal/config/db_loader.go
 internal/config/yaml_import.go
 internal/downloads/artifacts.go  # 2 hook lines: NewArtifactManager passes its preparer and file resolver through bloemNativeArtifacts, and encodeOne prepares through bloemPrepareFile (bloem_native_prepare.go), which reads a native input under a waiting download's authority; offline conversion of native-storage and .strm files, approved 2026-11-12
-internal/downloads/offline.go
+internal/downloads/offline.go  # added lines only: ServeSubtitle rechecks the download file's library once before any subtitle ref (bloemCheckSubtitleSourceFile, bloem_policy.go); security fix (2026-12-09 audit), upstream candidate
 internal/downloads/policy.go  # added lines only: SetActionDecider wraps the decider so every CheckAction binds the request tenant, and downloadConfigForUser applies the re-prepare retry config (bloem_policy.go, bloem_reprepare.go)
 internal/downloads/policy_action_test.go
-internal/downloads/service.go  # added lines only: download checks name the profile whose policy applies (bloemWithDownloadProfile), effectiveDownloadUser resolves that profile's organization group, native-storage originals are served by Bloem, and non-preparable native files (audiobooks, ebooks) refuse artifact preparation fast (bloem_policy.go, bloem_native_prepare.go); two added lines in resolveFile and episodeItemsWithSkipped pass the candidates through catalog.HideFallbackVersionsFor, so the automatic pick never takes a hidden fallback copy beside a healthy primary (2026-12-02 storage fallback)
+internal/downloads/service.go  # added lines only: download checks name the profile whose policy applies (bloemWithDownloadProfile), effectiveDownloadUser resolves that profile's organization group, native-storage originals are served by Bloem, and non-preparable native files (audiobooks, ebooks) refuse artifact preparation fast (bloem_policy.go, bloem_native_prepare.go); two added lines in resolveFile and episodeItemsWithSkipped pass the candidates through catalog.HideFallbackVersionsFor, so the automatic pick never takes a hidden fallback copy beside a healthy primary (2026-12-02 storage fallback); resolveFile refuses an explicit file outside the viewer's libraries (bloemFileInViewerLibraries; security fix, 2026-12-09 audit, upstream candidate)
 internal/downloads/subscription_mutations.go  # added line only: the monitor update names the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
 internal/downloads/subscription_service.go  # added lines only: subscription checks name the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
 internal/downloads/subscription_sync_page.go  # added line only: the sync page names the profile whose download policy applies (bloemWithDownloadProfile, bloem_policy.go)
@@ -145,7 +145,7 @@ internal/ebooks/enrichment.go
 internal/ebooks/enrichment_queue.go
 internal/ebooks/enrichment_test.go
 internal/events/socket_ticket.go
-internal/historyimport/service.go  # wrap the provider so bulk-marked records are marked (counted as each page arrives, since Silo reads the source once) and record their history with their source; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026
+internal/historyimport/service.go  # wrap the provider so bulk-marked records are marked (counted as each page arrives, since Silo reads the source once) and record their history with their source; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026; runApplier.apply scopes each batch's matches to the profile (scopeMatches, bloem_profile_access.go; security fix, 2026-12-09 audit, upstream candidate)
 internal/historyimport/types.go  # Record.Marked; temporary, bulk "mark played" records become manual marks (bloem_marked_records.go) until the Emby servers retire at the end of November 2026
 internal/invitations/repository.go
 internal/invitations/repository_atomic_test.go  # fully migrated isolated databases preserve tenant FKs/triggers and strengthen rollback checks
@@ -236,7 +236,7 @@ internal/userstore/types.go
 internal/watchsync/plugin_provider_state.go  # decode a watched removal before an ordinary watched state; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
 internal/watchsync/service.go  # apply watched removals in ImportWatched and count them as signal changes (bloem_watched_removal.go); requeue stale not_found/exhausted history exports before ExportWatched (bloem_history_backfill.go)
 internal/watchsync/types.go  # RemoteWatch.Removed; temporary, Pastime watched removals (bloem_watched_removal.go) until Silo carries WatchSyncRemoteWatchedState.removed, drop when Silo's version merges
-internal/webhooksync/service.go  # upstream candidate (2026-12-05 deep audit): clean up orphaned connection if DefaultUser/CreateDefaultMapping fails and reject empty DefaultProfileID in UpdateConnection (bloem_audit_regression_test.go); owner approved seam increase
+internal/webhooksync/service.go  # upstream candidate (2026-12-05 deep audit): clean up orphaned connection if DefaultUser/CreateDefaultMapping fails and reject empty DefaultProfileID in UpdateConnection (bloem_audit_regression_test.go); owner approved seam increase; ProcessWebhookBounded scopes the match to the mapped profile (scopeMatch, bloem_profile_access.go; security fix, 2026-12-09 audit, upstream candidate)
 internal/worker/cleanup.go
 internal/worker/heartbeat.go
 internal/worker/reconciler.go
