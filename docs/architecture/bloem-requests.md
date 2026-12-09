@@ -18,7 +18,13 @@ manages what.
   TMDB, chooses seasons for a series, and routing rules send it to a connected
   service such as Radarr or Sonarr. Bloem adds one thing: the request is checked
   against the viewer's organization and profile, not just the account
-  ([how request rules apply](bloem-request-policy.md)).
+  ([how request rules apply](bloem-request-policy.md)). Whether a title is
+  already available counts only the organization's own libraries and the
+  platform libraries it is entitled to: the viewer's organization for detail,
+  search, seasons, the watchlist and a new request, and the organization a
+  request was filed in when the reconcile pass completes it from the library
+  (`internal/requests/bloem_presence_scope.go`). Another organization's
+  library never makes a title available.
 - **Audiobooks** are Bloem's own lane. A viewer gives an ISBN or ASIN, or a title
   and author. If an audiobook service is connected, it fetches the book;
   otherwise an administrator adds it. The request is done when a book with the

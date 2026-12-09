@@ -775,6 +775,7 @@ func (s *Service) CreateRequest(ctx context.Context, viewer Viewer, input Create
 	if s == nil || s.store == nil {
 		return nil, fmt.Errorf("request service is not configured")
 	}
+	ctx = s.viewerPresenceContext(ctx, viewer) // Bloem: presence counts the viewer's organization (bloem_presence_scope.go)
 	if err := s.ensureRequestsEnabled(ctx); err != nil {
 		return nil, err
 	}
@@ -1304,6 +1305,7 @@ func (s *Service) ReconcileRequests(ctx context.Context, limit int) (ReconcileRe
 		return ReconcileResult{}, err
 	}
 	present, err := s.presentRequests(ctx, candidates)
+	present, err = s.presentRequestsInOrganizations(ctx, candidates, present, err) // Bloem: each request against its organization's libraries
 	if err != nil {
 		return ReconcileResult{}, err
 	}
@@ -2297,6 +2299,7 @@ func (s *Service) submitApprovedRequest(ctx context.Context, req Request, actor 
 	if req.Outcome != OutcomeActive || req.Status != StatusApproved {
 		return &req, nil
 	}
+	ctx = s.requestPresenceContext(ctx, req) // Bloem: presence counts the request's organization (bloem_presence_scope.go)
 	if fc == nil {
 		built, err := s.newFulfillContext(ctx)
 		if err != nil {
@@ -2973,6 +2976,7 @@ func (s *Service) completeWaitingFromLibrary(ctx context.Context, limit int, res
 		return err
 	}
 	present, err := s.presentRequests(ctx, waiting)
+	present, err = s.presentRequestsInOrganizations(ctx, waiting, present, err) // Bloem: each request against its organization's libraries
 	if err != nil {
 		return err
 	}

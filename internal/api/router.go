@@ -1221,6 +1221,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		// multi-tenant deployment reaches every other tenant's requests.
 		if deps.DB != nil {
 			requestSvc.SetTenantScopeResolver(tenancy.NewStore(deps.DB))
+			ScopeBloemRequestPresence(requestSvc, deps.DB) // Bloem: availability counts the viewer's organization's libraries
 		}
 		if tvdbResolver, ok := deps.MetadataService.(mediarequests.TVDBIDResolver); ok {
 			requestSvc.SetTVDBIDResolver(tvdbResolver)

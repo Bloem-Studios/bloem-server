@@ -4075,6 +4075,7 @@ func main() {
 			),
 		)
 		requestReconcileSvc.SetAnimeIndex(animeids.NewStore(deps.DB))
+		api.ScopeBloemRequestPresence(requestReconcileSvc, deps.DB) // Bloem: requests complete from their organization's libraries
 		requestReconcileSvc.SetRequesterIdentityResolver(plugins.RequesterIdentityFromLookup(plugins.NewPgUserIdentityLookup(deps.DB)))
 		if metadataService != nil {
 			requestReconcileSvc.SetTVDBIDResolver(metadataService)

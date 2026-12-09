@@ -81,6 +81,32 @@ func (r *Repository) RequestOrganization(ctx context.Context, requestID string) 
 	return organizationID, nil
 }
 
+// RequestOrganizations reports the organization each request was filed in,
+// by request ID. A request that no longer exists is left out.
+func (r *Repository) RequestOrganizations(ctx context.Context, requestIDs []string) (map[string]uuid.UUID, error) {
+	out := make(map[string]uuid.UUID, len(requestIDs))
+	if len(requestIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.pool.Query(ctx, `SELECT id, organization_id FROM media_requests WHERE id = ANY($1)`, requestIDs)
+	if err != nil {
+		return nil, fmt.Errorf("load request organizations: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var organizationID uuid.UUID
+		if err := rows.Scan(&id, &organizationID); err != nil {
+			return nil, fmt.Errorf("load request organizations: %w", err)
+		}
+		out[id] = organizationID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("load request organizations: %w", err)
+	}
+	return out, nil
+}
+
 // ListAdminInOrganization is ListAdmin bounded to one organization. The bound
 // is applied before LIMIT, so pages come back full.
 func (r *Repository) ListAdminInOrganization(ctx context.Context, organizationID uuid.UUID, filter ListFilter) ([]*Request, error) {

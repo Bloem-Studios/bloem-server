@@ -145,6 +145,25 @@ func (s *Store) AvailableMediaFolderIDs(ctx context.Context, tenant tenancy.Cont
 	return collectAvailableMediaFolderIDs(rows)
 }
 
+// OrganizationMediaFolderIDs returns the media folders organizationID owns
+// and the platform folders it has an active entitlement to, the folders
+// AvailableMediaFolderIDs returns for its tenant. It is for work done on an
+// organization's behalf outside a member's request, such as judging a media
+// request filed there; the caller has already established that organization.
+func (s *Store) OrganizationMediaFolderIDs(ctx context.Context, organizationID uuid.UUID) ([]int, error) {
+	if organizationID == uuid.Nil {
+		return nil, ErrResourceHidden
+	}
+	if s == nil || s.pool == nil {
+		return nil, ErrResourceUnavailable
+	}
+	rows, err := s.pool.Query(ctx, availableMediaFolderIDsQuery, organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: load available media folders: %w", ErrResourceUnavailable, err)
+	}
+	return collectAvailableMediaFolderIDs(rows)
+}
+
 // QueueAvailableMediaFolderIDs queues AvailableMediaFolderIDs's read on batch
 // and returns the function that answers it, in the order the batch's reads
 // were queued. A tenant AvailableMediaFolderIDs refuses without reading queues

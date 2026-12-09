@@ -112,6 +112,7 @@ func (s *Service) notifyFulfilledPending(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		ctx := s.requestPresenceContext(ctx, *req) // Bloem: presence counts the request's organization (bloem_presence_scope.go)
 		matches, err := s.lookupPresence(ctx, req.MediaType, []PresenceCandidate{requestPresenceCandidate(*req)})
 		if err != nil {
 			slog.WarnContext(ctx, "request fulfill-notify: presence lookup failed", "component", "requests",

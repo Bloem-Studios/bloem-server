@@ -235,7 +235,9 @@ internal/recommendations/embeddings/client.go  # label catalog text and search q
 internal/recommendations/repo.go  # three early-return hooks (ItemsNeedingEmbedding, ListEmbeddingTextCandidates, TotalMediaItemCount): exclude ebooks and audiobooks when bloem.recommendations.embed_books_enabled is false (bloem_book_embeddings.go, 2026-12-08)
 internal/recommendations/search_query_vector.go  # embed search queries with EmbedQueries when the client has it; temporary, gemini-embedding-2 task labels (search MRR 0.774 -> 0.923 on a 6,432-item sample, 2026-11-09), drop when Silo's version merges
 internal/requests/editor_concurrency.go
+internal/requests/notify.go  # temporary: security fix (2026-12-09 audit), one hook line: the fulfillment notification checks presence in the request's own organization's libraries (bloem_presence_scope.go)
 internal/requests/repository.go
+internal/requests/seasons.go  # temporary: security fix (2026-12-09 audit), one hook line: pluginCompletionStands judges a season request against its own organization's libraries (bloem_presence_scope.go)
 internal/requests/service.go
 internal/routeinventory/analyze.go
 internal/routeinventory/classify.go  # upstreamable: Bloem middleware classification and a body re-read through bytes.NewReader

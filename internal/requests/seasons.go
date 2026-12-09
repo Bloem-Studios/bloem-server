@@ -163,6 +163,7 @@ func (s *Service) pluginCompletionStands(ctx context.Context, req Request) (bool
 	if !isSeasonRequest(req) {
 		return true, nil
 	}
+	ctx = s.requestPresenceContext(ctx, req) // Bloem: presence counts the request's organization (bloem_presence_scope.go)
 	matches, err := s.lookupPresence(ctx, req.MediaType, []PresenceCandidate{requestPresenceCandidate(req)})
 	if err != nil {
 		return false, err
