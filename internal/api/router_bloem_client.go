@@ -193,6 +193,10 @@ func newBloemClientSurface(deps Dependencies, authMW *apimw.AuthMiddleware, tena
 			resolver = access.NewResolver(users, deps.UserStoreProvider, profileTokens, groups)
 		}
 		surface.viewer = apimw.NewViewerAccessMiddleware(resolver)
+		// The main router's decoration: organization session revocation and
+		// preview scope narrowing (template libraries, the preview maturity
+		// ceiling, no playback, download or Live TV).
+		surface.viewer.WrapResolver(bloemOrgRevocationAwareViewers(deps.DB))
 		tenants := tenancy.NewStore(deps.DB)
 		surface.viewer.SetTokenResolver(policy.NewTenantViewerResolver(
 			resolver, tenancy.NewSubjectResolver(tenancy.NewResolver(tenants), tenants),

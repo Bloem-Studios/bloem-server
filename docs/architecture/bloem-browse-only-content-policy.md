@@ -373,7 +373,9 @@ Authenticated preview catalogue scope intersects the current protected template'
 selected enabled libraries with the host's resolved viewer scope, keeping empty
 intersections explicit. The settings maturity ceiling only tightens host limits.
 Playback, downloads and Live TV stay denied (outside free play, below).
-Authority lookup failures fail closed.
+Authority lookup failures fail closed. Every viewer-access gate applies this
+narrowing, the `/api/bloem/v2` client surface's included, so no surface the
+preview allowlist opens serves a wider scope than `/api/v2`.
 
 Home and library layouts filter personalized and social recipes before row lookup,
 so a preview may read both (`getHomeLayout`, `getLibraryLayout`). Box sets
