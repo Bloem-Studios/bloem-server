@@ -843,6 +843,13 @@
     "const overlayFileColumns = `content_id, episode_id, media_folder_id, file_path,"
    ]
   },
+  "internal/scanner/probe.go": {
+   "kind": "lines",
+   "lines": [
+    "\targs := append(slices.Clone(inputOptions), \"-v\", \"error\", \"-print_format\", \"json\", \"-show_entries\", \"format=format_name,probe_score\", filePath)",
+    "\targs := slices.Concat(limits.inputOptions, []string{"
+   ]
+  },
   "internal/scanner/scanner.go": {
    "kind": "lines",
    "lines": [
@@ -1397,7 +1404,8 @@
    "func extractSubtitleFontBundle(ctx context.Context, inputPath, ffmpegPath string": "675797c1ab1731a5"
   },
   "internal/playback/subtitles.go": {
-   "func ExtractSubtitleWithFormat(ctx context.Context, filePath string, trackIndex": "5193435770fd5563"
+   "func ExtractSubtitleWithFormat(ctx context.Context, filePath string, trackIndex": "5193435770fd5563",
+   "func LoadExternalSubtitleAsVTT(ctx context.Context, sub models.ExternalSubtitle,": "346b6cd16f9cd550"
   },
   "internal/playback/transcode.go": {
    "func (s *TranscodeSession) GetSegment(name string) (string, error) {": "5de236d40a570dd6",
