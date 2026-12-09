@@ -223,7 +223,7 @@ func (r *responder) handle(packet []byte, ifIndex int, src *net.UDPAddr, viaIPv6
 	if msg.Response {
 		// After the probe, a response that claims an active name with other
 		// data means another responder has it: start over (RFC 6762 §9).
-		if inst, host := svc.conflicts(&msg, isLocalAddress); active && (inst || host) {
+		if inst, host := svc.conflicts(&msg, localAddressChecker(net.InterfaceAddrs)); active && (inst || host) {
 			select {
 			case r.conflict <- struct{}{}:
 			default:
@@ -279,21 +279,24 @@ func (r *responder) allow(ifIndex int, viaIPv6 bool, answers []dns.RR) []dns.RR 
 	return out
 }
 
-// isLocalAddress reports whether ip belongs to this machine, so our own
-// address records, looped back or heard on a second interface, are not
-// mistaken for another host's. It lists addresses only when a response
-// carries an address record for our host name.
-func isLocalAddress(ip net.IP) bool {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return true // cannot tell; do not start a rename on a guess
-	}
-	for _, ip2 := range ipsOf(addrs) {
-		if ip2.Equal(ip) {
-			return true
+// localAddressChecker returns a check for one received message that reports
+// whether ip belongs to this machine, so our own address records, looped back
+// or heard on a second interface, are not mistaken for another host's. It
+// lists addresses only when the message carries an address record for our
+// host name, and at most once however many such records it carries, so a
+// packet stuffed with records costs one listing.
+func localAddressChecker(list func() ([]net.Addr, error)) func(net.IP) bool {
+	var ips []net.IP
+	listed, failed := false, false
+	return func(ip net.IP) bool {
+		if !listed {
+			listed = true
+			addrs, err := list()
+			failed = err != nil
+			ips = ipsOf(addrs)
 		}
+		return failed || containsIP(ips, ip) // on failure we cannot tell; do not start a rename on a guess
 	}
-	return false
 }
 
 // send multicasts msg on one interface over the requested families.
@@ -552,7 +555,7 @@ func (r *responder) probe(ctx context.Context, svc service) (probeResult, error)
 				timer.Stop()
 				return probeResult{}, ctx.Err()
 			case msg := <-responses:
-				inst, host := svc.conflicts(msg, isLocalAddress)
+				inst, host := svc.conflicts(msg, localAddressChecker(net.InterfaceAddrs))
 				if msg.Response {
 					result.instanceTaken = result.instanceTaken || inst
 				} else {

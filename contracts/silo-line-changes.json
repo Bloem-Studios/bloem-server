@@ -531,6 +531,26 @@
     "\tif counts, err := h.personRepo.CountItemsByType(r.Context(), personID); err != nil {"
    ]
   },
+  "internal/landiscovery/responder.go": {
+   "kind": "lines",
+   "lines": [
+    "\t\t\t\tinst, host := svc.conflicts(msg, isLocalAddress)",
+    "\t\t\treturn true",
+    "\t\tif inst, host := svc.conflicts(&msg, isLocalAddress); active && (inst || host) {",
+    "\t\tif ip2.Equal(ip) {",
+    "\t\treturn true // cannot tell; do not start a rename on a guess",
+    "\taddrs, err := net.InterfaceAddrs()",
+    "\tfor _, ip2 := range ipsOf(addrs) {",
+    "\tif err != nil {",
+    "\treturn false",
+    "\t}",
+    "// address records, looped back or heard on a second interface, are not",
+    "// carries an address record for our host name.",
+    "// isLocalAddress reports whether ip belongs to this machine, so our own",
+    "// mistaken for another host's. It lists addresses only when a response",
+    "func isLocalAddress(ip net.IP) bool {"
+   ]
+  },
   "internal/libraryingest/executor.go": {
    "kind": "lines",
    "lines": [
@@ -1292,6 +1312,9 @@
   },
   "internal/jellycompat/theme_songs.go": {
    "func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request)": "d2eddad6eed8ca79"
+  },
+  "internal/landiscovery/responder.go": {
+   "func isLocalAddress(ip net.IP) bool {": "82c0400e51435616"
   },
   "internal/libraryingest/executor.go": {
    "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
