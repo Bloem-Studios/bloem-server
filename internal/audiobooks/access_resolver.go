@@ -70,6 +70,8 @@ func (r *ABSAccessResolver) ResolveABSAccess(ctx context.Context, userID, profil
 		MaxPlaybackQuality: scope.MaxPlaybackQuality,
 		UserID:             scope.UserID,
 		ProfileID:          scope.ProfileID,
+
+		BloemTransportDenials: bloemABSTransportDenials(scope), // Bloem: playback/download policy (bloem_abs_transport.go)
 	}, nil
 }
 

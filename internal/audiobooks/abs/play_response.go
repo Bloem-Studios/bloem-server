@@ -58,6 +58,9 @@ func (h *Handler) handlePlayStart(w http.ResponseWriter, r *http.Request) {
 		absError(w, r, http.StatusForbidden, "resolve access", err)
 		return
 	}
+	if bloemPlaybackRefused(w, r, access) { // Bloem: browse-only gets no audio (bloem_playback_policy.go)
+		return
+	}
 	item, err := h.deps.MediaStore.GetAudiobookByID(r.Context(), contentID, access)
 	if err != nil || item == nil {
 		writeABSStatus(w, http.StatusNotFound)

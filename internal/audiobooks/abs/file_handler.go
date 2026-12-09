@@ -74,6 +74,9 @@ func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {
 		absError(w, r, http.StatusForbidden, "resolve access", err)
 		return
 	}
+	if bloemPlaybackRefused(w, r, access) { // Bloem: browse-only gets no audio (bloem_playback_policy.go)
+		return
+	}
 	files, err := h.deps.MediaStore.GetMediaFiles(r.Context(), contentID, access)
 	if err != nil || len(files) == 0 {
 		writeABSStatus(w, http.StatusNotFound)

@@ -857,6 +857,9 @@ func (h *Handler) sessionPlaybackOwnerAccess(ctx context.Context, sess ABSPlayba
 	if err != nil {
 		return catalog.AccessFilter{}, err
 	}
+	if err := bloemOwnerPlaybackErr(access); err != nil { // Bloem: browse-only gets no audio (bloem_playback_policy.go)
+		return catalog.AccessFilter{}, err
+	}
 	if err := h.verifySessionCredentialActive(ctx, sess); err != nil {
 		return catalog.AccessFilter{}, err
 	}

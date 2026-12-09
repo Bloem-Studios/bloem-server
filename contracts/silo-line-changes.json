@@ -1100,6 +1100,15 @@
   "internal/apiv2/registry.go": {
    "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "2f4ebeced1b5cdba"
   },
+  "internal/audiobooks/abs/file_handler.go": {
+   "func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {": "2b7cd75e3125cb12"
+  },
+  "internal/audiobooks/abs/handler.go": {
+   "func (h *Handler) sessionPlaybackOwnerAccess(ctx context.Context, sess ABSPlayba": "63c85ba6f88549fa"
+  },
+  "internal/audiobooks/abs/play_response.go": {
+   "func (h *Handler) handlePlayStart(w http.ResponseWriter, r *http.Request) {": "4fb561fa516de951"
+  },
   "internal/auth/admin_users_test.go": {
    "func adminAccountsDB(t *testing.T) *UserRepository {": "2a5c19ecc33fbedf"
   },
