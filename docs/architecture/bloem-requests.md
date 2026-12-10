@@ -157,8 +157,9 @@ behind **Can't find it? Enter the details yourself**.
     and the token is not advertised. A database error while reading the
     settings fails closed: the catalog counts as off until the read works. A
     missing row means on.
-  - *Result ids and resolve.* A result carries an opaque `result_id`, valid for
-    about ten minutes. `POST /book-catalog/resolve` returns the ISBN or ASIN to
+  - *Result ids and resolve.* A result carries an opaque `result_id`, valid as long as
+    the list it came from stays cached (10 minutes for search, 6 hours for charts
+    and trending, 15 minutes for Popular here). `POST /book-catalog/resolve` returns the ISBN or ASIN to
     request with. A source failure while resolving degrades to no identifier
     (the ebook page opens the manual form prefilled; an audiobook is still
     requestable by title and author). The create routes accept
@@ -189,9 +190,6 @@ behind **Can't find it? Enter the details yourself**.
     organizations. Audiobook listening reads `user_watch_progress` through the
     Bloem index `bloem_user_watch_progress_item_idx` on `media_item_id`, built
     `CONCURRENTLY`; time it on production data before a deploy.
-- Capabilities: `audiobook_requests_v1`, `ebook_requests_v1` and
-  `book_request_connection_admin_v1`, each
-  advertised only when its routes are mounted.
 - Live book request state transitions (`internal/bookrequests/events.go`,
   published on `evt.ChannelUserState` as `book_request.updated` in
   `internal/api/bloem_book_requests.go`), smart 15-second auto-refresh on

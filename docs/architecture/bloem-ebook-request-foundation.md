@@ -93,8 +93,8 @@ are **In library**, **Requested here** or **Requested by you**. With an empty
 search box the page shows Apple's ebook chart, Open Library's trending list and
 **Popular here**. Picking a result opens a sheet with the ISBN Bloem will send.
 Apple gives no ISBN, so Bloem looks the book up in Open Library: it takes the
-newest ebook edition (EPUB or Kindle) in the viewer's language when known, else
-the newest edition with an ISBN-13. When no ISBN turns up, the sheet says so and
+ebook edition with an ISBN-13 (EPUB or Kindle), newest first, and otherwise the
+newest edition with one; audio editions are skipped. When no ISBN turns up, the sheet says so and
 opens the manual form with the title and author filled in. The manual form is
 always there under **Can't find it? Enter the details yourself**.
 
@@ -150,9 +150,10 @@ closed, covers and their host allowlist, marks, Popular here, and the
 [how requests work](bloem-requests.md#for-developers). What is specific to
 ebooks:
 
-- The catalog routes answer `404` when the viewer's organization can't file
-  ebook requests (the same check as the create route), so search follows the
-  lane's default-organization rule and switch.
+- The catalog routes give a viewer who can't file ebook requests the same `403`
+  the ebook create route gives (`request_forbidden` or `requests_disabled`), so
+  search follows the lane's default-organization rule and switch. Only a missing
+  ebook lane answers `404 not_found`.
 - Ebook search asks Apple Books and Open Library. Resolving a result picks an
   ISBN-13 from the Open Library work's editions
   (`works/<id>/editions.json`) as described above; with no work key it finds the
