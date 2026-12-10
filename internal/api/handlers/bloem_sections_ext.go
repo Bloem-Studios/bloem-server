@@ -55,7 +55,6 @@ func promoSectionItem(card promotions.Card) sectionItemResponse {
 		Type:      "promo",
 		Title:     c.Headline,
 		Genres:    []string{},
-		Keywords:  []string{},
 		Promo:     &c,
 	}
 }

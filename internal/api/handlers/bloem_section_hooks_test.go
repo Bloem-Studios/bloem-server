@@ -36,7 +36,7 @@ func TestSectionExtensionHooksSupportNonPromotion(t *testing.T) {
 		if !ok {
 			return nil
 		}
-		return []SectionItemView{{ContentID: "banner-card", Type: "banner", Title: title, Genres: []string{}, Keywords: []string{}}}
+		return []SectionItemView{{ContentID: "banner-card", Type: "banner", Title: title, Genres: []string{}}}
 	}}
 	ctx := context.Background()
 	if rows := handler.transformHomeSections(ctx, nil, nil); len(rows) != 0 {

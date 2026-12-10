@@ -122,10 +122,10 @@ func (h *StreamHandler) serveNativeEmbeddedSubtitle(w http.ResponseWriter, r *ht
 		return
 	}
 	if format == "vtt" {
-		serveSubtitleVTT(w, data)
+		serveSubtitleVTT(w, r, data)
 		return
 	}
-	playback.ServeSubtitle(w, data, format)
+	playback.ServeSubtitle(w, r, data, format)
 }
 func (h *StreamHandler) nativeSubtitleFonts(ctx context.Context, session *playback.Session, file *models.MediaFile) ([]playback.SubtitleFontAttachment, error) {
 	ctx, finish := h.nativeSubtitleContext(ctx, session)
