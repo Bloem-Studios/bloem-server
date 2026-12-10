@@ -82,15 +82,12 @@ export function BookResultSheet({
   const canRequestCompanion = otherSupported && (ebook || isbn.length > 0);
   const { marks } = detail;
   // An audiobook can be requested without an ASIN; an ebook needs its ISBN.
-  const ready = ebook ? !!resolved.data && isbn !== "" : !resolved.isPending;
+  const ready = ebook ? !!resolved.data && isbn !== "" : !resolved.isPending && !resolved.isError;
   const authors = detail.authors.join(", ");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="inset-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 content-start rounded-none sm:inset-auto sm:top-[50%] sm:left-[50%] sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-full sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg"
-        aria-describedby={undefined}
-      >
-        <DialogHeader className="pe-8">
+      <DialogContent className="inset-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 content-start rounded-none sm:inset-auto sm:top-[50%] sm:left-[50%] sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-full sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg">
+        <DialogHeader className="pe-8 text-start">
           <DialogTitle>{detail.title}</DialogTitle>
           {authors && <DialogDescription>{authors}</DialogDescription>}
         </DialogHeader>

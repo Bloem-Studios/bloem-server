@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 /**
  * Where a cover comes from. Covers are served by Bloem, never by an outside
  * host, and every cover route wants the viewer's bearer token, which an <img>
- * tag cannot send, so the bytes are fetched and shown from a blob URL.
+ * tag cannot send, so the bytes are fetched and shown from a data URL.
  */
 export type BookCoverSource =
   | { kind: "profile"; url: string }
@@ -81,8 +81,11 @@ export function BookCover({
     retry: false,
     staleTime: 10 * 60_000,
   });
-  const objectUrl = cover.data ?? null;
-  const [broken, setBroken] = useState(false);
+  const dataUrl = cover.data ?? null;
+  // A failed image is remembered per source, so a new source gets a fresh try.
+  const sourceId = JSON.stringify(source ? sourceKey(source, profile) : null);
+  const [brokenSource, setBrokenSource] = useState<string | null>(null);
+  const broken = brokenSource === sourceId;
   return (
     <div
       ref={holder}
@@ -92,14 +95,14 @@ export function BookCover({
         className,
       )}
     >
-      {objectUrl && !broken ? (
+      {dataUrl && !broken ? (
         <img
-          src={objectUrl}
+          src={dataUrl}
           alt=""
           loading="lazy"
           decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenSource(sourceId)}
         />
       ) : (
         <span

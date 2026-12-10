@@ -102,4 +102,11 @@ describe("BookResultSheet", () => {
     );
     expect(screen.queryByRole("button", { name: "Request audiobook" })).not.toBeInTheDocument();
   });
+
+  it("keeps Request off when the audiobook lookup failed", async () => {
+    mocks.resolve.mockRejectedValue(new Error("boom"));
+    mount({ ebook: false, result: catalogResult("Dune") });
+    expect(await screen.findByText(/Couldn’t check this book/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Request audiobook" })).toBeDisabled();
+  });
 });

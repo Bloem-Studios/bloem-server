@@ -35,7 +35,7 @@ export function BookTopRows({
           <h2 id={`book-top-${section.id}`} className="text-lg font-semibold">
             {bt(sectionTitle(section.id, kind))}
           </h2>
-          <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+          <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
             {section.results.map((result) => (
               <li key={result.result_id} className="flex">
                 <BookResultCard compact result={result} onPick={onPick} />
