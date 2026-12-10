@@ -91,12 +91,20 @@ typing an ISBN. Search asks Apple Books (forgiving of misspellings) and Open
 Library at the same time, shows covers, authors and years, and marks books that
 are **In library**, **Requested here** or **Requested by you**. With an empty
 search box the page shows Apple's ebook chart, Open Library's trending list and
-**Popular here**. Picking a result opens a sheet with the ISBN Bloem will send.
-Apple gives no ISBN, so Bloem looks the book up in Open Library: it takes the
-ebook edition with an ISBN-13 (EPUB or Kindle), newest first, and otherwise the
-newest edition with one; audio editions are skipped. When no ISBN turns up, the sheet says so and
-opens the manual form with the title and author filled in. The manual form is
-always there under **Can't find it? Enter the details yourself**.
+**Popular here**. Results show no ISBN: one book has many editions and
+translations, and the search lists mix them. Picking a result opens a sheet with
+the ISBN Bloem will send, the one it picks from the book's editions in Open
+Library:
+
+1. Editions in the viewer's language (the browser's preferred language), else
+   in English, else in any language.
+2. Among those, an ebook edition first: one whose format mentions ebook, EPUB,
+   Kindle or electronic. Then the newest.
+3. Audio editions are never picked.
+
+When no ISBN turns up, the sheet says so and opens the manual form with the
+title and author filled in. The manual form is always there under **Can't find
+it? Enter the details yourself**.
 
 ## Who can change what
 
@@ -154,18 +162,25 @@ ebooks:
   the ebook create route gives (`request_forbidden` or `requests_disabled`), so
   search follows the lane's default-organization rule and switch. Only a missing
   ebook lane answers `404 not_found`.
-- Ebook search asks Apple Books and Open Library. Resolving a result picks an
-  ISBN-13 from the Open Library work's editions
-  (`works/<id>/editions.json`) as described above; with no work key it finds the
-  work by title and first author. A source failure while resolving leaves the
-  ISBN empty rather than failing, which opens the prefilled manual form.
+- Ebook search asks Apple Books and Open Library. An ebook result carries no
+  `isbn`: Open Library's search-level `isbn` list mixes every edition and
+  translation of a work, so the service keeps it for marks only. Resolving a
+  result always picks the ISBN-13 from the Open Library work's editions
+  (`works/<id>/editions.json`, `OpenLibrary.ChooseISBN`) in the order above.
+  The viewer's language is the primary tag of the first `Accept-Language` entry
+  (`bookcatalog.ViewerLanguage`), mapped to Open Library's language codes
+  (`/languages/ger`); a language without a code counts as English. Only a book
+  with no work key keeps an ISBN its source gave, or else finds the work by
+  title and first author. A source failure while resolving leaves the ISBN
+  empty rather than failing, which opens the prefilled manual form. The kept
+  resolution is per result and edition language.
 - `catalog_result_id` on `POST /ebook-requests` replaces the client's title,
-  authors and ISBN with the resolved record. The ISBN is still normalized and
-  checked as before, and every other admission rule (switch, organization,
-  limits, duplicates) is unchanged.
+  authors and ISBN with the resolved record; with it, the body's `isbn` is
+  optional. The ISBN is still normalized and checked as before, and every other
+  admission rule (switch, organization, limits, duplicates) is unchanged.
 - In library marks look only at the linked ebook libraries the profile can open.
-  The mark matches by ISBN (ebook identifiers are ISBN-only; an ASIN-only book
-  falls back to title and author).
+  The mark matches by any ISBN the search found for the book (ebook identifiers
+  are ISBN-only; an ASIN-only book falls back to title and author).
 - Popular here counts ebook requests (`media_type` `book`) and ebook reader
   progress in the organization's libraries.
 

@@ -89,8 +89,9 @@ behind **Can't find it? Enter the details yourself**.
 
 - **Marks.** A result says **In library** (with a link to open it, only for
   books the viewer's profile can open and that have a file on disk), **Requested
-  here** (someone in the organization has an open request for it), or
-  **Requested by you**. Requested here never says who asked.
+  here** (someone in the organization has an open request with one of its
+  identifiers, or with the same title and author), or **Requested by you**.
+  Requested here never says who asked.
 - **Top books.** Apple's bestseller chart and Open Library's trending list, plus
   **Popular here**: books many people in the viewer's own organization asked for
   or read. A book shows in Popular here only when at least three different
@@ -142,15 +143,18 @@ behind **Can't find it? Enter the details yourself**.
   - *Sources.* Search asks two sources at once (ebooks: Apple Books and Open
     Library; audiobooks: Audible and Apple). Each source has a 4-second budget;
     a failing source is skipped, logged and not cached, and never fails the
-    search. Merging drops duplicates by normalized title and author, keeps the
+    search. A chart or trending source that fails is not asked again for a
+    minute. Merging drops duplicates by normalized title and author, keeps the
     richest copy and puts typo-tolerant matches first, up to 20 results. A query
     under 3 characters returns no results and calls no source.
-  - *Cache and rate limit.* Search results are cached for 10 minutes per kind,
+  - *Cache and rate limits.* Search results are cached for 10 minutes per kind,
     query and country, charts and trending for 6 hours, Popular here for 15
     minutes per user, profile and policy revision. The cache is Redis when
     present and in-process otherwise. Each account may search 30 times a minute;
     beyond that the route answers `429` with `Retry-After`. Cache hits count;
-    only queries under 3 characters skip the count.
+    only queries under 3 characters skip the count. Resolving has its own
+    budget of 60 a minute per account, counted only when a resolve asks the
+    sources (see below), with the same `429`.
   - *Settings.* `bloem.book_catalog.enabled` (default on) and
     `bloem.book_catalog.country` (default `us`; picks Apple's storefront, the
     Audible marketplace and the chart country). Off, the routes answer `404`
@@ -158,14 +162,22 @@ behind **Can't find it? Enter the details yourself**.
     settings fails closed: the catalog counts as off until the read works. A
     missing row means on.
   - *Result ids and resolve.* A result carries an opaque `result_id`, valid as long as
-    the list it came from stays cached (10 minutes for search, 6 hours for charts
-    and trending, 15 minutes for Popular here). `POST /book-catalog/resolve` returns the ISBN or ASIN to
-    request with. A source failure while resolving degrades to no identifier
-    (the ebook page opens the manual form prefilled; an audiobook is still
-    requestable by title and author). The create routes accept
-    `catalog_result_id`; the server then fills title, authors, identifiers and
-    cover from its own record, so a client cannot pair one book's name with
-    another's ISBN. An expired id answers `409 catalog_result_expired`.
+    the list it came from stays cached (10 minutes for search, 15 minutes for
+    Popular here). Charts and trending hold public data only, so their cached
+    list keeps its ids and every viewer shares them for 6 hours; each id lives
+    30 minutes past its list. Search and Popular here mint ids per response.
+    `POST /book-catalog/resolve` returns the ISBN or ASIN to request with. The
+    first resolve of a result asks the sources and keeps the answer beside the
+    result record (`resolved:<id>:<language>`) for the rest of the record's life;
+    a resolve that a source failure cut short is kept for one minute only. A
+    source failure degrades to no identifier (the ebook page opens the manual
+    form prefilled; an audiobook is still requestable by title and author). The
+    create routes accept `catalog_result_id`; the server then fills title,
+    authors, identifiers and cover from its own record, reusing the kept
+    resolution, so the request carries what the sheet showed without a second
+    outside call, and a client cannot pair one book's name with another's ISBN.
+    Title and authors from a source are cut to the 500-byte field limit. An
+    expired id answers `409 catalog_result_expired`.
   - *Covers.* A result's `cover_url` is a Bloem route
     (`GET /book-catalog/covers/{key}`), never an outside address. The key maps to
     an outside URL the server itself found, and it is fetched only when its host
@@ -183,13 +195,19 @@ behind **Can't find it? Enter the details yourself**.
   - *Marks.* In library needs an accessible catalog item in the lane's libraries
     with a live file (`missing_since IS NULL`) matching by ISBN or ASIN, or by
     normalized title and author when the book has no identifier. Requested here
-    and Requested by you read open requests in the viewer's organization; the
-    wire value is a boolean and carries no requester.
+    and Requested by you read open requests in the viewer's organization and
+    match on a shared ISBN or ASIN or on normalized title and first author, for
+    every request, with or without identifiers; the wire value is a boolean and
+    carries no requester.
   - *Popular here.* Thresholds and windows as above (`popularMinAccounts` 3, 90
     and 30 days), per organization and per viewer scope, never across
     organizations. Audiobook listening reads `user_watch_progress` through the
-    Bloem index `bloem_user_watch_progress_item_idx` on `media_item_id`, built
-    `CONCURRENTLY`; time it on production data before a deploy.
+    Bloem index `bloem_user_watch_progress_item_idx` on
+    `(media_item_id, updated_at)`, built `CONCURRENTLY` after dropping an
+    invalid copy an interrupted build left; time it on production data before a
+    deploy. `updated_at` is already indexed on that table, so the index adds no
+    new cost to progress writes. A Popular here read error is logged and leaves
+    the section out.
 - Live book request state transitions (`internal/bookrequests/events.go`,
   published on `evt.ChannelUserState` as `book_request.updated` in
   `internal/api/bloem_book_requests.go`), smart 15-second auto-refresh on

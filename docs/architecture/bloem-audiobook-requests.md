@@ -269,14 +269,16 @@ audiobooks:
   or a source error gives a result without an ASIN, never an error. Resolve has
   one 8-second budget.
 - `catalog_result_id` on `POST /book-requests` replaces the client's title,
-  authors, ASIN and ISBN with the resolved record. The authority, quota and
+  authors, ASIN and ISBN with the resolved record, the same ASIN the detail
+  sheet showed: the create reuses the sheet's resolution. The authority, quota and
   duplicate rules in this page are unchanged, and the identifier matching that
   completes a request still needs an exact ISBN or ASIN.
 - In library needs an audiobook item with a live file that matches by ISBN or ASIN,
   or, without identifiers, by the matcher in `internal/bookrequests/reconcile.go`.
 - Popular here counts audiobook requests (`media_type` `audiobook`) and
-  listening progress read through `bloem_user_watch_progress_item_idx`
-  (migration `20261210010000`, built `CONCURRENTLY`).
+  listening progress read through `bloem_user_watch_progress_item_idx` on
+  `(media_item_id, updated_at)` (migration `20261210010000`, built
+  `CONCURRENTLY`), so the 30-day window is an index condition.
 
 ### Identity and concurrency
 
