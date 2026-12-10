@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Không thể kiểm tra cuốn sách này. Hãy đóng và chọn lại.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Không tìm thấy mã định danh. Yêu cầu sẽ gửi theo tên sách và tác giả.",
-  "bloem.requests.catalog.alreadyRequested": "Bạn đã yêu cầu cuốn sách này."
+  "bloem.requests.catalog.alreadyRequested": "Bạn đã yêu cầu cuốn sách này.",
+  "bloem.requests.catalog.kindEbook": "Sách điện tử",
+  "bloem.requests.catalog.kindAudiobook": "Sách nói"
 }

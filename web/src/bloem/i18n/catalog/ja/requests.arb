@@ -105,5 +105,7 @@
   "bloem.requests.catalog.resolveFailed": "この本を確認できませんでした。閉じて、もう一度選んでください。",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "識別子が見つかりませんでした。タイトルと著者でリクエストします。",
-  "bloem.requests.catalog.alreadyRequested": "この本はすでにリクエスト済みです。"
+  "bloem.requests.catalog.alreadyRequested": "この本はすでにリクエスト済みです。",
+  "bloem.requests.catalog.kindEbook": "電子書籍",
+  "bloem.requests.catalog.kindAudiobook": "オーディオブック"
 }

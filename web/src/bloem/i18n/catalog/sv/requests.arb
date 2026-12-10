@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Boken kunde inte kontrolleras. Stäng och välj den igen.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Ingen identifierare hittades. Förfrågan skickas med titel och författare.",
-  "bloem.requests.catalog.alreadyRequested": "Du har redan begärt den här boken."
+  "bloem.requests.catalog.alreadyRequested": "Du har redan begärt den här boken.",
+  "bloem.requests.catalog.kindEbook": "E-bok",
+  "bloem.requests.catalog.kindAudiobook": "Ljudbok"
 }

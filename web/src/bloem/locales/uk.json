@@ -2359,6 +2359,18 @@
       "value": " хв"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Аудіокнига"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "Електронна книга"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

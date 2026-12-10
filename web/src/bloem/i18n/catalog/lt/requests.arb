@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Šios knygos nepavyko patikrinti. Uždarykite langą ir pasirinkite ją iš naujo.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Identifikatorius nerastas. Užklausa bus pateikta su pavadinimu ir autoriumi.",
-  "bloem.requests.catalog.alreadyRequested": "Jau paprašėte šios knygos."
+  "bloem.requests.catalog.alreadyRequested": "Jau paprašėte šios knygos.",
+  "bloem.requests.catalog.kindEbook": "Elektroninė knyga",
+  "bloem.requests.catalog.kindAudiobook": "Audioknyga"
 }

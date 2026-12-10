@@ -2247,6 +2247,18 @@
       "value": " דק׳"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "ספר שמע"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "ספר אלקטרוני"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

@@ -2219,6 +2219,18 @@
       "value": " นาที"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "หนังสือเสียง"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "อีบุ๊ก"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

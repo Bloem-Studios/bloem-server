@@ -297,5 +297,9 @@
   "bloem.requests.catalog.noIdentifier": "No identifier found. The request is filed by title and author.",
   "@bloem.requests.catalog.noIdentifier": { "description": "Audiobook request page: shown in the detail sheet when no ISBN or ASIN was found." },
   "bloem.requests.catalog.alreadyRequested": "You already requested this book.",
-  "@bloem.requests.catalog.alreadyRequested": { "description": "Book request pages: shown in the detail sheet for a book the viewer already requested." }
+  "@bloem.requests.catalog.alreadyRequested": { "description": "Book request pages: shown in the detail sheet for a book the viewer already requested." },
+  "bloem.requests.catalog.kindEbook": "Ebook",
+  "@bloem.requests.catalog.kindEbook": { "description": "Book request pages: the kind of book, shown under the title in the detail sheet when the book has no author or narrator." },
+  "bloem.requests.catalog.kindAudiobook": "Audiobook",
+  "@bloem.requests.catalog.kindAudiobook": { "description": "Book request pages: the kind of book, shown under the title in the detail sheet when the book has no author or narrator." }
 }

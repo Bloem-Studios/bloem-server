@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Cartea nu a putut fi verificată. Închide fereastra și alege-o din nou.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Nu s-a găsit niciun identificator. Cererea se face cu titlul și autorul.",
-  "bloem.requests.catalog.alreadyRequested": "Ai cerut deja această carte."
+  "bloem.requests.catalog.alreadyRequested": "Ai cerut deja această carte.",
+  "bloem.requests.catalog.kindEbook": "Carte electronică",
+  "bloem.requests.catalog.kindAudiobook": "Carte audio"
 }

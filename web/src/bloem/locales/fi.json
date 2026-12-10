@@ -2263,6 +2263,18 @@
       "value": " min"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Äänikirja"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "E-kirja"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

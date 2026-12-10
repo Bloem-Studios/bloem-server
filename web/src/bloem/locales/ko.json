@@ -2223,6 +2223,18 @@
       "value": "분"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "오디오북"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "전자책"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

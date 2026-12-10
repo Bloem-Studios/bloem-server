@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "تعذّر التحقق من هذا الكتاب. أغلق النافذة واخترْه مجددًا.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "لم يُعثر على معرّف. سيُقدَّم الطلب بالعنوان والمؤلف.",
-  "bloem.requests.catalog.alreadyRequested": "سبق أن طلبت هذا الكتاب."
+  "bloem.requests.catalog.alreadyRequested": "سبق أن طلبت هذا الكتاب.",
+  "bloem.requests.catalog.kindEbook": "كتاب إلكتروني",
+  "bloem.requests.catalog.kindAudiobook": "كتاب صوتي"
 }

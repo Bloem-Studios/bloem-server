@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Das Buch konnte nicht geprüft werden. Schließe das Fenster und wähle es erneut aus.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Keine Kennung gefunden. Die Anfrage wird mit Titel und Autor gestellt.",
-  "bloem.requests.catalog.alreadyRequested": "Du hast dieses Buch bereits angefragt."
+  "bloem.requests.catalog.alreadyRequested": "Du hast dieses Buch bereits angefragt.",
+  "bloem.requests.catalog.kindEbook": "E-Book",
+  "bloem.requests.catalog.kindAudiobook": "Hörbuch"
 }

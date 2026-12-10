@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Bogen kunne ikke tjekkes. Luk, og vælg den igen.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Ingen identifikator fundet. Anmodningen sendes med titel og forfatter.",
-  "bloem.requests.catalog.alreadyRequested": "Du har allerede anmodet om denne bog."
+  "bloem.requests.catalog.alreadyRequested": "Du har allerede anmodet om denne bog.",
+  "bloem.requests.catalog.kindEbook": "E-bog",
+  "bloem.requests.catalog.kindAudiobook": "Lydbog"
 }

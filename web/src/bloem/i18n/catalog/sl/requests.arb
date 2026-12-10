@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Te knjige ni bilo mogoče preveriti. Zaprite okno in jo znova izberite.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Identifikator ni najden. Zahteva bo poslana z naslovom in avtorjem.",
-  "bloem.requests.catalog.alreadyRequested": "To knjigo ste že zahtevali."
+  "bloem.requests.catalog.alreadyRequested": "To knjigo ste že zahtevali.",
+  "bloem.requests.catalog.kindEbook": "E-knjiga",
+  "bloem.requests.catalog.kindAudiobook": "Zvočna knjiga"
 }

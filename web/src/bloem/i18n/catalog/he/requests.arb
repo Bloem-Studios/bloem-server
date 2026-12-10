@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "לא ניתן היה לבדוק את הספר. סגרו ובחרו אותו שוב.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "לא נמצא מזהה. הבקשה תוגש לפי שם ומחבר.",
-  "bloem.requests.catalog.alreadyRequested": "כבר ביקשתם את הספר הזה."
+  "bloem.requests.catalog.alreadyRequested": "כבר ביקשתם את הספר הזה.",
+  "bloem.requests.catalog.kindEbook": "ספר אלקטרוני",
+  "bloem.requests.catalog.kindAudiobook": "ספר שמע"
 }

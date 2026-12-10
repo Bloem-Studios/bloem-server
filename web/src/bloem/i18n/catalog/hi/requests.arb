@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "इस किताब की जाँच नहीं हो सकी। बंद करें और इसे फिर चुनें।",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "कोई पहचानकर्ता नहीं मिला। अनुरोध शीर्षक और लेखक से किया जाएगा।",
-  "bloem.requests.catalog.alreadyRequested": "आप इस किताब का अनुरोध पहले ही कर चुके हैं।"
+  "bloem.requests.catalog.alreadyRequested": "आप इस किताब का अनुरोध पहले ही कर चुके हैं।",
+  "bloem.requests.catalog.kindEbook": "ई-बुक",
+  "bloem.requests.catalog.kindAudiobook": "ऑडियोबुक"
 }

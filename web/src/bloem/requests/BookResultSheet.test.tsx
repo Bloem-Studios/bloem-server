@@ -103,6 +103,34 @@ describe("BookResultSheet", () => {
     expect(screen.queryByRole("button", { name: "Request audiobook" })).not.toBeInTheDocument();
   });
 
+  it("never shows an ebook result's own ISBN before it is resolved", async () => {
+    mocks.resolve.mockReturnValue(new Promise(() => {}));
+    mount({ result: catalogResult("Dune", { kind: "ebook", isbn: "9783453523364" }) });
+    expect(await screen.findByText(/Checking the book’s identifiers/)).toBeInTheDocument();
+    expect(screen.queryByText(/9783453523364/)).not.toBeInTheDocument();
+  });
+
+  it("always describes the book: authors, else narrators, else its kind", async () => {
+    mocks.resolve.mockReturnValue(new Promise(() => {}));
+    mount({
+      ebook: false,
+      result: catalogResult("Dune", { authors: [], narrators: ["Scott Brick"] }),
+    });
+    expect(
+      (await screen.findByRole("dialog")).querySelector("[data-slot=dialog-description]"),
+    ).toHaveTextContent("Narrated by Scott Brick");
+    // The narrator line is not repeated in the body.
+    expect(screen.getAllByText("Narrated by Scott Brick")).toHaveLength(1);
+  });
+
+  it("falls back to the kind of book when there is no author or narrator", async () => {
+    mocks.resolve.mockReturnValue(new Promise(() => {}));
+    mount({ result: catalogResult("Dune", { kind: "ebook", authors: [] }) });
+    expect(
+      (await screen.findByRole("dialog")).querySelector("[data-slot=dialog-description]"),
+    ).toHaveTextContent("Ebook");
+  });
+
   it("keeps Request off when the audiobook lookup failed", async () => {
     mocks.resolve.mockRejectedValue(new Error("boom"));
     mount({ ebook: false, result: catalogResult("Dune") });

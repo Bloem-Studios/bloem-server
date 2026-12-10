@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Raamatut ei saanud kontrollida. Sule aken ja vali see uuesti.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Identifikaatorit ei leitud. Taotlus esitatakse pealkirja ja autoriga.",
-  "bloem.requests.catalog.alreadyRequested": "Oled seda raamatut juba taotlenud."
+  "bloem.requests.catalog.alreadyRequested": "Oled seda raamatut juba taotlenud.",
+  "bloem.requests.catalog.kindEbook": "E-raamat",
+  "bloem.requests.catalog.kindAudiobook": "Audioraamat"
 }

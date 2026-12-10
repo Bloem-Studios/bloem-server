@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "ตรวจสอบหนังสือเล่มนี้ไม่ได้ ปิดแล้วเลือกใหม่อีกครั้ง",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "ไม่พบรหัสระบุ คำขอจะส่งด้วยชื่อและผู้แต่ง",
-  "bloem.requests.catalog.alreadyRequested": "คุณขอหนังสือเล่มนี้แล้ว"
+  "bloem.requests.catalog.alreadyRequested": "คุณขอหนังสือเล่มนี้แล้ว",
+  "bloem.requests.catalog.kindEbook": "อีบุ๊ก",
+  "bloem.requests.catalog.kindAudiobook": "หนังสือเสียง"
 }

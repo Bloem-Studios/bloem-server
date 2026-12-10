@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Impossible de vérifier ce livre. Fermez cette fenêtre et choisissez-le à nouveau.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Aucun identifiant trouvé. La demande sera faite avec le titre et l’auteur.",
-  "bloem.requests.catalog.alreadyRequested": "Vous avez déjà demandé ce livre."
+  "bloem.requests.catalog.alreadyRequested": "Vous avez déjà demandé ce livre.",
+  "bloem.requests.catalog.kindEbook": "Livre numérique",
+  "bloem.requests.catalog.kindAudiobook": "Livre audio"
 }

@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "無法核對這本書。請關閉後重新選擇。",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "找不到識別碼。將以書名和作者提出請求。",
-  "bloem.requests.catalog.alreadyRequested": "你已經請求過這本書。"
+  "bloem.requests.catalog.alreadyRequested": "你已經請求過這本書。",
+  "bloem.requests.catalog.kindEbook": "電子書",
+  "bloem.requests.catalog.kindAudiobook": "有聲書"
 }

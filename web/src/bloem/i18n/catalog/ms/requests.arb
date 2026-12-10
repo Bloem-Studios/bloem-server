@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Buku ini tidak dapat disemak. Tutup dan pilih semula.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Tiada pengecam ditemui. Permintaan dibuat dengan tajuk dan penulis.",
-  "bloem.requests.catalog.alreadyRequested": "Anda sudah meminta buku ini."
+  "bloem.requests.catalog.alreadyRequested": "Anda sudah meminta buku ini.",
+  "bloem.requests.catalog.kindEbook": "E-buku",
+  "bloem.requests.catalog.kindAudiobook": "Buku audio"
 }

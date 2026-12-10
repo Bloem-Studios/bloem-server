@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Dit boek kon niet worden gecontroleerd. Sluit dit venster en kies het opnieuw.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Geen identificatie gevonden. De aanvraag wordt gedaan met titel en auteur.",
-  "bloem.requests.catalog.alreadyRequested": "Je hebt dit boek al aangevraagd."
+  "bloem.requests.catalog.alreadyRequested": "Je hebt dit boek al aangevraagd.",
+  "bloem.requests.catalog.kindEbook": "E-book",
+  "bloem.requests.catalog.kindAudiobook": "Luisterboek"
 }

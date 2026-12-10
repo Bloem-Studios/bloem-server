@@ -2315,6 +2315,18 @@
       "value": " min"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Audiogrāmata"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "E-grāmata"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

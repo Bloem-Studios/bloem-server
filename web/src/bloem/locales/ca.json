@@ -2311,6 +2311,18 @@
       "value": " min"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Audiollibre"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "Llibre electrònic"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

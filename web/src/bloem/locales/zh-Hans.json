@@ -2231,6 +2231,18 @@
       "value": " 分钟"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "有声书"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "电子书"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

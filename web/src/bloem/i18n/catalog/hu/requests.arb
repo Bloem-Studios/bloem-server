@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "A könyvet nem sikerült ellenőrizni. Zárd be az ablakot, és válaszd ki újra.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Nem található azonosító. A kérés cím és szerző alapján készül.",
-  "bloem.requests.catalog.alreadyRequested": "Ezt a könyvet már kérted."
+  "bloem.requests.catalog.alreadyRequested": "Ezt a könyvet már kérted.",
+  "bloem.requests.catalog.kindEbook": "E-könyv",
+  "bloem.requests.catalog.kindAudiobook": "Hangoskönyv"
 }

@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "无法核对这本书。请关闭后重新选择。",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "未找到标识符。将按书名和作者提交请求。",
-  "bloem.requests.catalog.alreadyRequested": "你已经请求过这本书。"
+  "bloem.requests.catalog.alreadyRequested": "你已经请求过这本书。",
+  "bloem.requests.catalog.kindEbook": "电子书",
+  "bloem.requests.catalog.kindAudiobook": "有声书"
 }

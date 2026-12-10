@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Kirjaa ei voitu tarkistaa. Sulje ikkuna ja valitse kirja uudelleen.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Tunnistetta ei löytynyt. Pyyntö tehdään nimellä ja kirjailijalla.",
-  "bloem.requests.catalog.alreadyRequested": "Olet jo pyytänyt tätä kirjaa."
+  "bloem.requests.catalog.alreadyRequested": "Olet jo pyytänyt tätä kirjaa.",
+  "bloem.requests.catalog.kindEbook": "E-kirja",
+  "bloem.requests.catalog.kindAudiobook": "Äänikirja"
 }

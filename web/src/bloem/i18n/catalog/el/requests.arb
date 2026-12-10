@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Δεν ήταν δυνατός ο έλεγχος αυτού του βιβλίου. Κλείστε το παράθυρο και επιλέξτε το ξανά.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Δεν βρέθηκε αναγνωριστικό. Το αίτημα θα γίνει με τίτλο και συγγραφέα.",
-  "bloem.requests.catalog.alreadyRequested": "Έχετε ήδη ζητήσει αυτό το βιβλίο."
+  "bloem.requests.catalog.alreadyRequested": "Έχετε ήδη ζητήσει αυτό το βιβλίο.",
+  "bloem.requests.catalog.kindEbook": "Ηλεκτρονικό βιβλίο",
+  "bloem.requests.catalog.kindAudiobook": "Ηχητικό βιβλίο"
 }

@@ -2223,6 +2223,18 @@
       "value": "分"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "オーディオブック"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "電子書籍"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

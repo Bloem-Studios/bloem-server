@@ -63,7 +63,8 @@ export function BookResultSheet({
   const [note, setNote] = useState("");
   const [alsoOther, setAlsoOther] = useState(false);
   const detail = resolved.data ?? result;
-  const isbn = resolved.data?.isbn ?? result.isbn ?? "";
+  // An ebook result carries no ISBN until it is resolved: the server picks the edition.
+  const isbn = (resolved.data ? resolved.data.isbn : ebook ? undefined : result.isbn) ?? "";
   const asin = resolved.data?.asin ?? result.asin ?? "";
   const expired =
     resolved.error && "code" in resolved.error && resolved.error.code === "catalog_result_expired";
@@ -84,12 +85,24 @@ export function BookResultSheet({
   // An audiobook can be requested without an ASIN; an ebook needs its ISBN.
   const ready = ebook ? !!resolved.data && isbn !== "" : !resolved.isPending && !resolved.isError;
   const authors = detail.authors.join(", ");
+  const narrators = (detail.narrators ?? []).join(", ");
+  const narratedBy = narrators ? bt("bloem.requests.catalog.narratedBy", { narrators }) : "";
+  // The description always names something: the authors, else the narrators,
+  // else the kind of book.
+  const byline =
+    authors ||
+    narratedBy ||
+    bt(
+      detail.kind === "audiobook"
+        ? "bloem.requests.catalog.kindAudiobook"
+        : "bloem.requests.catalog.kindEbook",
+    );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="inset-0 h-dvh max-h-dvh w-screen max-w-none translate-x-0 translate-y-0 content-start rounded-none sm:inset-auto sm:top-[50%] sm:left-[50%] sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-full sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg">
-        <DialogHeader className="pe-8 text-start">
+        <DialogHeader className="text-start max-sm:*:data-[slot=dialog-title]:ps-0">
           <DialogTitle>{detail.title}</DialogTitle>
-          {authors && <DialogDescription>{authors}</DialogDescription>}
+          <DialogDescription>{byline}</DialogDescription>
         </DialogHeader>
         <div className="flex min-w-0 gap-4">
           <BookCover
@@ -98,12 +111,8 @@ export function BookResultSheet({
             source={result.cover_url ? { kind: "profile", url: result.cover_url } : null}
           />
           <div className="min-w-0 space-y-2 text-sm">
-            {detail.kind === "audiobook" && (detail.narrators ?? []).length > 0 && (
-              <p className="text-muted-foreground">
-                {bt("bloem.requests.catalog.narratedBy", {
-                  narrators: (detail.narrators ?? []).join(", "),
-                })}
-              </p>
+            {detail.kind === "audiobook" && narratedBy && byline !== narratedBy && (
+              <p className="text-muted-foreground">{narratedBy}</p>
             )}
             <div className="flex flex-wrap gap-1.5">
               {marks.in_library && (

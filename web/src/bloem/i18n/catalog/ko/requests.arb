@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "이 도서를 확인하지 못했습니다. 닫고 다시 선택하세요.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "식별자를 찾지 못했습니다. 제목과 저자로 요청합니다.",
-  "bloem.requests.catalog.alreadyRequested": "이미 요청한 도서입니다."
+  "bloem.requests.catalog.alreadyRequested": "이미 요청한 도서입니다.",
+  "bloem.requests.catalog.kindEbook": "전자책",
+  "bloem.requests.catalog.kindAudiobook": "오디오북"
 }

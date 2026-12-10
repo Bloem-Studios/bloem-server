@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Šo grāmatu neizdevās pārbaudīt. Aizveriet logu un izvēlieties to vēlreiz.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Identifikators netika atrasts. Pieprasījums tiks iesniegts ar nosaukumu un autoru.",
-  "bloem.requests.catalog.alreadyRequested": "Jūs jau esat pieprasījis šo grāmatu."
+  "bloem.requests.catalog.alreadyRequested": "Jūs jau esat pieprasījis šo grāmatu.",
+  "bloem.requests.catalog.kindEbook": "E-grāmata",
+  "bloem.requests.catalog.kindAudiobook": "Audiogrāmata"
 }

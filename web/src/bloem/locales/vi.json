@@ -2215,6 +2215,18 @@
       "value": " phút"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Sách nói"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "Sách điện tử"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Tuto knihu se nepodařilo zkontrolovat. Zavřete okno a vyberte ji znovu.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Identifikátor nenalezen. Žádost se podá s názvem a autorem.",
-  "bloem.requests.catalog.alreadyRequested": "O tuto knihu jste už požádali."
+  "bloem.requests.catalog.alreadyRequested": "O tuto knihu jste už požádali.",
+  "bloem.requests.catalog.kindEbook": "E-kniha",
+  "bloem.requests.catalog.kindAudiobook": "Audiokniha"
 }

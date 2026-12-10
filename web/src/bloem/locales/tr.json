@@ -2263,6 +2263,18 @@
       "value": " dk"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Sesli kitap"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "E-kitap"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

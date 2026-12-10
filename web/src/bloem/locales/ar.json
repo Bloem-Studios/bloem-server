@@ -2423,6 +2423,18 @@
       "value": " د"
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "كتاب صوتي"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "كتاب إلكتروني"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

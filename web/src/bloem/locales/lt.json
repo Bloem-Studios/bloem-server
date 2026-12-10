@@ -2363,6 +2363,18 @@
       "value": " min."
     }
   ],
+  "bloem.requests.catalog.kindAudiobook": [
+    {
+      "type": 0,
+      "value": "Audioknyga"
+    }
+  ],
+  "bloem.requests.catalog.kindEbook": [
+    {
+      "type": 0,
+      "value": "Elektroninė knyga"
+    }
+  ],
   "bloem.requests.catalog.manualOpen": [
     {
       "type": 0,

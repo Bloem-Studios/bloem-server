@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "No s’ha pogut comprovar aquest llibre. Tanca i torna’l a triar.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "No s’ha trobat cap identificador. La sol·licitud es farà amb el títol i l’autor.",
-  "bloem.requests.catalog.alreadyRequested": "Ja has sol·licitat aquest llibre."
+  "bloem.requests.catalog.alreadyRequested": "Ja has sol·licitat aquest llibre.",
+  "bloem.requests.catalog.kindEbook": "Llibre electrònic",
+  "bloem.requests.catalog.kindAudiobook": "Audiollibre"
 }

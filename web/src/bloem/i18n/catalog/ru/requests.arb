@@ -106,5 +106,7 @@
   "bloem.requests.catalog.resolveFailed": "Не удалось проверить эту книгу. Закройте окно и выберите её снова.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Идентификатор не найден. Запрос будет отправлен по названию и автору.",
-  "bloem.requests.catalog.alreadyRequested": "Вы уже запросили эту книгу."
+  "bloem.requests.catalog.alreadyRequested": "Вы уже запросили эту книгу.",
+  "bloem.requests.catalog.kindEbook": "Электронная книга",
+  "bloem.requests.catalog.kindAudiobook": "Аудиокнига"
 }

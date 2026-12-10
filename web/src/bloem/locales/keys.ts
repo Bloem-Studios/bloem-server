@@ -2660,6 +2660,8 @@ export type BloemMessageKey =
   | "bloem.requests.catalog.asinValue"
   | "bloem.requests.catalog.durationHours"
   | "bloem.requests.catalog.durationMinutes"
+  | "bloem.requests.catalog.kindAudiobook"
+  | "bloem.requests.catalog.kindEbook"
   | "bloem.requests.catalog.manualOpen"
   | "bloem.requests.catalog.manualPrefilled"
   | "bloem.requests.catalog.markInLibrary"

@@ -105,5 +105,7 @@
   "bloem.requests.catalog.resolveFailed": "Bu kitap denetlenemedi. Pencereyi kapatıp kitabı yeniden seçin.",
   "bloem.requests.catalog.asinValue": "ASIN {asin}",
   "bloem.requests.catalog.noIdentifier": "Tanımlayıcı bulunamadı. İstek ad ve yazarla yapılacak.",
-  "bloem.requests.catalog.alreadyRequested": "Bu kitabı zaten istediniz."
+  "bloem.requests.catalog.alreadyRequested": "Bu kitabı zaten istediniz.",
+  "bloem.requests.catalog.kindEbook": "E-kitap",
+  "bloem.requests.catalog.kindAudiobook": "Sesli kitap"
 }
