@@ -84,6 +84,20 @@ count.
 Withdrawing a request, or switching the lane off, only affects Bloem.
 Bookwarehouse may finish work it already started.
 
+## Search before asking
+
+A viewer who can ask finds the book by searching its title or author instead of
+typing an ISBN. Search asks Apple Books (forgiving of misspellings) and Open
+Library at the same time, shows covers, authors and years, and marks books that
+are **In library**, **Requested here** or **Requested by you**. With an empty
+search box the page shows Apple's ebook chart, Open Library's trending list and
+**Popular here**. Picking a result opens a sheet with the ISBN Bloem will send.
+Apple gives no ISBN, so Bloem looks the book up in Open Library: it takes the
+newest ebook edition (EPUB or Kindle) in the viewer's language when known, else
+the newest edition with an ISBN-13. When no ISBN turns up, the sheet says so and
+opens the manual form with the title and author filled in. The manual form is
+always there under **Can't find it? Enter the details yourself**.
+
 ## Who can change what
 
 | Who | What they manage |
@@ -125,6 +139,34 @@ and organization admin queue select this lane with `kind=ebook`. Audiobooks
 keep their own routes, quota counters, retry semantics and manual completion
 ([how audiobook requests work](bloem-audiobook-requests.md)); Silo's TMDB
 request table stays separate.
+
+### Search and top books
+
+`internal/bookcatalog` serves the ebook page (`kind=ebook`); the shared rules
+(4-second source budget, merging, caches, the 30-searches-a-minute limit, the
+`bloem.book_catalog.enabled` and `bloem.book_catalog.country` settings that fail
+closed, covers and their host allowlist, marks, Popular here, and the
+`book_catalog_search_v1` token) are in
+[how requests work](bloem-requests.md#for-developers). What is specific to
+ebooks:
+
+- The catalog routes answer `404` when the viewer's organization can't file
+  ebook requests (the same check as the create route), so search follows the
+  lane's default-organization rule and switch.
+- Ebook search asks Apple Books and Open Library. Resolving a result picks an
+  ISBN-13 from the Open Library work's editions
+  (`works/<id>/editions.json`) as described above; with no work key it finds the
+  work by title and first author. A source failure while resolving leaves the
+  ISBN empty rather than failing, which opens the prefilled manual form.
+- `catalog_result_id` on `POST /ebook-requests` replaces the client's title,
+  authors and ISBN with the resolved record. The ISBN is still normalized and
+  checked as before, and every other admission rule (switch, organization,
+  limits, duplicates) is unchanged.
+- In library marks look only at the linked ebook libraries the profile can open.
+  The mark matches by ISBN (ebook identifiers are ISBN-only; an ASIN-only book
+  falls back to title and author).
+- Popular here counts ebook requests (`media_type` `book`) and ebook reader
+  progress in the organization's libraries.
 
 ### Admission and authority
 

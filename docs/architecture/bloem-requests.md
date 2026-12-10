@@ -77,6 +77,33 @@ Good to know:
   the **Ebooks** tab or browsed in compatible reader apps via the personal
   OPDS 1.2 feed (`/api/bloem/v2/opds`).
 
+## Searching before asking
+
+On the audiobook and ebook pages, a viewer searches by title or author and picks
+the real book instead of typing its details. A misspelled name still finds the
+book. Each result shows a cover, the title, the authors and the year, and for
+audiobooks the narrators and length. Picking a result fills the request with a
+real ISBN (ebooks) or ASIN (audiobooks), so nobody types an identifier. When the
+search box is empty, the page shows top books to browse. The manual form stays
+behind **Can't find it? Enter the details yourself**.
+
+- **Marks.** A result says **In library** (with a link to open it, only for
+  books the viewer's profile can open and that have a file on disk), **Requested
+  here** (someone in the organization has an open request for it), or
+  **Requested by you**. Requested here never says who asked.
+- **Top books.** Apple's bestseller chart and Open Library's trending list, plus
+  **Popular here**: books many people in the viewer's own organization asked for
+  or read. A book shows in Popular here only when at least three different
+  accounts asked for it in the last 90 days, or opened it in the last 30, so one
+  person's taste never shows. Requests an administrator declined or the viewer
+  withdrew don't count. A title that is only a request, not yet in the library,
+  is hidden from profiles with an age limit.
+- **Outside services.** Bloem's server asks Apple Books, Audible and Open
+  Library, never the viewer's browser, and sends them nothing about the viewer.
+  A service that is down or slow is skipped; the others still answer. A platform
+  administrator can turn the catalog off, and then the page shows the manual form
+  only.
+
 ## Who can change what
 
 | Who | What they manage |
@@ -93,6 +120,7 @@ Good to know:
 | Audiobook and ebook requests | `internal/bookrequests`, table `bloem_book_requests` (`media_type` `audiobook` or `book`); the web app picks a lane with `kind=audiobook` or `kind=ebook` |
 | Audiobook service | the `bloem.requests.audiobooks` acquisition backend |
 | Bookwarehouse lane | the `bloem.requests.bookwarehouse` plugin; switched on by `bloem.requests.ebooks_enabled` |
+| Book search and top books | `internal/bookcatalog`; routes under `/api/bloem/v2/book-catalog` |
 | Matching every five minutes | the `bloem_reconcile_book_requests` task |
 
 ## For developers
@@ -100,6 +128,67 @@ Good to know:
 - **API:** [requests](../bloem/api/requests.md): filing and reading book
   requests, organization queues and acquisition connections. Movie and series
   requests are Silo's `/api/v2`; see Silo's [media requests](media-requests.md).
+- Capabilities: `audiobook_requests_v1`, `ebook_requests_v1` and
+  `book_request_connection_admin_v1`, each
+  advertised only when its routes are mounted, plus `book_catalog_search_v1`,
+  advertised only while the catalog is on.
+- **Book catalog** (`internal/bookcatalog`, handlers in
+  `internal/api/handlers/bloem_book_catalog.go`, OpenAPI in
+  `internal/apiv2/bloem_book_catalog_document.go`). The ebook and audiobook
+  pages share it; each page's detail is in
+  [ebook requests](bloem-ebook-request-foundation.md#search-and-top-books) and
+  [audiobook requests](bloem-audiobook-requests.md#search-and-top-books). The
+  rules that hold for both lanes:
+  - *Sources.* Search asks two sources at once (ebooks: Apple Books and Open
+    Library; audiobooks: Audible and Apple). Each source has a 4-second budget;
+    a failing source is skipped, logged and not cached, and never fails the
+    search. Merging drops duplicates by normalized title and author, keeps the
+    richest copy and puts typo-tolerant matches first, up to 20 results. A query
+    under 3 characters returns no results and calls no source.
+  - *Cache and rate limit.* Search results are cached for 10 minutes per kind,
+    query and country, charts and trending for 6 hours, Popular here for 15
+    minutes per user, profile and policy revision. The cache is Redis when
+    present and in-process otherwise. Each account may search 30 times a minute;
+    beyond that the route answers `429` with `Retry-After`. Cache hits count;
+    only queries under 3 characters skip the count.
+  - *Settings.* `bloem.book_catalog.enabled` (default on) and
+    `bloem.book_catalog.country` (default `us`; picks Apple's storefront, the
+    Audible marketplace and the chart country). Off, the routes answer `404`
+    and the token is not advertised. A database error while reading the
+    settings fails closed: the catalog counts as off until the read works. A
+    missing row means on.
+  - *Result ids and resolve.* A result carries an opaque `result_id`, valid for
+    about ten minutes. `POST /book-catalog/resolve` returns the ISBN or ASIN to
+    request with. A source failure while resolving degrades to no identifier
+    (the ebook page opens the manual form prefilled; an audiobook is still
+    requestable by title and author). The create routes accept
+    `catalog_result_id`; the server then fills title, authors, identifiers and
+    cover from its own record, so a client cannot pair one book's name with
+    another's ISBN. An expired id answers `409 catalog_result_expired`.
+  - *Covers.* A result's `cover_url` is a Bloem route
+    (`GET /book-catalog/covers/{key}`), never an outside address. The key maps to
+    an outside URL the server itself found, and it is fetched only when its host
+    is on one allowlist (`bookcatalog.AllowedCoverURL`): https on
+    `*.mzstatic.com`, `covers.openlibrary.org` or `m.media-amazon.com`. An unknown
+    or expired key is a 404, and the client never supplies a URL, so the route is
+    not an open proxy. The catalog's HTTP client also refuses a redirect to
+    another host or to http. Covers are fetched by their own image fetcher
+    (`imagecache.NewRemoteFetcher`), not Silo's poster fetcher. A request made
+    from a result stores `catalog_cover_url` and `catalog_source` on
+    `bloem_book_requests`; the viewer's and the administrator's queues show it
+    through `.../book-requests/{id}/cover` and `.../ebook-requests/{id}/cover`
+    (and the organization's `.../cover` routes), with the same allowlist and
+    organization check.
+  - *Marks.* In library needs an accessible catalog item in the lane's libraries
+    with a live file (`missing_since IS NULL`) matching by ISBN or ASIN, or by
+    normalized title and author when the book has no identifier. Requested here
+    and Requested by you read open requests in the viewer's organization; the
+    wire value is a boolean and carries no requester.
+  - *Popular here.* Thresholds and windows as above (`popularMinAccounts` 3, 90
+    and 30 days), per organization and per viewer scope, never across
+    organizations. Audiobook listening reads `user_watch_progress` through the
+    Bloem index `bloem_user_watch_progress_item_idx` on `media_item_id`, built
+    `CONCURRENTLY`; time it on production data before a deploy.
 - Capabilities: `audiobook_requests_v1`, `ebook_requests_v1` and
   `book_request_connection_admin_v1`, each
   advertised only when its routes are mounted.

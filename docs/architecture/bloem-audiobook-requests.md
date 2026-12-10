@@ -167,6 +167,19 @@ The client comes back, the download finishes, and the service reports it
 verified. The request waits for the library. At the next scan the book appears in
 the download folder with Ana's ISBN, Bloem matches it, and Ana gets a notice.
 
+## Search before asking
+
+A viewer searches for the audiobook by title or author and picks the real one.
+Search asks Audible (which gives the ASIN, narrators and length) and Apple at the
+same time and forgives misspellings. Each result shows a cover and the marks **In
+library**, **Requested here** and **Requested by you**. With an empty search box
+the page shows Apple's audiobook chart, Open Library's trending list and
+**Popular here**. Picking a result fills the request with the ASIN, and the ISBN
+when known. An Apple-only result gets its ASIN from an Audible search on its title
+and author; with none found, the book can still be requested by title and
+author, as before. The manual form stays behind **Can't find it? Enter the
+details yourself**.
+
 ## Who can change what
 
 | Who | What they manage |
@@ -240,6 +253,30 @@ context alone grants no organization queue access. Requester-supplied headers,
 query parameters and JSON fields cannot select another organization.
 
 Jellyfin and Audiobookshelf do not expose this Bloem-native request API.
+
+### Search and top books
+
+`internal/bookcatalog` serves the audiobook page (`kind=audiobook`); the shared
+rules (source budget, merging, caches, the rate limit, the two settings that fail
+closed, covers and their allowlist, marks, Popular here, the
+`book_catalog_search_v1` token) are in
+[how requests work](bloem-requests.md#for-developers). What is specific to
+audiobooks:
+
+- Any active organization can search, as it can ask. Audiobook search asks Audible
+  and Apple. Resolving any result that has no ASIN (Apple or Open Library) looks
+  it up on Audible by title and first author and takes the best match; no match
+  or a source error gives a result without an ASIN, never an error. Resolve has
+  one 8-second budget.
+- `catalog_result_id` on `POST /book-requests` replaces the client's title,
+  authors, ASIN and ISBN with the resolved record. The authority, quota and
+  duplicate rules in this page are unchanged, and the identifier matching that
+  completes a request still needs an exact ISBN or ASIN.
+- In library needs an audiobook item with a live file that matches by ISBN or ASIN,
+  or, without identifiers, by the matcher in `internal/bookrequests/reconcile.go`.
+- Popular here counts audiobook requests (`media_type` `audiobook`) and
+  listening progress read through `bloem_user_watch_progress_item_idx`
+  (migration `20261210010000`, built `CONCURRENTLY`).
 
 ### Identity and concurrency
 

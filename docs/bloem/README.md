@@ -43,7 +43,7 @@ more detailed pages of its area, and ends with a "For developers" section.
 - [How the federated adult bridge works](../architecture/bloem-adult-bridge.md) — the four-tier default-deny gatekeeper, 30-second `#ticket=` SSO launch, server-to-server exchange/introspect/revoke and process isolation for the optional adult sidecar.
 - [How Live TV works](../architecture/bloem-live-tv.md) — sources, tuning in, recordings.
 - [How storage sources work](../architecture/bloem-storage-sources.md) — libraries read from S3 and Bookwarehouse.
-- [How requests work](../architecture/bloem-requests.md) — movie and series, audiobook and ebook requests.
+- [How requests work](../architecture/bloem-requests.md) — movie and series, audiobook and ebook requests, and searching for a book or browsing top books before asking.
 - [How search finds titles by words and by meaning](../architecture/bloem-search-and-embeddings.md) — the two halves of a search, dropping the most common words first, task labels for `gemini-embedding-2`, changing the embedding model.
 - [How the source code offer works](../architecture/bloem-source-code-offer.md) — every signed-in person can download the complete source of the version the server runs, as the AGPL asks; how each update ships its archive.
 - [How messages and promotions work](../architecture/bloem-messages-and-promotions.md) — announcements, campaign and playback cards, seasonal packs.
@@ -132,8 +132,8 @@ same path. Read the upstream document together with its overlay.
 
 ### Requests and preview
 
-- [How audiobook requests work](../architecture/bloem-audiobook-requests.md) — request authority, independent quotas, identifier matching and notification scope.
-- [How ebook requests work](../architecture/bloem-ebook-request-foundation.md) — default-off web/admin requests, Bookwarehouse fulfillment, durable recovery and linked-library completion.
+- [How audiobook requests work](../architecture/bloem-audiobook-requests.md) — book search, request authority, independent quotas, identifier matching and notification scope.
+- [How ebook requests work](../architecture/bloem-ebook-request-foundation.md) — book search, default-off web/admin requests, Bookwarehouse fulfillment, durable recovery and linked-library completion.
 - [How browse-only access and the preview work](../architecture/bloem-browse-only-content-policy.md) — protected preview principals, signed guest sessions, catalogue hygiene and native content-delivery boundaries.
 
 ### Search and recommendations
