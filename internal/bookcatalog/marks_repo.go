@@ -378,7 +378,9 @@ type requestRow struct {
 type requestIndex struct{ rows []requestRow }
 
 // find reports whether an open request matches, and whether one is the viewer's.
-// It never carries who else asked.
+// A request matches on a shared ISBN or ASIN, or on the same normalized title
+// and first author, whether or not it carries identifiers. It never carries
+// who else asked.
 func (x requestIndex) find(b Book) (here, mine bool) {
 	idents := map[string]bool{}
 	for _, id := range bookIdentifiers(b) {
@@ -390,7 +392,7 @@ func (x requestIndex) find(b Book) (here, mine bool) {
 	}
 	for _, rq := range x.rows {
 		match := rq.isbn != "" && idents[normIdent(rq.isbn)] || rq.asin != "" && idents[strings.ToUpper(strings.TrimSpace(rq.asin))]
-		if !match && rq.isbn == "" && rq.asin == "" && title != "" && author != "" {
+		if !match && title != "" && author != "" {
 			match = NormalizeTitle(rq.title) == title && NormalizeAuthor(rq.author) == author
 		}
 		if match {
@@ -416,7 +418,7 @@ func (r *MarkRepo) requestIndex(ctx context.Context, v Viewer, kind Kind, idents
 	 CROSS JOIN LATERAL (
 	  SELECT title, author, isbn, asin, requested_by_user_id = $3 AND requested_by_profile_id = $4 AS mine
 	  FROM bloem_book_requests
-	  WHERE `+open+` AND isbn = '' AND asin = '' AND lower(title) LIKE pat.p
+	  WHERE `+open+` AND lower(title) LIKE pat.p
 	  ORDER BY created_at, id LIMIT $7) r`,
 		v.OrganizationID, requestMediaType(kind), v.UserID, v.ProfileID, idents, patterns, perPatternCandidates, maxMarkCandidates)
 	if err != nil {

@@ -260,6 +260,31 @@ func TestMarksRequestedHereNeverNamesRequester(t *testing.T) {
 	}
 }
 
+// A request filed with an ISBN still marks the same book found without that
+// ISBN (another edition, or a source that gives none) by title and author.
+func TestMarksRequestedHereTitleAuthorWithIdentifier(t *testing.T) {
+	f := newDBFixture(t)
+	asker, viewer := f.addUser(t, f.org), f.addUser(t, f.org)
+	f.addRequest(t, f.org, "book", "Mistborn: The Final Empire", "Brandon Sanderson", "9780765311788", asker, "p", "active", "1")
+	repo := NewMarkRepo(f.pool)
+	books := []Book{
+		{Title: "Mistborn: The Final Empire", Authors: []string{"Brandon Sanderson"}},
+		{Title: "Mistborn: The Final Empire", Authors: []string{"Brandon Sanderson"}, ISBNs: []string{"9781938570599"}},
+		{Title: "Mistborn: The Final Empire", Authors: []string{"Someone Else"}},
+		{Title: "The Well of Ascension", Authors: []string{"Brandon Sanderson"}},
+	}
+	got, err := repo.Marks(t.Context(), f.viewer(viewer, f.org, access.Scope{}), KindEbook, books)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got[0].RequestedHere || !got[1].RequestedHere {
+		t.Errorf("title and author not matched: %+v %+v", got[0], got[1])
+	}
+	if got[2].RequestedHere || got[3].RequestedHere {
+		t.Errorf("different author or title marked: %+v %+v", got[2], got[3])
+	}
+}
+
 func TestMarksRequestedByYou(t *testing.T) {
 	f := newDBFixture(t)
 	me, other := f.addUser(t, f.org), f.addUser(t, f.org)
