@@ -122,6 +122,8 @@ func TestAudiobookAcquisitionMigrationRollbackDatabase(t *testing.T) {
 	baseline := migrationfixture.Before(t, migrations.BloemFS, migrationfixture.CompatibilityRemoval)
 	_, v, pool := databaseFixtureWithMigrations(t, baseline)
 	_, previous := audiobookAcquisitionVersions(t)
+	// The baseline predates the catalog cover columns that Create now writes.
+	bookSQL(t, pool, `ALTER TABLE bloem_book_requests ADD COLUMN IF NOT EXISTS catalog_cover_url text, ADD COLUMN IF NOT EXISTS catalog_source text`)
 	r := submit(t, NewService(pool, nil), v, CreateInput{Title: "Synthetic Saga", Author: "Test Author"})
 	bookSQL(t, pool, `INSERT INTO bloem_audiobook_request_decisions(request_id,attempt,phase,outcome,envelope) VALUES($1,1,'select','no_match','{"v":1}')`, r.ID)
 	if err := database.MigrateDownTo(t.Context(), pool, baseline, "sql", previous); err == nil {
