@@ -44,7 +44,8 @@ program Bloem trusts only when its release matches an approved checksum. Bloem
 never mounts the storage as a folder. It asks the plugin for a list of files and
 for the bytes it needs, when it needs them.
 
-An S3 source can hold **ebooks**, **movies**, **series (TV)** and **audiobooks**;
+An S3 source can hold **ebooks**, **movies**, **series (TV)** and **audiobooks**
+(series need S3 storage 0.4.6 or later; earlier releases leave series out);
 Bookwarehouse holds ebooks, audiobooks, **manga** and **comics** (a comics
 library is a manga library named Comics); Infinidysk holds **movies** and
 **series (TV)**. Stored movies and TV episodes can be played and downloaded through Bloem and
