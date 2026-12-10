@@ -2219,6 +2219,222 @@
       "value": "Ακύρωση αιτήματος"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "Έχετε ήδη ζητήσει αυτό το βιβλίο."
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "ASIN "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " ώ "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " λ"
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " λ"
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "Δεν το βρίσκετε; Εισαγάγετε μόνοι σας τα στοιχεία"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "Δεν βρήκαμε ISBN για αυτό το βιβλίο. Ελέγξτε τα στοιχεία και προσθέστε το ISBN για να το ζητήσετε."
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "Στη βιβλιοθήκη"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "Ζητήθηκε από εσάς"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "Ζητήθηκε εδώ"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "Πληκτρολογήστε τουλάχιστον 3 χαρακτήρες για αναζήτηση."
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "Αφήγηση: "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "Δεν βρέθηκε αναγνωριστικό. Το αίτημα θα γίνει με τίτλο και συγγραφέα."
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "Δεν βρέθηκαν βιβλία. Δοκιμάστε άλλες λέξεις ή εισαγάγετε μόνοι σας τα στοιχεία."
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "Άνοιγμα"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "Άνοιγμα: "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "Αυτό το αποτέλεσμα έχει λήξει. Επιλέξτε ξανά το βιβλίο από την ανανεωμένη λίστα."
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "Δεν ήταν δυνατός ο έλεγχος αυτού του βιβλίου. Κλείστε το παράθυρο και επιλέξτε το ξανά."
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "Έλεγχος των αναγνωριστικών του βιβλίου…"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "Αποτελέσματα"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "Αναζήτηση"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "Η αναζήτηση απέτυχε. Δοκιμάστε ξανά."
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "Αναζήτηση βιβλίων με τίτλο ή συγγραφέα…"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "Αναζήτηση…"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "Η αναζήτηση βιβλίων δεν είναι διαθέσιμη αυτή τη στιγμή. Μπορείτε να εισαγάγετε μόνοι σας τα στοιχεία."
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "Πάρα πολλές αναζητήσεις. Δοκιμάστε ξανά σε "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " δ."
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "Τα δημοφιλέστερα ηχητικά βιβλία της εβδομάδας"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "Τα δημοφιλέστερα ηλεκτρονικά βιβλία της εβδομάδας"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "Φόρτωση δημοφιλών βιβλίων…"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "Δημοφιλή εδώ"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "Τάσεις στο Open Library"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

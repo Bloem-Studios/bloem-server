@@ -2315,6 +2315,222 @@
       "value": "Prekliči zahtevo"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "To knjigo ste že zahtevali."
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "ASIN "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " h "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "Ne najdete? Podatke vnesite sami"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "Za to knjigo nismo našli ISBN. Preverite podatke in dodajte ISBN, da pošljete zahtevo."
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "V knjižnici"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "Zahtevali ste vi"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "Zahtevano tukaj"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "Za iskanje vnesite vsaj 3 znake."
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "Bere "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "Identifikator ni najden. Zahteva bo poslana z naslovom in avtorjem."
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "Ni najdenih knjig. Poskusite z drugimi besedami ali podatke vnesite sami."
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "Odpri"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "Odpri: "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "Ta rezultat je potekel. Knjigo znova izberite na osveženem seznamu."
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "Te knjige ni bilo mogoče preveriti. Zaprite okno in jo znova izberite."
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "Preverjanje identifikatorjev knjige …"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "Rezultati"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "Išči"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "Iskanje ni uspelo. Poskusite znova."
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "Išči knjige po naslovu ali avtorju …"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "Iskanje …"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "Iskanje knjig trenutno ni na voljo. Podatke lahko vnesete sami."
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "Preveč iskanj. Poskusite znova čez "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " s."
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "Najbolj priljubljene zvočne knjige tedna"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "Najbolj priljubljene e-knjige tedna"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "Nalaganje priljubljenih knjig …"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "Priljubljeno tukaj"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "V trendu na Open Library"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

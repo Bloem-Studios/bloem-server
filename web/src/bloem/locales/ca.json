@@ -2267,6 +2267,222 @@
       "value": "Cancel·la la sol·licitud"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "Ja has sol·licitat aquest llibre."
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "ASIN "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " h "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "No el trobes? Introdueix les dades tu mateix"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "No hem trobat cap ISBN per a aquest llibre. Revisa les dades i afegeix l’ISBN per sol·licitar-lo."
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "A la biblioteca"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "Sol·licitat per tu"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "Sol·licitat aquí"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "Escriu almenys 3 caràcters per cercar."
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "Narrat per "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "No s’ha trobat cap identificador. La sol·licitud es farà amb el títol i l’autor."
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "No s’ha trobat cap llibre. Prova amb altres paraules o introdueix les dades tu mateix."
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "Obre"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "Obre "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "Aquest resultat ha caducat. Torna a triar el llibre a la llista actualitzada."
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "No s’ha pogut comprovar aquest llibre. Tanca i torna’l a triar."
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "S’estan comprovant els identificadors del llibre…"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "Resultats"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "Cerca"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "La cerca ha fallat. Torna-ho a provar."
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "Cerca llibres per títol o autor…"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "S’està cercant…"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "La cerca de llibres no està disponible ara mateix. Pots introduir les dades tu mateix."
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "Massa cerques. Torna-ho a provar d’aquí a "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " s."
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "Audiollibres més populars de la setmana"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "Llibres electrònics més populars de la setmana"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "S’estan carregant els llibres més populars…"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "Popular aquí"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "Tendències a Open Library"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

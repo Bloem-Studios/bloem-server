@@ -2267,6 +2267,222 @@
       "value": "Cancelar solicitação"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "Você já solicitou este livro."
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "ASIN "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " h "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min"
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "Não encontrou? Informe os dados você mesmo"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "Não encontramos um ISBN para este livro. Confira os dados e adicione o ISBN para solicitá-lo."
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "Na biblioteca"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "Solicitado por você"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "Solicitado aqui"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "Digite pelo menos 3 caracteres para pesquisar."
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "Narrado por "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "Nenhum identificador encontrado. A solicitação será feita por título e autor."
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "Nenhum livro encontrado. Tente outras palavras ou informe os dados você mesmo."
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "Abrir"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "Abrir "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "Esse resultado expirou. Escolha o livro de novo na lista atualizada."
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "Não foi possível verificar este livro. Feche e escolha-o novamente."
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "Verificando os identificadores do livro…"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "Resultados"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "Pesquisar"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "A pesquisa falhou. Tente novamente."
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "Pesquisar livros por título ou autor…"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "Pesquisando…"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "A pesquisa de livros está indisponível no momento. Você pode informar os dados você mesmo."
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "Muitas pesquisas. Tente novamente em "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " s."
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "Audiolivros mais populares da semana"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "E-books mais populares da semana"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "Carregando os livros mais populares…"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "Popular aqui"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "Em alta no Open Library"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

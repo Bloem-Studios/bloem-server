@@ -2215,6 +2215,222 @@
       "value": "Annuller anmodning"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "Du har allerede anmodet om denne bog."
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "ASIN "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " t. "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min."
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " min."
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "Kan du ikke finde den? Udfyld oplysningerne selv"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "Vi fandt ikke noget ISBN til denne bog. Tjek oplysningerne, og tilføj ISBN for at anmode om den."
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "I biblioteket"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "Anmodet af dig"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "Anmodet her"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "Skriv mindst 3 tegn for at søge."
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "Indlæst af "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "Ingen identifikator fundet. Anmodningen sendes med titel og forfatter."
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "Ingen bøger fundet. Prøv andre ord, eller udfyld oplysningerne selv."
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "Åbn"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "Åbn "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "Dette resultat er udløbet. Vælg bogen igen på den opdaterede liste."
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "Bogen kunne ikke tjekkes. Luk, og vælg den igen."
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "Tjekker bogens identifikatorer…"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "Resultater"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "Søg"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "Søgningen mislykkedes. Prøv igen."
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "Søg efter bøger på titel eller forfatter…"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "Søger…"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "Bogsøgningen er ikke tilgængelig lige nu. Du kan udfylde oplysningerne selv."
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "For mange søgninger. Prøv igen om "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " s."
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "Ugens mest populære lydbøger"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "Ugens mest populære e-bøger"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "Indlæser populære bøger…"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "Populært her"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "Trender på Open Library"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

@@ -21,7 +21,9 @@ import {
 import { v2, V2ProblemError } from "@/api/v2/request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { adminRequestCoverPath } from "@/api/bloemBookCatalog";
 import { RequestMediaTabs } from "./RequestMediaTabs";
+import { BookCover } from "./requests/BookCover";
 import { BookRequestProgress } from "./BookRequestProgress";
 import { AudiobookAcquisitionPanel } from "./AudiobookAcquisitionPanel";
 import { EbookRequestIntegrationPanel } from "./EbookRequestIntegrationPanel";
@@ -423,9 +425,22 @@ function BookQueue({ ebook }: { ebook: boolean }) {
               return (
                 <li key={row.id} className="space-y-3 p-4">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{row.title}</p>
-                      <p className="text-muted-foreground text-sm">{row.author}</p>
+                    <div className="flex min-w-0 gap-3">
+                      {row.has_cover && (
+                        <BookCover
+                          square={!ebook}
+                          className="w-12"
+                          source={{
+                            kind: "admin",
+                            path: adminRequestCoverPath(ebook, row.id),
+                            context,
+                          }}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-medium">{row.title}</p>
+                        <p className="text-muted-foreground text-sm">{row.author}</p>
+                      </div>
                     </div>
                     <div className="sm:text-end">
                       <p className="text-sm">{bookRequestStateLabel(row, bt)}</p>

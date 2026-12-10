@@ -23,6 +23,8 @@ export interface BookRequest {
   requested_by_profile_id: string;
   library_content_id?: string;
   fulfilment: string;
+  /** True when the request kept the cover of the catalog result it was filed from. */
+  has_cover?: boolean;
   revision: number;
   created_at: string;
   updated_at: string;
@@ -33,6 +35,8 @@ export interface BookRequestInput {
   isbn: string;
   asin: string;
   note: string;
+  /** A result_id from the book catalog; the server then fills the book's fields itself. */
+  catalog_result_id?: string;
 }
 export interface BookRequestCapability {
   available: boolean;

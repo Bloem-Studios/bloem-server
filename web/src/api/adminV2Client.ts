@@ -162,6 +162,30 @@ export async function adminV2Api<T>(
   policy: RequestPolicy = safeMethod(init.method) ? "safe" : "none",
   expectedContext?: AdminRequestContext | null,
 ): Promise<T> {
+  const { response, authority } = await adminV2Send(path, init, policy, expectedContext);
+  const result = await readResponse<T>(response);
+  assertCurrentAuthority(authority);
+  return result;
+}
+
+/** Reads a binary admin response, such as a request's cover image. */
+export async function adminV2Blob(
+  path: string,
+  expectedContext?: AdminRequestContext | null,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const { response, authority } = await adminV2Send(path, { signal }, "safe", expectedContext);
+  const blob = await response.blob();
+  assertCurrentAuthority(authority);
+  return blob;
+}
+
+async function adminV2Send(
+  path: string,
+  init: RequestInit,
+  policy: RequestPolicy,
+  expectedContext?: AdminRequestContext | null,
+): Promise<{ response: Response; authority: AdminRequestAuthority }> {
   const authority = adminRequestAuthority;
   if (
     expectedContext !== undefined &&
@@ -233,9 +257,7 @@ export async function adminV2Api<T>(
     }
     throw error;
   }
-  const result = await readResponse<T>(response);
-  assertCurrentAuthority(authority);
-  return result;
+  return { response, authority };
 }
 
 function safeMethod(method?: string): boolean {

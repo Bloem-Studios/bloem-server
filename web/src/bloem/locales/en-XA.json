@@ -3379,6 +3379,242 @@
       "value": "⟦Çåñçéļ ŕéǫûéšţ~~~~~~~⟧"
     }
   ],
+  "bloem.requests.catalog.alreadyRequested": [
+    {
+      "type": 0,
+      "value": "⟦Ýöû åļŕéåđý ŕéǫûéšţéđ ţĥîš ƀööķ.~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.asinValue": [
+    {
+      "type": 0,
+      "value": "⟦ÅŠÎÑ "
+    },
+    {
+      "type": 1,
+      "value": "asin"
+    },
+    {
+      "type": 0,
+      "value": "~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.durationHours": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "hours"
+    },
+    {
+      "type": 0,
+      "value": " ĥ "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " ɱîñ~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.durationMinutes": [
+    {
+      "type": 0,
+      "value": "⟦"
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": " ɱîñ~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.manualOpen": [
+    {
+      "type": 0,
+      "value": "⟦Çåñ’ţ ƒîñđ îţ? Éñţéŕ ţĥé đéţåîļš ýöûŕšéļƒ~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.manualPrefilled": [
+    {
+      "type": 0,
+      "value": "⟦Ŵé çöûļđñ’ţ ƒîñđ åñ ÎŠƁÑ ƒöŕ ţĥîš ƀööķ. Çĥéçķ ţĥé đéţåîļš åñđ åđđ ţĥé ÎŠƁÑ ţö ŕéǫûéšţ îţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.markInLibrary": [
+    {
+      "type": 0,
+      "value": "⟦Îñ ļîƀŕåŕý~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedByYou": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţéđ ƀý ýöû~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.markRequestedHere": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûéšţéđ ĥéŕé~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.minChars": [
+    {
+      "type": 0,
+      "value": "⟦Ţýþé åţ ļéåšţ 3 çĥåŕåçţéŕš ţö šéåŕçĥ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.narratedBy": [
+    {
+      "type": 0,
+      "value": "⟦Ñåŕŕåţéđ ƀý "
+    },
+    {
+      "type": 1,
+      "value": "narrators"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.noIdentifier": [
+    {
+      "type": 0,
+      "value": "⟦Ñö îđéñţîƒîéŕ ƒöûñđ. Ţĥé ŕéǫûéšţ îš ƒîļéđ ƀý ţîţļé åñđ åûţĥöŕ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.noResults": [
+    {
+      "type": 0,
+      "value": "⟦Ñö ƀööķš ƒöûñđ. Ţŕý đîƒƒéŕéñţ ŵöŕđš, öŕ éñţéŕ ţĥé đéţåîļš ýöûŕšéļƒ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.open": [
+    {
+      "type": 0,
+      "value": "⟦Öþéñ~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.openLabel": [
+    {
+      "type": 0,
+      "value": "⟦Öþéñ "
+    },
+    {
+      "type": 1,
+      "value": "title"
+    },
+    {
+      "type": 0,
+      "value": "~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.pickAgain": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥåţ ŕéšûļţ ĥåš éẋþîŕéđ. Þîçķ ţĥé ƀööķ åĝåîñ ƒŕöɱ ţĥé ŕéƒŕéšĥéđ ļîšţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.resolveFailed": [
+    {
+      "type": 0,
+      "value": "⟦Çöûļđñ’ţ çĥéçķ ţĥîš ƀööķ. Çļöšé åñđ þîçķ îţ åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.resolving": [
+    {
+      "type": 0,
+      "value": "⟦Çĥéçķîñĝ ţĥé ƀööķ’š îđéñţîƒîéŕš…~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.resultsHeading": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéšûļţš~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.searchButton": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.searchFailed": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƒåîļéđ. Ţŕý åĝåîñ.~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.searchLabel": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥ ƀööķš ƀý ţîţļé öŕ åûţĥöŕ…~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.searching": [
+    {
+      "type": 0,
+      "value": "⟦Šéåŕçĥîñĝ…~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.sourcesDown": [
+    {
+      "type": 0,
+      "value": "⟦Ɓööķ šéåŕçĥ îš ûñåṽåîļåƀļé ŕîĝĥţ ñöŵ. Ýöû çåñ éñţéŕ ţĥé đéţåîļš ýöûŕšéļƒ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.tooManySearches": [
+    {
+      "type": 0,
+      "value": "⟦Ţöö ɱåñý šéåŕçĥéš. Ţŕý åĝåîñ îñ "
+    },
+    {
+      "type": 1,
+      "value": "seconds"
+    },
+    {
+      "type": 0,
+      "value": " š.~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.topChartsAudiobook": [
+    {
+      "type": 0,
+      "value": "⟦Ţöþ åûđîöƀööķš ţĥîš ŵééķ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.topChartsEbook": [
+    {
+      "type": 0,
+      "value": "⟦Ţöþ éƀööķš ţĥîš ŵééķ~~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.topLoading": [
+    {
+      "type": 0,
+      "value": "⟦Ļöåđîñĝ ţöþ ƀööķš…~~~~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.topPopular": [
+    {
+      "type": 0,
+      "value": "⟦Þöþûļåŕ ĥéŕé~~~~~~⟧"
+    }
+  ],
+  "bloem.requests.catalog.topTrending": [
+    {
+      "type": 0,
+      "value": "⟦Ţŕéñđîñĝ öñ Öþéñ Ļîƀŕåŕý~~~~~~~~~~~~⟧"
+    }
+  ],
   "bloem.requests.ebook.availabilityCheckFailed": [
     {
       "type": 0,

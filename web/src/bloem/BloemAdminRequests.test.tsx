@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   testIntegration: vi.fn(),
   list: vi.fn(),
   action: vi.fn(),
+  adminCover: vi.fn(),
   active: null as AdminContextSummary | null,
   setActive: (_active: AdminContextSummary | null) => {},
 }));
@@ -60,6 +61,11 @@ vi.mock("@/api/bloemBookRequests", async () => {
       testIntegration: mocks.testIntegration,
     },
   };
+});
+vi.mock("@/api/bloemBookCatalog", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/api/bloemBookCatalog")>("@/api/bloemBookCatalog");
+  return { ...actual, fetchAdminCoverBlob: mocks.adminCover };
 });
 import { AdminContextProvider } from "@/contexts/AdminContextProvider";
 import BloemAdminRequests from "./BloemAdminRequests";
@@ -124,6 +130,7 @@ beforeEach(() => {
   mocks.active = org("a");
   setAccessToken("account-a");
   activateAdminV2Context("admin-a", "organization:a");
+  mocks.adminCover.mockReset().mockRejectedValue(new Error("no cover in tests"));
   mocks.list.mockReset().mockResolvedValue({ requests: [] });
   mocks.action.mockReset().mockResolvedValue({});
   mocks.ebookList.mockReset().mockResolvedValue({ requests: [] });
@@ -150,6 +157,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("organization ebook queue", () => {
+  it("loads covers only for queue rows that kept one", async () => {
+    const withCover = { ...request("Covered"), has_cover: true };
+    mocks.list.mockResolvedValue({ requests: [withCover, request("Plain")] });
+    open();
+    await screen.findByText("Covered");
+    await waitFor(() => expect(mocks.adminCover).toHaveBeenCalledTimes(1));
+    expect(mocks.adminCover.mock.calls[0]?.[0]).toBe("/organization/book-requests/Covered/cover");
+  });
   it("opens default ebook setup from platform context without an organization queue", async () => {
     mocks.ebookSupported = true;
     mocks.active = {

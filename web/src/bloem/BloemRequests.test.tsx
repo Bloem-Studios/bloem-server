@@ -9,6 +9,11 @@ import { setAccessToken, setProfileId, setProfileToken } from "@/api/client";
 const mocks = vi.hoisted(() => ({
   supported: true,
   ebookSupported: false,
+  catalogSupported: false,
+  catalogSearch: vi.fn(),
+  catalogTop: vi.fn(),
+  catalogResolve: vi.fn(),
+  cover: vi.fn(),
   ebookCapability: vi.fn(),
   ebookMine: vi.fn(),
   ebookCreate: vi.fn(),
@@ -39,9 +44,23 @@ vi.mock("@/api/bloemClient", () => ({
     feature_tokens: [
       ...(mocks.supported ? ["audiobook_requests_v1"] : []),
       ...(mocks.ebookSupported ? ["ebook_requests_v1"] : []),
+      ...(mocks.catalogSupported ? ["book_catalog_search_v1"] : []),
     ],
   }),
 }));
+vi.mock("@/api/bloemBookCatalog", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/api/bloemBookCatalog")>("@/api/bloemBookCatalog");
+  return {
+    ...actual,
+    bookCatalogApi: {
+      search: mocks.catalogSearch,
+      top: mocks.catalogTop,
+      resolve: mocks.catalogResolve,
+    },
+    fetchCoverBlob: mocks.cover,
+  };
+});
 vi.mock("@/api/bloemBookRequests", async () => {
   const actual =
     await vi.importActual<typeof import("@/api/bloemBookRequests")>("@/api/bloemBookRequests");
@@ -115,6 +134,11 @@ function open(url?: string) {
 beforeEach(() => {
   mocks.supported = true;
   mocks.ebookSupported = false;
+  mocks.catalogSupported = false;
+  mocks.catalogSearch.mockReset().mockResolvedValue({ results: [], sources_failed: false });
+  mocks.catalogTop.mockReset().mockResolvedValue({ sections: [] });
+  mocks.catalogResolve.mockReset();
+  mocks.cover.mockReset().mockRejectedValue(new Error("no cover in tests"));
   mocks.auth = { user: { id: 1 }, profile: { id: "viewer" } };
   setAccessToken("account-a");
   setProfileId("viewer");
@@ -454,5 +478,86 @@ describe("audiobook Requests hub", () => {
     });
     await screen.findByText("Completed book");
     expect(screen.queryByText("Auto-refreshing")).not.toBeInTheDocument();
+  });
+});
+
+describe("search-first request pages", () => {
+  const ebookResult = {
+    result_id: "r1",
+    kind: "ebook",
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    marks: { in_library: false, requested_by_you: false, requested_here: false },
+  };
+
+  it("keeps the plain form when the server does not advertise the catalog", async () => {
+    open();
+    expect(await screen.findByRole("textbox", { name: "Title" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(mocks.catalogTop).not.toHaveBeenCalled();
+  });
+
+  it("shows search first and the manual form behind the link", async () => {
+    mocks.catalogSupported = true;
+    open();
+    expect(await screen.findByRole("searchbox")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
+    expect(screen.getByText(/0 of 10 requests left|10 of 10 requests left/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Can’t find it/ }));
+    expect(await screen.findByRole("textbox", { name: "Title" })).toBeInTheDocument();
+  });
+
+  it("shows no search box to a profile that cannot file ebook requests", async () => {
+    mocks.catalogSupported = true;
+    mocks.ebookSupported = true;
+    mocks.ebookCapability.mockResolvedValue({ ...policy, can_request: false });
+    open("/requests?kind=ebook");
+    await screen.findByText(/unavailable/i);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(mocks.catalogTop).not.toHaveBeenCalled();
+  });
+
+  it("opens the manual form with title and author when an ebook result has no ISBN", async () => {
+    mocks.catalogSupported = true;
+    mocks.ebookSupported = true;
+    mocks.catalogSearch.mockResolvedValue({ results: [ebookResult], sources_failed: false });
+    mocks.catalogResolve.mockResolvedValue(ebookResult);
+    open("/requests?kind=ebook");
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "dune" } });
+    fireEvent.submit(screen.getByRole("search"));
+    fireEvent.click(await screen.findByRole("button", { name: /Dune/ }));
+    expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("Dune");
+    expect(screen.getByRole("textbox", { name: "Author (optional)" })).toHaveValue("Frank Herbert");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("files an ebook picked from search with its catalog_result_id", async () => {
+    mocks.catalogSupported = true;
+    mocks.ebookSupported = true;
+    mocks.catalogSearch.mockResolvedValue({ results: [ebookResult], sources_failed: false });
+    mocks.catalogResolve.mockResolvedValue({ ...ebookResult, isbn: "9780441172719" });
+    open("/requests?kind=ebook");
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "dune" } });
+    fireEvent.submit(screen.getByRole("search"));
+    fireEvent.click(await screen.findByRole("button", { name: /Dune/ }));
+    await screen.findByText("ISBN 9780441172719");
+    fireEvent.click(screen.getByRole("button", { name: "Request ebook" }));
+    await waitFor(() =>
+      expect(mocks.ebookCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ catalog_result_id: "r1", isbn: "9780441172719" }),
+        expect.any(String),
+        expect.objectContaining({ profileId: "viewer" }),
+      ),
+    );
+  });
+
+  it("loads the cover of My requests rows that kept one", async () => {
+    mocks.mine.mockResolvedValue({
+      requests: [request("With cover", { has_cover: true }), request("Without cover")],
+    });
+    open();
+    await screen.findByText("With cover");
+    await waitFor(() => expect(mocks.cover).toHaveBeenCalledTimes(1));
+    expect(mocks.cover.mock.calls[0]?.[0]).toBe("/api/bloem/v2/book-requests/With%20cover/cover");
   });
 });

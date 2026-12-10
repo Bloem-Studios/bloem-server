@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -23,6 +23,9 @@ import { randomUUID } from "@/lib/uuid";
 import { RequestMediaTabs } from "./RequestMediaTabs";
 import { BookRequestProgress } from "./BookRequestProgress";
 import { AccountPlanSummaryCard } from "./AccountPlanSummaryCard";
+import { BOOK_CATALOG_FEATURE, requestCoverUrl } from "@/api/bloemBookCatalog";
+import { BookCatalogSearch } from "./requests/BookCatalogSearch";
+import { BookCover } from "./requests/BookCover";
 
 export default function BloemRequests() {
   const bt = useBloemT();
@@ -37,6 +40,8 @@ export default function BloemRequests() {
   const audioSupported =
     capabilities.data?.feature_tokens.includes("audiobook_requests_v1") ?? false;
   const ebookSupported = capabilities.data?.feature_tokens.includes("ebook_requests_v1") ?? false;
+  const catalogSupported =
+    capabilities.data?.feature_tokens.includes(BOOK_CATALOG_FEATURE) ?? false;
   const ebook = params.get("kind") === "ebook";
   const audio = params.get("kind") === "audiobook";
   return (
@@ -60,6 +65,7 @@ export default function BloemRequests() {
         <BookRequests
           ebook={ebook}
           otherSupported={ebook ? audioSupported : ebookSupported}
+          catalogSupported={catalogSupported}
           key={JSON.stringify([
             ebook,
             user?.id,
@@ -126,7 +132,15 @@ function hasInFlightRequests(rows: readonly BookRequest[] | undefined): boolean 
   );
 }
 
-function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupported: boolean }) {
+function BookRequests({
+  ebook,
+  otherSupported,
+  catalogSupported,
+}: {
+  ebook: boolean;
+  otherSupported: boolean;
+  catalogSupported: boolean;
+}) {
   const bt = useBloemT();
   const api = ebook ? ebookRequestsApi : bookRequestsApi;
   const cache = ebook ? "bloem-ebook-requests" : "bloem-book-requests";
@@ -161,6 +175,10 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
   const [search, setSearch] = useState("");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  // With the catalog on, the manual form sits behind "Can't find it?".
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualNotice, setManualNotice] = useState(false);
+  const [focusTitle, setFocusTitle] = useState(false);
   const key = useRef<{ input: string; key: string; companionKey: string } | null>(null);
   const canRequestCompanion = otherSupported && (ebook || input.isbn.trim().length > 0);
   const create = useMutation({
@@ -243,9 +261,40 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
   const policy = capability.data;
   const filingEnabled = policy?.available && policy.enabled && policy.can_request;
   const canRequest = filingEnabled && (policy.unlimited || policy.remaining > 0);
+  const policyLine = policy && filingEnabled && (
+    <p className="text-muted-foreground text-sm sm:col-span-2">
+      {policy.unlimited
+        ? bt("bloem.requests.policy.unlimited", {
+            approval: policy.auto_approve ? "automatic" : "review",
+          })
+        : bt("bloem.requests.policy.limited", {
+            remaining: policy.remaining,
+            limit: policy.limit,
+            days: policy.window_days,
+            approval: policy.auto_approve ? "automatic" : "review",
+          })}
+    </p>
+  );
   const loadedRequests = mine.data?.requests ?? [];
   const hasInFlight = hasInFlightRequests(loadedRequests);
   const filteredRequests = loadedRequests.filter((row) => matchesUserFilter(row, filter, search));
+  const catalogOn = catalogSupported && !!filingEnabled;
+  const showForm = !!filingEnabled && (!catalogOn || manualOpen);
+  useEffect(() => {
+    if (!focusTitle || !titleInputRef.current) return;
+    titleInputRef.current.focus();
+    titleInputRef.current.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    setFocusTitle(false);
+  }, [focusTitle, showForm]);
+  const openManual = (prefill?: { title: string; author: string }) => {
+    if (prefill) {
+      setInput({ ...emptyInput, title: prefill.title, author: prefill.author });
+      key.current = null;
+    }
+    setManualNotice(!!prefill);
+    setManualOpen(true);
+    setFocusTitle(true);
+  };
   const handleEditAndResubmit = (row: BookRequest) => {
     setInput({
       title: row.title,
@@ -255,8 +304,9 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
       note: row.note ?? "",
     });
     key.current = null;
-    titleInputRef.current?.focus();
-    titleInputRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    setManualNotice(false);
+    setManualOpen(true);
+    setFocusTitle(true);
   };
   const handleCopyOpdsUrl = async () => {
     const url = `${window.location.origin}/api/bloem/v2/opds`;
@@ -311,7 +361,19 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
               )}
         </p>
       )}
-      {filingEnabled && policy && (
+      {catalogOn && policyLine}
+      {catalogOn && (
+        <BookCatalogSearch
+          ebook={ebook}
+          otherSupported={otherSupported}
+          canRequest={!!canRequest}
+          cache={cache}
+          scope={scope}
+          onManual={() => openManual()}
+          onNeedsManual={(prefill) => openManual(prefill)}
+        />
+      )}
+      {showForm && policy && (
         <form
           className="grid gap-4 rounded-xl border p-5 sm:grid-cols-2"
           onSubmit={(event) => {
@@ -319,18 +381,12 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
             if (canRequest && (!ebook || input.isbn.trim())) create.mutate();
           }}
         >
-          <p className="text-muted-foreground text-sm sm:col-span-2">
-            {policy.unlimited
-              ? bt("bloem.requests.policy.unlimited", {
-                  approval: policy.auto_approve ? "automatic" : "review",
-                })
-              : bt("bloem.requests.policy.limited", {
-                  remaining: policy.remaining,
-                  limit: policy.limit,
-                  days: policy.window_days,
-                  approval: policy.auto_approve ? "automatic" : "review",
-                })}
-          </p>
+          {manualNotice && (
+            <p role="status" className="text-sm sm:col-span-2">
+              {bt("bloem.requests.catalog.manualPrefilled")}
+            </p>
+          )}
+          {!catalogOn && policyLine}
           {[
             { key: "title", label: bt("bloem.requests.field.title"), required: true, max: 500 },
             {
@@ -485,7 +541,14 @@ function BookRequests({ ebook, otherSupported }: { ebook: boolean; otherSupporte
           const hint = bookRequestStateHint(row, bt);
           return (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
-              <div className="min-w-0 space-y-1">
+              {row.has_cover && (
+                <BookCover
+                  square={!ebook}
+                  className="w-12"
+                  source={{ kind: "profile", url: requestCoverUrl(ebook, row.id) }}
+                />
+              )}
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-medium">{row.title}</p>
                 <p className="text-muted-foreground text-sm">{row.author}</p>
                 {ebook && row.isbn && (
