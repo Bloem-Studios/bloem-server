@@ -86,7 +86,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)"
@@ -108,7 +108,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -131,7 +131,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -154,7 +154,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -182,7 +182,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -211,7 +211,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -240,7 +240,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -269,7 +269,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -299,7 +299,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -329,7 +329,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -357,7 +357,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -384,7 +384,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -407,7 +407,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -431,7 +431,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -454,7 +454,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -479,7 +479,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -504,7 +504,7 @@
         "apimw.Metrics",
         "handlers.RefuseNativeSiloSourceGrants(deps.NodeKeyRegistry, deps.SourceGrants) [when deps.SourceGrants != nil]",
         "deps.NativeNodeSources.SourceBytesMiddleware(deps.NodeKeyRegistry)",
-        "httpstream.CompressWithExclusions(skipNativeMediaCompression, apiv2.IdentityEncoded)",
+        "httpstream.CompressWithExclusions(skipNativeMediaCompression, skipNativeResponseCompression, nativeCompressibleTypes...)",
         "skipGuestLogging(activitylog.NewMiddleware(guestFreeActivity(deps.ActivityLogWriter, bloemPreviewReaderSource(deps)), deps.NodeID, deps.LogStreamHub)) [when deps.ActivityLogWriter != nil]",
         "apimw.Recoverer",
         "apimw.ProvideActingAdmin(actingAdmin)",
@@ -527,7 +527,8 @@
         "clientip.Middleware(s.clientIP) [when s.clientIP != nil]",
         "netaccess.Middleware(s.ingressTokens) [when s.ingressTokens != nil]",
         "cors.Handler(cors.Options{ AllowedOrigins: []string{\"*\"}, AllowedMethods: []string{\"GET\", \"HEAD\", \"OPTIONS\"}, AllowedHeaders: []string{ \"Accept\", \"Authorization\", \"Content-Type\", proxyRangeHeader, \"X-Silo-Device-Name\", \"X-Silo-Device-Platform\", \"X-Silo-Client-Family\", \"X-Profile-Token\", \"X-Silo-Device-Id\", \"X-Silo-Client\", \"X-Silo-Client-Version\", \"X-Profile-Id\", \"X-Silo-Client-Build\", \"X-Silo-Client-Channel\", \"If-Match\", \"If-Modified-Since\", \"If-None-Match\", \"If-Range\", \"If-Unmodified-Since\", }, ExposedHeaders: []string{ \"Accept-Ranges\", \"Content-Encoding\", \"Content-Length\", \"Content-Range\", \"ETag\", \"Last-Modified\", \"Retry-After\", }, MaxAge: 86400, })",
-        "s.meterEgress"
+        "s.meterEgress",
+        "httpstream.CompressWithExclusions(skipProxyMediaCompression, playback.KeepSubtitleLength, proxyCompressibleTypes...)"
       ]
     },
     {
@@ -536,12 +537,20 @@
         "clientip.Middleware(s.clientIP) [when s.clientIP != nil]",
         "netaccess.Middleware(s.ingressTokens) [when s.ingressTokens != nil]",
         "cors.Handler(cors.Options{ AllowedOrigins: []string{\"*\"}, AllowedMethods: []string{\"GET\", \"HEAD\", \"OPTIONS\"}, AllowedHeaders: []string{ \"Accept\", \"Authorization\", \"Content-Type\", proxyRangeHeader, \"X-Silo-Device-Name\", \"X-Silo-Device-Platform\", \"X-Silo-Client-Family\", \"X-Profile-Token\", \"X-Silo-Device-Id\", \"X-Silo-Client\", \"X-Silo-Client-Version\", \"X-Profile-Id\", \"X-Silo-Client-Build\", \"X-Silo-Client-Channel\", \"If-Match\", \"If-Modified-Since\", \"If-None-Match\", \"If-Range\", \"If-Unmodified-Since\", }, ExposedHeaders: []string{ \"Accept-Ranges\", \"Content-Encoding\", \"Content-Length\", \"Content-Range\", \"ETag\", \"Last-Modified\", \"Retry-After\", }, MaxAge: 86400, })",
-        "s.requireBearer"
+        "s.requireBearer",
+        "httpstream.CompressExcept(nil)"
       ]
     },
     {
       "id": 21,
       "middleware": [
+        "httpstream.CompressExcept(skipTranscodeNodeMediaCompression)"
+      ]
+    },
+    {
+      "id": 22,
+      "middleware": [
+        "httpstream.CompressExcept(skipTranscodeNodeMediaCompression)",
         "s.requireBearer"
       ]
     }
@@ -22337,7 +22346,7 @@
       "handler_expr": "s.handleForceReload",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22364,7 +22373,7 @@
       "handler_expr": "s.handleReloadConfig",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22391,7 +22400,7 @@
       "handler_expr": "s.handleReprobeCapabilities",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22418,7 +22427,7 @@
       "handler_expr": "s.handleHealth",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 0,
+      "middleware_chain": 21,
       "auth_class": "public",
       "auth_traits": [],
       "conditions": [],
@@ -22443,7 +22452,7 @@
       "handler_expr": "s.handleChapterThumbnailExtract",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22470,7 +22479,7 @@
       "handler_expr": "s.handleListDownloadArtifacts",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22497,7 +22506,7 @@
       "handler_expr": "s.handleDeleteDownloadArtifact",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22524,7 +22533,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodGet, \"/downloads/artifacts/{artifact_id}\", s.handleDownloadArtifact)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22551,7 +22560,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodHead, \"/downloads/artifacts/{artifact_id}\", s.handleDownloadArtifact)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22578,7 +22587,7 @@
       "handler_expr": "s.handleDownloadPrepare",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22605,7 +22614,7 @@
       "handler_expr": "s.handleDownloadPrepareProgress",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22632,7 +22641,7 @@
       "handler_expr": "s.handleHWCapabilities",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22659,7 +22668,7 @@
       "handler_expr": "s.handleIdentify",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22686,7 +22695,7 @@
       "handler_expr": "s.handleMediaSample",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22713,7 +22722,7 @@
       "handler_expr": "promhttp.Handler()",
       "handler_kind": "expression",
       "handler_resolved": false,
-      "middleware_chain": 0,
+      "middleware_chain": 21,
       "auth_class": "public",
       "auth_traits": [],
       "conditions": [],
@@ -22738,7 +22747,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodGet, \"/remux/{session_id}\", s.handleRemux)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22765,7 +22774,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodHead, \"/remux/{session_id}\", s.handleRemux)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22792,7 +22801,7 @@
       "handler_expr": "s.handleStatus",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22819,7 +22828,7 @@
       "handler_expr": "s.handleStart",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22846,7 +22855,7 @@
       "handler_expr": "s.handleStop",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22873,7 +22882,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodGet, \"/transcode/{session_id}/master.m3u8\", s.handleManifest)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22900,7 +22909,7 @@
       "handler_expr": "s.handleOutputBound",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22927,7 +22936,7 @@
       "handler_expr": "observeNode(s.telemetry, http.MethodGet, \"/transcode/{session_id}/segment/{name}\", s.handleSegment)",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22954,7 +22963,7 @@
       "handler_expr": "s.handleSegmentDownloaded",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"
@@ -22981,7 +22990,7 @@
       "handler_expr": "s.handleTrickplayExtract",
       "handler_kind": "method",
       "handler_resolved": true,
-      "middleware_chain": 21,
+      "middleware_chain": 22,
       "auth_class": "node_bearer",
       "auth_traits": [
         "node_bearer"

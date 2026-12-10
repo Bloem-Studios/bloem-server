@@ -5,8 +5,11 @@ import {
   observeSessionProgress,
   captureSessionProgress,
 } from "../session-mutations";
-import { playbackSessionEndReason, type PlaybackSessionEndReason } from "../player-fetch";
-import { PlayerFetchError } from "../player-fetch"; // Bloem: the 404 stop below
+import {
+  isPlaybackSessionNotFound,
+  playbackSessionEndReason,
+  type PlaybackSessionEndReason,
+} from "../player-fetch";
 import { toMediaTime } from "../utils/mediaTimeline";
 
 /**
@@ -24,17 +27,28 @@ import { toMediaTime } from "../utils/mediaTimeline";
  * `onSessionEnded` runs, with the reason, when a report learns the server
  * ended the session for good: an administrator stopped it while the player
  * was unreachable, or it stayed paused too long.
+ *
+ * `onSessionLost` runs, with the session's id, when a periodic or pause report
+ * learns the server no longer has the session (404 `not_found`, for example
+ * after it expired while the player could not reach the server). The player
+ * starts a new session at the same position instead of reporting into one
+ * that is gone.
  */
 export function useWatchProgress(
   sessionId: string | null,
   videoRef: React.RefObject<HTMLVideoElement | null>,
   streamOriginRef?: React.RefObject<number>,
   onSessionEnded?: (reason: PlaybackSessionEndReason) => void,
+  onSessionLost?: (sessionId: string) => void,
 ) {
   const onSessionEndedRef = useRef(onSessionEnded);
   useEffect(() => {
     onSessionEndedRef.current = onSessionEnded;
   }, [onSessionEnded]);
+  const onSessionLostRef = useRef(onSessionLost);
+  useEffect(() => {
+    onSessionLostRef.current = onSessionLost;
+  }, [onSessionLost]);
   const config = usePlayerConfig();
   const configRef = useRef(config);
   configRef.current = config;
@@ -125,20 +139,10 @@ export function useWatchProgress(
     const report = () => {
       reportProgress().catch((error: unknown) => {
         // Best effort — don't disrupt playback on progress report failure,
-        // unless the server says the session is over.
-        if (active) reportSessionEnd(error);
-        // The server no longer has the session (a stopped session is purged
-        // once it expires): stop reporting for it, as stopping does for the
-        // same answer. Playback itself is left alone.
-        if (
-          active &&
-          error instanceof PlayerFetchError &&
-          error.status === 404 &&
-          intervalRef.current
-        ) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        }
+        // unless the server says the session is over or no longer has it.
+        if (!active) return;
+        if (isPlaybackSessionNotFound(error)) onSessionLostRef.current?.(sessionId);
+        else reportSessionEnd(error);
       });
     };
     intervalRef.current = setInterval(report, 10_000);
