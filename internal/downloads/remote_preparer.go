@@ -839,6 +839,7 @@ func (p *NodeAwarePreparer) ResolveArtifact(ctx context.Context, artifact *Artif
 				if configured.Enabled {
 					return nil
 				}
+				return fmt.Errorf("%w: %w", ErrArtifactOriginDisabled, ErrArtifactOriginRemoved)
 			case err != nil && !errors.Is(err, nodepool.ErrNodeNotFound):
 				return fmt.Errorf("looking up artifact origin node: %w", err)
 			}

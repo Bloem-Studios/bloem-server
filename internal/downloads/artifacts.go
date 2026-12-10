@@ -765,6 +765,12 @@ func (m *ArtifactManager) recoverReadyArtifacts(ctx context.Context) {
 func (m *ArtifactManager) probeRemoteArtifactGroup(ctx context.Context, lifecycle remoteArtifactLifecycle, artifacts []*Artifact) {
 	for _, a := range artifacts {
 		if err := m.resolveRemoteArtifact(ctx, lifecycle, a); err != nil {
+			if errors.Is(err, ErrArtifactOriginDisabled) {
+				// A disabled node keeps its files, and every artifact in this
+				// batch shares the node. Retiring them would re-encode files
+				// that are usable again as soon as the node is re-enabled.
+				return
+			}
 			if errors.Is(err, ErrArtifactOriginRemoved) {
 				m.requeueRemoteArtifact(ctx, a, "origin node removed")
 				continue
@@ -778,6 +784,8 @@ func (m *ArtifactManager) probeRemoteArtifactGroup(ctx context.Context, lifecycl
 		}
 		result, err := lifecycle.StatArtifact(ctx, a)
 		switch {
+		case errors.Is(err, ErrArtifactOriginDisabled):
+			return
 		case errors.Is(err, ErrArtifactOriginRemoved):
 			m.requeueRemoteArtifact(ctx, a, "origin node removed")
 		case errors.Is(err, downloadprepare.ErrArtifactNotFound):

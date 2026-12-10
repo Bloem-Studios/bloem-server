@@ -93,6 +93,12 @@ var (
 	// ErrArtifactOriginRemoved means a durable remote locator points at a node
 	// no longer present in the enabled transcode pool.
 	ErrArtifactOriginRemoved = errors.New("download artifact origin node was removed")
+	// ErrArtifactOriginDisabled means the locator's node is still configured
+	// but disabled. Errors carrying it also match ErrArtifactOriginRemoved, so
+	// a request for the file prepares it again on an enabled node. The
+	// background check leaves the file alone: re-enabling the node makes it
+	// usable again.
+	ErrArtifactOriginDisabled = errors.New("download artifact origin node is disabled")
 	// ErrQualityUnavailable means the requested quality is valid and permitted in
 	// principle but cannot be fulfilled by the current server wiring.
 	ErrQualityUnavailable = errors.New("requested download quality is not available")
