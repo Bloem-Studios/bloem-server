@@ -2681,6 +2681,7 @@ export type BloemMessageKey =
   | "bloem.requests.catalog.searchFailed"
   | "bloem.requests.catalog.searchLabel"
   | "bloem.requests.catalog.searching"
+  | "bloem.requests.catalog.showMore"
   | "bloem.requests.catalog.sourcesDown"
   | "bloem.requests.catalog.tooManySearches"
   | "bloem.requests.catalog.topChartsAudiobook"

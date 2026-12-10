@@ -89,6 +89,7 @@
   "bloem.requests.catalog.tooManySearches": "Çok fazla arama yapıldı. {seconds} sn sonra tekrar deneyin.",
   "bloem.requests.catalog.searchFailed": "Arama başarısız oldu. Tekrar deneyin.",
   "bloem.requests.catalog.resultsHeading": "Sonuçlar",
+  "bloem.requests.catalog.showMore": "Daha fazla göster",
   "bloem.requests.catalog.topChartsEbook": "Bu haftanın en popüler e-kitapları",
   "bloem.requests.catalog.topChartsAudiobook": "Bu haftanın en popüler sesli kitapları",
   "bloem.requests.catalog.topTrending": "Open Library’de öne çıkanlar",

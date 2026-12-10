@@ -2401,6 +2401,12 @@
       "value": "Otsimine…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Näita rohkem"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

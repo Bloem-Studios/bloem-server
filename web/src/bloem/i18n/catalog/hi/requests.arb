@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "बहुत ज़्यादा खोजें हो गईं। {seconds} सेकंड बाद फिर कोशिश करें।",
   "bloem.requests.catalog.searchFailed": "खोज विफल रही। फिर कोशिश करें।",
   "bloem.requests.catalog.resultsHeading": "परिणाम",
+  "bloem.requests.catalog.showMore": "और दिखाएँ",
   "bloem.requests.catalog.topChartsEbook": "इस सप्ताह की लोकप्रिय ई-बुक",
   "bloem.requests.catalog.topChartsAudiobook": "इस सप्ताह की लोकप्रिय ऑडियोबुक",
   "bloem.requests.catalog.topTrending": "Open Library पर ट्रेंडिंग",

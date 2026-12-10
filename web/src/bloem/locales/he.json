@@ -2381,6 +2381,12 @@
       "value": "מחפש…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "הצגת עוד"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

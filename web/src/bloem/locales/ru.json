@@ -2497,6 +2497,12 @@
       "value": "Идёт поиск…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Показать ещё"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

@@ -2497,6 +2497,12 @@
       "value": "Ieškoma…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Rodyti daugiau"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

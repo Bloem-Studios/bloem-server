@@ -11,7 +11,7 @@ import (
 const (
 	appleSearchBase = "https://itunes.apple.com"
 	appleChartsBase = "https://rss.marketingtools.apple.com"
-	appleSearchMax  = 20
+	appleSearchMax  = 100
 )
 
 // Apple searches Apple Books and Apple audiobooks and reads their charts.
@@ -81,9 +81,7 @@ func (a *Apple) Search(ctx context.Context, kind Kind, q, country string) ([]Boo
 			SourceID:     strconv.FormatInt(id, 10),
 			TypoTolerant: true,
 		}
-		if r.ArtistName != "" {
-			b.Authors = []string{r.ArtistName}
-		}
+		b.Authors = appleAuthors(r.ArtistName)
 		out = append(out, b)
 	}
 	return out, nil
@@ -132,12 +130,21 @@ func (a *Apple) Top(ctx context.Context, kind Kind, country string, limit int) (
 			Source:   "apple",
 			SourceID: r.ID,
 		}
-		if r.ArtistName != "" {
-			b.Authors = []string{r.ArtistName}
-		}
+		b.Authors = appleAuthors(r.ArtistName)
 		out = append(out, b)
 	}
 	return out, nil
+}
+
+// appleAuthors splits Apple's artist name, which joins co-authors with " & ".
+func appleAuthors(artist string) []string {
+	var out []string
+	for _, a := range strings.Split(artist, " & ") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func appleCountry(c string) string {

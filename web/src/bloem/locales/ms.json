@@ -2349,6 +2349,12 @@
       "value": "Mencari…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Tunjukkan lagi"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

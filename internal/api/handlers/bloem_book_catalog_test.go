@@ -26,12 +26,13 @@ type browserStub struct {
 	cover    string
 	kind     bookcatalog.Kind
 	query    string
+	page     int
 	calls    int
 }
 
-func (b *browserStub) Search(_ context.Context, v bookcatalog.Viewer, kind bookcatalog.Kind, q string) (bookcatalog.SearchResponse, error) {
+func (b *browserStub) Search(_ context.Context, v bookcatalog.Viewer, kind bookcatalog.Kind, q string, page int) (bookcatalog.SearchResponse, error) {
 	b.calls++
-	b.viewer, b.kind, b.query = v, kind, q
+	b.viewer, b.kind, b.query, b.page = v, kind, q, page
 	return b.search, b.err
 }
 
@@ -124,6 +125,9 @@ func TestSearchKindAndQueryValidation(t *testing.T) {
 		"movie kind":   "/book-catalog/search?kind=movie&q=mistborn",
 		"missing kind": "/book-catalog/search?q=mistborn",
 		"long query":   "/book-catalog/search?kind=audiobook&q=" + long,
+		"page 0":       "/book-catalog/search?kind=audiobook&q=mistborn&page=0",
+		"page 7":       "/book-catalog/search?kind=audiobook&q=mistborn&page=7",
+		"page word":    "/book-catalog/search?kind=audiobook&q=mistborn&page=two",
 		"top bad kind": "/book-catalog/top?kind=movie",
 	} {
 		if w := catalogGet(router, ctx, "GET", target, ""); w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_request") {
@@ -137,6 +141,12 @@ func TestSearchKindAndQueryValidation(t *testing.T) {
 	w := catalogGet(router, ctx, "GET", "/book-catalog/search?kind=audiobook&q="+strings.Repeat("a", 200), "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"results":[]`) {
 		t.Fatalf("200-character query: %d %s", w.Code, w.Body.String())
+	}
+	if b.page != 1 {
+		t.Fatalf("page without a page parameter = %d, want 1", b.page)
+	}
+	if w := catalogGet(router, ctx, "GET", "/book-catalog/search?kind=audiobook&q=mistborn&page=6", ""); w.Code != 200 || b.page != 6 {
+		t.Fatalf("page 6: %d page=%d", w.Code, b.page)
 	}
 	if b.kind != bookcatalog.KindAudiobook || b.viewer.UserID != 7 || b.viewer.ProfileID != "viewer" || b.viewer.OrganizationID != org || !b.viewer.Scope.ProfileVerified {
 		t.Fatalf("viewer or kind not passed: %+v %s", b.viewer, b.kind)

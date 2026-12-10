@@ -1,16 +1,22 @@
 package bookcatalog
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 )
 
-// NormalizeTitle reduces a title to a comparison form: subtitle cut at the
-// first ":" or " - ", accents and punctuation dropped, lower-cased, a leading
-// "the", "a" or "an" removed.
+// unabridged matches a trailing "(Unabridged)" or "[Unabridged]" that Apple
+// adds to audiobook titles.
+var unabridged = regexp.MustCompile(`(?i)\s*[(\[]\s*unabridged\s*[)\]]\s*$`)
+
+// NormalizeTitle reduces a title to a comparison form: a trailing
+// "(Unabridged)" dropped, subtitle cut at the first ":" or " - ", accents and
+// punctuation dropped, lower-cased, a leading "the", "a" or "an" removed.
 func NormalizeTitle(s string) string {
+	s = unabridged.ReplaceAllString(s, "")
 	if i := strings.Index(s, ":"); i >= 0 {
 		s = s[:i]
 	}

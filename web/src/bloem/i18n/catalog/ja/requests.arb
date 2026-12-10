@@ -89,6 +89,7 @@
   "bloem.requests.catalog.tooManySearches": "検索回数が多すぎます。{seconds}秒後にもう一度お試しください。",
   "bloem.requests.catalog.searchFailed": "検索に失敗しました。もう一度お試しください。",
   "bloem.requests.catalog.resultsHeading": "検索結果",
+  "bloem.requests.catalog.showMore": "さらに表示",
   "bloem.requests.catalog.topChartsEbook": "今週の人気電子書籍",
   "bloem.requests.catalog.topChartsAudiobook": "今週の人気オーディオブック",
   "bloem.requests.catalog.topTrending": "Open Libraryで話題",

@@ -141,18 +141,26 @@ behind **Can't find it? Enter the details yourself**.
   [audiobook requests](bloem-audiobook-requests.md#search-and-top-books). The
   rules that hold for both lanes:
   - *Sources.* Search asks two sources at once (ebooks: Apple Books and Open
-    Library; audiobooks: Audible and Apple). Each source has a 4-second budget;
-    a failing source is skipped, logged and not cached, and never fails the
-    search. A chart or trending source that fails is not asked again for a
-    minute. Merging drops duplicates by normalized title and author, keeps the
-    richest copy and puts typo-tolerant matches first, up to 20 results. A query
-    under 3 characters returns no results and calls no source.
+    Library; audiobooks: Audible and Apple), for up to 100 results from Apple
+    and 50 from the others. Each source has a 4-second budget; a failing source
+    is skipped and logged and never fails the search, and a list missing its
+    results is cached for a minute only. A chart or trending source that fails
+    is not asked again for a minute. Merging takes the sources' results in
+    turns by rank, drops duplicates by normalized title (a trailing
+    "(Unabridged)" ignored) and first author, and keeps the richest copy, up to
+    120 results. Ranking then puts first the books whose title is the query,
+    then those with every query word in the title or authors, then some, then
+    none. A word matches exactly, as the start of a word when it is the
+    query's last, or with one typo (two in words of eight letters or more).
+    Search answers 20 results a page (`page` 1 to 6, `has_more`), all from the
+    one cached list; the web page's Show more button loads the next page. A
+    query under 3 characters returns no results and calls no source.
   - *Cache and rate limits.* Search results are cached for 10 minutes per kind,
     query and country, charts and trending for 6 hours, Popular here for 15
     minutes per user, profile and policy revision. The cache is Redis when
     present and in-process otherwise. Each account may search 30 times a minute;
-    beyond that the route answers `429` with `Retry-After`. Cache hits count;
-    only queries under 3 characters skip the count. Resolving has its own
+    beyond that the route answers `429` with `Retry-After`. Cache hits and
+    later pages count; only queries under 3 characters skip the count. Resolving has its own
     budget of 60 a minute per account, counted only when a resolve asks the
     sources (see below), with the same `429`.
   - *Settings.* `bloem.book_catalog.enabled` (default on) and

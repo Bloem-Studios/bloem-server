@@ -17,12 +17,17 @@ import (
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
 )
 
-const maxBookCatalogQueryLength = 200
+const (
+	maxBookCatalogQueryLength = 200
+	// maxBookCatalogPage is the last page a search answers; the service
+	// keeps at most 120 results, 20 a page.
+	maxBookCatalogPage = 6
+)
 
 // BookCatalogBrowser is what the catalog routes need from bookcatalog.Service.
 type BookCatalogBrowser interface {
 	BookCatalog
-	Search(ctx context.Context, v bookcatalog.Viewer, kind bookcatalog.Kind, q string) (bookcatalog.SearchResponse, error)
+	Search(ctx context.Context, v bookcatalog.Viewer, kind bookcatalog.Kind, q string, page int) (bookcatalog.SearchResponse, error)
 	Top(ctx context.Context, v bookcatalog.Viewer, kind bookcatalog.Kind) (bookcatalog.TopResponse, error)
 	CoverSourceURL(ctx context.Context, key string) (string, error)
 	Enabled(ctx context.Context) bool
@@ -141,7 +146,16 @@ func (h *BloemBookRequestsHandler) HandleSearch(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, "invalid_request", "q must be at most 200 characters")
 		return
 	}
-	out, err := h.browser.Search(r.Context(), v, kind, q)
+	page := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > maxBookCatalogPage {
+			writeError(w, http.StatusBadRequest, "invalid_request", "page must be a number from 1 to 6")
+			return
+		}
+		page = n
+	}
+	out, err := h.browser.Search(r.Context(), v, kind, q, page)
 	if err != nil {
 		h.writeCatalogError(w, r, err)
 		return

@@ -2357,6 +2357,12 @@
       "value": "検索中…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "さらに表示"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

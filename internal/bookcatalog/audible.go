@@ -86,7 +86,7 @@ func (a *Audible) Search(ctx context.Context, kind Kind, q, country string) ([]B
 		target = base + "/1.0/catalog/products/" + strings.ToUpper(q) + "?" + v.Encode()
 	} else {
 		v.Set("keywords", q)
-		v.Set("num_results", "20")
+		v.Set("num_results", "50") // Audible's most per page
 		v.Set("products_sort_by", "Relevance")
 		target = base + "/1.0/catalog/products?" + v.Encode()
 	}

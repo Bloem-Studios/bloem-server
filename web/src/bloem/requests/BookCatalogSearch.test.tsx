@@ -124,6 +124,27 @@ describe("search timing", () => {
     expect(screen.getByText("New book")).toBeInTheDocument();
   });
 
+  it("loads the next page of results with Show more", async () => {
+    mocks.search.mockImplementation((_kind: string, _q: string, page: number) =>
+      Promise.resolve(
+        page === 1
+          ? { results: [catalogResult("First page")], sources_failed: false, has_more: true }
+          : { results: [catalogResult("Second page")], sources_failed: false, has_more: false },
+      ),
+    );
+    mount();
+    type("dune");
+    fireEvent.submit(box().closest("form")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Second page")).toBeInTheDocument();
+    expect(screen.getByText("First page")).toBeInTheDocument();
+    expect(mocks.search.mock.calls.map((call) => call.slice(1, 3))).toEqual([
+      ["dune", 1],
+      ["dune", 2],
+    ]);
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
   it("tells the viewer to wait on 429 and does not retry", async () => {
     mocks.search.mockRejectedValue(
       Object.assign(new ApiClientError(429, "rate_limit_exceeded", "slow down"), {

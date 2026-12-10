@@ -2397,6 +2397,12 @@
       "value": "Söker …"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Visa fler"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

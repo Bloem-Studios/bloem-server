@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Забагато пошуків. Спробуйте ще раз через {seconds} с.",
   "bloem.requests.catalog.searchFailed": "Пошук не вдався. Спробуйте ще раз.",
   "bloem.requests.catalog.resultsHeading": "Результати",
+  "bloem.requests.catalog.showMore": "Показати більше",
   "bloem.requests.catalog.topChartsEbook": "Найпопулярніші електронні книжки тижня",
   "bloem.requests.catalog.topChartsAudiobook": "Найпопулярніші аудіокниги тижня",
   "bloem.requests.catalog.topTrending": "У тренді на Open Library",

@@ -29,7 +29,9 @@ const (
 	popularTTL  = 15 * time.Minute
 	minQueryLen = 3
 	topLimit    = 20
-	coverRoute  = "/api/bloem/v2/book-catalog/covers/"
+	// pageSize is how many search results one page carries.
+	pageSize   = 20
+	coverRoute = "/api/bloem/v2/book-catalog/covers/"
 	// chartIDGrace keeps chart and trending result ids alive past their
 	// list, so an id shown just before the list expires can still be picked.
 	chartIDGrace = 30 * time.Minute
@@ -101,10 +103,12 @@ type Result struct {
 	Marks           Marks    `json:"marks"`
 }
 
-// SearchResponse is the answer to a search.
+// SearchResponse is one page of the answer to a search.
 type SearchResponse struct {
 	Results       []Result `json:"results"`
 	SourcesFailed bool     `json:"sources_failed"`
+	// HasMore says the next page has results.
+	HasMore bool `json:"has_more"`
 }
 
 // TopSection is one row of top books: charts, trending or popular_here.
@@ -371,8 +375,11 @@ func (s *Service) withMarks(ctx context.Context, v Viewer, kind Kind, groups ...
 	return out, nil
 }
 
-// Search looks a query up in the outside catalogs.
-func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string) (SearchResponse, error) {
+// Search looks a query up in the outside catalogs and answers one page of
+// pageSize results (page 1 is the first). The ranked list is cached for
+// searchTTL, so later pages come from the same list; a list some source
+// failed to add to is cached for failedTTL only.
+func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string, page int) (SearchResponse, error) {
 	if !s.enabled(ctx) {
 		return SearchResponse{}, ErrDisabled
 	}
@@ -383,13 +390,14 @@ func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string) (Se
 	if utf8.RuneCountInString(q) < minQueryLen {
 		return SearchResponse{Results: []Result{}}, nil
 	}
+	page = max(page, 1)
 	now := s.now()
 	if ok, retry := s.rate.Allow(ctx, searchBudget, v.UserID, now); !ok {
 		return SearchResponse{}, RateLimitedError{RetryAfter: retry}
 	}
 	country := s.country(ctx)
 	sum := sha256.Sum256([]byte(fold(q)))
-	key := fmt.Sprintf("search:%s:%s:%s", kind, country, hex.EncodeToString(sum[:16]))
+	key := fmt.Sprintf("search2:%s:%s:%s", kind, country, hex.EncodeToString(sum[:16]))
 
 	var books []Book
 	failed := false
@@ -398,18 +406,23 @@ func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string) (Se
 		lists, failedN := s.fanOut(len(s.cfg.Searchers), func(i int) ([]Book, error) {
 			return s.cfg.Searchers[i].Search(ctx, kind, q, country)
 		})
-		books = Merge(lists...)
+		books = Rank(q, Merge(lists...))
 		failed = failedN > 0 && len(books) == 0
-		if failedN == 0 {
+		switch {
+		case failedN == 0:
 			s.put(ctx, key, books, searchTTL)
+		case len(books) > 0:
+			s.put(ctx, key, books, failedTTL)
 		}
 	}
+	start := min((page-1)*pageSize, len(books))
+	end := min(start+pageSize, len(books))
 	// Ids and cover keys are minted per response so they outlive the response.
-	res, err := s.withMarks(ctx, v, kind, s.register(ctx, books, kind, country, searchTTL))
+	res, err := s.withMarks(ctx, v, kind, s.register(ctx, books[start:end], kind, country, searchTTL))
 	if err != nil {
 		return SearchResponse{}, err
 	}
-	return SearchResponse{Results: res[0], SourcesFailed: failed}, nil
+	return SearchResponse{Results: res[0], SourcesFailed: failed, HasMore: end < len(books)}, nil
 }
 
 // fanOut runs n source calls at once and returns the successful lists in

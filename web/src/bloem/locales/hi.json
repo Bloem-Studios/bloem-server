@@ -2393,6 +2393,12 @@
       "value": "खोज रहे हैं…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "और दिखाएँ"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

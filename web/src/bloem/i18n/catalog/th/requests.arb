@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "ค้นหาบ่อยเกินไป ลองอีกครั้งใน {seconds} วิ",
   "bloem.requests.catalog.searchFailed": "ค้นหาไม่สำเร็จ ลองอีกครั้ง",
   "bloem.requests.catalog.resultsHeading": "ผลลัพธ์",
+  "bloem.requests.catalog.showMore": "แสดงเพิ่มเติม",
   "bloem.requests.catalog.topChartsEbook": "อีบุ๊กยอดนิยมประจำสัปดาห์",
   "bloem.requests.catalog.topChartsAudiobook": "หนังสือเสียงยอดนิยมประจำสัปดาห์",
   "bloem.requests.catalog.topTrending": "กำลังมาแรงบน Open Library",

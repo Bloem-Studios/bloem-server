@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Πάρα πολλές αναζητήσεις. Δοκιμάστε ξανά σε {seconds} δ.",
   "bloem.requests.catalog.searchFailed": "Η αναζήτηση απέτυχε. Δοκιμάστε ξανά.",
   "bloem.requests.catalog.resultsHeading": "Αποτελέσματα",
+  "bloem.requests.catalog.showMore": "Εμφάνιση περισσότερων",
   "bloem.requests.catalog.topChartsEbook": "Τα δημοφιλέστερα ηλεκτρονικά βιβλία της εβδομάδας",
   "bloem.requests.catalog.topChartsAudiobook": "Τα δημοφιλέστερα ηχητικά βιβλία της εβδομάδας",
   "bloem.requests.catalog.topTrending": "Τάσεις στο Open Library",

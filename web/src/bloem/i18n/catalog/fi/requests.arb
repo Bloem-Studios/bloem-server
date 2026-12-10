@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Liian monta hakua. Yritä uudelleen {seconds} s kuluttua.",
   "bloem.requests.catalog.searchFailed": "Haku epäonnistui. Yritä uudelleen.",
   "bloem.requests.catalog.resultsHeading": "Tulokset",
+  "bloem.requests.catalog.showMore": "Näytä lisää",
   "bloem.requests.catalog.topChartsEbook": "Viikon suosituimmat e-kirjat",
   "bloem.requests.catalog.topChartsAudiobook": "Viikon suosituimmat äänikirjat",
   "bloem.requests.catalog.topTrending": "Nousussa Open Libraryssa",

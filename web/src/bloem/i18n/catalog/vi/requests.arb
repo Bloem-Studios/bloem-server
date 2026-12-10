@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Tìm kiếm quá nhiều lần. Hãy thử lại sau {seconds} giây.",
   "bloem.requests.catalog.searchFailed": "Tìm kiếm không thành công. Hãy thử lại.",
   "bloem.requests.catalog.resultsHeading": "Kết quả",
+  "bloem.requests.catalog.showMore": "Hiện thêm",
   "bloem.requests.catalog.topChartsEbook": "Sách điện tử nổi bật tuần này",
   "bloem.requests.catalog.topChartsAudiobook": "Sách nói nổi bật tuần này",
   "bloem.requests.catalog.topTrending": "Xu hướng trên Open Library",

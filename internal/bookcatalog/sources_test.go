@@ -89,7 +89,7 @@ func TestAppleChartsParse(t *testing.T) {
 		if err != nil || len(books) != 3 {
 			t.Fatalf("%s: books=%d err=%v seen=%v", kind, len(books), err, *seen)
 		}
-		if books[0].Title == "" || len(books[0].Authors) != 1 || books[0].SourceID == "" || books[0].CoverURL == "" {
+		if books[0].Title == "" || len(books[0].Authors) == 0 || books[0].SourceID == "" || books[0].CoverURL == "" {
 			t.Fatalf("%s: book = %+v", kind, books[0])
 		}
 	}
@@ -242,7 +242,7 @@ func TestResolvePicksTheWorksEditionNotASearchISBN(t *testing.T) {
 	t.Cleanup(srv.Close)
 	ol := NewOpenLibrary(srv.Client(), srv.URL)
 	s := NewService(Config{Searchers: []Searcher{ol}, ISBN: ol})
-	resp, err := s.Search(context.Background(), Viewer{UserID: 1}, KindEbook, "brandon sanderson mistborn")
+	resp, err := s.Search(context.Background(), Viewer{UserID: 1}, KindEbook, "brandon sanderson mistborn", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2445,6 +2445,12 @@
       "value": "Hľadá sa…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Zobraziť viac"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

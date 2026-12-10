@@ -2397,6 +2397,12 @@
       "value": "Keresés…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Továbbiak"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

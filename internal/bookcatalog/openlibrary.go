@@ -85,7 +85,7 @@ func (o *OpenLibrary) Search(ctx context.Context, kind Kind, q, _ string) ([]Boo
 	}
 	v := url.Values{}
 	v.Set("q", q)
-	v.Set("limit", "20")
+	v.Set("limit", "50")
 	v.Set("fields", openLibraryFields)
 	var resp openLibrarySearchResponse
 	if err := getJSON(ctx, o.client, o.base+"/search.json?"+v.Encode(), &resp); err != nil {

@@ -2445,6 +2445,12 @@
       "value": "Se caută…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Afișați mai multe"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

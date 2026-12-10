@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Pārāk daudz meklēšanas reižu. Mēģiniet vēlreiz pēc {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Meklēšana neizdevās. Mēģiniet vēlreiz.",
   "bloem.requests.catalog.resultsHeading": "Rezultāti",
+  "bloem.requests.catalog.showMore": "Rādīt vairāk",
   "bloem.requests.catalog.topChartsEbook": "Nedēļas populārākās e-grāmatas",
   "bloem.requests.catalog.topChartsAudiobook": "Nedēļas populārākās audiogrāmatas",
   "bloem.requests.catalog.topTrending": "Aktuāli Open Library",

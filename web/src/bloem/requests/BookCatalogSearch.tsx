@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { useBloemT } from "@/bloem/i18n";
@@ -72,9 +72,12 @@ export function BookCatalogSearch({
     return () => clearTimeout(timer);
   }, [trimmed, searchable]);
 
-  const search = useQuery({
+  const search = useInfiniteQuery({
     queryKey: [...catalogScope, "search", submitted],
-    queryFn: ({ signal }) => bookCatalogApi.search(kind, submitted, context, signal),
+    queryFn: ({ pageParam, signal }) =>
+      bookCatalogApi.search(kind, submitted, pageParam, context, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (last.has_more ? pages.length + 1 : undefined),
     enabled: submitted !== "" && !!context,
     retry: false,
     staleTime: 60_000,
@@ -178,6 +181,8 @@ export function BookCatalogSearch({
     setPicked(result);
   }
 
+  const firstPage = search.data?.pages[0];
+  const results = search.data?.pages.flatMap((page) => page.results) ?? [];
   const rateLimited =
     search.error instanceof ApiClientError && search.error.status === 429 ? search.error : null;
   const searching = submitted !== "";
@@ -249,31 +254,40 @@ export function BookCatalogSearch({
               </p>
             )
           )}
-          {search.data?.sources_failed && search.data.results.length === 0 && (
+          {firstPage?.sources_failed && results.length === 0 && (
             <p role="status" className="text-sm">
               {bt("bloem.requests.catalog.sourcesDown")}
             </p>
           )}
-          {search.data &&
-            !search.data.sources_failed &&
-            search.data.results.length === 0 &&
-            !search.isFetching && (
-              <p role="status" className="text-muted-foreground text-sm">
-                {bt("bloem.requests.catalog.noResults")}
-              </p>
-            )}
-          {search.data && search.data.results.length > 0 && (
+          {firstPage && !firstPage.sources_failed && results.length === 0 && !search.isFetching && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {bt("bloem.requests.catalog.noResults")}
+            </p>
+          )}
+          {results.length > 0 && (
             <>
               <h2 className="text-lg font-semibold">
                 {bt("bloem.requests.catalog.resultsHeading")}
               </h2>
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {search.data.results.map((result) => (
+                {results.map((result) => (
                   <li key={result.result_id} className="flex min-w-0 flex-col">
                     <BookResultCard result={result} onPick={pick} />
                   </li>
                 ))}
               </ul>
+              {search.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                  disabled={search.isFetchingNextPage}
+                  aria-busy={search.isFetchingNextPage}
+                  onClick={() => void search.fetchNextPage()}
+                >
+                  {bt("bloem.requests.catalog.showMore")}
+                </Button>
+              )}
             </>
           )}
         </section>

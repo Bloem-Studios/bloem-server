@@ -264,6 +264,8 @@
   "@bloem.requests.catalog.searchFailed": { "description": "Book request pages: shown when the catalog search failed for another reason." },
   "bloem.requests.catalog.resultsHeading": "Results",
   "@bloem.requests.catalog.resultsHeading": { "description": "Book request pages: heading above the search results." },
+  "bloem.requests.catalog.showMore": "Show more",
+  "@bloem.requests.catalog.showMore": { "description": "Book request pages: button under the search results that loads the next 20 results." },
   "bloem.requests.catalog.topChartsEbook": "Top ebooks this week",
   "@bloem.requests.catalog.topChartsEbook": { "description": "Ebook request page: heading of the store's top-ebooks row." },
   "bloem.requests.catalog.topChartsAudiobook": "Top audiobooks this week",

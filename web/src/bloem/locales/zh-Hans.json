@@ -2365,6 +2365,12 @@
       "value": "正在搜索……"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "显示更多"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

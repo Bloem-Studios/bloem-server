@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Troppe ricerche. Riprova tra {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Ricerca non riuscita. Riprova.",
   "bloem.requests.catalog.resultsHeading": "Risultati",
+  "bloem.requests.catalog.showMore": "Mostra altro",
   "bloem.requests.catalog.topChartsEbook": "Ebook più popolari della settimana",
   "bloem.requests.catalog.topChartsAudiobook": "Audiolibri più popolari della settimana",
   "bloem.requests.catalog.topTrending": "Di tendenza su Open Library",

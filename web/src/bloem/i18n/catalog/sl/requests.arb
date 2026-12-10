@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Preveč iskanj. Poskusite znova čez {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Iskanje ni uspelo. Poskusite znova.",
   "bloem.requests.catalog.resultsHeading": "Rezultati",
+  "bloem.requests.catalog.showMore": "Prikaži več",
   "bloem.requests.catalog.topChartsEbook": "Najbolj priljubljene e-knjige tedna",
   "bloem.requests.catalog.topChartsAudiobook": "Najbolj priljubljene zvočne knjige tedna",
   "bloem.requests.catalog.topTrending": "V trendu na Open Library",

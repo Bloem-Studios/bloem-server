@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Zbyt wiele wyszukiwań. Spróbuj ponownie za {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Wyszukiwanie się nie powiodło. Spróbuj ponownie.",
   "bloem.requests.catalog.resultsHeading": "Wyniki",
+  "bloem.requests.catalog.showMore": "Pokaż więcej",
   "bloem.requests.catalog.topChartsEbook": "Najpopularniejsze e-booki tygodnia",
   "bloem.requests.catalog.topChartsAudiobook": "Najpopularniejsze audiobooki tygodnia",
   "bloem.requests.catalog.topTrending": "Na topie w Open Library",

@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Prea multe căutări. Încearcă din nou peste {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Căutarea a eșuat. Încearcă din nou.",
   "bloem.requests.catalog.resultsHeading": "Rezultate",
+  "bloem.requests.catalog.showMore": "Afișați mai multe",
   "bloem.requests.catalog.topChartsEbook": "Cele mai populare cărți electronice ale săptămânii",
   "bloem.requests.catalog.topChartsAudiobook": "Cele mai populare cărți audio ale săptămânii",
   "bloem.requests.catalog.topTrending": "În tendințe pe Open Library",

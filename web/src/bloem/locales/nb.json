@@ -2397,6 +2397,12 @@
       "value": "Søker …"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Vis mer"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

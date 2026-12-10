@@ -2393,6 +2393,12 @@
       "value": "Søger…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Vis flere"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

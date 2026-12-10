@@ -2397,6 +2397,12 @@
       "value": "Αναζήτηση…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Εμφάνιση περισσότερων"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

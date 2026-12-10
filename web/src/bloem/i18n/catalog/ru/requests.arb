@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Слишком много поисковых запросов. Повторите через {seconds} с.",
   "bloem.requests.catalog.searchFailed": "Не удалось выполнить поиск. Повторите попытку.",
   "bloem.requests.catalog.resultsHeading": "Результаты",
+  "bloem.requests.catalog.showMore": "Показать ещё",
   "bloem.requests.catalog.topChartsEbook": "Популярные электронные книги недели",
   "bloem.requests.catalog.topChartsAudiobook": "Популярные аудиокниги недели",
   "bloem.requests.catalog.topTrending": "В тренде на Open Library",

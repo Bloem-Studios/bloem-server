@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "יותר מדי חיפושים. נסו שוב בעוד {seconds} שנ׳.",
   "bloem.requests.catalog.searchFailed": "החיפוש נכשל. נסו שוב.",
   "bloem.requests.catalog.resultsHeading": "תוצאות",
+  "bloem.requests.catalog.showMore": "הצגת עוד",
   "bloem.requests.catalog.topChartsEbook": "ספרים אלקטרוניים פופולריים השבוע",
   "bloem.requests.catalog.topChartsAudiobook": "ספרי שמע פופולריים השבוע",
   "bloem.requests.catalog.topTrending": "פופולרי עכשיו ב-Open Library",

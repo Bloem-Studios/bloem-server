@@ -2397,6 +2397,12 @@
       "value": "Aranıyor…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Daha fazla göster"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

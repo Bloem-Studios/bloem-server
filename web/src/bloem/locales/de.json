@@ -2397,6 +2397,12 @@
       "value": "Suche läuft …"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Mehr anzeigen"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

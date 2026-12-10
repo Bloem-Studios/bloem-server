@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "For mange søk. Prøv igjen om {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Søket mislyktes. Prøv igjen.",
   "bloem.requests.catalog.resultsHeading": "Resultater",
+  "bloem.requests.catalog.showMore": "Vis mer",
   "bloem.requests.catalog.topChartsEbook": "Ukens mest populære e-bøker",
   "bloem.requests.catalog.topChartsAudiobook": "Ukens mest populære lydbøker",
   "bloem.requests.catalog.topTrending": "Trender på Open Library",

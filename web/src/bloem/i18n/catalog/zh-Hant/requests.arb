@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "搜尋次數過多。請在 {seconds} 秒後再試。",
   "bloem.requests.catalog.searchFailed": "搜尋失敗。請再試一次。",
   "bloem.requests.catalog.resultsHeading": "搜尋結果",
+  "bloem.requests.catalog.showMore": "顯示更多",
   "bloem.requests.catalog.topChartsEbook": "本週熱門電子書",
   "bloem.requests.catalog.topChartsAudiobook": "本週熱門有聲書",
   "bloem.requests.catalog.topTrending": "Open Library 熱門",

@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Liiga palju otsinguid. Proovi uuesti {seconds} s pärast.",
   "bloem.requests.catalog.searchFailed": "Otsing ebaõnnestus. Proovi uuesti.",
   "bloem.requests.catalog.resultsHeading": "Tulemused",
+  "bloem.requests.catalog.showMore": "Näita rohkem",
   "bloem.requests.catalog.topChartsEbook": "Nädala populaarseimad e-raamatud",
   "bloem.requests.catalog.topChartsAudiobook": "Nädala populaarseimad audioraamatud",
   "bloem.requests.catalog.topTrending": "Open Library trendid",

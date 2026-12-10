@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "عدد عمليات البحث كبير جدًا. حاول مجددًا بعد {seconds} ث.",
   "bloem.requests.catalog.searchFailed": "فشل البحث. حاول مجددًا.",
   "bloem.requests.catalog.resultsHeading": "النتائج",
+  "bloem.requests.catalog.showMore": "عرض المزيد",
   "bloem.requests.catalog.topChartsEbook": "أكثر الكتب الإلكترونية شيوعًا هذا الأسبوع",
   "bloem.requests.catalog.topChartsAudiobook": "أكثر الكتب الصوتية شيوعًا هذا الأسبوع",
   "bloem.requests.catalog.topTrending": "الأكثر رواجًا على Open Library",

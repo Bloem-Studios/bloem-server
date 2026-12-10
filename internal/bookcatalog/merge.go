@@ -1,18 +1,26 @@
 package bookcatalog
 
-import "sort"
+// maxResults caps the merged list: six pages of search results.
+const maxResults = 120
 
-// maxResults caps the merged list.
-const maxResults = 20
-
-// Merge combines result lists into one: books with the same BookKey become
-// one entry at the position of their first occurrence, typo-tolerant results
-// rank first (order otherwise stable), and the list is capped at 20.
+// Merge combines result lists into one, taking the lists' books in turns by
+// rank (each list's first book, then each list's second, ...), so every
+// source's best matches come early. Books with the same BookKey become one
+// entry at the position of their first occurrence, and the list is capped at
+// maxResults.
 func Merge(lists ...[]Book) []Book {
 	var out []Book
 	index := map[string]int{}
+	longest := 0
 	for _, list := range lists {
-		for _, b := range list {
+		longest = max(longest, len(list))
+	}
+	for rank := 0; rank < longest; rank++ {
+		for _, list := range lists {
+			if rank >= len(list) {
+				continue
+			}
+			b := list[rank]
 			if NormalizeTitle(b.Title) == "" {
 				// Untitled books have no identity to merge on.
 				out = append(out, b)
@@ -27,9 +35,6 @@ func Merge(lists ...[]Book) []Book {
 			out = append(out, b)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].TypoTolerant && !out[j].TypoTolerant
-	})
 	if len(out) > maxResults {
 		out = out[:maxResults]
 	}

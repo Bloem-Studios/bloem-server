@@ -42,28 +42,34 @@ func TestMergeKeepsDifferentAuthors(t *testing.T) {
 	}
 }
 
-func TestMergeRanksTypoTolerantFirstAndCaps20(t *testing.T) {
-	var in []Book
-	for i := 0; i < 30; i++ {
-		in = append(in, Book{Title: fmt.Sprintf("Book %d", i), Authors: []string{"A"}, TypoTolerant: i%3 == 0})
-	}
-	got := Merge(in)
-	if len(got) != 20 {
-		t.Fatalf("len = %d, want 20", len(got))
-	}
-	var want []string
-	for i := 0; i < 30; i += 3 {
-		want = append(want, fmt.Sprintf("Book %d", i))
-	}
-	for i := 0; i < 30 && len(want) < 20; i++ {
-		if i%3 != 0 {
-			want = append(want, fmt.Sprintf("Book %d", i))
+func TestMergeTakesTurnsByRank(t *testing.T) {
+	list := func(prefix string, n int) []Book {
+		var out []Book
+		for i := 0; i < n; i++ {
+			out = append(out, Book{Title: fmt.Sprintf("%s %d", prefix, i), Authors: []string{"A"}})
 		}
+		return out
+	}
+	got := Merge(list("Audible", 3), list("Apple", 1), list("Open", 2))
+	want := []string{"Audible 0", "Apple 0", "Open 0", "Audible 1", "Open 1", "Audible 2"}
+	if len(got) != len(want) {
+		t.Fatalf("got %d books, want %d", len(got), len(want))
 	}
 	for i, b := range got {
 		if b.Title != want[i] {
 			t.Errorf("pos %d = %q, want %q", i, b.Title, want[i])
 		}
+	}
+}
+
+func TestMergeCapsAtMaxResults(t *testing.T) {
+	var a, b []Book
+	for i := 0; i < 100; i++ {
+		a = append(a, Book{Title: fmt.Sprintf("A %d", i)})
+		b = append(b, Book{Title: fmt.Sprintf("B %d", i)})
+	}
+	if got := Merge(a, b); len(got) != maxResults {
+		t.Fatalf("len = %d, want %d", len(got), maxResults)
 	}
 }
 

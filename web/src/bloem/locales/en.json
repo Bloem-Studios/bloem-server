@@ -3217,6 +3217,12 @@
       "value": "Searching…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Show more"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

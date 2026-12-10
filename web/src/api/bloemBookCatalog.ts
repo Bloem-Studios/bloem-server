@@ -27,6 +27,8 @@ export interface BookCatalogResult {
 export interface BookCatalogSearchResponse {
   results: BookCatalogResult[];
   sources_failed: boolean;
+  /** The next page has results. */
+  has_more?: boolean;
 }
 export type BookCatalogSectionId = "charts" | "trending" | "popular_here";
 export interface BookCatalogTopResponse {
@@ -45,14 +47,16 @@ function authority(context: ProfileRequestContextSnapshot | null): ProfileReques
 }
 
 export const bookCatalogApi = {
+  /** One page of 20 results; page 1 is the first. */
   search: (
     kind: BookCatalogKind,
     q: string,
+    page: number,
     context: ProfileRequestContextSnapshot | null,
     signal?: AbortSignal,
   ) =>
     nativeApiWithProfileRequestContext<BookCatalogSearchResponse>(
-      `/book-catalog/search?kind=${kind}&q=${encodeURIComponent(q)}`,
+      `/book-catalog/search?kind=${kind}&q=${encodeURIComponent(q)}${page > 1 ? `&page=${page}` : ""}`,
       authority(context),
       { signal },
       // A 429 is a rate limit the viewer waits out; never replay it.

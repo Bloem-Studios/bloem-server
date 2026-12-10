@@ -31,3 +31,24 @@ func TestNormalizeAuthor(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeTitleDropsUnabridged(t *testing.T) {
+	for _, in := range []string{"The Mist (Unabridged)", "The Mist [unabridged]", "The Mist"} {
+		if got := NormalizeTitle(in); got != "mist" {
+			t.Errorf("NormalizeTitle(%q) = %q", in, got)
+		}
+	}
+	if got := NormalizeTitle("The Hobbit (Abridged)"); got == NormalizeTitle("The Hobbit") {
+		t.Errorf("an abridged edition must stay apart: %q", got)
+	}
+}
+
+func TestAppleAuthorsSplitsCoAuthors(t *testing.T) {
+	got := appleAuthors("Stephen King & Peter Straub")
+	if len(got) != 2 || got[0] != "Stephen King" || got[1] != "Peter Straub" {
+		t.Fatalf("got %q", got)
+	}
+	if appleAuthors("") != nil {
+		t.Fatal("no artist must give no authors")
+	}
+}

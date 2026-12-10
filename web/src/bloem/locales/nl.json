@@ -2393,6 +2393,12 @@
       "value": "Zoeken…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Meer tonen"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

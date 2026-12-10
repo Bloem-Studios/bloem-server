@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Te veel zoekopdrachten. Probeer het over {seconds} s opnieuw.",
   "bloem.requests.catalog.searchFailed": "Zoeken is mislukt. Probeer het opnieuw.",
   "bloem.requests.catalog.resultsHeading": "Resultaten",
+  "bloem.requests.catalog.showMore": "Meer tonen",
   "bloem.requests.catalog.topChartsEbook": "Populairste e-books van deze week",
   "bloem.requests.catalog.topChartsAudiobook": "Populairste luisterboeken van deze week",
   "bloem.requests.catalog.topTrending": "Trending op Open Library",

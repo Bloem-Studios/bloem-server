@@ -2353,6 +2353,12 @@
       "value": "กำลังค้นหา…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "แสดงเพิ่มเติม"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Zu viele Suchanfragen. Versuche es in {seconds} s erneut.",
   "bloem.requests.catalog.searchFailed": "Die Suche ist fehlgeschlagen. Versuche es erneut.",
   "bloem.requests.catalog.resultsHeading": "Ergebnisse",
+  "bloem.requests.catalog.showMore": "Mehr anzeigen",
   "bloem.requests.catalog.topChartsEbook": "Beliebteste E-Books dieser Woche",
   "bloem.requests.catalog.topChartsAudiobook": "Beliebteste Hörbücher dieser Woche",
   "bloem.requests.catalog.topTrending": "Im Trend bei Open Library",

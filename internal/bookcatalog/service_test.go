@@ -3,6 +3,7 @@ package bookcatalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -103,7 +104,7 @@ func TestSearchSkipsFailingSource(t *testing.T) {
 	bad := &fakeSearcher{name: "a", err: errors.New("boom")}
 	good := &fakeSearcher{name: "b", books: []Book{mistborn()}}
 	s := NewService(Config{Searchers: []Searcher{bad, good}, Now: newClock().now})
-	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if err != nil || len(resp.Results) != 1 || resp.SourcesFailed {
 		t.Fatalf("resp=%+v err=%v", resp, err)
 	}
@@ -111,7 +112,7 @@ func TestSearchSkipsFailingSource(t *testing.T) {
 
 func TestSearchAllSourcesDown(t *testing.T) {
 	s := NewService(Config{Searchers: []Searcher{&fakeSearcher{err: errors.New("x")}, &fakeSearcher{err: errors.New("y")}}})
-	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if err != nil || !resp.SourcesFailed || len(resp.Results) != 0 {
 		t.Fatalf("resp=%+v err=%v", resp, err)
 	}
@@ -122,19 +123,19 @@ func TestSearchCachesTenMinutes(t *testing.T) {
 	src := &fakeSearcher{books: []Book{mistborn()}}
 	s := NewService(Config{Searchers: []Searcher{src}, Now: clk.now})
 	for i := 0; i < 2; i++ {
-		if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "Mistborn"); err != nil {
+		if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "Mistborn", 1); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// Same query after normalizing case and punctuation.
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, " mistborn! "); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, " mistborn! ", 1); err != nil {
 		t.Fatal(err)
 	}
 	if n := src.calls.Load(); n != 1 {
 		t.Fatalf("calls within 10 min = %d, want 1", n)
 	}
 	clk.t = clk.t.Add(10*time.Minute + time.Second)
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "Mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "Mistborn", 1); err != nil {
 		t.Fatal(err)
 	}
 	if n := src.calls.Load(); n != 2 {
@@ -145,10 +146,59 @@ func TestSearchCachesTenMinutes(t *testing.T) {
 func TestSearchDoesNotCacheFailure(t *testing.T) {
 	src := &fakeSearcher{err: errors.New("x")}
 	s := NewService(Config{Searchers: []Searcher{src}})
-	_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
-	_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
+	_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if n := src.calls.Load(); n != 2 {
 		t.Fatalf("calls = %d, want 2", n)
+	}
+}
+
+func TestSearchPagesOneCachedList(t *testing.T) {
+	var books []Book
+	for i := 0; i < 45; i++ {
+		books = append(books, Book{Title: fmt.Sprintf("Mistborn %d", i), Authors: []string{"Brandon Sanderson"}})
+	}
+	src := &fakeSearcher{books: books}
+	s := NewService(Config{Searchers: []Searcher{src}, Now: newClock().now})
+	seen := map[string]bool{}
+	for page, want := range map[int]struct {
+		n    int
+		more bool
+	}{1: {20, true}, 2: {20, true}, 3: {5, false}, 4: {0, false}} {
+		resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", page)
+		if err != nil || len(resp.Results) != want.n || resp.HasMore != want.more || resp.Results == nil {
+			t.Fatalf("page %d: %d results, has_more %v, err %v", page, len(resp.Results), resp.HasMore, err)
+		}
+		for _, r := range resp.Results {
+			if seen[r.Title] {
+				t.Fatalf("page %d repeats %q", page, r.Title)
+			}
+			seen[r.Title] = true
+		}
+	}
+	if n := src.calls.Load(); n != 1 {
+		t.Fatalf("source calls = %d, want 1", n)
+	}
+}
+
+func TestSearchKeepsAPartialListOneMinute(t *testing.T) {
+	clk := newClock()
+	good := &fakeSearcher{books: []Book{mistborn()}}
+	s := NewService(Config{Searchers: []Searcher{good, &fakeSearcher{err: errors.New("x")}}, Now: clk.now})
+	for i := 0; i < 2; i++ {
+		if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := good.calls.Load(); n != 1 {
+		t.Fatalf("calls within a minute = %d, want 1", n)
+	}
+	clk.t = clk.t.Add(failedTTL + time.Second)
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
+		t.Fatal(err)
+	}
+	if n := good.calls.Load(); n != 2 {
+		t.Fatalf("calls after a minute = %d, want 2", n)
 	}
 }
 
@@ -156,7 +206,7 @@ func TestSearchShortQuery(t *testing.T) {
 	src := &fakeSearcher{books: []Book{mistborn()}}
 	s := NewService(Config{Searchers: []Searcher{src}})
 	for i := 0; i < 40; i++ { // short queries never count toward the limit
-		resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, " mi ")
+		resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, " mi ", 1)
 		if err != nil || resp.Results == nil || len(resp.Results) != 0 {
 			t.Fatalf("resp=%+v err=%v", resp, err)
 		}
@@ -164,7 +214,7 @@ func TestSearchShortQuery(t *testing.T) {
 	if src.calls.Load() != 0 {
 		t.Fatal("short query reached a source")
 	}
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -173,20 +223,20 @@ func TestSearchRateLimit30PerMinute(t *testing.T) {
 	clk := newClock()
 	s := NewService(Config{Searchers: []Searcher{&fakeSearcher{books: []Book{mistborn()}}}, Now: clk.now})
 	for i := 0; i < 30; i++ { // cache hits count too
-		if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil {
+		if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
 			t.Fatalf("call %d: %v", i+1, err)
 		}
 	}
-	_, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	_, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	var rl RateLimitedError
 	if !errors.As(err, &rl) || rl.RetryAfter <= 0 || !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := s.Search(ctx, Viewer{UserID: 2}, KindEbook, "mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 2}, KindEbook, "mistborn", 1); err != nil {
 		t.Fatalf("other account: %v", err)
 	}
 	clk.t = clk.t.Add(time.Minute)
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
 		t.Fatalf("next minute: %v", err)
 	}
 }
@@ -197,13 +247,13 @@ func TestRedisCacheAndRateLimit(t *testing.T) {
 	defer rdb.Close()
 	src := &fakeSearcher{books: []Book{mistborn()}}
 	s := NewService(Config{Redis: rdb, Searchers: []Searcher{src}})
-	first, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	first, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A second node sees the first node's cache and result records.
 	s2 := NewService(Config{Redis: rdb, Searchers: []Searcher{src}})
-	if _, err := s2.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil || src.calls.Load() != 1 {
+	if _, err := s2.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil || src.calls.Load() != 1 {
 		t.Fatalf("calls=%d err=%v", src.calls.Load(), err)
 	}
 	if _, err := s2.Resolve(ctx, Viewer{UserID: 1}, first.Results[0].ID); err != nil {
@@ -215,9 +265,9 @@ func TestRedisCacheAndRateLimit(t *testing.T) {
 		}
 	}
 	for i := 0; i < 28; i++ {
-		_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+		_, _ = s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	}
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); !errors.Is(err, ErrRateLimited) {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -226,7 +276,7 @@ func TestResultCoverURLIsBloemRoute(t *testing.T) {
 	evil := Book{Title: "Evil", Authors: []string{"X"}, CoverURL: "https://evil.example.com/c.jpg"}
 	plain := Book{Title: "Plain", Authors: []string{"Y"}, CoverURL: "http://is1-ssl.mzstatic.com/c.jpg"}
 	s := NewService(Config{Searchers: []Searcher{&fakeSearcher{books: []Book{mistborn(), evil, plain}}}})
-	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if err != nil || len(resp.Results) != 3 {
 		t.Fatalf("resp=%+v err=%v", resp, err)
 	}
@@ -268,7 +318,7 @@ func TestAllowedCoverURL(t *testing.T) {
 func resolveID(t *testing.T, s *Service, kind Kind, b Book) string {
 	t.Helper()
 	s.cfg.Searchers = []Searcher{&fakeSearcher{books: []Book{b}}}
-	resp, err := s.Search(ctx, Viewer{UserID: 9}, kind, b.Title)
+	resp, err := s.Search(ctx, Viewer{UserID: 9}, kind, b.Title, 1)
 	if err != nil || len(resp.Results) != 1 {
 		t.Fatalf("resp=%+v err=%v", resp, err)
 	}
@@ -304,11 +354,11 @@ func TestEbookSearchResultsCarryNoISBN(t *testing.T) {
 	b := mistborn()
 	b.ISBNs = []string{"9783453523364"}
 	s := NewService(Config{Searchers: []Searcher{&fakeSearcher{books: []Book{b}}}})
-	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1)
 	if err != nil || resp.Results[0].ISBN != "" {
 		t.Fatalf("resp=%+v err=%v", resp, err)
 	}
-	resp, _ = s.Search(ctx, Viewer{UserID: 1}, KindAudiobook, "mistborn")
+	resp, _ = s.Search(ctx, Viewer{UserID: 1}, KindAudiobook, "mistborn", 1)
 	if resp.Results[0].ISBN != "9783453523364" {
 		t.Fatalf("audiobook result lost its ISBN: %+v", resp)
 	}
@@ -486,7 +536,7 @@ func TestMarksOncePerResponseAndErrors(t *testing.T) {
 
 func TestDisabled(t *testing.T) {
 	s := NewService(Config{Settings: fakeSettings{enabled: false}, Searchers: []Searcher{}})
-	if _, err := s.Search(ctx, Viewer{}, KindEbook, "mistborn"); !errors.Is(err, ErrDisabled) {
+	if _, err := s.Search(ctx, Viewer{}, KindEbook, "mistborn", 1); !errors.Is(err, ErrDisabled) {
 		t.Fatalf("search: %v", err)
 	}
 	if _, err := s.Top(ctx, Viewer{}, KindEbook); !errors.Is(err, ErrDisabled) {
@@ -513,11 +563,11 @@ func TestResolveSourceErrorsDegrade(t *testing.T) {
 func TestCachedResultIDsOutliveTheCacheEntry(t *testing.T) {
 	clk := newClock()
 	s := NewService(Config{ISBN: fakeISBN{isbn: "9780765311788"}, Searchers: []Searcher{&fakeSearcher{books: []Book{mistborn()}}}, Now: clk.now})
-	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1); err != nil {
 		t.Fatal(err)
 	}
 	clk.t = clk.t.Add(9 * time.Minute)
-	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn") // cache hit
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn", 1) // cache hit
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -651,7 +701,7 @@ func TestResolveRateLimit60PerMinute(t *testing.T) {
 	for i := 0; i < 62; i++ {
 		// Each search mints fresh ids; searches use their own budget, so
 		// spread them across accounts.
-		resp, err := s.Search(ctx, Viewer{UserID: 100 + i}, KindAudiobook, "mistborn")
+		resp, err := s.Search(ctx, Viewer{UserID: 100 + i}, KindAudiobook, "mistborn", 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -675,7 +725,7 @@ func TestResolveRateLimit60PerMinute(t *testing.T) {
 	if _, err := s.Resolve(ctx, Viewer{UserID: 10}, ids[60]); err != nil {
 		t.Fatalf("other account: %v", err)
 	}
-	if _, err := s.Search(ctx, Viewer{UserID: 9}, KindAudiobook, "mistborn"); err != nil {
+	if _, err := s.Search(ctx, Viewer{UserID: 9}, KindAudiobook, "mistborn", 1); err != nil {
 		t.Fatalf("search budget: %v", err)
 	}
 	clk.t = clk.t.Add(time.Minute)

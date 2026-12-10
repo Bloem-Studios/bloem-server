@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Příliš mnoho hledání. Zkuste to znovu za {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Hledání se nezdařilo. Zkuste to znovu.",
   "bloem.requests.catalog.resultsHeading": "Výsledky",
+  "bloem.requests.catalog.showMore": "Zobrazit více",
   "bloem.requests.catalog.topChartsEbook": "Nejoblíbenější e-knihy týdne",
   "bloem.requests.catalog.topChartsAudiobook": "Nejoblíbenější audioknihy týdne",
   "bloem.requests.catalog.topTrending": "Trendy na Open Library",

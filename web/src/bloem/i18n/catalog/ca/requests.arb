@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Massa cerques. Torna-ho a provar d’aquí a {seconds} s.",
   "bloem.requests.catalog.searchFailed": "La cerca ha fallat. Torna-ho a provar.",
   "bloem.requests.catalog.resultsHeading": "Resultats",
+  "bloem.requests.catalog.showMore": "Mostra’n més",
   "bloem.requests.catalog.topChartsEbook": "Llibres electrònics més populars de la setmana",
   "bloem.requests.catalog.topChartsAudiobook": "Audiollibres més populars de la setmana",
   "bloem.requests.catalog.topTrending": "Tendències a Open Library",

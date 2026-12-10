@@ -2557,6 +2557,12 @@
       "value": "جارٍ البحث…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "عرض المزيد"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

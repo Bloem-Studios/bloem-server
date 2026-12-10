@@ -2397,6 +2397,12 @@
       "value": "Haetaan…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Näytä lisää"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

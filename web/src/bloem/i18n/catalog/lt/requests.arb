@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Per daug paieškų. Bandykite dar kartą po {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Paieška nepavyko. Bandykite dar kartą.",
   "bloem.requests.catalog.resultsHeading": "Rezultatai",
+  "bloem.requests.catalog.showMore": "Rodyti daugiau",
   "bloem.requests.catalog.topChartsEbook": "Populiariausios savaitės el. knygos",
   "bloem.requests.catalog.topChartsAudiobook": "Populiariausios savaitės audioknygos",
   "bloem.requests.catalog.topTrending": "Populiaru „Open Library“",

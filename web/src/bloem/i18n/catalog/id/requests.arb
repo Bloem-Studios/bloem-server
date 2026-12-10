@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Terlalu banyak pencarian. Coba lagi dalam {seconds} dtk.",
   "bloem.requests.catalog.searchFailed": "Pencarian gagal. Coba lagi.",
   "bloem.requests.catalog.resultsHeading": "Hasil",
+  "bloem.requests.catalog.showMore": "Tampilkan lebih banyak",
   "bloem.requests.catalog.topChartsEbook": "Ebook terpopuler minggu ini",
   "bloem.requests.catalog.topChartsAudiobook": "Buku audio terpopuler minggu ini",
   "bloem.requests.catalog.topTrending": "Sedang tren di Open Library",

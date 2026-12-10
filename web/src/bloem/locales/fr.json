@@ -2441,6 +2441,12 @@
       "value": "Recherche en cours…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Afficher plus"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

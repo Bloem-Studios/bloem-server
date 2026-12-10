@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "Túl sok keresés. Próbáld újra {seconds} mp múlva.",
   "bloem.requests.catalog.searchFailed": "A keresés nem sikerült. Próbáld újra.",
   "bloem.requests.catalog.resultsHeading": "Találatok",
+  "bloem.requests.catalog.showMore": "Továbbiak",
   "bloem.requests.catalog.topChartsEbook": "A hét legnépszerűbb e-könyvei",
   "bloem.requests.catalog.topChartsAudiobook": "A hét legnépszerűbb hangoskönyvei",
   "bloem.requests.catalog.topTrending": "Felkapott az Open Library-n",

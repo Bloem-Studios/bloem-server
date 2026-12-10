@@ -2357,6 +2357,12 @@
       "value": "검색하는 중…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "더 보기"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,

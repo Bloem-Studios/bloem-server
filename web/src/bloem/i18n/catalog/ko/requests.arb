@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "검색이 너무 많습니다. {seconds}초 후에 다시 시도하세요.",
   "bloem.requests.catalog.searchFailed": "검색하지 못했습니다. 다시 시도하세요.",
   "bloem.requests.catalog.resultsHeading": "검색 결과",
+  "bloem.requests.catalog.showMore": "더 보기",
   "bloem.requests.catalog.topChartsEbook": "이번 주 인기 전자책",
   "bloem.requests.catalog.topChartsAudiobook": "이번 주 인기 오디오북",
   "bloem.requests.catalog.topTrending": "Open Library 인기 도서",

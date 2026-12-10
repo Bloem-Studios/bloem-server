@@ -90,6 +90,7 @@
   "bloem.requests.catalog.tooManySearches": "För många sökningar. Försök igen om {seconds} s.",
   "bloem.requests.catalog.searchFailed": "Sökningen misslyckades. Försök igen.",
   "bloem.requests.catalog.resultsHeading": "Resultat",
+  "bloem.requests.catalog.showMore": "Visa fler",
   "bloem.requests.catalog.topChartsEbook": "Veckans populäraste e-böcker",
   "bloem.requests.catalog.topChartsAudiobook": "Veckans populäraste ljudböcker",
   "bloem.requests.catalog.topTrending": "Trendar på Open Library",

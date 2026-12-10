@@ -2445,6 +2445,12 @@
       "value": "Buscando…"
     }
   ],
+  "bloem.requests.catalog.showMore": [
+    {
+      "type": 0,
+      "value": "Mostrar más"
+    }
+  ],
   "bloem.requests.catalog.sourcesDown": [
     {
       "type": 0,
