@@ -1086,7 +1086,7 @@
   "internal/api/handlers/stream.go": {
    "func (h *StreamHandler) HandleStream(w http.ResponseWriter, r *http.Request) {": "37821bee82804f1b",
    "func (h *StreamHandler) SubtitleFonts(ctx context.Context, in SubtitleFontReques": "97f6ea6e47160c87",
-   "func (h *StreamHandler) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "aa4de305beb4d212",
+   "func (h *StreamHandler) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "255b2e55bd12692c",
    "func (h *StreamHandler) loadSidecarSession(ctx context.Context, reference, sessi": "744142c40e8530a5"
   },
   "internal/api/handlers/watch_together.go": {
@@ -1116,7 +1116,7 @@
    "func (fakeResolver) Resolve(_ context.Context, in access.ResolveInput) (access.S": "3ee6ec37bb0cf630"
   },
   "internal/apiv2/registry.go": {
-   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "2f4ebeced1b5cdba"
+   "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "150954ba0486fabd"
   },
   "internal/audiobooks/abs/file_handler.go": {
    "func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {": "2b7cd75e3125cb12"
@@ -1218,11 +1218,17 @@
   "internal/config/yaml_import.go": {
    "func YAMLToSettingsMap(path string) (map[string]string, error) {": "bbe256901ac974d5"
   },
+  "internal/downloads/artifacts.go": {
+   "func (m *ArtifactManager) probeRemoteArtifactGroup(ctx context.Context, lifecycl": "12f6e00ed115a8fc"
+  },
   "internal/downloads/offline.go": {
    "func (s *Service) ServeSubtitle(ctx context.Context, w http.ResponseWriter, r *h": "a45a63b129b4bc81"
   },
   "internal/downloads/policy.go": {
    "func (r DownloadQualityResolver) ensureServedQualityAllowed(": "2d459be23799036c"
+  },
+  "internal/downloads/remote_preparer.go": {
+   "func (p *NodeAwarePreparer) ResolveArtifact(ctx context.Context, artifact *Artif": "78055c1558920279"
   },
   "internal/downloads/service.go": {
    "func (s *Service) Create(ctx context.Context, userID int, req CreateRequest, fil": "e5f8258f998e2fc7",
@@ -1244,9 +1250,9 @@
    "func (h *PlaybackHandler) trickplayVersion(w http.ResponseWriter, r *http.Reques": "3d132cbcd74c806b"
   },
   "internal/jellycompat/streams.go": {
-   "func (h *PlaybackHandler) HandleHLSManifest(w http.ResponseWriter, r *http.Reque": "5feb643a81a9f73b",
+   "func (h *PlaybackHandler) HandleHLSManifest(w http.ResponseWriter, r *http.Reque": "669892029f052de0",
    "func (h *PlaybackHandler) HandleHLSSegment(w http.ResponseWriter, r *http.Reques": "2ae7d5290cc73bdd",
-   "func (h *PlaybackHandler) HandleMasterManifest(w http.ResponseWriter, r *http.Re": "96428afbe1839b90",
+   "func (h *PlaybackHandler) HandleMasterManifest(w http.ResponseWriter, r *http.Re": "ffecc41e192b3793",
    "func (h *PlaybackHandler) HandleSubtitleStream(w http.ResponseWriter, r *http.Re": "99b503ee5e2511ef",
    "func (h *PlaybackHandler) HandleVideoStream(w http.ResponseWriter, r *http.Reque": "f39d8e2af2441bbd"
   },
@@ -1342,7 +1348,7 @@
    "func (s *Server) handleDownloadFile(w http.ResponseWriter, r *http.Request) {": "e5b856ffdd467561",
    "func (s *Server) handleSubtitle(w http.ResponseWriter, r *http.Request) {": "9cf6c0c86c893a9f",
    "func (s *Server) handleSubtitleFonts(w http.ResponseWriter, r *http.Request) {": "c04443fc15e88cc0",
-   "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "4302372c24cc27be",
+   "func (s *Server) proxyToTranscodeNode(w http.ResponseWriter, r *http.Request, cl": "12d1f4aabcceff3b",
    "func (s *Server) serveDirectPlayClaims(w http.ResponseWriter, r *http.Request, c": "df6e236539add45c",
    "func (s *Server) serveRemuxClaims(w http.ResponseWriter, r *http.Request, claims": "8780451c688d92da"
   },
@@ -1482,5 +1488,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "47b4bfa681f4b698661f5b87c81a7ad4b7a26a00"
+ "silo": "57a91105d7b997512cd7d36a5d213d13723dc9b0"
 }
