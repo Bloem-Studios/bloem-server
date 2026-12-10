@@ -2665,12 +2665,11 @@
             "type": "string"
           },
           "catalog_result_id": {
-            "description": "A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an ebook result. An idempotent retry returns the original request even after the result expired.",
+            "description": "A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The ISBN is the one the resolve route showed: an edition of the work in the viewer's Accept-Language, else English, ebook formats first. The result must be an ebook result. An idempotent retry returns the original request even after the result expired.",
             "type": "string"
           },
           "isbn": {
-            "description": "Valid ISBN-10 or ISBN-13; normalized to canonical ISBN-13.",
-            "minLength": 1,
+            "description": "Valid ISBN-10 or ISBN-13; normalized to canonical ISBN-13. Required unless catalog_result_id is sent, in which case the server's resolved ISBN replaces it.",
             "type": "string"
           },
           "note": {
@@ -2684,8 +2683,7 @@
           }
         },
         "required": [
-          "title",
-          "isbn"
+          "title"
         ],
         "type": "object"
       },
@@ -48544,7 +48542,7 @@
     },
     "/api/bloem/v2/book-catalog/covers/{key}": {
       "get": {
-        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search, 6 hours for charts and trending, 15 minutes for popular here. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search and 15 minutes for popular here. Charts and trending hold public data only, so their lists and result ids are shared by every viewer for 6 hours, and an id stays valid at least 30 minutes after it is shown. Ebook results carry no ISBN: the resolve route picks the edition. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request in the viewer's organization has one of the book's ISBNs or ASIN, or the same title and first author, and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched.",
         "operationId": "getBloemBookCatalogCover",
         "parameters": [
           {
@@ -48705,7 +48703,7 @@
     },
     "/api/bloem/v2/book-catalog/resolve": {
       "post": {
-        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search, 6 hours for charts and trending, 15 minutes for popular here. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. To file the request, send the same result_id as catalog_result_id on the create route.",
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search and 15 minutes for popular here. Charts and trending hold public data only, so their lists and result ids are shared by every viewer for 6 hours, and an id stays valid at least 30 minutes after it is shown. Ebook results carry no ISBN: the resolve route picks the edition. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request in the viewer's organization has one of the book's ISBNs or ASIN, or the same title and first author, and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. An ebook's ISBN is an edition of its Open Library work, chosen by the language of the Accept-Language header (its first entry's primary tag), else English, else any language; within those, ebook formats come first, then the newest edition, and audio editions never. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. The first resolve of a result asks the outside sources and counts toward a budget of 60 per minute per account; its answer is kept while the result id is valid (one minute when a source failed), so resolving again, and filing the request, reuse it without asking the sources again. To file the request, send the same result_id as catalog_result_id on the create route.",
         "operationId": "resolveBloemBookCatalogResult",
         "parameters": [
           {
@@ -48809,11 +48807,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BloemNativeError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BloemNativeRateLimitError"
+                    }
+                  ]
                 }
               }
             },
-            "description": "rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "description": "the account resolved more than 60 new catalog results in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying.",
@@ -48873,7 +48878,7 @@
     },
     "/api/bloem/v2/book-catalog/search": {
       "get": {
-        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search, 6 hours for charts and trending, 15 minutes for popular here. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Results are merged across sources and capped at 20. A source that fails or answers too slowly is skipped; sources_failed is true only when every source failed and nothing was found.",
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search and 15 minutes for popular here. Charts and trending hold public data only, so their lists and result ids are shared by every viewer for 6 hours, and an id stays valid at least 30 minutes after it is shown. Ebook results carry no ISBN: the resolve route picks the edition. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request in the viewer's organization has one of the book's ISBNs or ASIN, or the same title and first author, and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Results are merged across sources and capped at 20. A source that fails or answers too slowly is skipped; sources_failed is true only when every source failed and nothing was found.",
         "operationId": "searchBloemBookCatalog",
         "parameters": [
           {
@@ -49054,7 +49059,7 @@
     },
     "/api/bloem/v2/book-catalog/top": {
       "get": {
-        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search, 6 hours for charts and trending, 15 minutes for popular here. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Sections are charts (the store's current top list), trending (Open Library) and popular_here (books at least 3 different accounts in the viewer's organization asked for in the last 90 days or read or listened to in the last 30 days; it never crosses organizations). A section that is empty or failed is left out.",
+        "description": "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search and 15 minutes for popular here. Charts and trending hold public data only, so their lists and result ids are shared by every viewer for 6 hours, and an id stays valid at least 30 minutes after it is shown. Ebook results carry no ISBN: the resolve route picks the edition. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request in the viewer's organization has one of the book's ISBNs or ASIN, or the same title and first author, and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store. Sections are charts (the store's current top list), trending (Open Library) and popular_here (books at least 3 different accounts in the viewer's organization asked for in the last 90 days or read or listened to in the last 30 days; it never crosses organizations). A section that is empty or failed is left out.",
         "operationId": "getBloemBookCatalogTop",
         "parameters": [
           {
@@ -49361,7 +49366,7 @@
                 }
               }
             },
-            "description": "request_quota_exceeded: the independent audiobook quota is exhausted (plain native error); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "description": "request_quota_exceeded: the independent audiobook quota is exhausted (plain native error); with catalog_result_id, the account resolved more than 60 new catalog results in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying.",
@@ -50504,7 +50509,7 @@
                 }
               }
             },
-            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result."
+            "description": "bad_request: X-Profile-Id is required for this session. invalid_request: invalid or oversized JSON (16 KiB), unknown fields or more than one JSON value (asin is an unknown field here); a missing title, a missing ISBN (sent by the client without catalog_result_id, or not found for the catalog result), an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result."
           },
           "401": {
             "content": {
@@ -50561,7 +50566,7 @@
                 }
               }
             },
-            "description": "request_quota_exceeded: the independent ebook quota is exhausted (plain native error); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
+            "description": "request_quota_exceeded: the independent ebook quota is exhausted (plain native error); with catalog_result_id, the account resolved more than 60 new catalog results in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded); rate_limit_exceeded: the configured API rate limit was exceeded; the Retry-After and X-RateLimit headers apply to this code only.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying.",

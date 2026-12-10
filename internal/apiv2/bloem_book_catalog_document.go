@@ -45,7 +45,7 @@ type BloemBookCatalogResolveOutput struct {
 	Body         bookcatalog.Result
 }
 
-const bloemBookCatalogRule = "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search, 6 hours for charts and trending, 15 minutes for popular here. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request for the book exists in the viewer's organization and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store."
+const bloemBookCatalogRule = "The catalog searches outside book catalogs (Apple Books, Audible and Open Library) for the viewer and never sends the viewer's identity to them. Results carry opaque result_id and cover_url values: the browser never receives an outside address, and covers are served by Bloem. A result id and its cover key stay valid as long as the list they came from stays cached: 10 minutes for search and 15 minutes for popular here. Charts and trending hold public data only, so their lists and result ids are shared by every viewer for 6 hours, and an id stays valid at least 30 minutes after it is shown. Ebook results carry no ISBN: the resolve route picks the edition. marks.in_library names a book the viewer's profile can open; marks.requested_here says an open request in the viewer's organization has one of the book's ISBNs or ASIN, or the same title and first author, and never says who asked; marks.requested_by_you is the viewer's own open request. Searching is limited to 30 searches per minute per account. The platform setting bloem.book_catalog.enabled turns the catalog off, after which these routes answer 404 and book_catalog_search_v1 is no longer advertised. Responses are private and no-store."
 
 func bloemBookCatalogLane(extra map[int]string) map[int]string {
 	return bloemRequestDocMerge(map[int]string{
@@ -70,11 +70,11 @@ func registerBloemBookCatalogDocument(reg *Registry) {
 	registerBloemChiDocument[BloemBookCatalogTopInput, BloemBookCatalogTopOutput](reg, top)
 
 	resolve := bloemChiDocumentOp(reg, "POST", "/book-catalog/resolve", "resolveBloemBookCatalogResult", "requests", "Resolve a picked result into the identifiers to request it with.", "bearerAuth", 200)
-	resolve.Description = bloemBookCatalogRule + " The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. To file the request, send the same result_id as catalog_result_id on the create route."
+	resolve.Description = bloemBookCatalogRule + " The answer carries the ISBN (ebooks) or ASIN and ISBN (audiobooks) when one is found, and refreshed marks. An ebook's ISBN is an edition of its Open Library work, chosen by the language of the Accept-Language header (its first entry's primary tag), else English, else any language; within those, ebook formats come first, then the newest edition, and audio editions never. A book without an identifier can still be requested: an audiobook without an ASIN, or an ebook whose form the client prefills for a manual ISBN. The first resolve of a result asks the outside sources and counts toward a budget of 60 per minute per account; its answer is kept while the result id is valid (one minute when a source failed), so resolving again, and filing the request, reuse it without asking the sources again. To file the request, send the same result_id as catalog_result_id on the create route."
 	bloemRequestDocViewer(reg, &resolve, bloemBookCatalogLane(map[int]string{
 		400: "invalid_request: " + bloemRequestBodyRule + ", or result_id is missing or over 128 characters.",
 		409: "catalog_result_expired: the result id is unknown or older than its cache entry; search again.",
-	}), "")
+	}), bloemBookCatalogResolveLimit)
 	registerBloemChiDocument[BloemBookCatalogResolveInput, BloemBookCatalogResolveOutput](reg, resolve)
 
 	const coverRule = " The bytes are an image with its Content-Type, served privately for one day (Cache-Control private, max-age=86400). Only covers from the catalog's allowed image hosts are ever fetched."
@@ -132,3 +132,6 @@ func registerBloemBookCatalogDocument(reg *Registry) {
 }
 
 const outsideDefaultAdminCover = "request_forbidden: the organization is not the durable default organization, or the account or membership no longer qualifies."
+
+// bloemBookCatalogResolveLimit is the 429 of a route that resolves a catalog result.
+const bloemBookCatalogResolveLimit = "the account resolved more than 60 new catalog results in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded);"

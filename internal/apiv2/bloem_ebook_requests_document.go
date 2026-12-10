@@ -11,10 +11,10 @@ type BloemEbookRequestCreateInput struct {
 	Body           struct {
 		Title  string `json:"title" minLength:"1" doc:"Trimmed; at most 500 bytes."`
 		Author string `json:"author,omitempty" doc:"At most 500 bytes."`
-		ISBN   string `json:"isbn" minLength:"1" doc:"Valid ISBN-10 or ISBN-13; normalized to canonical ISBN-13."`
+		ISBN   string `json:"isbn,omitempty" doc:"Valid ISBN-10 or ISBN-13; normalized to canonical ISBN-13. Required unless catalog_result_id is sent, in which case the server's resolved ISBN replaces it."`
 		Note   string `json:"note,omitempty" doc:"At most 2000 bytes."`
 
-		CatalogResultID string `json:"catalog_result_id,omitempty" doc:"A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The result must be an ebook result. An idempotent retry returns the original request even after the result expired."`
+		CatalogResultID string `json:"catalog_result_id,omitempty" doc:"A result_id from the book catalog. When present, the server fills title, author, ISBN and cover from its own resolved record, replacing the client's values; the note stays. The ISBN is the one the resolve route showed: an edition of the work in the viewer's Accept-Language, else English, ebook formats first. The result must be an ebook result. An idempotent retry returns the original request even after the result expired."`
 	}
 }
 type BloemEbookRequestSetupOutput struct {
@@ -59,10 +59,10 @@ func registerBloemEbookRequestsDocument(reg *Registry) {
 	create := bloemChiDocumentOp(reg, "POST", "/ebook-requests", "createBloemEbookRequest", "requests", "File an ISBN ebook request.", "bearerAuth", 201)
 	create.Description = description + " Replaying the same normalized payload with its durable Idempotency-Key returns HTTP 200; a changed payload returns 409. Unknown JSON fields, ASIN and extra bodies are rejected."
 	bloemRequestDocViewer(reg, &create, map[int]string{
-		400: "invalid_request: " + bloemRequestBodyRule + " (asin is an unknown field here); a missing title or ISBN, an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result.",
+		400: "invalid_request: " + bloemRequestBodyRule + " (asin is an unknown field here); a missing title, a missing ISBN (sent by the client without catalog_result_id, or not found for the catalog result), an invalid ISBN, a title or author over 500 bytes, a note over 2000 bytes, an Idempotency-Key that is not 16 to 128 characters without whitespace; catalog_result_kind_mismatch: the catalog result is not an ebook result.",
 		403: outsideDefault + " It is also returned when request policy (profile group, account limits or approval mode) does not let this profile file requests; requests_disabled: ebook requests are opted out or requests are disabled.",
 		409: "already_requested: an active request for the same ISBN exists in this organization; request_state_changed: the Idempotency-Key was used with different normalized input; catalog_result_expired: catalog_result_id is unknown or expired, or the catalog is off; search again.",
-	}, "request_quota_exceeded: the independent ebook quota is exhausted (plain native error);")
+	}, "request_quota_exceeded: the independent ebook quota is exhausted (plain native error); with catalog_result_id, "+bloemBookCatalogResolveLimit)
 	registerBloemChiDocument[BloemEbookRequestCreateInput, BloemBookRequestOutput](reg, create)
 	bloemRequestDocReplay(reg, create.Path)
 
