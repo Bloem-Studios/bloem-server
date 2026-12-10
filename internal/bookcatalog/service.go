@@ -30,6 +30,12 @@ const (
 	minQueryLen = 3
 	topLimit    = 20
 	coverRoute  = "/api/bloem/v2/book-catalog/covers/"
+	// chartIDGrace keeps chart and trending result ids alive past their
+	// list, so an id shown just before the list expires can still be picked.
+	chartIDGrace = 30 * time.Minute
+	// failedTTL is how long a failed chart source is left alone, and how long
+	// a resolution that a failed lookup cut short is reused.
+	failedTTL = time.Minute
 )
 
 // resolveLimit is the time budget of one Resolve (a variable so tests can shorten it).
@@ -44,7 +50,8 @@ var (
 	ErrNotFound = errors.New("bookcatalog: not found")
 )
 
-// RateLimitedError means the account went over its searches per minute. Match
+// RateLimitedError means the account went over its searches or resolves per
+// minute. Match
 // it with errors.Is(err, ErrRateLimited) or read RetryAfter with errors.As.
 type RateLimitedError struct{ RetryAfter time.Duration }
 
@@ -64,6 +71,10 @@ type Viewer struct {
 	ProfileID      string
 	OrganizationID uuid.UUID
 	Scope          access.Scope
+	// Language is the primary subtag of the viewer's preferred language
+	// ("de"), from ViewerLanguage; empty when unknown. It picks the edition
+	// an ebook request is filed under.
+	Language string
 }
 
 // Marks tell the viewer a result is already in the library or requested.
@@ -131,9 +142,10 @@ type SettingsReader interface {
 	BookCatalogCountry(ctx context.Context) string
 }
 
-// ISBNChooser picks an ISBN for a book.
+// ISBNChooser picks the ISBN of the edition to request a book in. language
+// is a primary language subtag ("de") or empty.
 type ISBNChooser interface {
-	ChooseISBN(ctx context.Context, b Book) (string, error)
+	ChooseISBN(ctx context.Context, b Book, language string) (string, error)
 }
 
 // ASINFinder searches the audiobook catalog that carries ASINs.
@@ -215,9 +227,17 @@ type entry struct {
 
 // record is what a result id resolves to.
 type record struct {
-	Book    Book   `json:"book"`
-	Kind    Kind   `json:"kind"`
-	Country string `json:"country"`
+	Book    Book      `json:"book"`
+	Kind    Kind      `json:"kind"`
+	Country string    `json:"country"`
+	Expires time.Time `json:"expires"`
+}
+
+// resolution is a record after Resolve looked its identifiers up. It is kept
+// beside the record, per edition language, so creating the request reuses it
+// without asking the sources again.
+type resolution struct {
+	Book Book `json:"book"`
 }
 
 func randomKey() string {
@@ -263,9 +283,19 @@ func preferredISBN(isbns []string) string {
 	return ""
 }
 
-// register gives books result ids and cover keys that live for ttl.
+// register gives books result ids and cover keys that live for ttl. An ebook
+// result carries no ISBN: a search-level ISBN list mixes every edition and
+// translation of a work, so it only feeds the marks, and Resolve picks the
+// edition.
 func (s *Service) register(ctx context.Context, books []Book, kind Kind, country string, ttl time.Duration) []entry {
 	out := make([]entry, 0, len(books))
+	items := make([]cacheItem, 0, 2*len(books))
+	expires := s.now().Add(ttl)
+	add := func(key string, v any) {
+		if b, err := json.Marshal(v); err == nil {
+			items = append(items, cacheItem{key, b})
+		}
+	}
 	for _, b := range books {
 		r := Result{
 			ID:              randomKey(),
@@ -276,19 +306,22 @@ func (s *Service) register(ctx context.Context, books []Book, kind Kind, country
 			Year:            b.Year,
 			DurationMinutes: b.DurationMinutes,
 			Description:     b.Description,
-			ISBN:            preferredISBN(b.ISBNs),
 			ASIN:            b.ASIN,
+		}
+		if kind != KindEbook {
+			r.ISBN = preferredISBN(b.ISBNs)
 		}
 		if AllowedCoverURL(b.CoverURL) {
 			ck := randomKey()
-			s.put(ctx, "cover:"+ck, b.CoverURL, ttl)
+			add("cover:"+ck, b.CoverURL)
 			r.CoverURL = coverRoute + ck
 		} else {
 			b.CoverURL = ""
 		}
-		s.put(ctx, "result:"+r.ID, record{Book: b, Kind: kind, Country: country}, ttl)
+		add("result:"+r.ID, record{Book: b, Kind: kind, Country: country, Expires: expires})
 		out = append(out, entry{Result: r, Book: b})
 	}
+	s.cache.SetMany(ctx, items, ttl)
 	return out
 }
 
@@ -351,7 +384,7 @@ func (s *Service) Search(ctx context.Context, v Viewer, kind Kind, q string) (Se
 		return SearchResponse{Results: []Result{}}, nil
 	}
 	now := s.now()
-	if ok, retry := s.rate.Allow(ctx, v.UserID, now); !ok {
+	if ok, retry := s.rate.Allow(ctx, searchBudget, v.UserID, now); !ok {
 		return SearchResponse{}, RateLimitedError{RetryAfter: retry}
 	}
 	country := s.country(ctx)
@@ -437,22 +470,38 @@ func (s *Service) Top(ctx context.Context, v Viewer, kind Kind) (TopResponse, er
 	return resp, nil
 }
 
+// errSourceResting stands for a chart source that failed within failedTTL.
+var errSourceResting = errors.New("bookcatalog: source failed recently")
+
+// chartSection caches the list with its result ids: charts and trending hold
+// public data only, so every viewer shares the ids, which outlive the list by
+// chartIDGrace. A source that fails is not asked again for failedTTL.
 func (s *Service) chartSection(ctx context.Context, name string, kind Kind, country string, sources []Charter) []entry {
 	if len(sources) == 0 {
 		return nil
 	}
 	key := fmt.Sprintf("top:%s:%s:%s", name, kind, country)
-	var books []Book
-	if !s.get(ctx, key, &books) {
-		lists, failed := s.fanOut(len(sources), func(i int) ([]Book, error) {
-			return sources[i].Top(ctx, kind, country, topLimit)
-		})
-		books = capBooks(Merge(lists...))
-		if failed == 0 {
-			s.put(ctx, key, books, chartsTTL)
-		}
+	var entries []entry
+	if s.get(ctx, key, &entries) {
+		return entries
 	}
-	return s.register(ctx, books, kind, country, chartsTTL)
+	lists, failed := s.fanOut(len(sources), func(i int) ([]Book, error) {
+		down := fmt.Sprintf("topdown:%s:%s:%s:%d:%s", name, kind, country, i, sources[i].Name())
+		var resting bool
+		if s.get(ctx, down, &resting) {
+			return nil, errSourceResting
+		}
+		books, err := sources[i].Top(ctx, kind, country, topLimit)
+		if err != nil && ctx.Err() == nil {
+			s.put(ctx, down, true, failedTTL)
+		}
+		return books, err
+	})
+	entries = s.register(ctx, capBooks(Merge(lists...)), kind, country, chartsTTL+chartIDGrace)
+	if failed == 0 {
+		s.put(ctx, key, entries, chartsTTL)
+	}
+	return entries
 }
 
 func capBooks(b []Book) []Book {
@@ -473,6 +522,9 @@ func (s *Service) popularSection(ctx context.Context, v Viewer, kind Kind, count
 	if !s.get(ctx, key, &books) {
 		var err error
 		if books, err = s.cfg.Popular.Popular(ctx, v.OrganizationID, kind, v.Scope, topLimit); err != nil {
+			if ctx.Err() == nil {
+				slog.WarnContext(ctx, "book catalog: popular here failed", "kind", kind, "error", err)
+			}
 			return nil
 		}
 		books = capBooks(books)
@@ -481,7 +533,10 @@ func (s *Service) popularSection(ctx context.Context, v Viewer, kind Kind, count
 	return s.register(ctx, books, kind, country, popularTTL)
 }
 
-// Resolve finds the identifiers to request a picked result with.
+// Resolve finds the identifiers to request a picked result with. The first
+// Resolve of a result asks the outside sources, within the account's resolve
+// budget, and keeps the answer for the rest of the result's life; a later
+// Resolve, such as the one that files the request, reuses it.
 func (s *Service) Resolve(ctx context.Context, v Viewer, resultID string) (Resolved, error) {
 	if !s.enabled(ctx) {
 		return Resolved{}, ErrDisabled
@@ -490,17 +545,7 @@ func (s *Service) Resolve(ctx context.Context, v Viewer, resultID string) (Resol
 	if !s.get(ctx, "result:"+resultID, &rec) {
 		return Resolved{}, ErrResultExpired
 	}
-	lookup, cancel := context.WithTimeout(ctx, resolveLimit)
-	defer cancel()
-
-	b := rec.Book
-	var err error
-	switch rec.Kind {
-	case KindEbook:
-		err = s.resolveISBN(ctx, lookup, &b)
-	case KindAudiobook:
-		err = s.resolveASIN(ctx, lookup, &b, rec.Country)
-	}
+	b, err := s.resolution(ctx, v, resultID, rec)
 	if err != nil {
 		return Resolved{}, err
 	}
@@ -517,12 +562,59 @@ func (s *Service) Resolve(ctx context.Context, v Viewer, resultID string) (Resol
 		s.put(ctx, "cover:"+ck, b.CoverURL, searchTTL)
 		r.CoverURL = coverRoute + ck
 	}
-	res, err := s.withMarks(ctx, v, rec.Kind, []entry{{Result: r, Book: b}})
+	// The marks still match every edition the search knew of.
+	marked := b
+	marked.ISBNs = unionStrings(b.ISBNs, rec.Book.ISBNs)
+	res, err := s.withMarks(ctx, v, rec.Kind, []entry{{Result: r, Book: marked}})
 	if err != nil {
 		return Resolved{}, err
 	}
 	out.Result = res[0][0]
 	return out, nil
+}
+
+// resolution returns the record's book with its identifiers looked up,
+// reusing an earlier lookup of the same result in the same edition language.
+// A lookup a source failure cut short is reused for failedTTL only.
+func (s *Service) resolution(ctx context.Context, v Viewer, resultID string, rec record) (Book, error) {
+	lang := ""
+	if rec.Kind == KindEbook {
+		if lang = openLibraryLanguage(v.Language); lang == "" {
+			lang = "eng"
+		}
+	}
+	key := "resolved:" + resultID + ":" + lang
+	var kept resolution
+	if s.get(ctx, key, &kept) {
+		return kept.Book, nil
+	}
+	now := s.now()
+	if ok, retry := s.rate.Allow(ctx, resolveBudget, v.UserID, now); !ok {
+		return Book{}, RateLimitedError{RetryAfter: retry}
+	}
+	lookup, cancel := context.WithTimeout(ctx, resolveLimit)
+	defer cancel()
+
+	b := rec.Book
+	settled := true
+	var err error
+	switch rec.Kind {
+	case KindEbook:
+		settled, err = s.resolveISBN(ctx, lookup, &b, v.Language)
+	case KindAudiobook:
+		settled, err = s.resolveASIN(ctx, lookup, &b, rec.Country)
+	}
+	if err != nil {
+		return Book{}, err
+	}
+	ttl := rec.Expires.Sub(now)
+	if !settled && ttl > failedTTL {
+		ttl = failedTTL
+	}
+	if ttl > 0 {
+		s.put(ctx, key, resolution{Book: b}, ttl)
+	}
+	return b, nil
 }
 
 func firstAuthor(b Book) string {
@@ -541,44 +633,51 @@ func (s *Service) CoverSourceURL(ctx context.Context, key string) (string, error
 	return u, nil
 }
 
-// resolveISBN keeps an ISBN the book has (ISBN-13 first) or asks for one. A
-// book with no ISBN anywhere stays without.
-func (s *Service) resolveISBN(ctx, lookup context.Context, b *Book) error {
-	if i := preferredISBN(b.ISBNs); i != "" {
-		b.ISBNs = []string{i}
-		return nil
+// resolveISBN picks the edition to request an ebook in. A book with an Open
+// Library work always gets its ISBN from the work's editions, in the viewer's
+// language when known; the ISBNs a search found are dropped, since they mix
+// every edition and translation. A book without a work keeps an ISBN its
+// source gave (ISBN-13 first), or one is looked up. A book with no ISBN
+// anywhere stays without. settled is false when a failed lookup left it so.
+func (s *Service) resolveISBN(ctx, lookup context.Context, b *Book, language string) (settled bool, err error) {
+	if b.OpenLibraryWork == "" {
+		if i := preferredISBN(b.ISBNs); i != "" {
+			b.ISBNs = []string{i}
+			return true, nil
+		}
 	}
+	b.ISBNs = nil
 	if s.cfg.ISBN == nil {
-		return nil
+		return true, nil
 	}
-	i, err := s.cfg.ISBN.ChooseISBN(lookup, *b)
+	i, err := s.cfg.ISBN.ChooseISBN(lookup, *b, language)
 	if errors.Is(err, ErrNoISBN) {
-		return nil
+		return true, nil
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 		slog.WarnContext(ctx, "book catalog: choosing an ISBN failed", "error", err)
-		return nil
+		return false, nil
 	}
 	b.ISBNs = []string{i}
-	return nil
+	return true, nil
 }
 
 // resolveASIN searches Audible for a book that has no ASIN and takes the first
 // result with the same title and first author. No match leaves it without.
-func (s *Service) resolveASIN(ctx, lookup context.Context, b *Book, country string) error {
+func (s *Service) resolveASIN(ctx, lookup context.Context, b *Book, country string) (settled bool, err error) {
 	if b.ASIN != "" || s.cfg.ASIN == nil {
-		return nil
+		return true, nil
 	}
 	found, err := s.cfg.ASIN.Search(lookup, KindAudiobook, strings.TrimSpace(b.Title+" "+firstAuthor(*b)), country)
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 		slog.WarnContext(ctx, "book catalog: finding an ASIN failed", "error", err)
-		return nil
+		return false, nil
 	}
 	want := BookKey(*b)
 	for _, f := range found {
@@ -594,5 +693,5 @@ func (s *Service) resolveASIN(ctx, lookup context.Context, b *Book, country stri
 		}
 		break
 	}
-	return nil
+	return true, nil
 }

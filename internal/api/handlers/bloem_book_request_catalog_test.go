@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -298,5 +300,55 @@ func TestAdminCoverUsesOrganizationAuthority(t *testing.T) {
 	h.HandleAdminCover(w, r)
 	if w.Code != 403 || s.coverView.UserID != 0 {
 		t.Fatalf("unauthenticated admin cover: %d", w.Code)
+	}
+}
+
+func TestCreateWithCatalogResultRateLimited(t *testing.T) {
+	org := uuid.New()
+	s := &catalogRequestsStub{}
+	h := NewBloemBookRequestsHandler(s, bloemSeasonalProfilesStub{org: org})
+	h.SetBookCatalog(&catalogStub{err: bookcatalog.RateLimitedError{RetryAfter: 4 * time.Second}})
+	w := createCatalogRequest(t, h, org, `{"title":"x","catalog_result_id":"res-1"}`)
+	if w.Code != 429 || w.Header().Get("Retry-After") != "4" || !strings.Contains(w.Body.String(), "rate_limit_exceeded") || s.calls != 0 {
+		t.Fatalf("response %d %v %s calls=%d", w.Code, w.Header(), w.Body.String(), s.calls)
+	}
+}
+
+// Server-supplied text never makes the request invalid: a long author list is
+// cut to the 500-byte limit at a character boundary.
+func TestCreateWithCatalogResultTruncatesLongText(t *testing.T) {
+	org := uuid.New()
+	s := &catalogRequestsStub{bookRequestsServiceStub: bookRequestsServiceStub{created: true}}
+	res := resolvedBook(bookcatalog.KindAudiobook)
+	res.Result.Authors = nil
+	for i := 0; i < 80; i++ {
+		res.Result.Authors = append(res.Result.Authors, "Émile Zöla")
+	}
+	res.Result.Title = strings.Repeat("é", 300)
+	h := NewBloemBookRequestsHandler(s, bloemSeasonalProfilesStub{org: org})
+	h.SetBookCatalog(&catalogStub{resolved: res})
+	if w := createCatalogRequest(t, h, org, `{"title":"x","catalog_result_id":"res-1"}`); w.Code != 201 {
+		t.Fatalf("response %d %s", w.Code, w.Body.String())
+	}
+	for name, v := range map[string]string{"author": s.in.Author, "title": s.in.Title} {
+		if len(v) > 500 || len(v) < 480 || !utf8.ValidString(v) || strings.HasSuffix(v, ",") || strings.HasSuffix(v, " ") {
+			t.Fatalf("%s: %d bytes %q", name, len(v), v)
+		}
+	}
+}
+
+func TestCatalogViewerCarriesAcceptLanguage(t *testing.T) {
+	org := uuid.New()
+	s := &catalogRequestsStub{bookRequestsServiceStub: bookRequestsServiceStub{created: true}}
+	c := &catalogStub{resolved: resolvedBook(bookcatalog.KindAudiobook)}
+	h := NewBloemBookRequestsHandler(s, bloemSeasonalProfilesStub{org: org})
+	h.SetBookCatalog(c)
+	r := httptest.NewRequest(http.MethodPost, NativeAPIPrefix+"/book-requests", strings.NewReader(`{"title":"x","catalog_result_id":"res-1"}`)).WithContext(seasonalViewerContext(org))
+	r.Header.Set("Idempotency-Key", "stable-client-key-123")
+	r.Header.Set("Accept-Language", "de-DE,de;q=0.9,en;q=0.8")
+	w := httptest.NewRecorder()
+	h.HandleCreate(w, r)
+	if w.Code != 201 || c.viewer.Language != "de" {
+		t.Fatalf("response %d language %q", w.Code, c.viewer.Language)
 	}
 }

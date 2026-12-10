@@ -41,11 +41,17 @@ func (f *fakeCharter) Top(context.Context, Kind, string, int) ([]Book, error) {
 }
 
 type fakeISBN struct {
-	isbn string
-	err  error
+	isbn  string
+	err   error
+	calls *atomic.Int32
 }
 
-func (f fakeISBN) ChooseISBN(context.Context, Book) (string, error) { return f.isbn, f.err }
+func (f fakeISBN) ChooseISBN(context.Context, Book, string) (string, error) {
+	if f.calls != nil {
+		f.calls.Add(1)
+	}
+	return f.isbn, f.err
+}
 
 type fakePopular struct {
 	books []Book
@@ -279,6 +285,35 @@ func TestResolveEbookChoosesISBN(t *testing.T) {
 	}
 }
 
+// The search-level ISBN list of an Open Library work mixes translations, so a
+// work's ISBN always comes from its editions.
+func TestResolveEbookWithWorkIgnoresSearchISBNs(t *testing.T) {
+	var calls atomic.Int32
+	b := mistborn()
+	b.OpenLibraryWork = "OL5738148W"
+	b.ISBNs = []string{"9783453523364", "9788419260444"}
+	s := NewService(Config{ISBN: fakeISBN{isbn: "9781938570599", calls: &calls}, Searchers: []Searcher{}})
+	id := resolveID(t, s, KindEbook, b)
+	got, err := s.Resolve(ctx, Viewer{UserID: 9}, id)
+	if err != nil || got.Result.ISBN != "9781938570599" || calls.Load() != 1 {
+		t.Fatalf("got=%+v calls=%d err=%v", got, calls.Load(), err)
+	}
+}
+
+func TestEbookSearchResultsCarryNoISBN(t *testing.T) {
+	b := mistborn()
+	b.ISBNs = []string{"9783453523364"}
+	s := NewService(Config{Searchers: []Searcher{&fakeSearcher{books: []Book{b}}}})
+	resp, err := s.Search(ctx, Viewer{UserID: 1}, KindEbook, "mistborn")
+	if err != nil || resp.Results[0].ISBN != "" {
+		t.Fatalf("resp=%+v err=%v", resp, err)
+	}
+	resp, _ = s.Search(ctx, Viewer{UserID: 1}, KindAudiobook, "mistborn")
+	if resp.Results[0].ISBN != "9783453523364" {
+		t.Fatalf("audiobook result lost its ISBN: %+v", resp)
+	}
+}
+
 func TestResolveEbookKeepsExistingISBN(t *testing.T) {
 	b := mistborn()
 	b.ISBNs = []string{"0765311786", "9780765311788"}
@@ -378,17 +413,45 @@ func TestTopSectionsOrderAndOmitEmpty(t *testing.T) {
 	}
 }
 
-func TestTopFailureNotCached(t *testing.T) {
+func TestTopFailureRestsSourceOneMinute(t *testing.T) {
+	clk := newClock()
 	c := &flakyCharter{}
-	s := NewService(Config{Charters: []Charter{c}, Searchers: []Searcher{}})
+	s := NewService(Config{Charters: []Charter{c}, Searchers: []Searcher{}, Now: clk.now})
 	if r, _ := s.Top(ctx, Viewer{UserID: 1}, KindEbook); len(r.Sections) != 0 {
 		t.Fatalf("first = %+v", r)
 	}
-	if r, _ := s.Top(ctx, Viewer{UserID: 1}, KindEbook); len(r.Sections) != 1 {
-		t.Fatalf("second = %+v", r)
+	// Within a minute the failed source is not asked again.
+	clk.t = clk.t.Add(59 * time.Second)
+	if r, _ := s.Top(ctx, Viewer{UserID: 2}, KindEbook); len(r.Sections) != 0 || c.calls != 1 {
+		t.Fatalf("while resting = %+v calls=%d", r, c.calls)
+	}
+	clk.t = clk.t.Add(2 * time.Second)
+	if r, _ := s.Top(ctx, Viewer{UserID: 1}, KindEbook); len(r.Sections) != 1 || c.calls != 2 {
+		t.Fatalf("after a minute = %+v calls=%d", r, c.calls)
 	}
 	if r, _ := s.Top(ctx, Viewer{UserID: 1}, KindEbook); len(r.Sections) != 1 || c.calls != 2 {
-		t.Fatalf("third = %+v calls=%d", r, c.calls)
+		t.Fatalf("cached = %+v calls=%d", r, c.calls)
+	}
+}
+
+func TestChartIDsSharedAcrossViewsAndOutliveList(t *testing.T) {
+	clk := newClock()
+	s := NewService(Config{Charters: []Charter{&fakeCharter{books: []Book{mistborn()}}}, Searchers: []Searcher{}, Now: clk.now})
+	first, err := s.Top(ctx, Viewer{UserID: 1}, KindAudiobook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := s.Top(ctx, Viewer{UserID: 2}, KindAudiobook)
+	a, b := first.Sections[0].Results[0], second.Sections[0].Results[0]
+	if a.ID != b.ID || a.CoverURL != b.CoverURL {
+		t.Fatalf("ids minted per view: %q/%q %q/%q", a.ID, b.ID, a.CoverURL, b.CoverURL)
+	}
+	// Shown just before the list expires, the id still resolves afterwards.
+	clk.t = clk.t.Add(chartsTTL - time.Second)
+	last, _ := s.Top(ctx, Viewer{UserID: 3}, KindAudiobook)
+	clk.t = clk.t.Add(10 * time.Minute)
+	if _, err := s.Resolve(ctx, Viewer{UserID: 3}, last.Sections[0].Results[0].ID); err != nil {
+		t.Fatalf("resolve after the list expired: %v", err)
 	}
 }
 
@@ -475,7 +538,7 @@ func (blockingSource) Search(c context.Context, _ Kind, _, _ string) ([]Book, er
 	<-c.Done()
 	return nil, c.Err()
 }
-func (blockingSource) ChooseISBN(c context.Context, _ Book) (string, error) {
+func (blockingSource) ChooseISBN(c context.Context, _ Book, _ string) (string, error) {
 	<-c.Done()
 	return "", c.Err()
 }
@@ -504,5 +567,136 @@ func TestResolveCallerCancelStillFails(t *testing.T) {
 	cancel()
 	if _, err := s.Resolve(c, Viewer{UserID: 9}, id); err == nil {
 		t.Fatal("cancelled caller got no error")
+	}
+}
+
+// countingASIN is an ASIN finder that counts calls and can be switched off.
+type countingASIN struct {
+	calls atomic.Int32
+	down  atomic.Bool
+}
+
+func (c *countingASIN) Search(context.Context, Kind, string, string) ([]Book, error) {
+	c.calls.Add(1)
+	if c.down.Load() {
+		return nil, errors.New("down")
+	}
+	return []Book{{Title: "Mistborn", Authors: []string{"Brandon Sanderson"}, ASIN: "B0ABCDEFGH"}}, nil
+}
+
+func TestResolveKeepsTheAnswerForCreate(t *testing.T) {
+	clk := newClock()
+	audible := &countingASIN{}
+	s := NewService(Config{ASIN: audible, Searchers: []Searcher{}, Now: clk.now})
+	id := resolveID(t, s, KindAudiobook, mistborn())
+	first, err := s.Resolve(ctx, Viewer{UserID: 9}, id)
+	if err != nil || first.Result.ASIN != "B0ABCDEFGH" {
+		t.Fatalf("first=%+v err=%v", first, err)
+	}
+	// The create's Resolve reuses the answer even after the source went down.
+	audible.down.Store(true)
+	clk.t = clk.t.Add(9 * time.Minute)
+	again, err := s.Resolve(ctx, Viewer{UserID: 9}, id)
+	if err != nil || again.Result.ASIN != "B0ABCDEFGH" || audible.calls.Load() != 1 {
+		t.Fatalf("again=%+v calls=%d err=%v", again, audible.calls.Load(), err)
+	}
+	// The kept answer dies with the result.
+	clk.t = clk.t.Add(2 * time.Minute)
+	if _, err := s.Resolve(ctx, Viewer{UserID: 9}, id); !errors.Is(err, ErrResultExpired) {
+		t.Fatalf("expired: %v", err)
+	}
+}
+
+func TestResolveFailedLookupKeptOneMinute(t *testing.T) {
+	clk := newClock()
+	audible := &countingASIN{}
+	audible.down.Store(true)
+	s := NewService(Config{ASIN: audible, Searchers: []Searcher{}, Now: clk.now})
+	id := resolveID(t, s, KindAudiobook, mistborn())
+	if got, err := s.Resolve(ctx, Viewer{UserID: 9}, id); err != nil || got.Result.ASIN != "" {
+		t.Fatalf("degraded: %+v %v", got, err)
+	}
+	audible.down.Store(false)
+	if got, _ := s.Resolve(ctx, Viewer{UserID: 9}, id); got.Result.ASIN != "" || audible.calls.Load() != 1 {
+		t.Fatalf("within a minute: %+v calls=%d", got, audible.calls.Load())
+	}
+	clk.t = clk.t.Add(61 * time.Second)
+	if got, _ := s.Resolve(ctx, Viewer{UserID: 9}, id); got.Result.ASIN != "B0ABCDEFGH" || audible.calls.Load() != 2 {
+		t.Fatalf("after a minute: %+v calls=%d", got, audible.calls.Load())
+	}
+}
+
+func TestResolveKeptPerEditionLanguage(t *testing.T) {
+	var calls atomic.Int32
+	b := mistborn()
+	b.OpenLibraryWork = "OL1W"
+	s := NewService(Config{ISBN: fakeISBN{isbn: "9780765311788", calls: &calls}, Searchers: []Searcher{}})
+	id := resolveID(t, s, KindEbook, b)
+	for _, lang := range []string{"en", "", "xx", "de", "de"} {
+		if _, err := s.Resolve(ctx, Viewer{UserID: 9, Language: lang}, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// English, unknown and unsupported languages share the English edition.
+	if calls.Load() != 2 {
+		t.Fatalf("lookups = %d, want 2", calls.Load())
+	}
+}
+
+func TestResolveRateLimit60PerMinute(t *testing.T) {
+	clk := newClock()
+	s := NewService(Config{ASIN: &countingASIN{}, Searchers: []Searcher{}, Now: clk.now})
+	s.cfg.Searchers = []Searcher{&fakeSearcher{books: []Book{mistborn()}}}
+	var ids []string
+	for i := 0; i < 62; i++ {
+		// Each search mints fresh ids; searches use their own budget, so
+		// spread them across accounts.
+		resp, err := s.Search(ctx, Viewer{UserID: 100 + i}, KindAudiobook, "mistborn")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, resp.Results[0].ID)
+	}
+	for i := 0; i < 60; i++ {
+		if _, err := s.Resolve(ctx, Viewer{UserID: 9}, ids[i]); err != nil {
+			t.Fatalf("resolve %d: %v", i, err)
+		}
+	}
+	// A kept answer costs nothing.
+	if _, err := s.Resolve(ctx, Viewer{UserID: 9}, ids[0]); err != nil {
+		t.Fatalf("kept answer: %v", err)
+	}
+	_, err := s.Resolve(ctx, Viewer{UserID: 9}, ids[60])
+	var limited RateLimitedError
+	if !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+		t.Fatalf("61st: %v", err)
+	}
+	// Another account and the search budget are unaffected.
+	if _, err := s.Resolve(ctx, Viewer{UserID: 10}, ids[60]); err != nil {
+		t.Fatalf("other account: %v", err)
+	}
+	if _, err := s.Search(ctx, Viewer{UserID: 9}, KindAudiobook, "mistborn"); err != nil {
+		t.Fatalf("search budget: %v", err)
+	}
+	clk.t = clk.t.Add(time.Minute)
+	if _, err := s.Resolve(ctx, Viewer{UserID: 9}, ids[61]); err != nil {
+		t.Fatalf("next window: %v", err)
+	}
+}
+
+func TestViewerLanguage(t *testing.T) {
+	for in, want := range map[string]string{
+		"de-DE,de;q=0.9,en;q=0.8": "de",
+		"EN-us":                   "en",
+		"pt-BR":                   "pt",
+		" fr ; q=1":               "fr",
+		"*":                       "",
+		"":                        "",
+		"x-klingon":               "",
+		"zh-Hant-TW":              "zh",
+	} {
+		if got := ViewerLanguage(in); got != want {
+			t.Errorf("ViewerLanguage(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

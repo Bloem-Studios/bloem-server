@@ -198,7 +198,7 @@ func TestChooseISBNPrefersEbookEdition(t *testing.T) {
 	 {"physical_format":"Hardcover","publish_date":"2024","isbn_13":["9780765311788"]},
 	 {"physical_format":"Ebook","publish_date":"2012","isbn_13":["9781429914567"]},
 	 {"physical_format":"audio cd","publish_date":"2025","isbn_13":["9781427275103"]}]}`)
-	got, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"})
+	got, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"}, "")
 	if err != nil || got != "9781429914567" {
 		t.Fatalf("got %q err %v", got, err)
 	}
@@ -206,15 +206,102 @@ func TestChooseISBNPrefersEbookEdition(t *testing.T) {
 
 func TestChooseISBNNewestWithoutEbook(t *testing.T) {
 	srv, _ := serve(t, map[string]string{"/works/OL5738148W/editions.json": "ol_editions.json"})
-	got, err := NewOpenLibrary(srv.Client(), srv.URL).ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL5738148W"})
+	got, err := NewOpenLibrary(srv.Client(), srv.URL).ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL5738148W"}, "")
 	if err != nil || got != "9781938570599" {
 		t.Fatalf("got %q err %v", got, err)
 	}
 }
 
+// alloyEditions are The Alloy of Law's editions in the shape Open Library
+// serves them: a newer Spanish one, an English one and an English ebook.
+const alloyEditions = `{"entries":[
+ {"physical_format":"Paperback","publish_date":"2014","isbn_13":["9788498728767"],"languages":[{"key":"/languages/spa"}]},
+ {"physical_format":"Hardcover","publish_date":"2011","isbn_13":["9780765330420"],"languages":[{"key":"/languages/eng"}]},
+ {"physical_format":"Kindle Edition","publish_date":"2011","isbn_13":["9781429961813"],"languages":[{"key":"/languages/eng"}]},
+ {"physical_format":"Tapa blanda","publish_date":"2016","isbn_13":["9788466658904"],"languages":[{"key":"/languages/spa"}]},
+ {"physical_format":"Audio CD","publish_date":"2020","isbn_13":["9781427213037"],"languages":[{"key":"/languages/eng"}]}]}`
+
+// TestResolvePicksTheWorksEditionNotASearchISBN searches Open Library with the
+// recorded search fixture, picks a result and resolves it the way the service
+// does in production. The search-level isbn list of "The Final Empire" starts
+// with a German ISBN and that of "The Alloy of Law" with a Spanish one;
+// neither may be what the request is filed under.
+func TestResolvePicksTheWorksEditionNotASearchISBN(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/search.json":
+			_, _ = w.Write(fixture(t, "ol_search.json"))
+		case "/works/OL5738148W/editions.json":
+			_, _ = w.Write(fixture(t, "ol_editions.json"))
+		case "/works/OL16597059W/editions.json":
+			_, _ = w.Write([]byte(alloyEditions))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	ol := NewOpenLibrary(srv.Client(), srv.URL)
+	s := NewService(Config{Searchers: []Searcher{ol}, ISBN: ol})
+	resp, err := s.Search(context.Background(), Viewer{UserID: 1}, KindEbook, "brandon sanderson mistborn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTitle := map[string]string{}
+	for _, r := range resp.Results {
+		if r.ISBN != "" {
+			t.Fatalf("ebook search result shows ISBN %q", r.ISBN)
+		}
+		byTitle[r.Title] = r.ID
+	}
+	for _, c := range []struct{ title, lang, want string }{
+		// The fixture's editions name no language: ebook first, then newest.
+		{"The Final Empire", "", "9781938570599"},
+		{"The Final Empire", "de", "9781938570599"},
+		// English unless the viewer reads Spanish; an English ebook first.
+		{"The Alloy of Law", "", "9781429961813"},
+		{"The Alloy of Law", "fr", "9781429961813"},
+		// A Spanish reader gets the newest Spanish edition.
+		{"The Alloy of Law", "es", "9788466658904"},
+	} {
+		got, err := s.Resolve(context.Background(), Viewer{UserID: 1, Language: c.lang}, byTitle[c.title])
+		if err != nil || got.Result.ISBN != c.want {
+			t.Errorf("%s (%q): ISBN %q, want %q (err %v)", c.title, c.lang, got.Result.ISBN, c.want, err)
+		}
+	}
+}
+
+func TestChooseISBNLanguageAndFormatOrder(t *testing.T) {
+	o := editionsServer(t, `{"entries":[
+	 {"physical_format":"Hardcover","publish_date":"2024","isbn_13":["9780765311788"],"languages":[{"key":"/languages/eng"}]},
+	 {"physical_format":"EPUB","publish_date":"2012","isbn_13":["9781429914567"],"languages":[{"key":"/languages/eng"}]},
+	 {"physical_format":"Taschenbuch","publish_date":"2023","isbn_13":["9783453523364"],"languages":[{"key":"/languages/ger"}]},
+	 {"physical_format":"E-Book","publish_date":"2010","isbn_13":["9783641055578"],"languages":[{"key":"/languages/ger"}]},
+	 {"physical_format":"Electronic resource","publish_date":"2009","isbn_13":["9788498728767"],"languages":[{"key":"/languages/spa"}]},
+	 {"physical_format":"audio CD","publish_date":"2025","isbn_13":["9781427275103"],"languages":[{"key":"/languages/ger"}]}]}`)
+	for lang, want := range map[string]string{
+		"":   "9781429914567", // English, ebook before the newer hardcover
+		"en": "9781429914567",
+		"de": "9783641055578", // German, ebook first; never the audio edition
+		"es": "9788498728767", // "electronic" counts as an ebook
+		"ja": "9781429914567", // no Japanese edition: English
+	} {
+		got, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"}, lang)
+		if err != nil || got != want {
+			t.Errorf("%q: got %q err %v, want %q", lang, got, err, want)
+		}
+	}
+	// Neither the viewer's language nor English: ebook first, then newest.
+	o = editionsServer(t, `{"entries":[
+	 {"physical_format":"Hardcover","publish_date":"2024","isbn_13":["9780765311788"],"languages":[{"key":"/languages/fre"}]},
+	 {"physical_format":"Kindle","publish_date":"2001","isbn_13":["9781429914567"],"languages":[{"key":"/languages/ita"}]}]}`)
+	if got, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"}, "de"); err != nil || got != "9781429914567" {
+		t.Errorf("fallback: got %q err %v", got, err)
+	}
+}
+
 func TestChooseISBNNone(t *testing.T) {
 	o := editionsServer(t, `{"entries":[{"physical_format":"audio cd","publish_date":"2020","isbn_13":["9781427275103"]},{"publish_date":"2001"}]}`)
-	if _, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"}); !errors.Is(err, ErrNoISBN) {
+	if _, err := o.ChooseISBN(context.Background(), Book{OpenLibraryWork: "OL1W"}, ""); !errors.Is(err, ErrNoISBN) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -233,7 +320,7 @@ func TestChooseISBNFindsWorkWhenKeyMissing(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	got, err := NewOpenLibrary(srv.Client(), srv.URL).ChooseISBN(context.Background(), Book{Title: "Mistborn", Authors: []string{"Brandon Sanderson", "Other"}})
+	got, err := NewOpenLibrary(srv.Client(), srv.URL).ChooseISBN(context.Background(), Book{Title: "Mistborn", Authors: []string{"Brandon Sanderson", "Other"}}, "")
 	if err != nil || got != "9781429914567" {
 		t.Fatalf("got %q err %v", got, err)
 	}

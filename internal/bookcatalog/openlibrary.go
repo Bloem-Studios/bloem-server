@@ -130,12 +130,47 @@ type openLibraryEdition struct {
 	PublishDate    string   `json:"publish_date"`
 	ISBN13         []string `json:"isbn_13"`
 	ISBN10         []string `json:"isbn_10"`
+	Languages      []struct {
+		Key string `json:"key"`
+	} `json:"languages"`
 }
 
-// ChooseISBN picks the ISBN-13 to file a request under: the newest ebook
-// edition of the book's work, else the newest edition that is not an audio
-// edition. It finds the work by search when the book carries no work key.
-func (o *OpenLibrary) ChooseISBN(ctx context.Context, b Book) (string, error) {
+// edition is one edition ChooseISBN may pick.
+type edition struct {
+	isbn      string
+	year      int
+	ebook     bool
+	languages []string // Open Library codes: "eng", "ger"
+}
+
+func (e edition) in(lang string) bool {
+	for _, l := range e.languages {
+		if l == lang {
+			return true
+		}
+	}
+	return false
+}
+
+// isAudioFormat and isEbookFormat read Open Library's free-text physical_format.
+func isAudioFormat(format string) bool { return strings.Contains(strings.ToLower(format), "audio") }
+
+func isEbookFormat(format string) bool {
+	f := strings.ToLower(strings.ReplaceAll(format, "-", ""))
+	for _, w := range []string{"ebook", "epub", "kindle", "electronic"} {
+		if strings.Contains(f, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// ChooseISBN picks the ISBN-13 to file an ebook request under from the
+// editions of the book's work. Audio editions are skipped. It takes the
+// editions in the viewer's language (a primary language subtag such as "de"),
+// else in English, else all of them; among those an ebook edition first, then
+// the newest. It finds the work by search when the book carries no work key.
+func (o *OpenLibrary) ChooseISBN(ctx context.Context, b Book, language string) (string, error) {
 	work := strings.TrimPrefix(b.OpenLibraryWork, "/works/")
 	if work == "" {
 		var err error
@@ -149,15 +184,9 @@ func (o *OpenLibrary) ChooseISBN(ctx context.Context, b Book) (string, error) {
 	if err := getJSON(ctx, o.client, o.base+"/works/"+url.PathEscape(work)+"/editions.json?limit=100", &resp); err != nil {
 		return "", err
 	}
-	type cand struct {
-		isbn  string
-		year  int
-		ebook bool
-	}
-	var cands []cand
+	var eds []edition
 	for _, e := range resp.Entries {
-		format := strings.ToLower(e.PhysicalFormat)
-		if strings.Contains(format, "audio") {
+		if isAudioFormat(e.PhysicalFormat) {
 			continue
 		}
 		isbn := ""
@@ -176,18 +205,45 @@ func (o *OpenLibrary) ChooseISBN(ctx context.Context, b Book) (string, error) {
 		if isbn == "" {
 			continue
 		}
-		cands = append(cands, cand{isbn, yearOf(e.PublishDate), strings.Contains(strings.ReplaceAll(format, "-", ""), "ebook")})
+		ed := edition{isbn: isbn, year: yearOf(e.PublishDate), ebook: isEbookFormat(e.PhysicalFormat)}
+		for _, l := range e.Languages {
+			ed.languages = append(ed.languages, strings.TrimPrefix(l.Key, "/languages/"))
+		}
+		eds = append(eds, ed)
 	}
-	if len(cands) == 0 {
+	if len(eds) == 0 {
 		return "", ErrNoISBN
 	}
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].ebook != cands[j].ebook {
-			return cands[i].ebook
+	return pickEdition(eds, openLibraryLanguage(language)).isbn, nil
+}
+
+// pickEdition applies ChooseISBN's order to editions that all carry an ISBN.
+func pickEdition(eds []edition, lang string) edition {
+	best := func(list []edition) edition {
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].ebook != list[j].ebook {
+				return list[i].ebook
+			}
+			return list[i].year > list[j].year
+		})
+		return list[0]
+	}
+	tiers := []string{"eng"}
+	if lang != "" && lang != "eng" {
+		tiers = []string{lang, "eng"}
+	}
+	for _, t := range tiers {
+		var in []edition
+		for _, e := range eds {
+			if e.in(t) {
+				in = append(in, e)
+			}
 		}
-		return cands[i].year > cands[j].year
-	})
-	return cands[0].isbn, nil
+		if len(in) > 0 {
+			return best(in)
+		}
+	}
+	return best(eds)
 }
 
 func (o *OpenLibrary) findWork(ctx context.Context, b Book) (string, error) {

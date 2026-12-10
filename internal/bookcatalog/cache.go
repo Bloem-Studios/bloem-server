@@ -16,6 +16,15 @@ const keyPrefix = "bloem:bookcatalog:"
 type cache interface {
 	Get(ctx context.Context, key string) ([]byte, bool)
 	Set(ctx context.Context, key string, val []byte, ttl time.Duration)
+	// SetMany writes several values with one ttl, in one round trip where
+	// the store allows it.
+	SetMany(ctx context.Context, items []cacheItem, ttl time.Duration)
+}
+
+// cacheItem is one value for SetMany.
+type cacheItem struct {
+	key string
+	val []byte
 }
 
 // redisCache keeps values in Redis, so every node shares them.
@@ -31,6 +40,18 @@ func (c redisCache) Get(ctx context.Context, key string) ([]byte, bool) {
 
 func (c redisCache) Set(ctx context.Context, key string, val []byte, ttl time.Duration) {
 	_ = c.rdb.Set(ctx, keyPrefix+key, val, ttl).Err()
+}
+
+func (c redisCache) SetMany(ctx context.Context, items []cacheItem, ttl time.Duration) {
+	if len(items) == 0 {
+		return
+	}
+	_, _ = c.rdb.Pipelined(ctx, func(p redis.Pipeliner) error {
+		for _, it := range items {
+			p.Set(ctx, keyPrefix+it.key, it.val, ttl)
+		}
+		return nil
+	})
 }
 
 // maxMemEntries bounds the in-process cache; past it, expired entries go first.
@@ -84,4 +105,10 @@ func (c *memCache) Set(_ context.Context, key string, val []byte, ttl time.Durat
 		}
 	}
 	c.m[key] = memEntry{val: val, expires: now.Add(ttl)}
+}
+
+func (c *memCache) SetMany(ctx context.Context, items []cacheItem, ttl time.Duration) {
+	for _, it := range items {
+		c.Set(ctx, it.key, it.val, ttl)
+	}
 }

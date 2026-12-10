@@ -95,9 +95,13 @@ func (h *BloemBookRequestsHandler) ebookCatalogAllowed(w http.ResponseWriter, r 
 }
 
 // catalogViewerOf turns the verified request viewer into the catalog's viewer.
+// The browser's preferred language picks the edition of an ebook.
 func catalogViewerOf(r *http.Request, v bookrequests.Viewer) bookcatalog.Viewer {
 	scope, _ := access.GetScope(r.Context())
-	return bookcatalog.Viewer{UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope}
+	return bookcatalog.Viewer{
+		UserID: v.UserID, ProfileID: v.ProfileID, OrganizationID: v.OrganizationID, Scope: scope,
+		Language: bookcatalog.ViewerLanguage(r.Header.Get("Accept-Language")),
+	}
 }
 
 func (h *BloemBookRequestsHandler) writeCatalogError(w http.ResponseWriter, r *http.Request, err error) {
@@ -111,7 +115,7 @@ func (h *BloemBookRequestsHandler) writeCatalogError(w http.ResponseWriter, r *h
 		w.Header().Set("Retry-After", strconv.Itoa(seconds))
 		writeJSON(w, http.StatusTooManyRequests, map[string]any{
 			"error":       "rate_limit_exceeded",
-			"message":     "Too many searches; try again shortly",
+			"message":     "Too many book lookups; try again shortly",
 			"retry_after": seconds,
 		})
 	case errors.Is(err, bookcatalog.ErrDisabled):

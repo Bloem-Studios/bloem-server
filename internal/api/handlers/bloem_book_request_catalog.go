@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Silo-Server/silo-server/internal/bookcatalog"
 	"github.com/Silo-Server/silo-server/internal/bookrequests"
@@ -65,10 +66,15 @@ func (h *BloemBookRequestsHandler) applyCatalogResult(w http.ResponseWriter, r *
 	if h.catalog == nil {
 		return expired()
 	}
+	// Resolve reuses the identifiers the detail sheet's resolve found, so the
+	// request is filed with what the viewer saw, without asking the sources again.
 	resolved, err := h.catalog.Resolve(r.Context(), catalogViewerOf(r, v), in.CatalogResultID)
 	switch {
 	case errors.Is(err, bookcatalog.ErrResultExpired), errors.Is(err, bookcatalog.ErrDisabled), errors.Is(err, bookcatalog.ErrNotFound):
 		return expired()
+	case errors.Is(err, bookcatalog.ErrRateLimited):
+		h.writeCatalogError(w, r, err)
+		return in, true
 	case err != nil:
 		if r.Context().Err() == nil {
 			slog.WarnContext(r.Context(), "book request catalog resolve failed", slog.String("error", err.Error()))
@@ -80,8 +86,9 @@ func (h *BloemBookRequestsHandler) applyCatalogResult(w http.ResponseWriter, r *
 		writeError(w, http.StatusBadRequest, "catalog_result_kind_mismatch", "That search result is for a different kind of book")
 		return in, true
 	}
-	in.Title = resolved.Result.Title
-	in.Author = strings.Join(resolved.Result.Authors, ", ")
+	// Text from an outside source must not make the request invalid.
+	in.Title = truncateUTF8(resolved.Result.Title, maxBookRequestFieldBytes)
+	in.Author = truncateUTF8(strings.Join(resolved.Result.Authors, ", "), maxBookRequestFieldBytes)
 	in.ISBN, in.ASIN = resolved.Result.ISBN, resolved.Result.ASIN
 	if h.requestKind() == "Ebook" {
 		in.ASIN = ""
@@ -91,4 +98,19 @@ func (h *BloemBookRequestsHandler) applyCatalogResult(w http.ResponseWriter, r *
 		cover = resolved.CoverSourceURL
 	}
 	return in.WithCatalog(cover, resolved.Source), false
+}
+
+// maxBookRequestFieldBytes is the request service's limit on title and author.
+const maxBookRequestFieldBytes = 500
+
+// truncateUTF8 cuts s to at most n bytes at a rune boundary, dropping a
+// trailing separator the cut leaves.
+func truncateUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return strings.TrimRight(s[:n], ", ")
 }

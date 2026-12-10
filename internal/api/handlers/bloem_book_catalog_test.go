@@ -157,6 +157,17 @@ func TestSearchRateLimitedReturns429RetryAfter(t *testing.T) {
 	}
 }
 
+func TestResolveRateLimitedReturns429RetryAfter(t *testing.T) {
+	org := uuid.New()
+	h, b, _ := catalogHandler(t, org, nil)
+	b.err = bookcatalog.RateLimitedError{RetryAfter: 2 * time.Second}
+	ctx := seasonalViewerContext(org)
+	w := catalogGet(catalogRouter(h, ctx), ctx, "POST", "/book-catalog/resolve", `{"result_id":"res-9"}`)
+	if w.Code != 429 || w.Header().Get("Retry-After") != "2" || !strings.Contains(w.Body.String(), `"retry_after":2`) {
+		t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body.String())
+	}
+}
+
 func TestCatalogDisabledReturns404(t *testing.T) {
 	org := uuid.New()
 	h, b, _ := catalogHandler(t, org, nil)

@@ -52,7 +52,6 @@ func (h *BloemBookRequestsHandler) HandleAdminCover(w http.ResponseWriter, r *ht
 	if !ok {
 		return
 	}
-	w.Header().Set("Cache-Control", "private, no-store")
 	h.serveCover(w, r, bookrequests.Viewer{UserID: t.AccountID, OrganizationID: t.OrganizationID, Admin: true})
 }
 
