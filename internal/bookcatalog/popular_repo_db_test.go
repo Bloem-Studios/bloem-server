@@ -2,6 +2,7 @@ package bookcatalog
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -170,7 +171,7 @@ func TestPopularHonorsMaturityAndFiles(t *testing.T) {
 // TestPopularReadPlans seeds a table large enough that the planner has a real
 // choice, ANALYZEs it, and checks that the audiobook read query reaches
 // user_watch_progress through bloem_user_watch_progress_item_idx at default
-// planner settings.
+// planner settings, with the read window inside the index.
 func TestPopularReadPlans(t *testing.T) {
 	f := newDBFixture(t)
 	f.addLibrary(t, 930060, f.org, "audiobooks")
@@ -194,6 +195,11 @@ func TestPopularReadPlans(t *testing.T) {
 	t.Logf("audiobook read plan:\n%s", plan)
 	if !strings.Contains(plan, "bloem_user_watch_progress_item_idx") || strings.Contains(plan, "Seq Scan on user_watch_progress") {
 		t.Errorf("audiobook read does not use the item index:\n%s", plan)
+	}
+	// The index is (media_item_id, updated_at): the 30-day window is an index
+	// condition, not a filter over every progress row of the item.
+	if !regexp.MustCompile(`Index Cond: \(\(media_item_id = [^\n]*updated_at >`).MatchString(plan) {
+		t.Errorf("the read window is not an index condition:\n%s", plan)
 	}
 	got, err := NewPopularRepo(f.pool).Popular(t.Context(), f.org, KindAudiobook, access.Scope{}, 50)
 	if err != nil || len(got) == 0 {
