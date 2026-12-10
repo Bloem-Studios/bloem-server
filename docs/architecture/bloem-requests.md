@@ -147,10 +147,18 @@ behind **Can't find it? Enter the details yourself**.
     results is cached for a minute only. A chart or trending source that fails
     is not asked again for a minute. Merging takes the sources' results in
     turns by rank, drops duplicates by normalized title (a trailing
-    "(Unabridged)" ignored) and first author, and keeps the richest copy, up to
-    120 results. Ranking then puts first the books whose title is the query,
-    then those with every query word in the title or authors, then some, then
-    none. A word matches exactly, as the start of a word when it is the
+    "(Unabridged)" ignored) and first author (Apple's "A, B & C" split into
+    authors), and keeps the richest copy, up to 120 results. Ranking then
+    scores each book on four things added up: how well the title and authors
+    match the query (the title is the query, every
+    word found, some, none), how high a source ranked it, how many sources
+    listed it, and how popular it is at its source (Apple and Audible rating
+    counts, Open Library reading logs, on a log scale). A source that lists
+    one book several times counts once. A book missing query words gets
+    popularity credit only when a source ranked it in its top 10: sources find
+    series books by series name ("wheel of time" finds "The Eye of the
+    World"), but a famous book far down a list should not climb on fame
+    alone. A word matches exactly, as the start of a word when it is the
     query's last, or with one typo (two in words of eight letters or more).
     Search answers 20 results a page (`page` 1 to 6, `has_more`), all from the
     one cached list; the web page's Show more button loads the next page. A
@@ -160,8 +168,8 @@ behind **Can't find it? Enter the details yourself**.
     minutes per user, profile and policy revision. The cache is Redis when
     present and in-process otherwise. Each account may search 30 times a minute;
     beyond that the route answers `429` with `Retry-After`. Cache hits and
-    later pages count; only queries under 3 characters skip the count. Resolving has its own
-    budget of 60 a minute per account, counted only when a resolve asks the
+    later pages count; only queries under 3 characters skip the count.
+    Resolving has its own budget of 60 a minute per account, counted only when a resolve asks the
     sources (see below), with the same `429`.
   - *Settings.* `bloem.book_catalog.enabled` (default on) and
     `bloem.book_catalog.country` (default `us`; picks Apple's storefront, the

@@ -7,7 +7,8 @@ const maxResults = 120
 // rank (each list's first book, then each list's second, ...), so every
 // source's best matches come early. Books with the same BookKey become one
 // entry at the position of their first occurrence, and the list is capped at
-// maxResults.
+// maxResults. Each book remembers its best position in a list and how many
+// lists had it, for Rank.
 func Merge(lists ...[]Book) []Book {
 	var out []Book
 	index := map[string]int{}
@@ -15,12 +16,16 @@ func Merge(lists ...[]Book) []Book {
 	for _, list := range lists {
 		longest = max(longest, len(list))
 	}
+	// from records which lists each merged book came from, so a source that
+	// lists one book several times (a comic's issues) counts once.
+	from := map[string]map[int]bool{}
 	for rank := 0; rank < longest; rank++ {
-		for _, list := range lists {
+		for li, list := range lists {
 			if rank >= len(list) {
 				continue
 			}
 			b := list[rank]
+			b.rank, b.hits = rank, 1
 			if NormalizeTitle(b.Title) == "" {
 				// Untitled books have no identity to merge on.
 				out = append(out, b)
@@ -28,10 +33,15 @@ func Merge(lists ...[]Book) []Book {
 			}
 			key := BookKey(b)
 			if i, ok := index[key]; ok {
+				if from[key][li] {
+					b.hits = 0
+				}
+				from[key][li] = true
 				out[i] = combine(out[i], b)
 				continue
 			}
 			index[key] = len(out)
+			from[key] = map[int]bool{li: true}
 			out = append(out, b)
 		}
 	}
@@ -41,8 +51,9 @@ func Merge(lists ...[]Book) []Book {
 	return out
 }
 
-// combine merges b into a: ISBNs are unioned, other fields keep the first
-// non-empty value, TypoTolerant is true if either is.
+// combine merges b into a: ISBNs are unioned, Popularity keeps the larger,
+// rank the better, hits add up (Merge zeroes b's when its list was counted),
+// other fields keep the first non-empty value.
 func combine(a, b Book) Book {
 	a.ISBNs = unionStrings(a.ISBNs, b.ISBNs)
 	if a.ASIN == "" {
@@ -69,7 +80,9 @@ func combine(a, b Book) Book {
 	if a.LibraryItemID == "" {
 		a.LibraryItemID = b.LibraryItemID
 	}
-	a.TypoTolerant = a.TypoTolerant || b.TypoTolerant
+	a.Popularity = max(a.Popularity, b.Popularity)
+	a.rank = min(a.rank, b.rank)
+	a.hits += b.hits
 	return a
 }
 

@@ -41,6 +41,7 @@ type openLibraryDoc struct {
 	FirstPublishYear int      `json:"first_publish_year"`
 	CoverI           int64    `json:"cover_i"`
 	ISBN             []string `json:"isbn"`
+	ReadingLogCount  int      `json:"readinglog_count"`
 }
 
 func (d openLibraryDoc) book() (Book, bool) {
@@ -55,6 +56,7 @@ func (d openLibraryDoc) book() (Book, bool) {
 		Source:          "openlibrary",
 		SourceID:        work,
 		OpenLibraryWork: work,
+		Popularity:      d.ReadingLogCount,
 	}
 	if d.CoverI > 0 {
 		b.CoverURL = "https://covers.openlibrary.org/b/id/" + strconv.FormatInt(d.CoverI, 10) + "-L.jpg"
@@ -72,7 +74,7 @@ type openLibrarySearchResponse struct {
 	Docs []openLibraryDoc `json:"docs"`
 }
 
-const openLibraryFields = "key,title,author_name,first_publish_year,cover_i,isbn"
+const openLibraryFields = "key,title,author_name,first_publish_year,cover_i,isbn,readinglog_count"
 
 // Search implements Searcher. Open Library is used for ebooks only.
 func (o *OpenLibrary) Search(ctx context.Context, kind Kind, q, _ string) ([]Book, error) {

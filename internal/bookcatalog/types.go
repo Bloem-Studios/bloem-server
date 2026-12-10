@@ -26,6 +26,13 @@ type Book struct {
 	OpenLibraryWork string
 	// LibraryItemID is set for books that come from the library itself.
 	LibraryItemID string
-	// TypoTolerant marks results from a source that tolerates misspelled queries.
-	TypoTolerant bool
+	// Popularity is how many people rated or shelved the book at its
+	// source (Apple and Audible ratings, Open Library reading logs); 0 when
+	// unknown.
+	Popularity int
+
+	// rank is the book's best position in a source's list and hits the
+	// number of sources that listed it. Merge sets both for Rank; they are
+	// not cached.
+	rank, hits int
 }

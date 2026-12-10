@@ -43,6 +43,8 @@ type appleSearchResponse struct {
 		Description    string `json:"description"`
 		ReleaseDate    string `json:"releaseDate"`
 		ArtworkURL100  string `json:"artworkUrl100"`
+		// UserRatingCount is set for ebooks only.
+		UserRatingCount int `json:"userRatingCount"`
 	} `json:"results"`
 }
 
@@ -73,13 +75,13 @@ func (a *Apple) Search(ctx context.Context, kind Kind, q, country string) ([]Boo
 			continue
 		}
 		b := Book{
-			Title:        title,
-			Description:  plainText(r.Description),
-			Year:         yearOf(r.ReleaseDate),
-			CoverURL:     r.ArtworkURL100,
-			Source:       "apple",
-			SourceID:     strconv.FormatInt(id, 10),
-			TypoTolerant: true,
+			Title:       title,
+			Description: plainText(r.Description),
+			Year:        yearOf(r.ReleaseDate),
+			CoverURL:    r.ArtworkURL100,
+			Source:      "apple",
+			SourceID:    strconv.FormatInt(id, 10),
+			Popularity:  r.UserRatingCount,
 		}
 		b.Authors = appleAuthors(r.ArtistName)
 		out = append(out, b)
@@ -136,12 +138,15 @@ func (a *Apple) Top(ctx context.Context, kind Kind, country string, limit int) (
 	return out, nil
 }
 
-// appleAuthors splits Apple's artist name, which joins co-authors with " & ".
+// appleAuthors splits Apple's artist name, which joins co-authors as
+// "A, B & C".
 func appleAuthors(artist string) []string {
 	var out []string
-	for _, a := range strings.Split(artist, " & ") {
-		if a = strings.TrimSpace(a); a != "" {
-			out = append(out, a)
+	for _, part := range strings.Split(artist, " & ") {
+		for _, a := range strings.Split(part, ", ") {
+			if a = strings.TrimSpace(a); a != "" {
+				out = append(out, a)
+			}
 		}
 	}
 	return out

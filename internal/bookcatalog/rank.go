@@ -1,6 +1,7 @@
 package bookcatalog
 
 import (
+	"math"
 	"sort"
 	"strings"
 )
@@ -16,37 +17,60 @@ const (
 // queryFiller are words left out of matching when the query has others.
 var queryFiller = map[string]bool{"the": true, "a": true, "an": true, "of": true, "and": true, "by": true}
 
-// Rank orders books by how well their title and authors match q, best first:
-// the title is the query, then every query word is in the title or authors,
-// then some are, then none. Words match exactly, as the start of a word for
-// the query's last word (it may be half typed), or with one typo (two in
-// words of eight letters or more). Within a tier the merged order is kept,
-// except that among partial matches a typo-tolerant source's books come
-// first: they are likely what a misspelled query meant.
+// Score weights, tuned on live searches. Matching the query counts, but
+// never so much that a little-known book with the exact title beats the
+// well-known one the sources put first: sources match on series and
+// keywords Bloem never sees ("wheel of time" finds "The Eye of the World").
+var tierWeight = [...]float64{tierNone: 0, tierSome: 0.75, tierAll: 1.5, tierExactly: 1.75}
+
+const (
+	rankWeight       = 2.0 // a source's first result; falls to 0 at rankHorizon
+	rankHorizon      = 50  // positions past this count as last
+	extraSourceBonus = 0.5 // per further source that listed the book
+	popularityWeight = 0.8 // per tenfold ratings or reading logs
+	// weakMatchHorizon is the source position past which a book missing
+	// query words gets no credit for popularity.
+	weakMatchHorizon = 10
+)
+
+// Rank orders books best first by a score that adds up how well the title
+// and authors match q, how high the sources ranked the book, how many sources
+// listed it and how popular it is. A query word matches exactly, as the start
+// of a word for the query's last word (it may be half typed), or with one
+// typo (two in words of eight letters or more). Equal scores keep the merged
+// order.
 func Rank(q string, books []Book) []Book {
 	words := queryWords(q)
 	title := NormalizeTitle(q)
-	tiers := make([]int, len(books))
+	scores := make([]float64, len(books))
 	order := make([]int, len(books))
 	for i, b := range books {
-		tiers[i] = matchTier(words, title, b)
+		scores[i] = score(matchTier(words, title, b), b)
 		order[i] = i
 	}
-	sort.SliceStable(order, func(x, y int) bool {
-		i, j := order[x], order[y]
-		if tiers[i] != tiers[j] {
-			return tiers[i] > tiers[j]
-		}
-		if tiers[i] < tierAll {
-			return books[i].TypoTolerant && !books[j].TypoTolerant
-		}
-		return false
-	})
+	sort.SliceStable(order, func(x, y int) bool { return scores[order[x]] > scores[order[y]] })
 	out := make([]Book, len(books))
 	for k, i := range order {
 		out[k] = books[i]
 	}
 	return out
+}
+
+func score(tier int, b Book) float64 {
+	s := tierWeight[tier]
+	s += rankWeight * (1 - float64(min(b.rank, rankHorizon))/rankHorizon)
+	if b.hits > 1 {
+		s += extraSourceBonus * float64(b.hits-1)
+	}
+	popularity := popularityWeight * math.Log10(1+float64(max(b.Popularity, 0)))
+	if tier < tierAll {
+		// A book missing query words is only as good as the sources thought
+		// it: a source's top results keep their popularity, and a famous
+		// book a source listed far down ("Frankenstein" for "the hobit")
+		// does not climb on fame alone.
+		popularity *= 1 - float64(min(b.rank, weakMatchHorizon))/weakMatchHorizon
+	}
+	return s + popularity
 }
 
 func queryWords(q string) []string {

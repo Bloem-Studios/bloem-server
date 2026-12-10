@@ -56,8 +56,8 @@ func TestAppleEbookSearchParses(t *testing.T) {
 	if b.Title != "Mistborn" || !reflect.DeepEqual(b.Authors, []string{"Brandon Sanderson"}) {
 		t.Fatalf("book = %+v", b)
 	}
-	if b.CoverURL == "" || !b.TypoTolerant || len(b.ISBNs) != 0 {
-		t.Fatalf("cover/typo/isbn = %+v", b)
+	if b.CoverURL == "" || b.Popularity != 4862 || len(b.ISBNs) != 0 {
+		t.Fatalf("cover/popularity/isbn = %+v", b)
 	}
 	if b.Source != "apple" || b.SourceID != "386002824" || b.Year != 2010 {
 		t.Fatalf("source = %+v", b)
@@ -110,8 +110,8 @@ func TestAudibleSearchParses(t *testing.T) {
 	if !reflect.DeepEqual(b.Authors, []string{"Brandon Sanderson"}) || len(b.Narrators) == 0 || b.DurationMinutes != 1736 {
 		t.Fatalf("people/runtime = %+v", b)
 	}
-	if b.CoverURL == "" || !b.TypoTolerant {
-		t.Fatalf("cover/typo = %+v", b)
+	if b.CoverURL == "" || b.Popularity != 81093 {
+		t.Fatalf("cover/popularity = %+v", b)
 	}
 	if !containsAll((*seen)[0], "keywords=brandon+sandersen+mistborn") {
 		t.Fatalf("request = %q", (*seen)[0])
@@ -149,8 +149,8 @@ func TestOpenLibrarySearchParses(t *testing.T) {
 	if b.Title != "The Final Empire" || b.OpenLibraryWork != "OL5738148W" || b.SourceID != "OL5738148W" || b.Source != "openlibrary" {
 		t.Fatalf("book = %+v", b)
 	}
-	if b.CoverURL != "https://covers.openlibrary.org/b/id/14658160-L.jpg" || len(b.ISBNs) == 0 || b.TypoTolerant {
-		t.Fatalf("cover/isbn = %+v", b)
+	if b.CoverURL != "https://covers.openlibrary.org/b/id/14658160-L.jpg" || len(b.ISBNs) == 0 || b.Popularity != 3352 {
+		t.Fatalf("cover/isbn/popularity = %+v", b)
 	}
 	if got, _ := NewOpenLibrary(srv.Client(), srv.URL).Search(context.Background(), KindAudiobook, "x", "us"); got != nil {
 		t.Fatalf("audiobook search = %v", got)

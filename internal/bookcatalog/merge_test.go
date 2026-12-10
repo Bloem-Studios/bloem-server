@@ -8,13 +8,13 @@ import (
 
 func TestMergeDedupesKeepsIdentifiers(t *testing.T) {
 	apple := Book{Title: "The Hobbit", Authors: []string{"J.R.R. Tolkien"}, CoverURL: "https://apple/cover.jpg", Source: "apple", SourceID: "1"}
-	ol := Book{Title: "The Hobbit: or There and Back Again", Authors: []string{"J. R. R. Tolkien"}, ISBNs: []string{"111", "222"}, OpenLibraryWork: "OL1W", Source: "openlibrary", SourceID: "OL1W", TypoTolerant: true}
+	ol := Book{Title: "The Hobbit: or There and Back Again", Authors: []string{"J. R. R. Tolkien"}, ISBNs: []string{"111", "222"}, OpenLibraryWork: "OL1W", Source: "openlibrary", SourceID: "OL1W", Popularity: 50}
 	got := Merge([]Book{apple}, []Book{ol})
 	if len(got) != 1 {
 		t.Fatalf("len = %d, want 1: %+v", len(got), got)
 	}
 	b := got[0]
-	if b.CoverURL != "https://apple/cover.jpg" || !reflect.DeepEqual(b.ISBNs, []string{"111", "222"}) || b.OpenLibraryWork != "OL1W" || !b.TypoTolerant {
+	if b.CoverURL != "https://apple/cover.jpg" || !reflect.DeepEqual(b.ISBNs, []string{"111", "222"}) || b.OpenLibraryWork != "OL1W" || b.Popularity != 50 || b.hits != 2 {
 		t.Errorf("merged book lost data: %+v", b)
 	}
 	if b.Source != "apple" {
@@ -77,5 +77,15 @@ func TestMergeKeepsUntitledBooksSeparate(t *testing.T) {
 	got := Merge([]Book{{Title: "", Source: "a"}, {Title: "!!!", Source: "b"}, {Title: ":x", Source: "c"}})
 	if len(got) != 3 {
 		t.Fatalf("len = %d, want 3: %+v", len(got), got)
+	}
+}
+
+func TestMergeCountsEachSourceOnce(t *testing.T) {
+	issue := func(n int) Book {
+		return Book{Title: fmt.Sprintf("Wheel of Time: Issue %d", n), Authors: []string{"Robert Jordan"}}
+	}
+	got := Merge([]Book{issue(1), issue(2), issue(3)}, []Book{issue(4)})
+	if len(got) != 1 || got[0].hits != 2 || got[0].rank != 0 {
+		t.Fatalf("got %d books, hits %d, rank %d", len(got), got[0].hits, got[0].rank)
 	}
 }

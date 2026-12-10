@@ -10,7 +10,7 @@ import (
 
 var audibleASIN = regexp.MustCompile(`^B0[A-Z0-9]{8}$`)
 
-const audibleGroups = "contributors,media,product_attrs,product_desc"
+const audibleGroups = "contributors,media,product_attrs,product_desc,rating"
 
 // Audible searches Audible's public catalog for audiobooks.
 type Audible struct {
@@ -62,6 +62,11 @@ type audibleProduct struct {
 	ReleaseDate   string            `json:"release_date"`
 	Summary       string            `json:"merchandising_summary"`
 	ProductImages map[string]string `json:"product_images"`
+	Rating        struct {
+		Overall struct {
+			NumRatings int `json:"num_ratings"`
+		} `json:"overall_distribution"`
+	} `json:"rating"`
 }
 
 type audibleResponse struct {
@@ -112,7 +117,7 @@ func (a *Audible) Search(ctx context.Context, kind Kind, q, country string) ([]B
 			CoverURL:        p.ProductImages["500"],
 			Source:          "audible",
 			SourceID:        p.ASIN,
-			TypoTolerant:    true,
+			Popularity:      p.Rating.Overall.NumRatings,
 		}
 		for _, x := range p.Authors {
 			b.Authors = append(b.Authors, x.Name)

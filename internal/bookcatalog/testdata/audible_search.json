@@ -3,6 +3,11 @@
  "products": [
   {
    "asin": "B002V5GLQ4",
+   "rating": {
+    "overall_distribution": {
+     "num_ratings": 81093
+    }
+   },
    "asset_details": [
     {
      "name": "audio-discovery"

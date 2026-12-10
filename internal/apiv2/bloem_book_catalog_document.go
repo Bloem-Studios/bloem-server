@@ -57,7 +57,7 @@ func bloemBookCatalogLane(extra map[int]string) map[int]string {
 
 func registerBloemBookCatalogDocument(reg *Registry) {
 	search := bloemChiDocumentOp(reg, "GET", "/book-catalog/search", "searchBloemBookCatalog", "requests", "Search outside catalogs for a book to request.", "bearerAuth", 200)
-	search.Description = bloemBookCatalogRule + " Results are merged across sources, ranked by how well their title and authors match q (tolerating typos), and kept as one list of at most 120, answered 20 a page. Later pages of the same q come from that list while it is cached. A source that fails or answers too slowly is skipped, and a list missing its results is kept for one minute only; sources_failed is true only when every source failed and nothing was found."
+	search.Description = bloemBookCatalogRule + " Results are merged across sources, ranked by how well their title and authors match q (tolerating typos), how high and in how many sources they were found, and how popular they are at their source, and kept as one list of at most 120, answered 20 a page. Later pages of the same q come from that list while it is cached. A source that fails or answers too slowly is skipped, and a list missing its results is kept for one minute only; sources_failed is true only when every source failed and nothing was found."
 	bloemRequestDocViewer(reg, &search, bloemBookCatalogLane(map[int]string{
 		400: "invalid_request: kind is not ebook or audiobook, or q is longer than 200 characters.",
 	}), "the account made more than 30 searches in a minute; the Retry-After header gives the seconds to wait (rounded up) and the body repeats them as retry_after (rate_limit_exceeded);")
