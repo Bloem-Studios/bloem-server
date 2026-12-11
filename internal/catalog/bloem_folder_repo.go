@@ -74,11 +74,20 @@ func bloemReleaseFolderGrants(ctx context.Context, tx pgx.Tx, id int) error {
 // native storage location that location's source key. loadPaths calls it
 // after the folder paths are loaded.
 func (r *FolderRepository) loadStorageSourceKeys(ctx context.Context, ids []int, folderByID map[int]*models.MediaFolder) error {
+	pathlessIDs := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if f, ok := folderByID[id]; ok && len(f.Paths) == 0 {
+			pathlessIDs = append(pathlessIDs, id)
+		}
+	}
+	if len(pathlessIDs) == 0 {
+		return nil
+	}
 	locations, err := r.pool.Query(ctx,
 		`SELECT folder_id, (array_agg(source_key ORDER BY source_key))[1]
          FROM library_storage_locations WHERE folder_id = ANY($1)
          GROUP BY folder_id HAVING count(*) = 1`,
-		ids,
+		pathlessIDs,
 	)
 	if err != nil {
 		return fmt.Errorf("loading folder storage locations: %w", err)
