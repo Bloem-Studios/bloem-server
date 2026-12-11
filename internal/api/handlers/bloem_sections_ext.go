@@ -9,6 +9,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/access"
 	apimw "github.com/Silo-Server/silo-server/internal/api/middleware"
 	"github.com/Silo-Server/silo-server/internal/promotions"
+	"github.com/Silo-Server/silo-server/internal/requests"
 	"github.com/Silo-Server/silo-server/internal/sections"
 )
 
@@ -169,4 +170,16 @@ func (h *SectionHandler) ConfigurePromotions(source sections.PromoSource) {
 		}
 		return items
 	})
+}
+
+// ConfigureTenantRequestedTitles wraps the section fetcher's request-row
+// reader so Home request rows (Your Requests, Recently Requested) only surface
+// titles requested in the viewer's organization.
+func (h *SectionHandler) ConfigureTenantRequestedTitles() {
+	if h == nil || h.fetcher == nil || h.fetcher.RequestedTitles == nil {
+		return
+	}
+	if svc, ok := h.fetcher.RequestedTitles.(*requests.Service); ok {
+		h.fetcher.RequestedTitles = requests.TenantRequestedTitles(svc)
+	}
 }

@@ -49,13 +49,14 @@ func newBloemHB() bloemHB {
 // instance id, which live TV routing matches so a restarted node is not taken
 // for the process that owns a session.
 const bloemHeartbeatUpsertSQL = `
-		INSERT INTO node_heartbeats (node_id, node_type, node_url, updated_at, instance_id)
-		VALUES ($1, $2, $3, NOW(), NULLIF($4, '')::uuid)
+		INSERT INTO node_heartbeats (node_id, node_type, node_url, build_revision, updated_at, instance_id)
+		VALUES ($1, $2, $3, $4, NOW(), NULLIF($5, '')::uuid)
 		ON CONFLICT (node_id) DO UPDATE SET
-			node_type   = EXCLUDED.node_type,
-			node_url    = EXCLUDED.node_url,
-			updated_at  = NOW(),
-			instance_id = EXCLUDED.instance_id
+			node_type      = EXCLUDED.node_type,
+			node_url       = EXCLUDED.node_url,
+			build_revision = EXCLUDED.build_revision,
+			updated_at     = NOW(),
+			instance_id    = EXCLUDED.instance_id
 	`
 
 // bloemBeat runs Bloem's instance-id-aware heartbeat upsert so Silo's Beat SQL
@@ -68,7 +69,7 @@ func (hw *HeartbeatWriter) bloemBeat(ctx context.Context) (bool, error) {
 		}
 		store = hw.pool
 	}
-	if _, err := store.Exec(ctx, bloemHeartbeatUpsertSQL, hw.nodeID, hw.nodeType, hw.nodeURL, hw.instanceID); err != nil {
+	if _, err := store.Exec(ctx, bloemHeartbeatUpsertSQL, hw.nodeID, hw.nodeType, hw.nodeURL, buildRevision(), hw.instanceID); err != nil {
 		return true, fmt.Errorf("heartbeat upsert: %w", err)
 	}
 	return true, nil
