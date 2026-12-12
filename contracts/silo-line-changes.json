@@ -783,23 +783,16 @@
    "kind": "lines",
    "lines": [
     "\t\t\tcontinue",
-    "\t\t\tresolved, err := fspath.EvalSymlinks(physicalChild)",
-    "\t\t\ttargetInfo, err := fspath.Stat(resolved)",
     "\t\texisting.FileHash != \"\"",
-    "\t\tif err := walkLogicalTree(ctx, cleanRoot, cleanRoot, mode, visitedPhysicalDirs, rules, &filePaths, &walkFailures, sidecars, fspath.ReadDir); err != nil {",
     "\t\tif unreachableSet[root] {",
     "\t\tprobe := rootcheck.ProbeWithTimeout(ctx, root, rootcheck.DefaultProbeTimeout)",
-    "\t\tresolved, err := fspath.EvalSymlinks(physicalPath)",
-    "\t\ttargetInfo, err := fspath.Stat(resolved)",
     "\t_, err := fspath.Stat(filePath)",
     "\t_, err := fspath.Stat(path)",
-    "\tcanonicalDir, err := canonicalWalkPath(physicalPath)",
     "\tconfiguredProbes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)",
     "\tcontentIDs, episodeIDs, err := s.fileRepo.ListMembershipTargets(ctx, folderID, pathPrefix, trashFollows)",
     "\texistingFiles, err := s.fileRepo.GetScanStateByFolderAndPathPrefix(ctx, folder.ID, reconcileRoots[0])",
     "\tfor i, root := range configuredRoots {",
     "\tif _, err := s.fileRepo.Pool().Exec(ctx, `",
-    "\tinfo, err := fspath.Lstat(physicalPath)",
     "\tinfo, err := fspath.Stat(filePath)",
     "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, configuredRoots, rootcheck.DefaultProbeTimeout)",
     "\tprobes := rootcheck.ProbeManyWithTimeout(ctx, nested, rootcheck.DefaultProbeTimeout)",
@@ -816,10 +809,6 @@
   "internal/trickplay/repository.go": {
    "kind": "lines",
    "lines": [
-    "\t\t          COALESCE(mf.video_tracks, '[]'::jsonb), t.failure_count, t.lease_owner`,",
-    "\t\tleaseToken, lease.Seconds(), AlgorithmVersion, among, videoLibraryTypes,",
-    "\t).Scan(&job.FileID, &job.FilePath, &container, &codec, &duration, &hdr, &videoTracks, &job.Failures, &job.LeaseToken)",
-    "\terr := db.QueryRow(ctx, `",
     "\trows, err := conn.Query(ctx, toneMapCandidatesSQL, after, AlgorithmVersion, batch, videoLibraryTypes)"
    ]
   },
@@ -987,7 +976,6 @@
    "lines": [
     "      // capability reads.",
     "      requestsBeforeHomeLayout: 4,",
-    "      total: 15,",
     "      total: 5,",
     "      total: 6,"
    ]
@@ -995,7 +983,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "3bade4277cde64b7"
+   "func main() {": "923cf7f3031f749a"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1040,8 +1028,8 @@
    "func (h *EventsHandler) serveWebSocket(w http.ResponseWriter, r *http.Request, c": "5b736cf2f71ac50a"
   },
   "internal/api/handlers/libraries_service.go": {
-   "func (h *LibraryHandler) CreateLibrary(ctx context.Context, req LibraryCreateReq": "07a6e8fcc49cd4de",
-   "func (h *LibraryHandler) UpdateLibrary(ctx context.Context, id, userID int, req": "004eccda3fb3ce2a",
+   "func (h *LibraryHandler) CreateLibrary(ctx context.Context, req LibraryCreateReq": "0b2861db51a1b108",
+   "func (h *LibraryHandler) UpdateLibrary(ctx context.Context, id, userID int, req": "10c9e250e487c3ff",
    "func (h *LibraryHandler) normalizeNewLibrary(req *LibraryCreateRequest) error {": "8a68da3298a0940d"
   },
   "internal/api/handlers/notifications.go": {
@@ -1079,8 +1067,8 @@
    "func NewPluginHandler(": "abaa3cbddf9a8431"
   },
   "internal/api/handlers/profiles.go": {
-   "func (h *ProfileHandler) CreateProfile(ctx context.Context, cmd ProfileCreateCom": "a444ccc7f9906095",
-   "func (h *ProfileHandler) UpdateProfile(ctx context.Context, cmd ProfileUpdateCom": "82aed9c930bb3e95",
+   "func (h *ProfileHandler) CreateProfile(ctx context.Context, cmd ProfileCreateCom": "05d224513795764a",
+   "func (h *ProfileHandler) UpdateProfile(ctx context.Context, cmd ProfileUpdateCom": "97ce23ea45c0d542",
    "func (h *ProfileHandler) householdProfileLimit(ctx context.Context, userID int)": "5bb2983194d204cf"
   },
   "internal/api/handlers/stream.go": {
@@ -1119,7 +1107,7 @@
    "func Register[I, O any](reg *Registry, op Operation, handler func(context.Contex": "150954ba0486fabd"
   },
   "internal/audiobooks/abs/file_handler.go": {
-   "func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {": "2b7cd75e3125cb12"
+   "func (h *Handler) handleFileStream(w http.ResponseWriter, r *http.Request) {": "a1192d9104f19614"
   },
   "internal/audiobooks/abs/handler.go": {
    "func (h *Handler) sessionPlaybackOwnerAccess(ctx context.Context, sess ABSPlayba": "63c85ba6f88549fa"
@@ -1183,11 +1171,11 @@
    "func (s *CollectionSyncScheduler) RunOnce(ctx context.Context) (json.RawMessage,": "135bf688d76b4d3f"
   },
   "internal/catalog/folder_repo.go": {
-   "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "26a8e5e1166241f6",
-   "func (r *FolderRepository) DeleteWithStats(": "e09dc70705345fdb",
-   "func (r *FolderRepository) Update(ctx context.Context, id int, input UpdateFolde": "f1660a0504ea579e",
+   "func (r *FolderRepository) Create(ctx context.Context, input CreateFolderInput)": "85c7790977d681e2",
+   "func (r *FolderRepository) DeleteWithStats(": "a2d6a8ee97b7c8d1",
+   "func (r *FolderRepository) Update(ctx context.Context, id int, input UpdateFolde": "609bfe2643292c62",
    "func (r *FolderRepository) loadPaths(ctx context.Context, folders []*models.Medi": "04f0dbb4239fc23d",
-   "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "302b5d6f263bb340"
+   "func CreateFolderInTx(ctx context.Context, tx pgx.Tx, input CreateFolderInput) (": "bf002111192b20a2"
   },
   "internal/catalog/library_repo.go": {
    "func (r *LibraryItemRepository) reconcileMembershipsOnce(ctx context.Context, fo": "1ca28aaf96304b04"
@@ -1260,7 +1248,7 @@
    "func (h *ItemsHandler) HandleThemeAudio(w http.ResponseWriter, r *http.Request)": "d2eddad6eed8ca79"
   },
   "internal/libraryingest/executor.go": {
-   "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "b9bf5d15a85c3661",
+   "func (e *Executor) ingest(ctx context.Context, folder *models.MediaFolder, mode": "36849fe226ee5c3a",
    "func (e *Executor) scan(ctx context.Context, folder *models.MediaFolder, mode sc": "43e0c6c0b55a09cf"
   },
   "internal/mediasample/run.go": {
@@ -1305,7 +1293,7 @@
   },
   "internal/playback/session.go": {
    "func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID": "9ccd0018438ba088",
-   "func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s": "40a15330c35aacb5",
+   "func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s": "bf31b3e78b7c60ed",
    "func (m *SessionManager) StartSessionWithFilesContext(": "99098d5fa9f899b9",
    "func (m *SessionManager) inlineAdmissionErrorLocked(userID int, method PlayMetho": "4269e30551d15518",
    "func admissionDenyError(reasonCode string) error {": "7880776939b3d83b"
@@ -1326,7 +1314,7 @@
    "func (s *TranscodeSession) openSegment(name string) (lease *SegmentLease, dv81 b": "1a1c3a7959924baf",
    "func (s *TranscodeSession) restart(": "1ffe0d8191c43b26",
    "func StartTranscode(ctx context.Context, opts TranscodeOpts) (*TranscodeSession,": "ca9bbb10bd042c83",
-   "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "5187f8d598ae053f",
+   "func prepareSubtitleFilterInput(ctx context.Context, opts *TranscodeOpts) error": "199bc55bba99cecf",
    "func validateToneMapSource(ctx context.Context, opts TranscodeOpts) error {": "620f8fc08d55fc0d"
   },
   "internal/playback/transcode_manager.go": {
@@ -1392,17 +1380,17 @@
    "func (s *Scanner) reconcileEbookFileWithSkipState(ctx context.Context, folder *m": "962f506afac7bab8"
   },
   "internal/scanner/probe.go": {
-   "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "8b202a6f9c3ab285"
+   "func probeMediaFile(ctx context.Context, ffprobePath string, filePath string, li": "44b04270b0767e2c"
   },
   "internal/scanner/scanner.go": {
    "func (m walkMode) acceptsPath(path string) bool {": "8bd4c47dab91f64a",
-   "func (s *Scanner) ScanSubtree(ctx context.Context, folder *models.MediaFolder, s": "4ece922239ee2a59",
+   "func (s *Scanner) ScanSubtree(ctx context.Context, folder *models.MediaFolder, s": "3260a7c139d07109",
    "func (s *Scanner) probeFile(ctx context.Context, filePath string, marked bool) (": "0b88a6d53b6f7b08",
-   "func (s *Scanner) processFile(": "b6d6e9ba6919bf48",
+   "func (s *Scanner) processFile(": "f9ae4f6428e423f8",
    "func (s *Scanner) reconcileLibraryMemberships(ctx context.Context, folderID int,": "5d83a70ed126a22b",
    "func (s *Scanner) reconcileScopedLibraryMemberships(ctx context.Context, folderI": "0bde8f10d4f52e8b",
    "func (s *Scanner) syncFolderScopedAudioLibraryState(ctx context.Context, folderI": "9d1bcb2ac7adb0c5",
-   "func collectLogicalFilePathsAndSidecars(ctx context.Context, walkRoots []string,": "5f1f2c93f3b5f8c4",
+   "func collectLogicalFilePathsAndSidecars(ctx context.Context, walkRoots []string,": "3140199450a5866d",
    "func scanStateNeedsProbeRepair(existing *scanStateFile, fileSize int64, fileModi": "aa8c8b5b8ca4c373"
   },
   "internal/sections/fetcher.go": {
@@ -1415,8 +1403,11 @@
   "internal/taskmanager/tasks/cache_metadata_images.go": {
    "func (t *CacheMetadataImagesTask) pendingLadderBackfill(ctx context.Context, pro": "9b942d2e60ce1773"
   },
+  "internal/trickplay/repository.go": {
+   "func (r *Repository) claim(ctx context.Context, db reconcileConn, owner string,": "135a31fa3ca2ffa8"
+  },
   "internal/trickplay/service.go": {
-   "func (s *Service) generate(ctx context.Context, job *Job) (Published, error) {": "d37109320f94dbd0"
+   "func (s *Service) generate(ctx context.Context, job *Job) (Published, error) {": "6cb2830ecbf9a7f9"
   },
   "internal/userdb/migrate.go": {
    "WHERE key = 'ui.card_presentation'": "a23d0c4161035f9a"
@@ -1438,7 +1429,7 @@
    "func (c *SessionCleaner) CleanStale(ctx context.Context) (int, error) {": "a491cb726907bc2c"
   },
   "internal/worker/heartbeat.go": {
-   "func (hw *HeartbeatWriter) Beat(ctx context.Context) error {": "154a5c302cdcc75f",
+   "func (hw *HeartbeatWriter) Beat(ctx context.Context) error {": "2f1b2f12671be2ba",
    "func (hw *HeartbeatWriter) CleanupSelf(ctx context.Context) error {": "0b10a1e8ff252855",
    "func (hw *HeartbeatWriter) Start() {": "7e83fbef36bea9c4",
    "func (hw *HeartbeatWriter) Stop() {": "4e724e9258f9eff5"
@@ -1461,7 +1452,7 @@
    "export function FolderFields({ form }: { form: LibraryFormController }) {": "e9f5b4a5d16711a4"
   },
   "web/src/components/admin/libraries/useLibraryForm.ts": {
-   "export function useLibraryForm({": "162c922a3f02aa93"
+   "export function useLibraryForm({": "2bcdf9c459066e0f"
   },
   "web/src/components/notifications/NotificationInbox.tsx": {
    "function EntryPoster({": "30ce1037dac462bf",
@@ -1478,7 +1469,7 @@
    "function adminTitle(pathname: string): AdminTitle {": "9df7ffd3d929a8b8"
   },
   "web/src/pages/Home.tsx": {
-   "export default function Home() {": "4dcfc790af364b8d"
+   "export default function Home() {": "f12207beded6b901"
   },
   "web/src/playback/WatchPlaybackChrome.tsx": {
    "export function WatchPlaybackProvider({ children }: { children: ReactNode }) {": "b521dece696fe53a",
@@ -1488,5 +1479,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "57a91105d7b997512cd7d36a5d213d13723dc9b0"
+ "silo": "118226ed7970d160643e83cef6472e3ba4a60724"
 }
