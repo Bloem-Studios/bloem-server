@@ -1986,6 +1986,10 @@
       "reason": "Authoring shape for the cross-client protocol conformance corpus: it is marshalled into the versioned test fixtures the clients decode, never by a handler, so the generated DTO set does not carry it."
     },
     {
+      "type": "internal/playback.RouteEventRecordV3",
+      "reason": "Server-side persistence and metrics record for a received route event stored by PlanStoreV3.RecordRouteEvent; clients send RouteEventRequestV3, which is registered, and never decode this record."
+    },
+    {
       "type": "internal/playback.StopReceiptV3",
       "reason": "Server-side persistence: the receipt is stored on the attempt row as JSON and replayed to later stops of the same attempt. What a client sees is the stop response, which is registered."
     },
