@@ -1886,33 +1886,6 @@ func (r *PersonRepository) CountItemsByType(ctx context.Context, personID int64)
 	return counts, rows.Err()
 }
 
-// CountVisibleItemsByType is CountItemsByType for one viewer: it counts only
-// the person's credits on titles filter lets the viewer see, with the rules
-// person listings apply (an episode credit follows its series' libraries, and
-// the viewer's maturity limits and excluded media types apply), so the counts
-// never describe titles outside the viewer's libraries.
-func (r *PersonRepository) CountVisibleItemsByType(ctx context.Context, personID int64, filter AccessFilter) (map[string]int, error) {
-	args := []any{personID}
-	argIdx := 2
-	credits := personVisibleCreditsSQL("$1", nil, personCreditScope{Listed: true}, filter, &args, &argIdx)
-	rows, err := r.pool.Query(ctx, `SELECT mi.type, COUNT(DISTINCT mi.content_id) `+credits+` GROUP BY mi.type`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("count visible items by type for person %d: %w", personID, err)
-	}
-	defer rows.Close()
-
-	counts := make(map[string]int)
-	for rows.Next() {
-		var itemType string
-		var count int
-		if err := rows.Scan(&itemType, &count); err != nil {
-			return nil, fmt.Errorf("scan item type count: %w", err)
-		}
-		counts[itemType] = count
-	}
-	return counts, rows.Err()
-}
-
 func scanItemPeople(rows pgx.Rows) ([]models.ItemPerson, error) {
 	var people []models.ItemPerson
 	for rows.Next() {

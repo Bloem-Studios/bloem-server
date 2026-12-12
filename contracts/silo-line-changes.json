@@ -983,7 +983,7 @@
  },
  "hooks": {
   "cmd/silo/main.go": {
-   "func main() {": "923cf7f3031f749a"
+   "func main() {": "00ac0816987eb85d"
   },
   "internal/access/group_store.go": {
    "func GroupPolicyByName(ctx context.Context, db interface {": "4e4406c3c0768245",
@@ -1036,7 +1036,7 @@
    "func (h *NotificationsHandler) NotificationCapabilities(ctx context.Context) Not": "9d2fd251451610e4"
   },
   "internal/api/handlers/playback.go": {
-   "func (h *PlaybackHandler) HandleGetTranscodeManifest(w http.ResponseWriter, r *h": "140dbf5088016227",
+   "func (h *PlaybackHandler) HandleGetTranscodeManifest(w http.ResponseWriter, r *h": "1e971a89ae9fe38d",
    "func (h *PlaybackHandler) HandleGetTranscodeSegment(w http.ResponseWriter, r *ht": "5dfebd83739ee859",
    "func (h *PlaybackHandler) ensurePlaybackProbe(ctx context.Context, file *models.": "6461a8cf19cddbcc",
    "func (h *PlaybackHandler) loadAuthorizedFile(r *http.Request, fileID int) (*mode": "674f14d1aae430cd",
@@ -1049,17 +1049,17 @@
   "internal/api/handlers/playback_v3.go": {
    "func (h *PlaybackHandler) applyStartResumeV3(r *http.Request, req playback.Start": "405a0952c7567f88",
    "func (h *PlaybackHandler) deleteRequiredProgressiveRemuxAuthorityV3(ctx context.": "a907ccb3b12d875a",
-   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "818bb0c31c05b4be",
+   "func (h *PlaybackHandler) executeReplanV3(r *http.Request, record *playback.Atte": "990d2d24b0ea1f16",
    "func (h *PlaybackHandler) lazyDVRPUStrippableV3(ctx context.Context, file *model": "b086b31ad1c90d94",
    "func (h *PlaybackHandler) prepareIdentityTransportV3(r *http.Request, session *p": "0ff5b83fbdd9672d",
-   "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "ebfa9301c268a0e1",
-   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "36d5475ce5dae318",
+   "func (h *PlaybackHandler) prepareLocalTransportV3(r *http.Request, session *play": "40d8044ca51699b5",
+   "func (h *PlaybackHandler) prepareRemoteTransportV3(r *http.Request, session *pla": "5536a1381c48ca93",
    "func (h *PlaybackHandler) prepareTransportWithPolicyAndExclusionsV3(": "a06e77bd9a794067",
    "func (h *PlaybackHandler) raceCopySafetyV3(fileID int, plan *playback.PlanV3) {": "e66f2ec5673ea8fd",
    "func (h *PlaybackHandler) replanPlaybackApplicationV3(r *http.Request, sessionID": "5cc132090e564911",
    "func (h *PlaybackHandler) replayExistingStartAttemptV3(ctx context.Context, user": "50a3c1d3767db44f",
-   "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "8e3fce5c9b10383d",
-   "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "b69b5465fd63e531",
+   "func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr": "1d4505b108f7d836",
+   "func (h *PlaybackHandler) startPlaybackApplicationV3(r *http.Request, body []byt": "cd5e255935bf9fdd",
    "func decisionResponseFromAttemptV3(record *playback.AttemptRecordV3) playback.De": "439556aa51960eac",
    "func sessionStartErrorV3(err error) *transportErrorV3 {": "09e93366eea0bec9"
   },
@@ -1181,7 +1181,7 @@
    "func (r *LibraryItemRepository) reconcileMembershipsOnce(ctx context.Context, fo": "1ca28aaf96304b04"
   },
   "internal/catalog/query_cursor.go": {
-   "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "6bcce3742b7bebde"
+   "func (e *QueryExecutor) PreviewCursorPage(ctx context.Context, def QueryDefiniti": "65e00da2e9a13f7c"
   },
   "internal/catalog/search_indexer.go": {
    "func countCatalogSearchVectorDocuments(ctx context.Context, q coverageQuerier, i": "fae5242fb08a6e93",
@@ -1394,7 +1394,7 @@
    "func scanStateNeedsProbeRepair(existing *scanStateFile, fileSize int64, fileModi": "aa8c8b5b8ca4c373"
   },
   "internal/sections/fetcher.go": {
-   "func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar": "80ed9dfd3536182d"
+   "func (f *Fetcher) fetchOne(ctx context.Context, resolved ResolvedSection, librar": "ee23a909413ac360"
   },
   "internal/subtitles/ai/transcriber.go": {
    "func cuesFromWords(words []llm.TranscriptionWord, offsetSeconds float64) []Subti": "3411e19c50f343f8",
@@ -1479,5 +1479,5 @@
    "export function usePlaybackRealtime({": "42d3db54196e5d3f"
   }
  },
- "silo": "118226ed7970d160643e83cef6472e3ba4a60724"
+ "silo": "54a6b450a6b9eb6e83fa0422870bda9443916761"
 }
