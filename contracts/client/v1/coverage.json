@@ -242,6 +242,22 @@
       "reason": "Admin dashboard payload served to the bundled web UI (/admin/stats family); the migration inventory of the spec covers the client-facing v1 domains, which have no admin projection."
     },
     {
+      "type": "internal/api/handlers.AdminInsightsNotSupportedReason",
+      "reason": "Belonged to a handler of Silo's retired v1 API, which served it directly; Silo's /api/v2 handlers in internal/apiv2 still pass it to or from the handler layer but declare their own wire types. It appears in neither contracts/api/v2/openapi.json nor contracts/api/bloem/v2/openapi.json, so no generated client decodes it."
+    },
+    {
+      "type": "internal/api/handlers.AdminInsightsProblemRefusal",
+      "reason": "Belonged to a handler of Silo's retired v1 API, which served it directly; Silo's /api/v2 handlers in internal/apiv2 still pass it to or from the handler layer but declare their own wire types. It appears in neither contracts/api/v2/openapi.json nor contracts/api/bloem/v2/openapi.json, so no generated client decodes it."
+    },
+    {
+      "type": "internal/api/handlers.AdminInsightsProblemSession",
+      "reason": "Belonged to a handler of Silo's retired v1 API, which served it directly; Silo's /api/v2 handlers in internal/apiv2 still pass it to or from the handler layer but declare their own wire types. It appears in neither contracts/api/v2/openapi.json nor contracts/api/bloem/v2/openapi.json, so no generated client decodes it."
+    },
+    {
+      "type": "internal/api/handlers.AdminInsightsProblemsGroup",
+      "reason": "Belonged to a handler of Silo's retired v1 API, which served it directly; Silo's /api/v2 handlers in internal/apiv2 still pass it to or from the handler layer but declare their own wire types. It appears in neither contracts/api/v2/openapi.json nor contracts/api/bloem/v2/openapi.json, so no generated client decodes it."
+    },
+    {
       "type": "internal/api/handlers.AdminJellyfinCompatSettingsPatch",
       "reason": "Belonged to a handler of Silo's retired v1 API, which served it directly; Silo's /api/v2 handlers in internal/apiv2 still pass it to or from the handler layer but declare their own wire types. It appears in neither contracts/api/v2/openapi.json nor contracts/api/bloem/v2/openapi.json, so no generated client decodes it."
     },
@@ -3995,6 +4011,38 @@
     },
     {
       "type": "internal/apiv2.AdminCollectionImportListing",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsNotSupportedReason",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemRefusal",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemSession",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblems",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemsCoverage",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemsGroup",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemsRefusedStarts",
+      "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
+    },
+    {
+      "type": "internal/apiv2.AdminInsightsProblemsTotals",
       "reason": "Administrative /api/v2 surface. Its only consumer is the bundled web admin UI, which is typed straight from the committed OpenAPI artifact (make apiv2-web-types); no native client reads an admin endpoint."
     },
     {
