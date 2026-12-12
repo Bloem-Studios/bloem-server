@@ -59,7 +59,7 @@ func TestBloemLibraryDeletionRunnerCompletesOnASingleConnectionPool(t *testing.T
 	}
 	var contenderErr error
 	executor := bloemContendedDeleteExecutor{
-		executor: NewLibraryDeleteExecutor(catalog.NewFolderRepository(pool), nil, nil),
+		executor: NewLibraryDeleteExecutor(catalog.NewFolderRepository(pool), nil, nil, nil),
 		contend: func(ctx context.Context) {
 			writeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()

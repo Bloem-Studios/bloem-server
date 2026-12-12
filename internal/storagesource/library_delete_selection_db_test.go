@@ -101,7 +101,7 @@ func TestDeletingSharedSourceLibraryRetainsHistoryDB(t *testing.T) {
 	 (SELECT jsonb_agg(to_jsonb(f)) FROM bloem_storage_file_refs f WHERE location_id=$1))::text`, second.ID).Scan(&secondBefore); err != nil {
 		t.Fatal(err)
 	}
-	worker := adminjob.NewLibraryDeleteExecutor(catalog.NewFolderRepository(pool), nil, nil)
+	worker := adminjob.NewLibraryDeleteExecutor(catalog.NewFolderRepository(pool), nil, nil, nil)
 	result, err := worker.Execute(t.Context(), adminjob.DeleteLibraryRequest{LibraryID: 91001}, nil)
 	if err != nil || result == nil || result.DeletedMediaFiles != 1 {
 		t.Fatal(err)
