@@ -68,7 +68,8 @@ operation and is not part of this target -- it needs the sibling client trees at
 delivery routes (`getPlaybackMedia`, …) accept the plan's signed stream reference `st`”
 (Silo #4060). **Bloem adds:**
 
-On Bloem, the stream-token gate reads the same `st` first. It accepts a token with a valid
+On Bloem, the stream-token gate reads the same `st` first, from the query or, on the
+path-reference HLS routes, from the path. It accepts a token with a valid
 signature, not expired, naming the session in the path, only while that session's playback
 attempt is live, owned by the token's account and profile, and started by a login session that
 is still active: the full reference rule. It answers a stopped, expired or missing attempt with
