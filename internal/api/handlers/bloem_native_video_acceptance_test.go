@@ -31,6 +31,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/storageplugin"
 	storagev1 "github.com/Silo-Server/silo-server/internal/storageproto/bloem/plugin/v1"
 	"github.com/Silo-Server/silo-server/internal/storagesource"
+	"github.com/Silo-Server/silo-server/internal/streamtoken"
 	"github.com/Silo-Server/silo-server/internal/tonemap"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
@@ -441,7 +442,7 @@ func TestNativeVideoAcceptanceHLS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			card, _ := verifiedStreamCardFromToken(streamURL.Query().Get(streamTokenParam), result.SessionID, a.h.JWTSecret)
+			card, _ := verifiedStreamCardFromToken(streamtoken.FromURL(streamURL), result.SessionID, a.h.JWTSecret)
 			if card == nil {
 				t.Fatal("start did not commit a reconstructable recipe")
 			}
@@ -461,7 +462,13 @@ func TestNativeVideoAcceptanceHLS(t *testing.T) {
 				t.Fatal("restart reused an open input")
 			}
 			a.h.tm.CloseTranscodeSession(result.SessionID, "")
-			recoveryRequest := playbackTestRequest(http.MethodGet, "/api/v2"+result.PlaybackPlan.Stream.URL, nil, map[string]string{"session_id": result.SessionID})
+			// New HLS plans carry the token as the {st} path segment, which the
+			// router hands the handler as a route parameter.
+			recoveryParams := map[string]string{"session_id": result.SessionID}
+			if token := streamtoken.FromURL(streamURL); streamURL.Query().Get(streamTokenParam) == "" && token != "" {
+				recoveryParams[streamTokenParam] = token
+			}
+			recoveryRequest := playbackTestRequest(http.MethodGet, "/api/v2"+result.PlaybackPlan.Stream.URL, nil, recoveryParams)
 			recoveryResponse := httptest.NewRecorder()
 			a.h.HandleGetTranscodeManifest(recoveryResponse, recoveryRequest)
 			if recoveryResponse.Code != 200 || !strings.Contains(recoveryResponse.Body.String(), "#EXTM3U") {

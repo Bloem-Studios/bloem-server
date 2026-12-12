@@ -8,6 +8,7 @@ import (
 
 	evt "github.com/Silo-Server/silo-server/internal/events"
 	"github.com/Silo-Server/silo-server/internal/playback"
+	"github.com/Silo-Server/silo-server/internal/streamtoken"
 )
 
 // Bloem (temporary, meant for a Silo PR): a control ticket for a live session
@@ -73,7 +74,7 @@ func bloemControlRecoveryCard(ctx context.Context, ph *PlaybackHandler, record *
 	// A URL that does not parse carries no token, so nothing is rebuilt.
 	token := ""
 	if streamURL, err := url.Parse(record.CurrentPlan.Stream.URL); err == nil {
-		token = streamURL.Query().Get(streamTokenParam)
+		token = streamtoken.FromURL(streamURL)
 	}
 	card, _ := verifiedStreamCardFromToken(token, sessionID, ph.JWTSecret)
 	return card, nil

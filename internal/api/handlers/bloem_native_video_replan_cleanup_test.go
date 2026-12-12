@@ -91,7 +91,7 @@ func TestNativeVideoIdentityReplanOwnsPreviousExecutionCleanup(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				claims, err := streamtoken.Verify(u.Query().Get(streamTokenParam), h.JWTSecret)
+				claims, err := streamtoken.Verify(streamtoken.FromURL(u), h.JWTSecret)
 				if err != nil {
 					transport.rollback()
 					t.Fatal(err)
