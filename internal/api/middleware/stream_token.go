@@ -123,6 +123,9 @@ func transcodeDeliverySession(urlPath string) (string, bool) {
 	if !found || sessionID == "" || sessionID == "." || sessionID == ".." {
 		return "", false
 	}
+	if _, tail, found = BloemSplitPathStreamReference(tail); !found {
+		return "", false
+	}
 	switch {
 	case tail == "master.m3u8", tail == "media.m3u8":
 		return sessionID, true
@@ -208,7 +211,7 @@ func (am *AuthMiddleware) StreamTokenAuth(secret string) func(http.Handler) http
 				next.ServeHTTP(w, r)
 				return
 			}
-			token := r.URL.Query().Get(streamtoken.QueryParam)
+			token := BloemDeliveryStreamReference(r)
 			if token == "" {
 				next.ServeHTTP(w, r)
 				return
@@ -374,4 +377,49 @@ func IsStreamTokenAuthorized(ctx context.Context) bool {
 func StreamTokenClaims(ctx context.Context) (*streamtoken.Claims, bool) {
 	claims, ok := ctx.Value(streamTokenClaimsKey).(*streamtoken.Claims)
 	return claims, ok && claims != nil
+}
+
+// Silo's path-reference HLS routes (/playback/transcode/{session_id}/st/{st}/master.m3u8
+// and .../segment/{name}) carry the plan's stream reference once, as a path
+// segment, and new HLS plans use them by default. Bloem's stream-token gate and
+// free play read the reference in either form, so a path-form playback keeps
+// Bloem's delivery path instead of falling past it to Silo's reference check.
+
+// BloemSplitPathStreamReference splits a transcode delivery tail (what follows
+// the session id) into its path stream reference and the rest. A tail with no
+// "st/" segment has no reference and is returned whole. ok is false when the
+// reference segment is malformed: empty, a dot segment, or the last segment.
+func BloemSplitPathStreamReference(tail string) (reference, rest string, ok bool) {
+	after, has := strings.CutPrefix(tail, StreamReferenceParam+"/")
+	if !has {
+		return "", tail, true
+	}
+	reference, rest, found := strings.Cut(after, "/")
+	if !found || reference == "" || reference == "." || reference == ".." {
+		return "", "", false
+	}
+	return reference, rest, true
+}
+
+// BloemDeliveryStreamReference is the stream reference a delivery request
+// carries: Silo's StreamReference (the {st} route parameter, else the st query
+// parameter), or else the {st} segment of a path-reference transcode path,
+// which a gate running before chi binds the route parameters still sees.
+func BloemDeliveryStreamReference(r *http.Request) string {
+	if reference := StreamReference(r); reference != "" {
+		return reference
+	}
+	idx := strings.Index(r.URL.Path, transcodeDeliveryPrefix)
+	if idx < 0 {
+		return ""
+	}
+	_, tail, found := strings.Cut(r.URL.Path[idx+len(transcodeDeliveryPrefix):], "/")
+	if !found {
+		return ""
+	}
+	reference, _, ok := BloemSplitPathStreamReference(tail)
+	if !ok {
+		return ""
+	}
+	return reference
 }

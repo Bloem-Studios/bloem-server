@@ -46,7 +46,7 @@ func bloemStreamTokenAuth(am *apimw.AuthMiddleware, secret string, freePlay *blo
 	return func(next http.Handler) http.Handler {
 		authorized := authorize(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			raw := r.URL.Query().Get(streamtoken.QueryParam)
+			raw := apimw.BloemDeliveryStreamReference(r)
 			if raw == "" {
 				authorized.ServeHTTP(w, r)
 				return
@@ -91,6 +91,9 @@ const (
 func freePlayDeliveryPath(path string) (string, freePlayDeliveryKind) {
 	if i := strings.Index(path, "/playback/transcode/"); i >= 0 {
 		session, tail, ok := strings.Cut(path[i+len("/playback/transcode/"):], "/")
+		if ok {
+			_, tail, ok = apimw.BloemSplitPathStreamReference(tail)
+		}
 		switch {
 		case !ok || session == "":
 		case tail == "master.m3u8" || tail == "media.m3u8":
