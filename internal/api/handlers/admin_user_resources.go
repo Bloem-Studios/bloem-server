@@ -193,7 +193,8 @@ func (h *AdminHandler) HandleCreateUserProfile(w http.ResponseWriter, r *http.Re
 		writeError(w, http.StatusBadRequest, "bad_request", "Profile name is required")
 		return
 	}
-	avatarRef, err := normalizePresetAvatarReference(req.Avatar)
+	profileID := uuid.NewString()
+	avatarRef, err := normalizePresetAvatarReference(profileID, req.Avatar)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return
@@ -239,7 +240,7 @@ func (h *AdminHandler) HandleCreateUserProfile(w http.ResponseWriter, r *http.Re
 		showForcedSubtitles = *req.ShowForcedSubtitles
 	}
 	profile := userstore.Profile{
-		ID:                         uuid.NewString(),
+		ID:                         profileID,
 		Name:                       name,
 		Avatar:                     avatarRef,
 		IsChild:                    req.IsChild,
@@ -315,7 +316,7 @@ func (h *AdminHandler) HandleUpdateUserProfile(w http.ResponseWriter, r *http.Re
 	}
 	var avatarRef *string
 	if req.Avatar != nil {
-		normalized, err := normalizePresetAvatarReference(*req.Avatar)
+		normalized, err := normalizePresetAvatarReference(profileID, *req.Avatar)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 			return

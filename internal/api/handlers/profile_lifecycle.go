@@ -26,7 +26,7 @@ func (h *ProfileHandler) updateProfileWithLifecycle(
 	// legacy preset matches its preset: reference, writes nothing and takes no
 	// avatar lock.
 	if input.Avatar != nil {
-		if normalizedCurrent, err := normalizePresetAvatarReference(current.Avatar); err == nil && normalizedCurrent == *input.Avatar {
+		if normalizedCurrent, err := normalizePresetAvatarReference(current.ID, current.Avatar); err == nil && normalizedCurrent == *input.Avatar {
 			input.Avatar = nil
 		}
 	}

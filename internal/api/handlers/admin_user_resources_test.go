@@ -552,7 +552,7 @@ func TestAdminUserProfiles_UpdateRemovesReplacedUploadedAvatar(t *testing.T) {
 	handler.SetProfileHandler(profileHandler)
 
 	recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
-		"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"avatar-1"}`)
+		"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"farm-tractor"}`)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
 	}
@@ -608,12 +608,12 @@ func TestAdminUserProfiles_CleanupFailuresFollowNativeMutationSemantics(t *testi
 		handler.SetProfileHandler(profileHandler)
 
 		recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
-			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"avatar-1"}`)
+			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"farm-tractor"}`)
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
 		}
 		profile, err := stores[1].GetProfile(context.Background(), "profile-a-secondary")
-		if err != nil || profile == nil || profile.Avatar != "preset:avatar-1" {
+		if err != nil || profile == nil || profile.Avatar != "preset:farm-tractor" {
 			t.Fatalf("updated profile = %+v, %v", profile, err)
 		}
 	})
@@ -652,7 +652,7 @@ func TestAdminUserProfiles_AvatarLockUnavailableReturns503(t *testing.T) {
 		handler.SetProfileHandler(profileHandler)
 
 		recorder := adminUserResourceRequest(t, routeAdminUserResources(handler), http.MethodPut,
-			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"avatar-1"}`)
+			"/api/bloem/v2/admin/platform/accounts/1/profiles/profile-a-secondary", `{"avatar":"farm-tractor"}`)
 		if recorder.Code != http.StatusServiceUnavailable {
 			t.Fatalf("status = %d: %s", recorder.Code, recorder.Body.String())
 		}
