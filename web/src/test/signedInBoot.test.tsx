@@ -105,7 +105,7 @@ function signInReturningOwner() {
   storage.set(storage.KEYS.CURRENT_PROFILE, JSON.stringify(profileFromV2(ownerProfile)));
 }
 
-const bloemBootTotal = (total: number) => ({ total });
+const bloemBootTotal = (total: number): Partial<{ total: number }> => ({ total });
 
 function serverRoutes() {
   return {

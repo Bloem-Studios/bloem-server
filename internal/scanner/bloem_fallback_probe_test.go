@@ -14,7 +14,7 @@ import (
 const noDurationFFprobe = `#!/bin/sh
 case " $* " in
   *" -show_format "*)
-    printf '%s\n' '{"format":{"size":"1258000000"},"streams":[{"codec_type":"video","codec_name":"h264","avg_frame_rate":"1/1"}]}'
+    printf '%s\n' '{"format":{"format_name":"matroska,webm","size":"1258000000"},"streams":[{"codec_type":"video","codec_name":"h264","avg_frame_rate":"1/1"}]}'
     ;;
   *" packet=pts_time "*)
     printf '0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'

@@ -18,6 +18,7 @@ type browserPluginFixture struct{ dir string }
 func (browserPluginFixture) RouteDescriptors(context.Context, int) ([]*pluginv1.HttpRouteDescriptor, error) {
 	return []*pluginv1.HttpRouteDescriptor{
 		{Method: "GET", Path: "/", Access: "authenticated", StaticAsset: true},
+		{Method: "GET", Path: "/page.html", Access: "authenticated", StaticAsset: true},
 		{Method: "GET", Path: "/app.js", Access: "authenticated", StaticAsset: true},
 		{Method: "GET", Path: "/admin", Access: "admin", StaticAsset: true},
 	}, nil

@@ -23,7 +23,11 @@ func TestRedactionWrapsTheCoreAccessRelay(t *testing.T) {
 	if !fspath.IsRelayed(relay) || fspath.IsRelayed(tool) || fspath.IsRelayed("bloem-storage:v1:abc") {
 		t.Fatal("redaction changed which inputs are relayed")
 	}
-	if args := fspath.CommandContext(t.Context(), "ffmpeg", "-i", tool).Args; strings.Join(args[1:], " ") != "-i "+tool {
+	if args := fspath.RegisteredRelayedSources().GuardArgs(false, []string{"-i", tool}); strings.Join(args, " ") != "-i "+tool {
 		t.Fatalf("a tool input launch was guarded as relayed: %q", args)
+	}
+	wantArgs := "-protocol_whitelist http,tcp -http_proxy  -f matroska -i " + tool
+	if cmd := fspath.CommandContext(t.Context(), "ffmpeg", "-protocol_whitelist", "http,tcp", "-http_proxy", "", "-f", "matroska", "-i", tool); cmd.Env != nil || strings.Join(cmd.Args[1:], " ") != wantArgs {
+		t.Fatalf("a native tool input launch was rewritten: env=%v args=%q", cmd.Env != nil, cmd.Args)
 	}
 }

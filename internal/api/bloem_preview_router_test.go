@@ -146,12 +146,12 @@ func TestPreviewPrincipalRouterBoundary(t *testing.T) {
 	}
 	// Plugin content treats every preview credential as anonymous.
 	for _, credential := range []string{"bearer", "query", "cookie", "api-key"} {
-		for _, path := range []string{plugins.ContentPrefix + "/plugins/1/", plugins.ContentPrefix + "/plugin-assets/1/app.js"} {
+		for _, path := range []string{plugins.ContentPrefix + "/plugins/1/page.html", plugins.ContentPrefix + "/plugin-assets/1/app.js"} {
 			if w := serve("GET", path, credential); w.Code == http.StatusOK || w.Code == http.StatusPartialContent {
 				t.Errorf("plugin %s via %s served bytes to a preview principal: %d", path, credential, w.Code)
 			}
 		}
-		r := httptest.NewRequest("GET", plugins.ContentPrefix+"/plugins/1/", nil)
+		r := httptest.NewRequest("GET", plugins.ContentPrefix+"/plugins/1/page.html", nil)
 		switch credential {
 		case "bearer":
 			r.Header.Set("Authorization", "Bearer "+bearer)
