@@ -751,6 +751,7 @@ function WatchPagePlayer({
           keepalive: pageEnding,
         })
       }
+      planSummaryFlushRef={session.planSummaryFlushRef}
       credits={activeMarkers.credits}
       recap={activeMarkers.recap}
       autoSkipRecap={autoSkipRecap}

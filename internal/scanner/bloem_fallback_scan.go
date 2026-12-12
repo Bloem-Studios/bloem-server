@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/fallbackroots"
@@ -85,12 +87,12 @@ type fallbackWalk struct {
 
 type fallbackWalkKey struct{}
 
-// bloemWalkRoot is the walk of one walk root (walkLogicalTree from the
-// root). A walk root under a fallback root whose storage does not answer is
-// not walked; a walk whose lookups find it not answering is ended there, and
-// what it listed under walkRoot is dropped. Either way walkRoot becomes a
-// walk failure, so nothing under it is reconciled, and the skip is logged
-// once. Any other walk root is walked as Silo walks it.
+// bloemWalkRoot walks a walk root when it lies under a registered fallback
+// root, reporting handled=false for every other root so Silo's parallel walk
+// runs untouched. A fallback root whose storage does not answer is not walked;
+// a walk whose lookups find it not answering is ended there, and what it
+// listed under walkRoot is dropped. Either way walkRoot becomes a walk
+// failure, so nothing under it is reconciled, and the skip is logged once.
 func bloemWalkRoot(
 	ctx context.Context,
 	walkRoot string,
@@ -99,23 +101,23 @@ func bloemWalkRoot(
 	rules []ignoreRules,
 	filePaths *[]string,
 	walkFailures *[]string,
-	sidecars SidecarListing,
-) error {
+	sidecars *walkSidecars,
+) (bool, error) {
 	root, ok := fallbackRootOf(walkRoot)
 	if !ok {
-		return walkLogicalTree(ctx, walkRoot, walkRoot, mode, visitedPhysicalDirs, rules, filePaths, walkFailures, sidecars, fspath.ReadDir)
+		return false, nil
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if !fallbackroots.Reachable(ctx, root) {
 		if err := ctx.Err(); err != nil {
-			return err
+			return true, err
 		}
 		slog.WarnContext(ctx, "scanner: fallback root storage is not answering; skipping it for this scan", "component", "scanner",
 			"root", root, "scope", walkRoot)
 		recordWalkFailure(walkFailures, walkRoot)
-		return nil
+		return true, nil
 	}
 	files, failures := len(*filePaths), len(*walkFailures)
 	walkCtx, stop := context.WithCancelCause(ctx)
@@ -131,26 +133,172 @@ func bloemWalkRoot(
 	for k := range visitedPhysicalDirs {
 		rootVisited[k] = struct{}{}
 	}
-	var rootSidecars SidecarListing
+	var rootSidecars *walkSidecars
 	if sidecars != nil {
-		rootSidecars = make(SidecarListing)
+		rootSidecars = newWalkSidecars()
 	}
-	err := walkLogicalTree(walkCtx, walkRoot, walkRoot, mode, rootVisited, rules, filePaths, walkFailures, rootSidecars, readDir)
+	err := bloemWalkFallbackTree(walkCtx, walkRoot, walkRoot, mode, rootVisited, rules, filePaths, walkFailures, rootSidecars, readDir)
 	if cause := context.Cause(walkCtx); ctx.Err() == nil && errors.Is(cause, fallbackroots.ErrUnreachable) {
 		slog.WarnContext(ctx, "scanner: fallback root storage stopped answering; skipping it for this scan", "component", "scanner",
 			"root", root, "scope", walkRoot, "error", cause)
 		*filePaths = (*filePaths)[:files]
 		*walkFailures = (*walkFailures)[:failures]
 		recordWalkFailure(walkFailures, walkRoot)
-		return nil
+		return true, nil
 	}
 	for k := range rootVisited {
 		visitedPhysicalDirs[k] = struct{}{}
 	}
-	for k, v := range rootSidecars {
-		sidecars[k] = v
+	if sidecars != nil && rootSidecars != nil {
+		sidecars.metadata.merge(rootSidecars.metadata)
+		maps.Copy(sidecars.trickplay, rootSidecars.trickplay)
 	}
-	return err
+	return true, err
+}
+
+func bloemWalkFallbackTree(
+	ctx context.Context,
+	logicalPath string,
+	physicalPath string,
+	mode walkMode,
+	visitedPhysicalDirs map[string]struct{},
+	ignoreRulesStack []ignoreRules,
+	filePaths *[]string,
+	walkFailures *[]string,
+	sidecars *walkSidecars,
+	readDir func(string) ([]os.DirEntry, error),
+) error {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+
+	info, err := bloemWalkLstat(ctx, physicalPath)
+	if err != nil {
+		slog.WarnContext(ctx, "scanner: walk lstat failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
+		recordWalkFailure(walkFailures, logicalPath)
+		return nil
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		resolved, err := bloemWalkEvalSymlinks(ctx, physicalPath)
+		if err != nil {
+			slog.WarnContext(ctx, "scanner: symlink resolve failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
+			recordWalkFailure(walkFailures, logicalPath)
+			return nil
+		}
+		targetInfo, err := bloemWalkStat(ctx, resolved)
+		if err != nil {
+			slog.WarnContext(ctx, "scanner: symlink stat failed", "component", "scanner", "path", logicalPath, "resolved_path", resolved, "error", err)
+			recordWalkFailure(walkFailures, logicalPath)
+			return nil
+		}
+		if targetInfo.IsDir() {
+			return bloemWalkFallbackTree(ctx, logicalPath, resolved, mode, visitedPhysicalDirs, ignoreRulesStack, filePaths, walkFailures, sidecars, readDir)
+		}
+		if mode == walkModeMovie && shouldSkipMovieSupplementalFile(logicalPath) {
+			return nil
+		}
+		mode.collectWalkFile(ctx, logicalPath, filePaths)
+		return nil
+	}
+	if !info.IsDir() {
+		if mode == walkModeMovie && shouldSkipMovieSupplementalFile(logicalPath) {
+			return nil
+		}
+		mode.collectWalkFile(ctx, logicalPath, filePaths)
+		return nil
+	}
+
+	if mode == walkModeMovie && shouldSkipMovieSupplementalDir(logicalPath) {
+		return nil
+	}
+
+	canonicalDir, err := bloemWalkCanonicalPath(ctx, physicalPath)
+	if err != nil {
+		slog.WarnContext(ctx, "scanner: canonical path resolution failed", "component", "scanner", "path", logicalPath, "physical_path", physicalPath, "error", err)
+		recordWalkFailure(walkFailures, logicalPath)
+		return nil
+	}
+	if _, seen := visitedPhysicalDirs[canonicalDir]; seen {
+		return nil
+	}
+	visitedPhysicalDirs[canonicalDir] = struct{}{}
+
+	entries, err := readDirectoryWithRetry(ctx, canonicalDir, readDir)
+	if err != nil {
+		if ctx != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.WarnContext(ctx, "scanner: directory read failed", "component", "scanner", "path", logicalPath, "physical_path", canonicalDir, "error", err)
+		recordWalkFailure(walkFailures, logicalPath)
+		return nil
+	}
+	if sidecars != nil {
+		sidecars.record(logicalPath, entries)
+	}
+	childRules, skip, err := dirIgnoreRules(ignoreRulesStack, logicalPath, canonicalDir, entries)
+	if err != nil {
+		slog.WarnContext(ctx, "scanner: ignore file read failed", "component", "scanner", "path", logicalPath, "physical_path", canonicalDir, "error", err)
+		recordWalkFailure(walkFailures, logicalPath)
+		return nil
+	}
+	if skip {
+		return nil
+	}
+
+	for _, entry := range entries {
+		if ctx != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		logicalChild := filepath.Join(logicalPath, entry.Name())
+		physicalChild := filepath.Join(canonicalDir, entry.Name())
+		if ignoreRulesMatch(childRules, logicalChild, entry.IsDir()) {
+			continue
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			resolved, err := bloemWalkEvalSymlinks(ctx, physicalChild)
+			if err != nil {
+				slog.WarnContext(ctx, "scanner: symlink resolve failed", "component", "scanner", "path", logicalChild, "physical_path", physicalChild, "error", err)
+				recordWalkFailure(walkFailures, logicalChild)
+				continue
+			}
+			targetInfo, err := bloemWalkStat(ctx, resolved)
+			if err != nil {
+				slog.WarnContext(ctx, "scanner: symlink stat failed", "component", "scanner", "path", logicalChild, "resolved_path", resolved, "error", err)
+				recordWalkFailure(walkFailures, logicalChild)
+				continue
+			}
+			if targetInfo.IsDir() {
+				if SkippedDirName(entry.Name()) || ignoreRulesMatch(childRules, logicalChild, true) {
+					continue
+				}
+				if err := bloemWalkFallbackTree(ctx, logicalChild, resolved, mode, visitedPhysicalDirs, childRules, filePaths, walkFailures, sidecars, readDir); err != nil {
+					return err
+				}
+				continue
+			}
+			if mode == walkModeMovie && shouldSkipMovieSupplementalFile(logicalChild) {
+				continue
+			}
+			mode.collectWalkFile(ctx, logicalChild, filePaths)
+			continue
+		}
+		if entry.IsDir() {
+			if SkippedDirName(entry.Name()) {
+				continue
+			}
+			if err := bloemWalkFallbackTree(ctx, logicalChild, physicalChild, mode, visitedPhysicalDirs, childRules, filePaths, walkFailures, sidecars, readDir); err != nil {
+				return err
+			}
+			continue
+		}
+		if mode == walkModeMovie && shouldSkipMovieSupplementalFile(logicalChild) {
+			continue
+		}
+		mode.collectWalkFile(ctx, logicalChild, filePaths)
+	}
+	return nil
 }
 
 // bloemFallbackScopeUnreachable reports whether path lies under a fallback root

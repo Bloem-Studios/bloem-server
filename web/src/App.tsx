@@ -52,7 +52,6 @@ import { Button } from "@/components/ui/button";
 import { loadErrorDescription } from "@/components/loadErrorDescription";
 import { useProfileRequestsAllowed } from "@/hooks/useCanRequest";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
-import TasteSeedGate from "@/components/TasteSeedGate";
 import {
   WatchPlaybackBar,
   WatchPlaybackHost,
@@ -778,9 +777,7 @@ function AppRoutes() {
                             path="/"
                             element={
                               <OnboardingGate>
-                                <TasteSeedGate>
-                                  <Home />
-                                </TasteSeedGate>
+                                <Home />
                               </OnboardingGate>
                             }
                           />

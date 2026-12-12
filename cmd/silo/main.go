@@ -3801,6 +3801,9 @@ func main() {
 			trickplayExtractor.SetSourceGrants(deps.SourceGrants)
 			trickplayExtractor.SetSourceGrants(deps.NativeNodeSources.Granter(deps.SourceGrants)) // Bloem: native files get Bloem grants, never Silo's (handlers.NativeNodeSources)
 			if trickplayService := trickplay.NewService(deps.DB, deps.Blobs.Assets, settingsRepo, trickplayExtractor, deps.NodeID); trickplayService != nil {
+				if libraryIngestExecutor != nil {
+					libraryIngestExecutor.SetTrickplaySidecarChecker(trickplayService)
+				}
 				trickplayReader := trickplay.NewReader(deps.DB, deps.Blobs.Assets, trickplayURLResolver(&deps))
 				if checker, ok := deps.Blobs.Assets.(trickplay.DeliveryChecker); ok && deps.ArtworkDelivery.External {
 					// Sheets confirmed fetchable through the external endpoint

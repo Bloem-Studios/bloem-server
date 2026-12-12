@@ -124,7 +124,11 @@ type Session struct {
 	SegmentDuration    int // HLS segment length in seconds (cadence)
 
 	Position float64
-	IsPaused bool
+	// PositionAt is when Position was last observed or the pause state last
+	// changed. While playing, the player is near Position plus the time since
+	// PositionAt; admin views extrapolate from it between reports.
+	PositionAt time.Time
+	IsPaused   bool
 	// Watch measures how much of the session was actually watched; Position
 	// is only where the player is now. See WatchTime.
 	Watch WatchTime
@@ -271,6 +275,7 @@ type SessionReplacementRollback struct {
 	previousEffectiveMediaFileID int
 	previousStreamState          SessionStreamState
 	previousPosition             float64
+	previousPositionAt           time.Time
 	previousPaused               bool
 	previousPositionSequence     int64
 	previousWatch                WatchTime
@@ -751,6 +756,7 @@ func newSession(
 		IsJellyfinCompat:       clientInfo.IsCompat,
 		StartedAt:              now,
 		UpdatedAt:              now,
+		PositionAt:             now,
 		LastActivityAt:         now,
 		PlanCommittedAt:        now,
 	}
@@ -799,6 +805,9 @@ func (m *SessionManager) RegisterReconstructed(s *Session) *Session {
 		s.StartedAt = now
 	}
 	s.UpdatedAt = now
+	if s.PositionAt.IsZero() {
+		s.PositionAt = now
+	}
 	s.LastActivityAt = now
 	s.PlanCommittedAt = now
 	m.sessions[s.ID] = s
@@ -866,6 +875,9 @@ func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s 
 		s.StartedAt = now
 	}
 	s.UpdatedAt = now
+	if s.PositionAt.IsZero() {
+		s.PositionAt = now
+	}
 	s.LastActivityAt = now
 	s.PlanCommittedAt = now
 	m.sessions[s.ID] = s
@@ -1098,6 +1110,7 @@ func (m *SessionManager) UpdateProgressReported(sessionID string, position, tota
 	s.StopReported = false
 	s.streamRevision++
 	m.touchSessionLocked(s)
+	s.PositionAt = s.UpdatedAt
 	switch {
 	case total <= 0 && s.ReportedListening <= 0:
 		s.Watch.Observe(position, false, s.UpdatedAt)
@@ -1131,6 +1144,7 @@ func (m *SessionManager) updateProgress(sessionID string, position float64, isPa
 	// would restart the watch-time interval and make the next report look
 	// like a seek, so only a sample newer than any applied is observed.
 	unseen := sequence < 0 || sequence > s.positionSequence
+	wasPaused := s.IsPaused
 	s.Position = position
 	s.positionSequence = max(s.positionSequence, sequence)
 	if sequence < 0 || sequence > s.confirmedPauseSequence {
@@ -1139,6 +1153,11 @@ func (m *SessionManager) updateProgress(sessionID string, position float64, isPa
 	s.StopReported = false
 	s.streamRevision++
 	m.touchSessionLocked(s)
+	// A replayed sample is not a new observation of the play head; stamping
+	// it would make admin views step the extrapolated position back.
+	if unseen || s.IsPaused != wasPaused {
+		s.PositionAt = s.UpdatedAt
+	}
 	if unseen {
 		s.Watch.Observe(s.Position, s.IsPaused, s.UpdatedAt)
 	}
@@ -1181,6 +1200,9 @@ func (m *SessionManager) SetPaused(sessionID string, paused bool, acceptedSequen
 		s.streamRevision++
 	}
 	if changed || adopted {
+		// A resume restarts the play head from Position now, and an adopted
+		// report is the newest position this session knows.
+		s.PositionAt = now
 		// The measurement then follows the confirmed state, which the adopted
 		// report may not share. A confirmation carries no position of its
 		// own, so s.Position can predate the pause. Measuring a pause there
@@ -1522,6 +1544,7 @@ func (m *SessionManager) applyReplacementLocked(
 	}
 	if replacement.PositionSeconds != nil {
 		rollback.previousPosition = s.Position
+		rollback.previousPositionAt = s.PositionAt
 		rollback.previousPaused = s.IsPaused
 		rollback.previousPositionSequence = s.positionSequence
 		rollback.previousWatch = s.Watch
@@ -1545,6 +1568,7 @@ func (m *SessionManager) applyReplacementLocked(
 	m.touchSessionLocked(s)
 	s.PlanCommittedAt = s.LastActivityAt
 	if replacement.PositionSeconds != nil {
+		s.PositionAt = s.UpdatedAt
 		s.Watch.Observe(s.Position, s.IsPaused, s.UpdatedAt)
 	}
 	return rollback, nil
@@ -1570,6 +1594,7 @@ func (m *SessionManager) RollbackReplacement(sessionID string, rollback SessionR
 	restoreSessionStreamStateLocked(s, rollback.previousStreamState)
 	if rollback.restoreProgress {
 		s.Position = rollback.previousPosition
+		s.PositionAt = rollback.previousPositionAt
 		s.IsPaused = rollback.previousPaused
 		s.positionSequence = rollback.previousPositionSequence
 		s.Watch = rollback.previousWatch

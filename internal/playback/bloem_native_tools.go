@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,11 +26,31 @@ func sourceInputOptions(format string) []string {
 	return args
 }
 
+// stripTrailingLocalMediaRestrictions drops the localMediaInputRestrictions
+// arguments Silo emits immediately before -i so a native-storage HTTP input
+// does not carry both file and http,tcp whitelists.
+func stripTrailingLocalMediaRestrictions(args []string) []string {
+	local := localMediaInputRestrictions()
+	if len(args) >= len(local) && slices.Equal(args[len(args)-len(local):], local) {
+		return args[:len(args)-len(local)]
+	}
+	return args
+}
+
+func appendBloemInputSourceArgs(args []string, opts TranscodeOpts) []string {
+	if opts.InputSource == nil {
+		return args
+	}
+	args = stripTrailingLocalMediaRestrictions(args)
+	return append(args, sourceInputOptions(opts.InputFormat)...)
+}
+
 func restrictSourceInputArgs(args []string, format string) []string {
 	for index, arg := range args {
 		if arg == "-i" {
-			out := make([]string, 0, len(args)+12)
-			out = append(out, args[:index]...)
+			prefix := stripTrailingLocalMediaRestrictions(args[:index])
+			out := make([]string, 0, len(prefix)+len(args)-index+12)
+			out = append(out, prefix...)
 			out = append(out, sourceInputOptions(format)...)
 			return append(out, args[index:]...)
 		}
